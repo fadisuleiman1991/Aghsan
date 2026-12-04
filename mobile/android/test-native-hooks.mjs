@@ -1,0 +1,13 @@
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+let listener, prevented=false, chunks=[], finished=0, failed=0, printed;
+const bytes=Buffer.alloc(100000,107);
+const context={window:{open:(...args)=>({external:args})},document:{addEventListener:(name,fn)=>listener=fn},location:{origin:'https://test.example'},fetch:async()=>({blob:async()=>new Blob([bytes],{type:'application/json'})}),Uint8Array,String,Error,btoa,NativeFiles:{begin:(token,name,mime,size)=>{assert.equal(token,'nonce');assert.equal(name,'tree.json');assert.equal(mime,'application/json');assert.equal(size,bytes.length);return true;},chunk:(token,value)=>{assert.equal(token,'nonce');chunks.push(Buffer.from(value,'base64'));return true;},finish:()=>finished++,failed:()=>failed++,printHtml:(token,html)=>{assert.equal(token,'nonce');printed=html;},print:()=>{}}};
+vm.runInNewContext(readFileSync(new URL('./app/src/main/assets/native-hooks.js',import.meta.url),'utf8').replace('TOKEN_PLACEHOLDER','"nonce"'),context);
+await listener({target:{closest:()=>({href:'blob:https://test.example/123',download:'tree.json'})},preventDefault:()=>prevented=true});
+assert.ok(prevented);assert.equal(finished,1);assert.equal(failed,0);assert.deepEqual(Buffer.concat(chunks),bytes);
+prevented=false;await listener({target:{closest:()=>({href:'blob:https://other.example/123',download:'tree.json'})},preventDefault:()=>prevented=true});assert.equal(prevented,false);
+const popup=context.window.open('','_blank');popup.document.write('<html>');popup.document.write('Arabic tree</html>');popup.document.close();popup.print();assert.equal(printed,'<html>Arabic tree</html>');assert.equal(popup.document.images.length,0);
+assert.ok(context.window.open('https://external.example','_blank').external);
+console.log('PASS native hooks: complete chunked binary export, original filename/MIME, origin isolation, print HTML transport and external-link delegation');

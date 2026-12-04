@@ -1,0 +1,91 @@
+"use client";
+import BranchMovement from "./BranchMovement";
+import LibraryDragHandle from "./LibraryDragHandle";
+import { Ellipsis, Folder, FolderOpen } from "lucide-react";
+import { folderSiblings } from "../../lib/library-folders";
+import { useWorkspace } from "../context";
+import LibraryTrees from "./LibraryTrees";
+export default function LibraryFolders({
+  parent,
+  level = 0,
+}: {
+  parent: string | null;
+  level?: number;
+}) {
+  const {
+    folders,
+    libraryItemDropProps,
+    setFolderExpanded,
+    folderExpanded,
+    $tr,
+    manageFolder,
+    busy,
+    user,
+    startLibraryDrag,
+    finishLibraryDrag,
+    libraryDropProps,
+    libraryDropTarget,
+  } = useWorkspace();
+  return folderSiblings(folders, parent).map((f) => (
+    <div key={f.id} className="library-folder-branch">
+      <div
+        className={
+          "library-folder" +
+          (libraryDropTarget === f.id ? " library-drop-active" : "")
+        }
+        data-motion-key={"folder:" + f.id}
+        data-motion-parent={f.parent || ""}
+        data-motion-item
+        draggable={!!user && !user.must_change && !busy}
+        onDragStart={(e) => startLibraryDrag(e, { kind: "folder", id: f.id })}
+        onDragEnd={finishLibraryDrag}
+        {...libraryItemDropProps("folder:" + f.id)}
+        style={{ paddingInlineStart: 32 + Math.min(level, 12) * 16 }}
+      >
+        <BranchMovement id={"folder:" + f.id} library />
+        <button
+          className="library-folder-name"
+          title={f.name}
+          aria-label={f.name}
+          aria-expanded={folderExpanded.has(f.id)}
+          onClick={() =>
+            setFolderExpanded((s) => {
+              const n = new Set(s);
+              n.has(f.id) ? n.delete(f.id) : n.add(f.id);
+              return n;
+            })
+          }
+        >
+          <LibraryDragHandle
+            item={{ kind: "folder", id: f.id }}
+            disabled={!user || !!user.must_change || busy}
+          >
+            {folderExpanded.has(f.id) ? (
+              <FolderOpen size={17} style={{ color: f.color }} />
+            ) : (
+              <Folder size={17} style={{ color: f.color }} />
+            )}
+          </LibraryDragHandle>
+          <span>
+            <bdi>{f.name}</bdi>
+          </span>
+        </button>
+        <button
+          className="icon-button"
+          disabled={busy}
+          aria-label={$tr("عمليات المجلد") + " " + f.name}
+          title={$tr("عمليات المجلد")}
+          onClick={() => manageFolder(f.id)}
+        >
+          <Ellipsis size={15} />
+        </button>
+      </div>
+      {folderExpanded.has(f.id) && (
+        <>
+          <LibraryFolders parent={f.id} level={level + 1} />
+          <LibraryTrees folder={f.id} level={level + 1} movable />
+        </>
+      )}
+    </div>
+  ));
+}

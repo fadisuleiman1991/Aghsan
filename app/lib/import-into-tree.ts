@@ -1,0 +1,58 @@
+import { children, validateNodes } from "./model";
+import type { Node, Tree } from "./model";
+import { inferDefinitions, mergePropertySchemas } from "./tree-properties";
+import type { PropertyDefinition } from "./tree-properties";
+export function importIntoTree(
+  tree: Tree,
+  incoming: Node[],
+  definitions: PropertyDefinition[] | undefined,
+  parentId: string | null,
+  position: number,
+) {
+  const clean = validateNodes(incoming);
+  if (!clean.length) throw Error("لا توجد عقد للاستيراد.");
+  const parent = parentId ? tree.nodes.find((n) => n.id === parentId) : null;
+  if (parentId && !parent) throw Error("الأصل غير موجود.");
+  const roots = clean.filter((n) => !n.parentId);
+  if (parent?.kind === "item" && roots.some((n) => n.kind === "category"))
+    throw Error("لا يمكن وضع صنف تحت عنصر.");
+  const ids = new Map(clean.map((n) => [n.id, crypto.randomUUID()]));
+  const copied = clean.map((n) => ({
+    ...structuredClone(n),
+    id: ids.get(n.id)!,
+    parentId: n.parentId ? ids.get(n.parentId)! : parentId,
+  }));
+  const merged = mergePropertySchemas(
+    tree.propertyDefinitions || inferDefinitions(tree.nodes),
+    definitions || inferDefinitions(clean),
+    copied,
+  );
+  const sourceRoots = children(merged.nodes, parentId),
+    siblings = children(tree.nodes, parentId).map((n) => ({ ...n }));
+  const index = Math.max(
+    0,
+    Math.min(Math.floor(position) || 0, siblings.length),
+  );
+  const ordered = [
+    ...siblings.slice(0, index),
+    ...sourceRoots,
+    ...siblings.slice(index),
+  ].sort(
+    (a, b) => (a.kind === "category" ? 0 : 1) - (b.kind === "category" ? 0 : 1),
+  );
+  const ranks = new Map(ordered.map((n, i) => [n.id, i]));
+  const nodes = [
+    ...tree.nodes.map((n) =>
+      ranks.has(n.id) ? { ...n, order: ranks.get(n.id)! } : n,
+    ),
+    ...merged.nodes.map((n) =>
+      ranks.has(n.id) ? { ...n, order: ranks.get(n.id)! } : n,
+    ),
+  ];
+  return {
+    nodes: validateNodes(nodes),
+    propertyDefinitions: merged.propertyDefinitions,
+    idMap: ids,
+    roots: sourceRoots.map((n) => n.id),
+  };
+}

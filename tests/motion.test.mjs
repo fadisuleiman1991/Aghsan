@@ -1,0 +1,68 @@
+import {registerHooks} from 'node:module';
+import {readFileSync,existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import ts from 'typescript';
+import React from 'react';
+import {create,act} from 'react-test-renderer';
+import assert from 'node:assert/strict';
+registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
+const {navigationMotion,movementFrames,installMotion,motionDisabled}=await import('../app/lib/motion.ts');
+const base={tree:'t',scope:'',depth:0,view:'grid',slide:0};
+assert.equal(navigationMotion(base,{...base,scope:'child',depth:1},true).kind,'enter');
+assert(navigationMotion(base,{...base,scope:'child',depth:1},true).x<0);
+assert(navigationMotion({...base,scope:'child',depth:1},base,true).x>0);
+assert(navigationMotion(base,{...base,scope:'child',depth:1},false).x>0);
+assert.equal(navigationMotion(base,{...base,view:'slides'},true).kind,'view');
+assert.equal(navigationMotion(base,{...base,slide:1},true).kind,'slide');
+assert.equal(navigationMotion(base,{...base,tree:'other'},true).kind,'tree');assert.equal(navigationMotion(base,{...base},true),null);
+assert.equal(movementFrames(-60,10)[0].transform,'translate(-60px, 10px)');
+const animations=[],frames=new Map();let sequence=0,observe;
+globalThis.innerWidth=800;globalThis.innerHeight=600;globalThis.NodeFilter={SHOW_ELEMENT:1};
+globalThis.requestAnimationFrame=fn=>{frames.set(++sequence,fn);return sequence};globalThis.cancelAnimationFrame=id=>frames.delete(id);
+globalThis.MutationObserver=class{constructor(fn){observe=fn}observe(){}disconnect(){this.disconnected=true}};
+class Element {
+ constructor(key,left=0,top=0,item=true){this.dataset=key?{motionKey:key}:{};this.rect={left,top,width:100,height:30};this.tagName='DIV';this.style={};this.children=[];this.childNodes=[];this.listeners=new Map();this.attributes=new Map();this.item=item;const classes=new Set();this.classList={add:(...values)=>values.forEach(v=>classes.add(v)),remove:v=>classes.delete(v),contains:v=>classes.has(v)};}
+ getBoundingClientRect(){const r=this.rect;return {...r,right:r.left+r.width,bottom:r.top+r.height}}
+ matches(selector){return (this.item&&selector.includes('[data-motion-item]'))||(this.tagName==='DIALOG'&&selector.includes('dialog'))}
+ closest(selector){return selector.includes('[data-motion-ghost]')&&this.ghost?this:null}
+ querySelectorAll(){return this.children}
+ querySelector(){return null}
+ setAttribute(key,value){this.attributes.set(key,value);if(key==='data-motion-ghost')this.ghost=true}
+ removeAttribute(key){this.attributes.delete(key);if(key==='data-motion-key')delete this.dataset.motionKey}
+ cloneNode(){return new Element(this.dataset.motionKey,this.rect.left,this.rect.top,this.item)}
+ animate(keyframes,options){let resolve;const animation={finished:new Promise(r=>resolve=r),cancel(){this.cancelled=true;resolve()},finish(){resolve()}};animations.push({element:this,keyframes,options,animation});return animation}
+ appendChild(child){this.children.push(child);child.parent=this}
+ remove(){if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this)}
+ contains(el){return this===el||this.children.includes(el)}
+ addEventListener(type,fn){const set=this.listeners.get(type)||new Set();set.add(fn);this.listeners.set(type,set)}
+ removeEventListener(type,fn){this.listeners.get(type)?.delete(fn)}
+}
+const body=new Element(),docEvents=new Element();
+globalThis.document={documentElement:{dataset:{motion:'on'},dir:'rtl'},body,createTreeWalker:()=>({nextNode:()=>null}),createElement:()=>new Element(),querySelector:()=>null,addEventListener:(...args)=>docEvents.addEventListener(...args),removeEventListener:(...args)=>docEvents.removeEventListener(...args)};
+globalThis.matchMedia=()=>({matches:false});
+assert.equal(motionDisabled(),false);document.documentElement.dataset.motion='off';assert.equal(motionDisabled(),true);document.documentElement.dataset.motion='on';
+globalThis.matchMedia=()=>({matches:true});assert.equal(motionDisabled(),true);globalThis.matchMedia=()=>({matches:false});
+const root=new Element(),a=new Element('a',20,30);let visible=[a];
+root.dataset={motionTree:'t',motionView:'grid',motionScope:'',motionDepth:'0',motionSlide:'0'};
+root.querySelectorAll=selector=>selector.startsWith('dialog[open]')?visible.filter(e=>e===stage):selector==='.motion-dragging'?[]:visible;
+const stage=new Element('stage',0,0,false);stage.rect={left:0,top:0,width:400,height:300};
+root.querySelector=selector=>selector==='.canvas-scroll'&&visible.includes(stage)?stage:null;
+function refresh(){observe([{target:root}]);for(const [id,fn] of [...frames]){frames.delete(id);fn()}}
+const cleanup=installMotion(root);
+a.rect.left=80;refresh();assert(animations.some(x=>x.element===a&&x.keyframes[0].transform==='translate(-60px, 0px)'));
+for(const fn of root.listeners.get('click'))fn();assert(animations[0].animation.cancelled,'interaction snapshots cancel running layout transforms before measuring');
+const b=new Element('b',20,80);for(const fn of root.listeners.get('click'))fn();visible=[a,b];refresh();assert(animations.some(x=>x.element===b&&x.keyframes[0].opacity===0));
+visible=[a];refresh();assert.equal(body.children.length,1,'removed item has a temporary inert exit ghost');assert(body.children[0].attributes.has('inert'));assert.equal(body.children[0].attributes.get('aria-hidden'),'true');
+for(const entry of animations)entry.animation.finish();await Promise.resolve();assert.equal(body.children.length,0,'exit ghost is removed when animation finishes');
+const parent=new Element('node:t:p',20,30),child=new Element('node:t:c',20,60);child.dataset.motionParent='p';visible=[parent,child];refresh();for(const entry of animations)entry.animation.finish();await Promise.resolve();
+for(const fn of root.listeners.get('click'))fn();visible=[parent];refresh();assert.equal(body.children.length,0,'collapsing a branch never creates a floating clone over surviving rows');
+visible=[stage,a];root.dataset.motionScope='child';root.dataset.motionDepth='1';refresh();assert(animations.some(x=>x.element===stage&&x.keyframes[0].transform.includes('scale(0.98)')));
+const count=animations.length;document.documentElement.dataset.motion='off';a.rect.top=140;refresh();assert.equal(animations.length,count,'disabled animations do not animate layout changes');
+cleanup();assert.equal(frames.size,0);assert.equal(root.listeners.get('click').size,0);assert.equal(docEvents.listeners.get('drop').size,0);
+console.log('PASS motion: RTL/LTR entry and return, tree/view/slide transitions, FLIP reorder, entry and inert exit presence, ghost cleanup, reduced-motion/off guards and listener cleanup');
+
+const {validPreferenceKey}=await import('../app/lib/preference-keys.ts');assert(validPreferenceKey('account:motion'));assert(!validPreferenceKey('account:permissions'));
+
+const {slideFrames,collapseFrames}=await import('../app/lib/motion.ts');
+for(const direction of [-1,1]){const frames=slideFrames(320,direction);assert.equal(frames.incoming[0].transform,`translateX(${320*direction}px)`);assert.equal(frames.outgoing[1].transform,`translateX(${-320*direction}px)`);}
+assert.equal(collapseFrames(-120).at(-1).transform,'translateY(-120px)');

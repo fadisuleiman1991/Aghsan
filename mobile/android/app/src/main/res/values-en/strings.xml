@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Aghsan</string>
+    <string name="network_error">Cannot connect to Aghsan. Check your internet connection and retry.</string>
+    <string name="retry">Retry</string>
+    <string name="saved">File saved</string>
+    <string name="export_error">Unable to prepare the file. Try your phone browser.</string>
+</resources>

@@ -1,0 +1,218 @@
+"use client";
+import CardFacesEditor from "./CardFacesEditor";
+import LeaveTreeDialog from "./LeaveTreeDialog";
+import DraftsDialog from "./DraftsDialog";
+import Dialog from "./ui/Dialog";
+import TransferInfo from "./TransferInfo";
+import UpdateNotice from "./UpdateNotice";
+import { useMotion } from "../hooks/useMotion";
+import { nodePath } from "../../lib/model";
+import { X, LoaderCircle } from "lucide-react";
+import { useWorkspace } from "../context";
+import AccountDialog from "./AccountDialog";
+import ApprovalsDialog from "./ApprovalsDialog";
+import AuthenticationDialog from "./AuthenticationDialog";
+import BackupsDialog from "./BackupsDialog";
+import ChatDialog from "./ChatDialog";
+import ExportDialog from "./ExportDialog";
+import FolderDialog from "./FolderDialog";
+import FolderOpsDialog from "./FolderOpsDialog";
+import ForgotDialog from "./ForgotDialog";
+import HelpDialog from "./HelpDialog";
+import ImportDialog from "./ImportDialog";
+import ImportPreviewDialog from "./ImportPreviewDialog";
+import LibrarySidebar from "./LibrarySidebar";
+import NodeDialog from "./NodeDialog";
+import NodeOperations from "./NodeOperations";
+import PropertySchemaDialog from "./PropertySchemaDialog";
+import ResetDialog from "./ResetDialog";
+import TreeDialog from "./TreeDialog";
+import TreeOpsDialog from "./TreeOpsDialog";
+import TypesDialog from "./TypesDialog";
+import WorkspaceContent from "./WorkspaceContent";
+import WorkspaceHeader from "./WorkspaceHeader";
+
+export default function WorkspaceScreen() {
+  const {
+    $tr,
+    user,
+    busy,
+    folderForm,
+    tree,
+    error,
+    draftError,
+    setError,
+    notice,
+    setNotice,
+    modal,
+    closeModal,
+    editId,
+    authMode,
+    scope,
+    view,
+    slide,
+    dialogDepth,
+    fileRef,
+    importFormat,
+    importFile,
+  } = useWorkspace();
+  const motionRoot = useMotion();
+  return (
+    <div
+      className="app-shell"
+      ref={motionRoot}
+      data-motion-tree={tree?.id || ""}
+      data-motion-scope={scope || ""}
+      data-motion-depth={tree ? nodePath(tree.nodes, scope).length : 0}
+      data-motion-view={view}
+      data-motion-slide={slide}
+      data-motion-modal={modal || ""}
+      data-motion-dialog-depth={dialogDepth || 0}
+    >
+      {busy && (
+        <div
+          className="motion-busy-status"
+          role="status"
+          data-motion-key="busy"
+        >
+          <LoaderCircle size={16} />
+          {$tr("جارٍ تنفيذ العملية…")}
+        </div>
+      )}
+      <LibrarySidebar />
+      <div className="workspace">
+        <WorkspaceHeader />
+        <UpdateNotice />
+        {(error || notice) && (
+          <div
+            data-motion-key="toast"
+            data-motion-content={error || notice}
+            className={"toast " + (error ? "error" : "")}
+            role={error ? "alert" : "status"}
+          >
+            <span>{error || notice}</span>
+            <button
+              className="icon-button"
+              aria-label={$tr("إغلاق الرسالة")}
+              onClick={() => {
+                setError("");
+                setNotice("");
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {draftError && <p role="alert">{draftError}</p>}
+        {<WorkspaceContent />}
+      </div>
+      {<NodeOperations />}
+      {modal && (
+        <Dialog
+          open
+          title={
+            (
+              {
+                properties: $tr("خصائص الشجرة"),
+                backups: $tr("النسخ الاحتياطي والاستعادة"),
+                auth:
+                  authMode === "login" ? $tr("أهلًا بعودتك") : $tr("حساب جديد"),
+                password: $tr("تغيير كلمة المرور"),
+                tree: $tr("شجرة جديدة"),
+                node: editId ? $tr("تعديل العقدة") : $tr("عقدة جديدة"),
+                cardFaces: $tr("إعدادات وجهي الشرائح والشبكات"),
+                treeOps: $tr("عمليات الشجرة"),
+                export: $tr("تصدير"),
+                types: $tr("أنواع الأشجار"),
+                folder: folderForm.id ? $tr("تعديل المجلد") : $tr("مجلد جديد"),
+                folderOps: $tr("عمليات المجلد"),
+                approvals: $tr("طلبات نشر الأشجار"),
+                drafts: $tr("المسودات على هذا الجهاز"),
+                account: $tr("إعدادات الحساب"),
+                chat: $tr("مساعد إدارة البيانات"),
+                importPreview: $tr("معاينة البيانات المستوردة"),
+                reset: $tr("تعيين كلمة مرور جديدة"),
+                forgot: $tr("استعادة كلمة المرور"),
+                import: $tr("استيراد"),
+                help: $tr("كيف تستخدم أغصان؟"),
+              } as any
+            )[modal]
+          }
+          className={
+            [
+              "node",
+              "export",
+              "help",
+              "chat",
+              "import",
+              "importPreview",
+              "properties",
+            ].includes(modal)
+              ? "modal wide"
+              : "modal"
+          }
+          busy={busy}
+          onCloseRequest={closeModal}
+          headingActions={
+            ["import", "importPreview", "export"].includes(modal) ? (
+              <TransferInfo kind={modal === "export" ? "export" : "import"} />
+            ) : undefined
+          }
+        >
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          {modal === "cardFaces" && <CardFacesEditor key={tree?.id} />}
+          {modal === "properties" && <PropertySchemaDialog key={tree?.id} />}
+          {modal === "backups" && user?.role === "admin" && <BackupsDialog />}
+          {<AuthenticationDialog />}
+          {<TreeDialog />}
+          {<NodeDialog />}
+          {<TreeOpsDialog />}
+          {<ExportDialog />}
+          {<TypesDialog />}
+          {<FolderDialog />}
+          {<FolderOpsDialog />}
+          {<ApprovalsDialog />}
+          {<ImportDialog />}
+          {<ChatDialog />}
+          {<ImportPreviewDialog />}
+          {<AccountDialog />}
+          {modal === "drafts" && <DraftsDialog />}
+          {<ForgotDialog />}
+          {<ResetDialog />}
+          {<HelpDialog />}
+        </Dialog>
+      )}
+      <LeaveTreeDialog />
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        accept={
+          importFormat === "auto"
+            ? undefined
+            : importFormat === "yaml"
+              ? ".yaml,.yml"
+              : importFormat === "word"
+                ? ".docx"
+                : importFormat === "excel"
+                  ? ".xlsx"
+                  : importFormat === "txt"
+                    ? ".txt"
+                    : importFormat === "pdf"
+                      ? ".pdf"
+                      : importFormat === "image"
+                        ? ".jpg,.jpeg,.png,.webp"
+                        : ".json"
+        }
+        onChange={(e) => {
+          if (e.target.files?.[0]) importFile(e.target.files[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}

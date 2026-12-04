@@ -1,0 +1,2 @@
+CREATE INDEX `account_tokens_user_purpose` ON `account_tokens` (`user_id`,`purpose`);--> statement-breakpoint
+CREATE INDEX `tree_chunks_tree_revision` ON `tree_chunks` (`tree_id`,`revision`,`position`);

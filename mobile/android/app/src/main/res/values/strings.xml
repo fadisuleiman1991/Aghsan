@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">أغصان</string>
+    <string name="network_error">تعذّر الاتصال بأغصان. تحقق من الإنترنت ثم أعد المحاولة.</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="saved">تم حفظ الملف</string>
+    <string name="export_error">تعذّر تجهيز الملف. جرّب من متصفح الهاتف.</string>
+</resources>

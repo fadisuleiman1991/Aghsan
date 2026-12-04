@@ -1,0 +1,73 @@
+export const defaultLanguage = "ar" as const;
+export const supportedLanguages = ["ar", "en", "de"] as const;
+export type Language = (typeof supportedLanguages)[number];
+export const fontStacks = {
+  arabic: '"Aghsan Arabic", "Aghsan Latin", Tahoma, Arial, sans-serif',
+  latin:
+    '"Aghsan Latin", "Aghsan Arabic", system-ui, -apple-system, "Segoe UI", sans-serif',
+  code: 'ui-monospace, "Cascadia Code", Consolas, "Aghsan Arabic", monospace',
+};
+export const locales: Record<
+  Language,
+  {
+    name: string;
+    direction: "rtl" | "ltr";
+    title: string;
+    contentsTitle: string;
+    fontStack: string;
+    documentFont: string;
+    chevronPosition: string;
+    sidebarShadow: string;
+  }
+> = {
+  ar: {
+    name: "العربية",
+    direction: "rtl",
+    title: "أغصان | التمثيل الشجري للبيانات",
+    contentsTitle: "فهرس",
+    fontStack: fontStacks.arabic,
+    documentFont: "Tahoma",
+    chevronPosition: "0.75rem center",
+    sidebarShadow: "-10px",
+  },
+  en: {
+    name: "English",
+    direction: "ltr",
+    title: "Aghsan | Tree Data Representation",
+    contentsTitle: "Contents",
+    fontStack: fontStacks.latin,
+    documentFont: "Arial",
+    chevronPosition: "calc(100% - 0.75rem) center",
+    sidebarShadow: "10px",
+  },
+  de: {
+    name: "Deutsch",
+    direction: "ltr",
+    title: "Aghsan | Baumdarstellung von Daten",
+    contentsTitle: "Inhaltsverzeichnis",
+    fontStack: fontStacks.latin,
+    documentFont: "Arial",
+    chevronPosition: "calc(100% - 0.75rem) center",
+    sidebarShadow: "10px",
+  },
+};
+export function isLanguage(value: unknown): value is Language {
+  return supportedLanguages.includes(value as Language);
+}
+export function getLocale(value: unknown) {
+  return locales[isLanguage(value) ? value : defaultLanguage];
+}
+export const localeVariableNames = [
+  "app-font-stack",
+  "app-code-font-stack",
+  "select-chevron-position",
+  "sidebar-shadow-offset",
+];
+export const localeCss =
+  `@font-face{font-family:"Aghsan Arabic";src:local("Noto Sans Arabic"),local("Tahoma"),local("Arial");unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+1EE00-1EEFF;font-display:swap}@font-face{font-family:"Aghsan Latin";src:local("Segoe UI"),local("Roboto"),local("Arial");unicode-range:U+0000-024F,U+1E00-1EFF,U+2000-206F;font-display:swap}` +
+  supportedLanguages
+    .map(
+      (lang) =>
+        `html:lang(${lang}){--app-font-stack:${locales[lang].fontStack};--app-code-font-stack:${fontStacks.code};--select-chevron-position:${locales[lang].chevronPosition};--sidebar-shadow-offset:${locales[lang].sidebarShadow};}`,
+    )
+    .join("");

@@ -1,0 +1,1 @@
+ALTER TABLE `trees` ADD `property_schema` text;

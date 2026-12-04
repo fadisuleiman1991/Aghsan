@@ -1,0 +1,13 @@
+# Project maintenance conventions
+
+- Use descriptive Conventional Commit messages, e.g. `refactor(ui): unify dialogs, actions and spacing tokens`. Do not use the generic `Update Site source` message.
+- Keep interface translations in app/translations.ts; locale direction/fonts in app/lib/locales.ts; theme colors in app/lib/colors.ts; shared spacing and control dimensions in app/styles/tokens.css.
+- Use app/workspace/components/ui/Dialog.tsx for every modal. Its header stays fixed and only its body scrolls. Preserve busy dismissal guards and server-enforced mandatory-password restrictions; all idle application dialogs allow backdrop dismissal. Prefer native modal focus management; keep accessible labels, Escape behavior and focus return.
+- Use ui/ActionButton.tsx for icon-and-text operations. Preserve native button/disabled semantics and use explicit submit buttons for forms. Icon-only controls must have translated accessible labels.
+- Use logical CSS start/end/inline/block alignment. User content aligns with the interface language; isolate mixed-script inline content with bdi when necessary.
+- Reuse ui-fixed-region, ui-scroll-region and ui-viewport-column for layout boundaries. Keep the document fixed; let library, canvas and dialog body scroll independently. Keep minimum sizes at zero inside flexible containers.
+- Add reusable tokens/components for repeated patterns; do not add another competing modal, spacing or button stylesheet. Breakpoint values stay literal because native CSS media queries do not support custom properties.
+- Validate meaningful behavior, not snapshots of implementation details. For shared UI changes run tests/ui-primitives.test.mjs, tests/workspace.test.mjs, tests/locales.test.mjs, tests/translations.test.mjs, tests/palette.test.mjs and TypeScript. Build and verify the published interaction. Do not edit user records to test visual changes.
+- Preserve repository identity, deployment audience, data and permissions. Do not rewrite existing commit history.
+
+- Open child workflows with useDialogNavigation.openChildModal; cancel with closeModal and complete with setModal(null). Preserve caller context when a shared form is reused. Use CountLabel for count/noun pairs.
