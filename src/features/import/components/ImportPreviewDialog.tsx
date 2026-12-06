@@ -9,27 +9,18 @@ import { flatten } from "../../../domain/trees/model";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function ImportPreviewDialog() {
-  const { modal, importNodes, importSource } = useWorkspace();
+  const { modal, importFlow } = useWorkspace();
+  const { importNodes, importSource } = importFlow;
   return modal === "importPreview" && (importNodes || importSource) ? <ImportPreviewContent /> : null;
 }
 
 function ImportPreviewContent() {
   const [automaticTranslation, setAutomaticTranslation] = useState(false);
+  const { tree, $tr, busy, importFlow } = useWorkspace();
   const {
-    tree,
-    importTarget,
-    importParent,
-    importSource,
-    importImageCount,
-    importNeedsPreview,
-    rebuildImport,
-    importNodes,
-    $tr,
-    importName,
-    setImportName,
-    busy,
-    acceptImport,
-  } = useWorkspace();
+    importTarget, importParent, importSource, importImageCount, importNeedsPreview,
+    refreshPreview, importNodes, importName, setImportName, confirmImport,
+  } = importFlow;
   return (
     <div>
       <ImportDestination />
@@ -38,7 +29,7 @@ function ImportPreviewContent() {
         <button
           className="button full"
           disabled={busy}
-          onClick={rebuildImport}
+          onClick={refreshPreview}
         >
           {$tr(messages.updatePreview)}
         </button>
@@ -99,7 +90,7 @@ function ImportPreviewContent() {
           importNeedsPreview ||
           !importNodes?.length
         }
-        onClick={(e) => acceptImport(e, automaticTranslation)}
+        onClick={() => confirmImport(automaticTranslation)}
       >
         {importTarget === "current"
           ? $tr(messages.insertIntoTree)

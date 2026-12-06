@@ -4,6 +4,7 @@ import CardFacesEditor from "../../features/tree-editor/components/CardFacesEdit
 import LeaveTreeDialog from "../../features/tree-editor/components/LeaveTreeDialog";
 import DraftsDialog from "../../features/drafts/components/DraftsDialog";
 import Dialog from "../../shared/ui/Dialog";
+import ImportFileInput from "../../features/import/components/ImportFileInput";
 import TransferInfo from "../../features/export/components/TransferInfo";
 import UpdateNotice from "./UpdateNotice";
 import { useMotion } from "../../shared/motion/useMotion";
@@ -53,9 +54,7 @@ export default function WorkspaceScreen() {
     view,
     slide,
     dialogDepth,
-    fileRef,
-    importFormat,
-    importFile,
+    importFlow,
   } = useWorkspace();
   const motionRoot = useMotion();
   return (
@@ -156,7 +155,7 @@ export default function WorkspaceScreen() {
           onCloseRequest={closeModal}
           headingActions={
             ["import", "importPreview", "export"].includes(modal) ? (
-              <TransferInfo kind={modal === "export" ? "export" : "import"} />
+              <TransferInfo kind={modal === "export" ? "export" : "import"} importWarnings={importFlow.importWarnings} />
             ) : undefined
           }
         >
@@ -188,32 +187,7 @@ export default function WorkspaceScreen() {
         </Dialog>
       )}
       <LeaveTreeDialog />
-      <input
-        ref={fileRef}
-        type="file"
-        className="hidden"
-        accept={
-          importFormat === "auto"
-            ? undefined
-            : importFormat === "yaml"
-              ? ".yaml,.yml"
-              : importFormat === "word"
-                ? ".docx"
-                : importFormat === "excel"
-                  ? ".xlsx"
-                  : importFormat === "txt"
-                    ? ".txt"
-                    : importFormat === "pdf"
-                      ? ".pdf"
-                      : importFormat === "image"
-                        ? ".jpg,.jpeg,.png,.webp"
-                        : ".json"
-        }
-        onChange={(e) => {
-          if (e.target.files?.[0]) importFile(e.target.files[0]);
-          e.target.value = "";
-        }}
-      />
+      <ImportFileInput />
     </div>
   );
 }

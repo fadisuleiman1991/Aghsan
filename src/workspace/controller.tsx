@@ -5,9 +5,7 @@ import { dropZone } from "../features/tree-editor/drop-zone";
 import { libraryNodes, validateLibraryMovement } from "../domain/library/library-movement";
 import { relocate, branchMove } from "../domain/trees/node-movement";
 import type { BranchMove } from "../domain/trees/node-movement";
-import { defaultImportSettings, detectMapping } from "../features/import/import-mapping";
-import type { ImportSettings } from "../features/import/import-mapping";
-import type { ImportSource } from "../features/import/import-source";
+import { useImportWorkflow } from "../features/import/useImportWorkflow";
 import { initialQuizNodes } from "../domain/trees/quiz-example";
 import { prepareExport } from "../features/export/prepare-export";
 import { openPrintWindow } from "../infrastructure/browser/printing";
@@ -82,27 +80,6 @@ export function useWorkspaceController() {
       return next;
     });
   }
-  const [importSettings, setImportSettings] = useSavedState<ImportSettings>(
-    "account:import",
-    defaultImportSettings,
-  );
-  const [importSource, setImportSource] = useState<ImportSource | null>(null);
-  const [importImageCount, setImportImageCount] = useState(0);
-  const [importWarnings, setImportWarnings] = useState<string[]>([]);
-  const [importPreviewSettings, setImportPreviewSettings] = useState("");
-  const importFileRef = useRef<File | null>(null);
-  const importReadKey = useRef("");
-  const importPreviewReadKey = useRef("");
-  const importImages = useRef<Record<string, string>>({});
-  const importUploaded = useRef<Record<string, string>>({});
-  const [importTarget, setImportTarget] = useState<"new" | "current">("new");
-  const [importParent, setImportParent] = useState("");
-  const [importPosition, setImportPosition] = useState(0);
-  const importTreeId = useRef<string | null>(null);
-  const [importColor, setImportColor] = useState<string | null>(null);
-  const [importDefinitions, setImportDefinitions] = useState<
-    PropertyDefinition[] | undefined
-  >(undefined);
   const [folderRevision, setFolderRevision] = useState(0);
   const [capabilities, setCapabilities] = useState({
       emailEnabled: false,
@@ -112,26 +89,7 @@ export function useWorkspaceController() {
     [chatMode, setChatMode] = useState("commands"),
     [chatPlan, setChatPlan] = useState<Plan | null>(null),
     [chatRevision, setChatRevision] = useState<Node[] | null>(null),
-    [importText, setImportText] = useState(""),
-    [importName, setImportName] = useState(""),
-    [importNodes, setImportNodes] = useState<Node[] | null>(null),
-    [importProgress, setImportProgress] = useState(""),
-    [forceOcr, setForceOcr] = useSavedState("account:ocrForce", false),
-    [ocrLanguage, setOcrLanguage] = useSavedState(
-      "account:ocrLanguage",
-      "ara+eng",
-    ),
     [recoveryToken, setRecoveryToken] = useState("");
-  const importNeedsPreview =
-    !!importSource &&
-    (JSON.stringify(importSettings) !== importPreviewSettings ||
-      JSON.stringify([
-        importSettings.headerRow,
-        importSettings.documentColumns,
-        importSettings.headingSize,
-        ocrLanguage,
-        forceOcr,
-      ]) !== importPreviewReadKey.current);
   const [user, setUser] = useState<User | null>(null),
     [trees, setTrees] = useState<any[]>([]),
     [folders, setFolders] = useState<LibraryFolder[]>([]),
@@ -290,9 +248,7 @@ export function useWorkspaceController() {
     () => new Set(clipboard?.nodes.map((n) => n.id) || []),
     [clipboard],
   );
-  const drag = useRef<string | null>(null),
-    fileRef = useRef<HTMLInputElement>(null),
-    [importFormat, setImportFormat] = useState("auto");
+  const drag = useRef<string | null>(null);
   const latestTree = useRef(tree);
   latestTree.current = tree;
   const current =
@@ -1227,220 +1183,6 @@ export function useWorkspaceController() {
     }
     finishNodeDrag();
   }
-  function startImport(intoCurrent = false) {
-    if (intoCurrent && isMetaTree(tree)) return;
-    if (!protect()) return;
-    if (intoCurrent && (!tree || !owned)) return;
-    setImportTarget(intoCurrent ? "current" : "new");
-    importTreeId.current = intoCurrent ? tree!.id : null;
-    const parent = intoCurrent ? scope || "" : "";
-    setImportParent(parent);
-    setImportPosition(
-      intoCurrent ? children(tree!.nodes, parent || null).length : 0,
-    );
-    setImportNodes(null);
-    setImportSource(null);
-    setImportWarnings([]);
-    setImportImageCount(0);
-    setImportPreviewSettings("");
-    openChildModal("import");
-  }
-  async function showImportPreview(
-    source: ImportSource,
-    settings: ImportSettings,
-  ) {
-    const { previewImport } = await import("../features/import/import-source");
-    const result = previewImport(
-      source,
-      settings,
-      importTarget === "current" && tree?.id === importTreeId.current ? definitions : undefined,
-    );
-    setImportNodes(result.nodes);
-    setImportDefinitions(result.definitions);
-    setImportColor(result.color || null);
-    setImportWarnings(result.warnings);
-    importImages.current = result.images;
-    setImportImageCount(Object.keys(result.images).length);
-    setImportPreviewSettings(JSON.stringify(settings));
-    importPreviewReadKey.current = importReadKey.current;
-    setImportProgress("");
-    openChildModal("importPreview");
-  }
-  async function importFile(file: File, manual = false) {
-    if (!protect()) return;
-    await run(async () => {
-      setImportProgress("");
-      setImportDefinitions(undefined);
-      setImportColor(null);
-      setImportNodes(null);
-      setImportSource(null);
-      setImportPreviewSettings("");
-      importPreviewReadKey.current = "";
-      setImportWarnings([]);
-      importUploaded.current = {};
-      const { readImportSource } = await import("../features/import/import-source");
-      const settings: ImportSettings = {
-        ...importSettings,
-        rtl: getLocale(language).direction === "rtl",
-        mapping: null,
-      };
-      const source = await readImportSource(
-        file,
-        manual ? "txt" : importFormat,
-        settings,
-        { ocrLanguage, forceOcr, progress: setImportProgress },
-      );
-      if (source.columns.length)
-        settings.mapping = detectMapping(source.columns);
-      importFileRef.current = file;
-      importReadKey.current = JSON.stringify([
-        settings.headerRow,
-        settings.documentColumns,
-        settings.headingSize,
-        ocrLanguage,
-        forceOcr,
-      ]);
-      setImportSource(source);
-      setImportSettings(settings);
-      setImportName(file.name.replace(/\.[^.]+$/, ""));
-      // Open the mapper even if the first automatic guess requires correction.
-      openChildModal("importPreview");
-      await showImportPreview(source, settings);
-    });
-  }
-  async function rebuildImport() {
-    if (!importSource || !importFileRef.current) return;
-    await run(async () => {
-      let source = importSource;
-      let settings = importSettings;
-      const readKey = JSON.stringify([
-        settings.headerRow,
-        settings.documentColumns,
-        settings.headingSize,
-        ocrLanguage,
-        forceOcr,
-      ]);
-      if (readKey !== importReadKey.current) {
-        const { readImportSource } = await import("../features/import/import-source");
-        source = await readImportSource(
-          importFileRef.current!,
-          source.format,
-          settings,
-          { ocrLanguage, forceOcr, progress: setImportProgress },
-        );
-        importReadKey.current = readKey;
-        setImportSource(source);
-        if (
-          source.columns.length &&
-          !source.columns.includes(settings.mapping?.name || "")
-        ) {
-          settings = { ...settings, mapping: detectMapping(source.columns) };
-          setImportSettings(settings);
-        }
-      }
-      await showImportPreview(source, settings);
-    });
-  }
-  async function acceptImport(e: React.MouseEvent<HTMLButtonElement>, automaticTranslation = false) {
-    e.preventDefault();
-    if (busy) return;
-    if (dirty && importTarget === "new") {
-      requestLeave(() => performAcceptImport(automaticTranslation));
-      return;
-    }
-    await performAcceptImport(automaticTranslation);
-  }
-  async function performAcceptImport(automaticTranslation: boolean) {
-    if (
-      !importNodes ||
-      (importTarget !== "current" && !importName.trim()) ||
-      importNeedsPreview
-    )
-      return;
-    await run(async () => {
-      let nodes = clone(importNodes);
-      let insertion: Awaited<
-        ReturnType<typeof import("../features/import/import-into-tree").importIntoTree>
-      > | null = null;
-      if (importTarget === "current") {
-        if (!tree || !owned || tree.id !== importTreeId.current)
-          throw Error(messages.couldNotCompleteTheOperation);
-        if (latestTree.current !== tree)
-          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
-        const { importIntoTree } = await import("../features/import/import-into-tree");
-        insertion = importIntoTree(
-          tree,
-          nodes,
-          importDefinitions,
-          importParent || null,
-          importPosition,
-        );
-      }
-      if (automaticTranslation) {
-        nodes = await translateTreeData(
-          validateNodes(nodes),
-          importDefinitions,
-          insertion ? tree!.id : undefined,
-        );
-        if (insertion && latestTree.current !== tree)
-          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
-      }
-      for (const node of nodes) {
-        const data = importImages.current[node.id];
-        if (!data) continue;
-        if (!importUploaded.current[node.id]) {
-          const response = await fetch(data);
-          const blob = await response.blob();
-          const form = new FormData();
-          form.append(
-            "file",
-            new File([blob], "imported-image.png", { type: blob.type }),
-          );
-          const upload = await fetch("/api/media", {
-            method: "POST",
-            body: form,
-          });
-          const result: any = await upload.json();
-          if (!upload.ok) throw Error(result.error || messages.imageUploadFailed);
-          importUploaded.current[node.id] = result.url;
-        }
-        node.image = importUploaded.current[node.id];
-      }
-      if (insertion) {
-        if (latestTree.current !== tree)
-          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
-        const byId = new Map(insertion.nodes.map((n) => [n.id, n]));
-        for (const node of nodes) {
-          const mapped = byId.get(insertion.idMap.get(node.id)!);
-          if (!mapped) throw Error(messages.couldNotCompleteTheOperation);
-          mapped.image = node.image;
-          if (automaticTranslation) mapped.dataTranslations = node.dataTranslations;
-        }
-        if (!commit(insertion.nodes, insertion.propertyDefinitions)) return;
-        if (importParent)
-          setExpanded((prev) => new Set([...prev, importParent]));
-        setScope(importParent || null);
-        setSelected(insertion.roots[0] || null);
-        setImportNodes(null);
-        setModal(null);
-        setNotice(messages.nodesInsertedSaveToKeepTheChanges);
-        return;
-      }
-      const result = await api("/api/trees", {
-        name: importName,
-        type: newTree.type,
-        folder: null,
-        nodes,
-        propertyDefinitions: importDefinitions,
-        color: importColor,
-      });
-      await workspace();
-      setImportNodes(null);
-      setModal(null);
-      await openTree(result.id, true);
-      setNotice(messages.treeImportedAsAPrivateCopy);
-    });
-  }
   async function chat() {
     if (!tree || !owned) return;
     await run(async () => {
@@ -1528,6 +1270,23 @@ export function useWorkspaceController() {
   useEffect(() => {
     setMultiIds(new Set());
   }, [tree?.id]);
+  const importFlow = useImportWorkflow({
+    tree, scope, definitions, owned, dirty, busy, language, newTreeType: newTree.type,
+    isCurrentTree: (snapshot) => latestTree.current === snapshot,
+    protect, run, requestLeave,
+    openImportDialog: openChildModal,
+    closeImportDialog: () => setModal(null),
+    refreshLibrary: workspace,
+    openImportedTree: (id) => openTree(id, true),
+    setNotice,
+    applyInsertion(insertion, parent) {
+      if (!commit(insertion.nodes, insertion.propertyDefinitions)) return false;
+      if (parent) setExpanded((prev) => new Set([...prev, parent]));
+      setScope(parent);
+      setSelected(insertion.roots[0] || null);
+      return true;
+    },
+  });
   return {
     multiIds,
     setMultiIds,
@@ -1549,12 +1308,8 @@ export function useWorkspaceController() {
     movementNode,
     setMovementNode,
     performBranchMove,
-    importTarget,
-    importParent,
-    setImportParent,
-    importPosition,
-    setImportPosition,
-    startImport,
+    startImport: importFlow.start,
+    importFlow,
     requestLeave,
     updateApplication,
     leaveOpen,
@@ -1582,15 +1337,6 @@ export function useWorkspaceController() {
     draftItems,
     draftError: draftError ? $tr(draftError) : "",
     restoreDraft,
-    importSettings,
-    setImportSettings,
-    importSource,
-    importWarnings,
-    importImageCount,
-    importNeedsPreview,
-    rebuildImport,
-    importDefinitions,
-    setImportDefinitions,
     language,
     theme,
     setLanguage,
@@ -1606,18 +1352,6 @@ export function useWorkspaceController() {
     setChatPlan,
     chatRevision,
     setChatRevision,
-    importText,
-    setImportText,
-    importName,
-    setImportName,
-    importNodes,
-    setImportNodes,
-    importProgress,
-    setImportProgress,
-    forceOcr,
-    setForceOcr,
-    ocrLanguage,
-    setOcrLanguage,
     recoveryToken,
     setRecoveryToken,
     displayLimit,
@@ -1714,9 +1448,6 @@ export function useWorkspaceController() {
     authMode,
     setAuthMode,
     drag,
-    fileRef,
-    importFormat,
-    setImportFormat,
     owned,
     current,
     typeName,
@@ -1768,8 +1499,6 @@ export function useWorkspaceController() {
     clearFilters,
     filterErrors,
     definitions,
-    importFile,
-    acceptImport,
     chat,
     accountAction,
     exportFile,

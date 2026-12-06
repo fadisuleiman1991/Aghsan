@@ -96,7 +96,7 @@ test("text import buttons offer parser-backed fields and use existing property n
     const [settings,set] = React.useState(defaultImportSettings);
     value = settings.template;
     return React.createElement(WorkspaceContext.Provider, { value: {
-      $tr: text => text, importSettings: settings, setImportSettings: set, importTarget: "current", definitions,
+      $tr: text => text, definitions, importFlow: { importSettings: settings, setImportSettings: set, importTarget: "current" },
     } }, React.createElement(ImportOptions));
   }
   await act(async () => { instance = create(React.createElement(Probe)); });

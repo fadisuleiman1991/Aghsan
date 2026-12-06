@@ -4,18 +4,11 @@ import { useWorkspace } from "../../../workspace/context";
 import { importFields } from "../import-mapping";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 export default function ImportOptions() {
+  const { $tr, definitions, importFlow } = useWorkspace();
   const {
-    $tr,
-    importSettings: s,
-    setImportSettings: set,
-    importSource: source,
-    ocrLanguage,
-    setOcrLanguage,
-    forceOcr,
-    setForceOcr,
-    importTarget,
-    definitions,
-  } = useWorkspace();
+    importSettings: s, setImportSettings: set, importSource: source,
+    ocrLanguage, setOcrLanguage, forceOcr, setForceOcr, importTarget,
+  } = importFlow;
 
   const labels: Record<string, string> = {
     name: $tr(messages.name),

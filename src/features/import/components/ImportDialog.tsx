@@ -7,27 +7,11 @@ import { Upload } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function ImportDialog() {
+  const { modal, $tr, newTree, setNewTree, types, typeName, busy, importFlow } = useWorkspace();
   const {
-    modal,
-    importTarget,
-    importFile,
-    $tr,
-    importFormat,
-    setImportFormat,
-    newTree,
-    setNewTree,
-    types,
-    typeName,
-    ocrLanguage,
-    setOcrLanguage,
-    forceOcr,
-    setForceOcr,
-    busy,
-    fileRef,
-    importProgress,
-    importText,
-    setImportText,
-  } = useWorkspace();
+    importTarget, selectFile, importFormat, setImportFormat, ocrLanguage, setOcrLanguage,
+    forceOcr, setForceOcr, fileRef, importProgress, importText, setImportText,
+  } = importFlow;
   return (
     modal === "import" && (
       <div>
@@ -107,7 +91,7 @@ export default function ImportDialog() {
           className="button full"
           disabled={busy || !importText.trim()}
           onClick={() =>
-            importFile(
+            selectFile(
               new File([importText], $tr(messages.treeFromText) + ".txt", {
                 type: "text/plain",
               }),

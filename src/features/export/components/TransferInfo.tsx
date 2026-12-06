@@ -4,8 +4,8 @@ import Dialog from "../../../shared/ui/Dialog";
 import { useRef } from "react";
 import { Info } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
-export default function TransferInfo({ kind }: { kind: "import" | "export" }) {
-  const { importWarnings, $tr } = useWorkspace();
+export default function TransferInfo({ kind, importWarnings = [] }: { kind: "import" | "export"; importWarnings?: string[] }) {
+  const { $tr } = useWorkspace();
   const dialog = useRef<HTMLDialogElement>(null);
 
   const title =
@@ -61,7 +61,7 @@ export default function TransferInfo({ kind }: { kind: "import" | "export" }) {
           <p key={p}>{p}</p>
         ))}
         {kind === "import" &&
-          importWarnings?.map((w) => (
+          importWarnings.map((w) => (
             <p className="import-warning" key={w}>
               {$tr(w)}
             </p>

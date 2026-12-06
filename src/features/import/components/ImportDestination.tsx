@@ -3,16 +3,10 @@ import { messages } from "../../../shared/i18n/translations";
 import { children, flatten } from "../../../domain/trees/model";
 import { useWorkspace } from "../../../workspace/context";
 export default function ImportDestination() {
+  const { $tr, tree, importFlow } = useWorkspace();
   const {
-    $tr,
-    tree,
-    importTarget,
-    importParent,
-    setImportParent,
-    importPosition,
-    setImportPosition,
-    importNodes,
-  } = useWorkspace();
+    importTarget, importParent, setImportParent, importPosition, setImportPosition, importNodes,
+  } = importFlow;
 
   if (importTarget !== "current" || !tree) return null;
   const hasCategories = !!importNodes?.some(
