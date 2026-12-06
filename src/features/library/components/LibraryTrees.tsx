@@ -4,7 +4,7 @@ import BranchMovement from "../../tree-editor/components/BranchMovement";
 import { Globe, Lock, Users } from "lucide-react";
 import LibraryDragHandle from "./LibraryDragHandle";
 import { treeAudience } from "../library-view";
-import type { LibraryTree } from "../library-view";
+import type { LibraryTreeSummary } from "../../../domain/library/library-types";
 import { useLibraryState } from "../../../workspace/context";
 
 export default function LibraryTrees({
@@ -15,7 +15,7 @@ export default function LibraryTrees({
 }: {
   folder: string | null;
   level?: number;
-  items?: LibraryTree[];
+  items?: LibraryTreeSummary[];
   movable?: boolean;
 }) {
   const {
