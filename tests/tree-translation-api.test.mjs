@@ -34,9 +34,9 @@ globalThis.__env = {
   }) }) },
   AUTH_PEPPER:'fake-local-pepper',
 };
-const { digest } = await import('../app/lib/server.ts');
+const { digest } = await import('../src/infrastructure/cloudflare/server.ts');
 const { GET, POST } = await import('../app/api/translate-tree/route.ts');
-const { messages } = await import('../app/translations.ts');
+const { messages } = await import('../src/shared/i18n/translations.ts');
 const ownerToken = 'a'.repeat(64), resetToken = 'b'.repeat(64);
 const expiry = Date.now() + 600_000;
 sqlite.prepare('INSERT INTO sessions VALUES (?,?,?)').run(await digest(ownerToken),'u1',expiry);

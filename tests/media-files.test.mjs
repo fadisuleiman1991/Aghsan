@@ -42,7 +42,7 @@ registerHooks({ resolve(specifier, context, next) {
   }
   return next(specifier, context);
 }});
-const { identifyMedia, mediaKind, mediaFilename, mediaDisposition, mediaRange } = await import("../app/lib/media-files.ts");
+const { identifyMedia, mediaKind, mediaFilename, mediaDisposition, mediaRange } = await import("../src/infrastructure/cloudflare/media-files.ts");
 const bytes = s => Uint8Array.from(s, c => c.charCodeAt(0));
 
 test("format detection preserves images and safely treats unknown active content as downloads", () => {

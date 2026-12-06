@@ -2,13 +2,13 @@
 
 | Concern | Source of truth |
 | --- | --- |
-| Interface messages | app/translations.ts |
-| Locale direction, font fallback | app/lib/locales.ts |
-| Theme roles and color palettes | app/lib/colors.ts |
-| Spacing/control/dialog dimensions | app/styles/tokens.css |
-| Modal lifecycle, title/close/body | app/workspace/components/ui/Dialog.tsx |
-| Icon/text operations | app/workspace/components/ui/ActionButton.tsx |
-| Shared presentation rules | app/styles/primitives.css |
+| Interface messages | src/shared/i18n/translations.ts |
+| Locale direction, font fallback | src/shared/i18n/locales.ts |
+| Theme roles and color palettes | src/shared/theme/colors.ts |
+| Spacing/control/dialog dimensions | src/shared/styles/tokens.css |
+| Modal lifecycle, title/close/body | src/shared/ui/Dialog.tsx |
+| Icon/text operations | src/shared/ui/ActionButton.tsx |
+| Shared presentation rules | src/shared/styles/primitives.css |
 | Fixed/scroll boundaries | ui-fixed-region, ui-scroll-region, ui-viewport-column |
 
 ## Dialog contract

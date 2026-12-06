@@ -27,10 +27,10 @@ registerHooks({
     return next(url, c);
   },
 });
-const { baseTypes, validateNodes } = await import('../app/lib/model.ts');
-const { emptyQuiz, quizResults, configuredQuiz, scoreAnswer, choiceSelectionIndices, encodeChoiceSelection, meetsQuizPassMinimum } = await import('../app/lib/quiz.ts');
-const { taskStatus } = await import('../app/lib/tasks.ts');
-const { exportObject } = await import('../app/lib/export-data.ts');
+const { baseTypes, validateNodes } = await import('../src/domain/trees/model.ts');
+const { emptyQuiz, quizResults, configuredQuiz, scoreAnswer, choiceSelectionIndices, encodeChoiceSelection, meetsQuizPassMinimum } = await import('../src/domain/trees/quiz.ts');
+const { taskStatus } = await import('../src/domain/trees/tasks.ts');
+const { exportObject } = await import('../src/features/export/export-data.ts');
 const make = (id, parentId, kind='item', quiz) => ({
   id,parentId,kind,quiz,name:id,description:'',image:'',color:'#123456',props:[],order:0,
 });
@@ -98,12 +98,12 @@ test('multiple correct answers grade the exact set and old single indices remain
 });
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const { WorkspaceContext } = await import('../app/workspace/context.tsx');
-const { default: NodeTypeFields } = await import('../app/workspace/components/NodeTypeFields.tsx');
-const { default: QuizFace } = await import('../app/workspace/components/QuizFace.tsx');
-const { NodeTypeProvider } = await import('../app/workspace/components/NodeTypeProvider.tsx');
-const { SettingsStore, useSettings } = await import('../app/settings-store.tsx');
-const { translateText } = await import('../app/lib/i18n.ts');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
+const { default: NodeTypeFields } = await import('../src/features/tree-editor/components/NodeTypeFields.tsx');
+const { default: QuizFace } = await import('../src/features/tree-editor/components/QuizFace.tsx');
+const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
+const { SettingsStore, useSettings } = await import('../src/features/preferences/settings-store.tsx');
+const { translateText } = await import('../src/shared/i18n/i18n.ts');
 const activeType=baseTypes.find(type=>type.id==='quiz');
 const $tr=(key)=>translateText(key,'en');
 const quizTree={id:'quiz-tree',type:'quiz',nodes:[make('q',null,'item',multi)]};
@@ -203,7 +203,7 @@ test('category minimums roll up without double-counting a branch covered by its 
 });
 
 test('the category editor saves or clears the minimum; results show pass/fail with color at the boundary', async () => {
-  const TreeProgress=(await import('../app/workspace/components/TreeProgress.tsx')).default;
+  const TreeProgress=(await import('../src/features/tree-editor/components/TreeProgress.tsx')).default;
   const root=make('root',null,'category');
   const section=make('section','root','category');
   const cat={...make('cat','section','category'),quizPassMinimum:1};
@@ -251,7 +251,7 @@ test('the category editor saves or clears the minimum; results show pass/fail wi
 });
 
 test('the optional example seeds ten localized, gradeable questions in two editable categories', async () => {
-  const {initialQuizNodes}=await import('../app/lib/quiz-example.ts');
+  const {initialQuizNodes}=await import('../src/domain/trees/quiz-example.ts');
   for(const lang of ['ar','en','de']){
     const t=(key,...values)=>translateText(key,lang,...values);
     const nodes=validateNodes(initialQuizNodes(true,'quiz',baseTypes,t));
@@ -273,7 +273,7 @@ test('the optional example seeds ten localized, gradeable questions in two edita
 });
 
 test('the new-tree form offers the example only for quiz types, unchecked by default', async () => {
-  const TreeDialog=(await import('../app/workspace/components/TreeDialog.tsx')).default;
+  const TreeDialog=(await import('../src/features/tree-editor/components/TreeDialog.tsx')).default;
   let received,renderer;
   function Probe(){
     const [newTree,setNewTree]=React.useState({name:'Example',type:'content',folder:''});
@@ -360,7 +360,7 @@ test('the single-answer editor and cards use exclusive radio groups and replace 
 });
 
 test('answer controls and text follow the live interface direction, not the language of their content', async () => {
-  const {Preferences,usePreferences}=await import('../app/preferences.tsx');
+  const {Preferences,usePreferences}=await import('../src/features/preferences/preferences.tsx');
   const currentChoice=make('mixed',null,'item',{...choice,choices:['Berlin!','برلين!','Bonn?'],correct:'1',correctExplanation:'Genau!'});
   const currentValue=make('typed',null,'item',{...value,correct:'Berlin!',wrongExplanation:'الجواب غير صحيح.'});
   const localTree={...quizTree,nodes:[currentChoice,currentValue]};

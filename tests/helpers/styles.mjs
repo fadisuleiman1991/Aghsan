@@ -1,5 +1,5 @@
 import { compile } from "sass";
 
 export function workspaceCss() {
-  return compile("app/globals.scss", { charset: false }).css;
+  return compile("src/shared/styles/globals.scss", { charset: false }).css;
 }

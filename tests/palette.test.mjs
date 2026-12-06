@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import postcss from 'postcss';
 import {workspaceCss} from './helpers/styles.mjs';
 import {registerHooks} from 'node:module';
-import {themePalettes,paletteCss} from '../app/lib/colors.ts';
+import {themePalettes,paletteCss} from '../src/shared/theme/colors.ts';
 registerHooks({resolve(specifier, context, next) {
-  return next(specifier === '../translations' ? '../translations.ts' : specifier, context);
+  return next(specifier.endsWith('/translations') ? specifier + '.ts' : specifier, context);
 }});
-const {localeVariableNames} = await import('../app/lib/locales.ts');
-const styles=[['app/globals.scss',workspaceCss()]];
+const {localeVariableNames} = await import('../src/shared/i18n/locales.ts');
+const styles=[['src/shared/styles/globals.scss',workspaceCss()]];
 for(const [file,text]of styles)postcss.parse(text).walkDecls(d=>assert.ok(!/#[0-9a-f]{3,8}\b|\brgba?\(|\bwhite\b|\bblack\b/i.test(d.value),'Raw color outside central palette: '+file+'/'+d.prop));
 const required=new Set(styles.flatMap(([,s])=>[...s.matchAll(/var\(--([\w-]+)/g)].map(m=>m[1])).filter(k=>!k.startsWith('ui-')&&!['node-color','workspace-gutter',...localeVariableNames].includes(k)));
 function luminance(hex){const values=hex.match(/[0-9a-f]{2}/gi).slice(0,3).map(v=>{const x=parseInt(v,16)/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4});return values[0]*.2126+values[1]*.7152+values[2]*.0722;}

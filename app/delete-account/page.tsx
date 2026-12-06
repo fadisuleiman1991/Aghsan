@@ -1,4 +1,4 @@
-import { legalCopy } from "../translations";
+import { legalCopy } from "../../src/shared/i18n/translations";
 export const metadata={title:legalCopy.deletionTitle};
 const email="fadi.sle@gmail.com";
 const contact="mailto:"+email+"?subject="+encodeURIComponent(legalCopy.deletionEmailSubject)+"&body="+encodeURIComponent(legalCopy.deletionEmailBody);

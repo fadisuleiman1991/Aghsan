@@ -6,7 +6,7 @@ import React from 'react';
 import {create,act} from 'react-test-renderer';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
-const {navigationMotion,movementFrames,installMotion,motionDisabled}=await import('../app/lib/motion.ts');
+const {navigationMotion,movementFrames,installMotion,motionDisabled}=await import('../src/shared/motion/motion.ts');
 const base={tree:'t',scope:'',depth:0,view:'grid',slide:0};
 assert.equal(navigationMotion(base,{...base,scope:'child',depth:1},true).kind,'enter');
 assert(navigationMotion(base,{...base,scope:'child',depth:1},true).x<0);
@@ -70,9 +70,9 @@ assert(animations.some(x=>x.element===lowerRows[200]&&x.keyframes[0].transform==
 cleanup();assert.equal(frames.size,0);assert.equal(root.listeners.get('click').size,0);assert.equal(docEvents.listeners.get('drop').size,0);
 console.log('PASS motion: RTL/LTR entry and return, tree/view/slide transitions, FLIP reorder, entry and inert exit presence, ghost cleanup, reduced-motion/off guards and listener cleanup');
 
-const {validPreferenceKey}=await import('../app/lib/preference-keys.ts');assert(validPreferenceKey('account:motion'));assert(!validPreferenceKey('account:permissions'));
+const {validPreferenceKey}=await import('../src/features/preferences/preference-keys.ts');assert(validPreferenceKey('account:motion'));assert(!validPreferenceKey('account:permissions'));
 
-const {slideFrames,collapseFrames,branchFrames}=await import('../app/lib/motion.ts');
+const {slideFrames,collapseFrames,branchFrames}=await import('../src/shared/motion/motion.ts');
 for(const direction of [-1,1]){const frames=slideFrames(320,direction);assert.equal(frames.incoming[0].transform,`translateX(${320*direction}px)`);assert.equal(frames.outgoing[1].transform,`translateX(${-320*direction}px)`);}
 assert.equal(collapseFrames(-120).at(-1).transform,'translateY(-120px)');
 
@@ -120,9 +120,9 @@ await new Promise(setImmediate);
 assert.equal(body.children.length,0,"return animation removes its temporary overlay");
 stopBranchMotion();
 
-const {default:NodeActions} = await import('../app/workspace/components/NodeActions.tsx');
-const {WorkspaceContext} = await import('../app/workspace/context.tsx');
-const {messages} = await import('../app/translations.ts');
+const {default:NodeActions} = await import('../src/features/tree-editor/components/NodeActions.tsx');
+const {WorkspaceContext} = await import('../src/workspace/context.tsx');
+const {messages} = await import('../src/shared/i18n/translations.ts');
 const {renderToStaticMarkup} = await import('react-dom/server');
 for (const view of ["tree", "table", "grid", "slides"]) {
   const html = renderToStaticMarkup(React.createElement(WorkspaceContext.Provider, {value: {view, $tr: value => value}},

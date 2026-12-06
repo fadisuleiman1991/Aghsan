@@ -12,8 +12,8 @@ registerHooks({
     return next(s, c);
   },
 });
-const { importIntoTree } = await import("../app/lib/import-into-tree.ts");
-const { children } = await import("../app/lib/model.ts");
+const { importIntoTree } = await import("../src/features/import/import-into-tree.ts");
+const { children } = await import("../src/domain/trees/model.ts");
 const n = (id, parentId, kind, name, order = 0) => ({
   id,
   parentId,

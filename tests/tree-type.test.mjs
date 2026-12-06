@@ -34,10 +34,10 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { WorkspaceContext } = await import('../app/workspace/context.tsx');
-const { default: TreeOpsDialog } = await import('../app/workspace/components/TreeOpsDialog.tsx');
-const { baseTypes } = await import('../app/lib/model.ts');
-const { translateText } = await import('../app/lib/i18n.ts');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
+const { default: TreeOpsDialog } = await import('../src/features/tree-editor/components/TreeOpsDialog.tsx');
+const { baseTypes } = await import('../src/domain/trees/model.ts');
+const { translateText } = await import('../src/shared/i18n/i18n.ts');
 const tree = {
   id: 'existing', type: 'content', folder: null, owner: 'owner', visibility: 'private',
   name: 'Existing tree', version: 3, nodes: [{ id: 'kept' }], propertyDefinitions: [{ id: 'same' }],

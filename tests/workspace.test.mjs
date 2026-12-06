@@ -6,14 +6,14 @@ import React from 'react';
 import {renderToString} from 'react-dom/server';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
-const {Preferences}=await import('../app/preferences.tsx');
+const {Preferences}=await import('../src/features/preferences/preferences.tsx');
 const {default:App}=await import('../app/page.tsx');
-const {WorkspaceContext}=await import('../app/workspace/context.tsx');
-const {useWorkspaceController}=await import('../app/workspace/controller.tsx');
-const {baseTypes,children,flatten,visibleOutline}=await import('../app/lib/model.ts');
-const {default:TreeCanvas}=await import('../app/workspace/components/TreeCanvas.tsx');
-const {default:LibrarySidebar}=await import('../app/workspace/components/LibrarySidebar.tsx');
-const {default:WorkspaceScreen}=await import('../app/workspace/components/WorkspaceScreen.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
+const {baseTypes,children,flatten,visibleOutline}=await import('../src/domain/trees/model.ts');
+const {default:TreeCanvas}=await import('../src/features/tree-editor/components/TreeCanvas.tsx');
+const {default:LibrarySidebar}=await import('../src/features/library/components/LibrarySidebar.tsx');
+const {default:WorkspaceScreen}=await import('../src/workspace/components/WorkspaceScreen.tsx');
 const root={id:'root',parentId:null,kind:'category',name:'Root category',color:'#73dcc5',image:'',description:'Root description',props:[{id:'p',name:'Weight',value:'42',children:[]}],order:0};
 const leaf={...root,id:'leaf',parentId:'root',kind:'item',name:'Leaf item',description:'Leaf description',props:[]};
 const tree={id:'t',owner:'u',folder:null,name:'Workspace tree',type:'content',visibility:'public',pending:0,version:1,updated:1,nodes:[root,leaf]};
@@ -25,7 +25,7 @@ assert.ok(render({component:LibrarySidebar}).includes('Workspace tree'));
 for(const modal of ['auth','password','help','export','treeOps']){const html=render({component:WorkspaceScreen,modal});assert.ok(html.includes('role="dialog"'),modal);if(modal==='auth'||modal==='password')assert.ok(html.includes('type="password"'),modal);}
 console.log('PASS workspace: actual React rendering of empty state, four views, property cards, table hierarchy, public library, authentication/help/export/operations dialogs after refactoring');
 
-const {default:Breadcrumb}=await import('../app/workspace/components/Breadcrumb.tsx');
+const {default:Breadcrumb}=await import('../src/features/tree-editor/components/Breadcrumb.tsx');
 assert.equal((render({component:Breadcrumb}).match(/جذر الشجرة/g)||[]).length,1);
 assert.equal((render({component:Breadcrumb,extra:{scope:'root'}}).match(/جذر الشجرة/g)||[]).length,1);
 const folders=[{id:'b',parent:null,name:'Later folder',color:'#ff0000',sort_order:1},{id:'a',parent:null,name:'First folder',color:'#00ff00',sort_order:0},{id:'child',parent:'a',name:'Nested folder',color:'#0000ff',sort_order:0}];
@@ -35,8 +35,8 @@ const folderEditor=render({component:WorkspaceScreen,modal:'folder',extra});asse
 const folderMenu=render({component:WorkspaceScreen,modal:'folderOps',extra});assert.ok(!folderMenu.includes('نقل المجلد وإعادة ترتيبه'));assert.ok(!folderMenu.includes('تقديم المجلد'));assert.ok(!folderMenu.includes('تأخير المجلد'));assert.ok(library.includes('إدخال وإخراج'));
 console.log('PASS library UI: stable sibling ordering, colored nested folders, typed edit controls, exclusion of descendant move targets, management actions, and persistent root navigation');
 
-const {default:TreeHeading}=await import('../app/workspace/components/TreeHeading.tsx');
-const {default:WorkspaceToolbar}=await import('../app/workspace/components/WorkspaceToolbar.tsx');
+const {default:TreeHeading}=await import('../src/features/tree-editor/components/TreeHeading.tsx');
+const {default:WorkspaceToolbar}=await import('../src/workspace/components/WorkspaceToolbar.tsx');
 const heading=render({component:TreeHeading,extra});
 assert.ok(!heading.includes('خصائص الشجرة'));
 assert.ok(heading.includes('aria-label="عمليات الشجرة"'));
@@ -87,7 +87,7 @@ assert.ok(collapsedMarkup.includes('aria-expanded="false"'));
 assert.ok(collapsedMarkup.includes('hidden=""'));
 
 const {act,create}=await import('react-test-renderer');
-const {useTreePresentation}=await import('../app/workspace/hooks/useTreePresentation.ts');
+const {useTreePresentation}=await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let presentation;
 function PresentationProbe(){presentation=useTreePresentation(tree);return null;}
@@ -120,7 +120,7 @@ for (const view of ['tree','grid','slides','table']) {
   assert.match(markup, /data-task-effect="done"/, view);
 }
 console.log('PASS the task status appears only in its table column; completion styling remains across views');
-const {quizColumnValue, quizColumns}=await import('../app/lib/quiz-columns.ts');
+const {quizColumnValue, quizColumns}=await import('../src/features/tree-editor/quiz-columns.ts');
 const quizLeaf={...leaf,quiz:{points:5,kind:'choice',prompt:'Pick both',choices:['Alpha','Beta','Gamma'],correct:'0,2',correctExplanation:'Because',wrongExplanation:'Try again'}};
 const quizTree={...tree,type:'quiz',nodes:[root,quizLeaf]};
 assert.equal(quizColumnValue(quizLeaf,'quizCorrect',undefined,undefined,(text)=>text),'Alpha · Gamma');
@@ -159,7 +159,7 @@ assert.equal(presentation.sort,null);
 assert.equal(presentation.sortActive,false);
 assert.ok(presentation.matching(taskTree.nodes[0]),'stale task filter cannot hide nodes after type changes');
 await act(async()=>instance.unmount());
-const {default:ColumnFilterOptions}=await import('../app/workspace/components/ColumnFilterOptions.tsx');
+const {default:ColumnFilterOptions}=await import('../src/features/tree-editor/components/ColumnFilterOptions.tsx');
 let chosen;
 function ColumnFilterProbe(){const [rule,setRule]=React.useState({operator:'equals',value:'5',exclude:false,caseSensitive:false});chosen=rule;return React.createElement(ColumnFilterOptions,{rule,type:'number',label:'Cost',options:[],onChange:setRule});}
 await act(async()=>{instance=create(React.createElement(ColumnFilterProbe));});
@@ -170,9 +170,9 @@ assert.equal(instance.root.findByProps({'aria-label':'أكبر من'}).props['ar
 assert.equal(instance.root.findAllByType('dialog').length,1);
 await act(async()=>instance.unmount());
 console.log('PASS symbolic column filter: operator/include-exclude choices retain the value, selected state and accessible summary');
-const {default:SearchControl}=await import('../app/workspace/components/SearchControl.tsx');
+const {default:SearchControl}=await import('../src/features/tree-editor/components/SearchControl.tsx');
 const searchMarkup=render({component:SearchControl});assert.ok(searchMarkup.includes('column-filter-dialog'));assert.ok(searchMarkup.includes('البحث ضمن'));assert.ok(!searchMarkup.includes('<details'));
-const {useTableColumns}=await import('../app/workspace/hooks/useTableColumns.ts');
+const {useTableColumns}=await import('../src/features/tree-editor/hooks/useTableColumns.ts');
 const preferencesMemory=new Map();
 globalThis.localStorage={getItem:key=>preferencesMemory.get(key)||null,setItem:(key,value)=>preferencesMemory.set(key,value)};
 globalThis.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
@@ -232,7 +232,7 @@ assert.ok(columnsState.pinned.includes('status'));
 await act(async()=>instance.unmount());
 delete globalThis.localStorage;delete globalThis.matchMedia;
 console.log('PASS unified search dialog and browser preference persistence, per-tree/user separation, saved column order restoration');
-const {nodePath}=await import('../app/lib/model.ts');
+const {nodePath}=await import('../src/domain/trees/model.ts');
 assert.deepEqual(nodePath([root,leaf],'leaf').map(n=>n.id),['root','leaf']);
 assert.deepEqual(nodePath([root,leaf],null),[]);
 assert.deepEqual(nodePath([root,leaf],'missing'),[]);
@@ -249,7 +249,7 @@ assert.equal(nextScope,'root');assert.equal(nextSelected,'root');
 await act(async()=>instance.root.findAllByType('button')[0].props.onClick());
 assert.equal(nextScope,null);assert.equal(nextSelected,null);
 await act(async()=>instance.unmount());
-const {default:CanvasActions}=await import('../app/workspace/components/CanvasActions.tsx');
+const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
 let nextExpanded;
 const actionContext={view:'table',owned:false,multiIds:new Set(),levelNodes:[],visibleRows:[],tree,expanded:new Set(),sortActive:false,searchActive:false,$tr:v=>v,setExpanded:v=>nextExpanded=v};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:actionContext},React.createElement(CanvasActions)));});
@@ -263,8 +263,8 @@ console.log('PASS complete iterative current-node paths, deep/corrupt trees, cli
 
 const operationsTable=render({view:'table'});assert(operationsTable.indexOf('table-actions')<operationsTable.indexOf('data-column-key="name"'));assert.match(operationsTable,/<td class="table-pinned table-actions"[^>]*><div class="node-buttons">/);
 console.log('PASS table operations: independent first pinned column outside reorderable field headers');
-const {translateText}=await import('../app/lib/i18n.ts');
-const {default:UpdateNotice}=await import('../app/workspace/components/UpdateNotice.tsx');
+const {translateText}=await import('../src/shared/i18n/i18n.ts');
+const {default:UpdateNotice}=await import('../src/workspace/components/UpdateNotice.tsx');
 let polls=0,reloads=0;const deferred=new Map();const oldFetch=globalThis.fetch,oldDocument=globalThis.document,oldWindow=globalThis.window,oldSetInterval=globalThis.setInterval,oldClearInterval=globalThis.clearInterval;
 globalThis.fetch=async()=>{polls++;return {ok:true,json:async()=>({version:'new-deployment'})}};
 globalThis.document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
@@ -282,7 +282,7 @@ globalThis.fetch=oldFetch;globalThis.document=oldDocument;globalThis.window=oldW
 console.log('PASS update UI: silent version polling, no forced reload, unsaved/dialog protection, 24-hour snooze persists across remounts');
 const plainOps=render({component:WorkspaceScreen,modal:'treeOps'});assert(!plainOps.includes('transfer-group'));assert(!plainOps.includes('group="استيراد وتصدير"'));assert(plainOps.includes('>استيراد</button>'));assert(plainOps.includes('>تصدير</button>'));
 const automaticImport=render({component:WorkspaceScreen,modal:'import',extra:{importFormat:'auto'}});assert(!automaticImport.match(/type="file"[^>]*accept=/));assert(automaticImport.includes('<option value="json">JSON</option>'));assert(!automaticImport.includes('نسخة أغصان JSON'));assert(automaticImport.includes('معلومات الاستيراد'));assert(automaticImport.includes('دون استبدال بياناتها'));
-const {default:TemplateFields}=await import('../app/workspace/components/TemplateFields.tsx');
+const {default:TemplateFields}=await import('../src/features/tree-editor/components/TemplateFields.tsx');
 let templateState;globalThis.requestAnimationFrame=fn=>fn();
 function TemplateProbe(){const [options,setOptions]=React.useState({template:'{{name}}'});templateState=options;return React.createElement(WorkspaceContext.Provider,{value:{language:'en',$tr:v=>translateText(v,'en'),exportOptions:options,setExportOptions:setOptions,keys:['name','p:cost','p:color'],label:k=>({name:'Name','p:cost':'Cost','p:color':'Color'}[k])}},React.createElement(TemplateFields));}
 await act(async()=>{instance=create(React.createElement(TemplateProbe));});
@@ -293,7 +293,7 @@ const insertButton=instance.root.findAllByType('button').find(b=>b.children.incl
 console.log('PASS template picker UI, plain import/export menu buttons, unfiltered automatic picker and JSON label');
 const destinationMarkup=render({component:WorkspaceScreen,modal:'importPreview',extra:{importTarget:'current',importParent:'root',importPosition:0,importNodes:[root,leaf],importNeedsPreview:false}});assert(destinationMarkup.includes('الإدراج تحت العقدة'));assert(destinationMarkup.includes('موضع الإدراج'));assert(destinationMarkup.includes('إدراج ضمن الشجرة'));assert(!destinationMarkup.includes('<label>اسم الشجرة'));assert(destinationMarkup.includes('معلومات الاستيراد'));
 const infoMarkup=render({component:WorkspaceScreen,modal:'export'});assert(infoMarkup.includes('transfer-info-button'));assert(infoMarkup.includes('<dialog'));assert(infoMarkup.includes('معلومات التصدير'));
-const {useTreeEditor}=await import('../app/workspace/hooks/useTreeEditor.ts');const {importIntoTree}=await import('../app/lib/import-into-tree.ts');let editor;
+const {useTreeEditor}=await import('../src/features/tree-editor/hooks/useTreeEditor.ts');const {importIntoTree}=await import('../src/features/import/import-into-tree.ts');let editor;
 function ImportEditorProbe(){editor=useTreeEditor({id:'u',must_change:0},e=>{throw Error(e)});return null;}
 await act(async()=>{instance=create(React.createElement(ImportEditorProbe));});await act(async()=>editor.setTree(tree));const original=structuredClone(tree);const staged=importIntoTree(tree,[{...leaf,id:'external',parentId:null,name:'Imported'}],[],root.id,0);await act(async()=>editor.commit(staged.nodes,staged.propertyDefinitions));assert(editor.dirty);assert.equal(editor.tree.nodes.length,3);assert.equal(editor.tree.name,original.name);await act(async()=>editor.undo());assert.deepEqual(editor.tree.nodes,original.nodes);await act(async()=>editor.redo());assert.equal(editor.tree.nodes.length,3);await act(async()=>instance.unmount());
 console.log('PASS contextual import destination and undo/redo without renaming or replacing the destination tree; transfer explanations live in information dialogs');
@@ -346,7 +346,7 @@ globalThis.confirm=previousConfirm;
 await act(async()=>instance.unmount());
 console.log('PASS home navigation: canceled confirmation preserves edits; confirmed navigation clears active tree and closes sidebar; column visibility picker is accessible');
 
-const {useDialogNavigation}=await import('../app/workspace/hooks/useDialogNavigation.ts');
+const {useDialogNavigation}=await import('../src/workspace/hooks/useDialogNavigation.ts');
 let navigation;
 function DialogNavigationProbe(){navigation=useDialogNavigation();return null;}
 await act(async()=>{instance=create(React.createElement(DialogNavigationProbe));});
@@ -377,7 +377,7 @@ await act(async()=>navigation.openChildModal('folder',()=>restored++));
 await act(async()=>navigation.setModal(null));
 await act(async()=>navigation.closeModal());assert.equal(restored,1,'restore callbacks run on cancellation, not successful completion');
 await act(async()=>instance.unmount());
-const {default:CountLabel}=await import('../app/workspace/components/ui/CountLabel.tsx');
+const {default:CountLabel}=await import('../src/shared/ui/CountLabel.tsx');
 for(const label of ['عقدة','nodes','Knoten','عقدة ظاهرة','فرع']){
  const html=renderToString(React.createElement(CountLabel,{count:0,label})).replace(/<!--.*?-->/g,'');
  assert(html.includes('>0 '+label+'</span>'));
@@ -403,7 +403,7 @@ await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provide
 await act(async()=>instance.root.findByProps({className:'sidebar-backdrop'}).props.onClick());assert(outsideClosed);await act(async()=>instance.unmount());
 console.log('PASS mobile sidebar: backdrop closes the library without forwarding the click to workspace actions');
 
-const {default:NodeCard}=await import('../app/workspace/components/NodeCard.tsx');
+const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
 let depthCalls=0;
 const cardContext={...extra,$tr:x=>x,multiIds:new Set(),selected:null,drag:{current:null},drop(){},view:'grid',depth(){depthCalls++},setSelected(){},activeType:{semantics:'content'},tree,cardFace:'image',toggleMulti(){},setShowProps(){},setOps(){}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}})));});
@@ -438,7 +438,7 @@ assert.equal(instance.root.findAllByProps({role: 'region', 'aria-label': root.na
 assert.equal(instance.root.findAllByProps({className: 'card-size-face'}).length, 1);
 await act(async()=>instance.unmount());
 console.log('PASS slides use one keyboard-scrollable content region under a fixed selection and title row; grid stays unchanged');
-const {default:DraftsDialog}=await import('../app/workspace/components/DraftsDialog.tsx');
+const {default:DraftsDialog}=await import('../src/features/drafts/components/DraftsDialog.tsx');
 const drafts=[{key:'a',owner:'u',treeId:'a',updated:1,tree:{name:'Draft alpha'}},{key:'b',owner:'u',treeId:'b',updated:1,tree:{name:'Draft beta'}},{key:'v',owner:'v',treeId:'a',updated:1,tree:{name:'Hidden draft'}}];
 const scopedDrafts=render({component:DraftsDialog,extra:{...extra,draftItems:drafts,draftTreeId:'a'}});assert(scopedDrafts.includes('Draft alpha'));assert(!scopedDrafts.includes('Draft beta'));assert(!scopedDrafts.includes('Hidden draft'));assert(scopedDrafts.includes('حذف المسودة'));
 const allDrafts=render({component:DraftsDialog,extra:{...extra,draftItems:drafts,draftTreeId:null}});assert(allDrafts.includes('Draft alpha'));assert(allDrafts.includes('Draft beta'));
@@ -501,7 +501,7 @@ function liveRoot(instance){return instance.root.findAllByProps({className:"card
 function flipSurface(instance){return instance.root.findAll(n=>typeof n.props.className==='string' && n.props.className.includes('card-fixed-faces'))[0];}
 
 // Grouping operations must preserve read-only and clipboard permissions.
-const {default:NodeOperations}=await import('../app/workspace/components/NodeOperations.tsx');
+const {default:NodeOperations}=await import('../src/features/tree-editor/components/NodeOperations.tsx');
 for(const owned of [false,true]){
  const html=render({component:NodeOperations,extra:{...extra,owned,ops:root.id,clipboard:{root:'leaf',tree:'t'}}});
  assert(html.includes('دخول إلى الفروع'));assert(html.includes('نسخ الفرع'));
@@ -517,7 +517,7 @@ console.log('PASS grouped operations: public copy/view retained, editing/paste/d
 const metaTree={...tree,id:'meta_u',name:'إدارة متقدمة',visibility:'private',nodes:[{...root,id:'folder:f'}, {...leaf,id:'tree:t',parentId:'folder:f'}]};
 assert.ok(!render({component:LibrarySidebar,extra:{user:null}}).includes('aria-label="إدارة متقدمة"'));
 assert.ok(render({component:LibrarySidebar,extra}).includes('aria-label="إدارة متقدمة"'));
-const {default:TreeOpsDialog}=await import('../app/workspace/components/TreeOpsDialog.tsx');
+const {default:TreeOpsDialog}=await import('../src/features/tree-editor/components/TreeOpsDialog.tsx');
 const metaMenu=render({component:TreeOpsDialog,modal:'treeOps',extra:{...extra,tree:metaTree}});
 assert.ok(!metaMenu.includes('حذف الشجرة'));
 assert.ok(!metaMenu.includes('نشر للعامة'));

@@ -34,17 +34,17 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { WorkspaceContext } = await import('../app/workspace/context.tsx');
-const { default: NodeCard } = await import('../app/workspace/components/NodeCard.tsx');
-const { default: Breadcrumb } = await import('../app/workspace/components/Breadcrumb.tsx');
-const { NodeTypeProvider } = await import('../app/workspace/components/NodeTypeProvider.tsx');
-const { useTreePresentation } = await import('../app/workspace/hooks/useTreePresentation.ts');
-const { Preferences, usePreferences } = await import('../app/preferences.tsx');
-const { useSettings } = await import('../app/settings-store.tsx');
-const { baseTypes } = await import('../app/lib/model.ts');
-const { emptyQuiz } = await import('../app/lib/quiz.ts');
-const { cardExpression } = await import('../app/lib/card-faces.ts');
-const { definitionColumns } = await import('../app/lib/tree-properties.ts');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
+const { default: NodeCard } = await import('../src/features/tree-editor/components/NodeCard.tsx');
+const { default: Breadcrumb } = await import('../src/features/tree-editor/components/Breadcrumb.tsx');
+const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
+const { useTreePresentation } = await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
+const { Preferences, usePreferences } = await import('../src/features/preferences/preferences.tsx');
+const { useSettings } = await import('../src/features/preferences/settings-store.tsx');
+const { baseTypes } = await import('../src/domain/trees/model.ts');
+const { emptyQuiz } = await import('../src/domain/trees/quiz.ts');
+const { cardExpression } = await import('../src/domain/trees/card-faces.ts');
+const { definitionColumns } = await import('../src/domain/properties/tree-properties.ts');
 
 const definition = (id, type, extra = {}) => ({ id, name: id, type, options: [], children: [], ...extra });
 const propertyDefinitions = [
@@ -249,7 +249,7 @@ test('private data dictionaries drive display, live filters and quiz scores with
     assert.equal(flattenText(live().findByType('h3')), 'Scheda personale');
     await act(async () => { preferences.setActiveLanguage('de'); });
     assert.equal(presentation.cell(value, 'quizGrade'), '3', 'the accepted private answer also retains credit in a built-in locale');
-    const { exportObject } = await import('../app/lib/export-data.ts');
+    const { exportObject } = await import('../src/features/export/export-data.ts');
     assert(!JSON.stringify(exportObject({ ...tree, name: 'Shared tree' })).includes(secret));
     assert.deepEqual(tree, snapshot);
     activeOwner = 'y';

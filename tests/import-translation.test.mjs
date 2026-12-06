@@ -30,10 +30,10 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const { WorkspaceContext } = await import("../app/workspace/context.tsx");
-const { default: ImportPreviewDialog } = await import("../app/workspace/components/ImportPreviewDialog.tsx");
-const { defaultImportSettings } = await import("../app/lib/import-mapping.ts");
-const { messages } = await import("../app/translations.ts");
+const { WorkspaceContext } = await import("../src/workspace/context.tsx");
+const { default: ImportPreviewDialog } = await import("../src/features/import/components/ImportPreviewDialog.tsx");
+const { defaultImportSettings } = await import("../src/features/import/import-mapping.ts");
+const { messages } = await import("../src/shared/i18n/translations.ts");
 
 test("translation consent is off in each fresh import, disclosed, reversible and passed on submit", async () => {
   assert.ok(messages.treeTranslateDisclosure);
@@ -90,8 +90,8 @@ test("translation consent is off in each fresh import, disclosed, reversible and
 });
 
 test("failed translation leaves a recoverable preview; insertion sends only incoming text and keeps remapped properties", async () => {
-  const { Preferences } = await import("../app/preferences.tsx");
-  const { useWorkspaceController } = await import("../app/workspace/controller.tsx");
+  const { Preferences } = await import("../src/features/preferences/preferences.tsx");
+  const { useWorkspaceController } = await import("../src/workspace/controller.tsx");
   const incoming = {
     id: "incoming", name: "Incoming text", description: "Incoming details",
     parentId: null, kind: "item", color: "#123456", image: "", order: 0,
@@ -155,7 +155,7 @@ test("failed translation leaves a recoverable preview; insertion sends only inco
 });
 
 test("an extra-language translation updates only the private dictionary and omits cached, non-text and machine-valued inputs", async () => {
-  const { translatePrivateTreeDictionary } = await import("../app/workspace/translate-tree-data.ts");
+  const { translatePrivateTreeDictionary } = await import("../src/features/tree-editor/translate-tree-data.ts");
   const source = {
     id: "n", parentId: null, kind: "item", name: "Study plan", description: "Read a chapter",
     color: "#123456", image: "/api/media?id=12300000-0000-0000-0000-000000000001", order: 0,

@@ -3,7 +3,7 @@ let writes=[],reads=[];
 const database={prepare(sql){return {bind(...args){return {async first(){reads.push({sql,args});return {id:'administrator'};},sql,args};}};},async batch(items){writes.push(...items);}};
 const mock={config:()=>({ADMIN_EMAIL:'owner@example.com'}),reply:(data,status=200)=>Response.json(data,{status}),db:()=>database,random:()=> 'a'.repeat(64),digest:async()=> 'hashed-token'};
 const moduleResult={exports:{}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/mcp/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:moduleResult.exports,require:n=>n==='../lib/server'?mock:{},Response,URL,Date});
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/mcp/route.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:moduleResult.exports,require:n=>n==='../../src/infrastructure/cloudflare/server'?mock:{},Response,URL,Date});
 async function call(headers){return moduleResult.exports.POST(new Request('https://example.com/mcp',{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'owner_password_recovery',arguments:{email:'other@example.com'}}})}));}
 (async()=>{
 assert.equal((await call({})).status,403);

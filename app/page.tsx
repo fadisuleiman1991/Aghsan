@@ -1,7 +1,7 @@
 "use client";
-import { WorkspaceContext } from "./workspace/context";
-import { useWorkspaceController } from "./workspace/controller";
-import WorkspaceScreen from "./workspace/components/WorkspaceScreen";
+import { WorkspaceContext } from "../src/workspace/context";
+import { useWorkspaceController } from "../src/workspace/controller";
+import WorkspaceScreen from "../src/workspace/components/WorkspaceScreen";
 export default function App() {
   const workspace = useWorkspaceController();
   return (

@@ -10,9 +10,9 @@ registerHooks({ resolve(s, c, next) {
   }
   return next(s, c);
 }});
-const { languagePackTemplate, readLanguagePackFile } = await import("../app/workspace/language-pack-file.ts");
-const { languagePackLimits } = await import("../app/lib/language-packs.ts");
-const { catalog, messages } = await import("../app/translations.ts");
+const { languagePackTemplate, readLanguagePackFile } = await import("../src/features/preferences/language-pack-file.ts");
+const { languagePackLimits } = await import("../src/features/preferences/language-packs.ts");
+const { catalog, messages } = await import("../src/shared/i18n/translations.ts");
 const asFile = (data) => new File([JSON.stringify(data)], "language.json", { type: "application/json" });
 
 test("downloadable template covers the catalog and imports without editing", async () => {

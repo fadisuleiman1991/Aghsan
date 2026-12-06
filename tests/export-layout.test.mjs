@@ -15,10 +15,12 @@ import assert from "node:assert/strict";
 import JSZip from "jszip";
 import yaml from "js-yaml";
 import ExcelJS from "exceljs";
-const { createWord, exportExcel, downloadStructured, printTree } =
-  await import("../app/lib/office.ts");
+const { createWord } = await import("../src/features/export/word.ts");
+const { exportExcel } = await import("../src/features/export/excel.ts");
+const { downloadStructured } = await import("../src/features/export/structured.ts");
+const { printTree } = await import("../src/features/export/pdf.ts");
 const { exportObject, toYaml, toTxt, formatNode, exportFields } =
-  await import("../app/lib/export-data.ts");
+  await import("../src/features/export/export-data.ts");
 let blob,
   filename,
   html,
@@ -172,6 +174,21 @@ assert.match(html, /column-count:2/);
 assert.match(html, /@bottom-center/);
 assert(!html.includes("PRIVATE DESCRIPTION"));
 assert.match(html, /<ul><li>First/);
+const { prepareExport } = await import("../src/features/export/prepare-export.ts");
+const { messages } = await import("../src/shared/i18n/translations.ts");
+printed = false;
+window.open = () => assert.fail("asynchronous export must reuse the popup opened by the click");
+assert.equal(await prepareExport("pdf", tree, o, "ar", [], () => tree.nodes, popup), messages.chooseSaveAsPdfInThePrint);
+assert(printed);
+await assert.rejects(prepareExport("pdf", tree, o, "ar", [], () => tree.nodes, null), { message: messages.allowPrintWindow });
+let failedPopupClosed = false;
+await assert.rejects(prepareExport("pdf", tree, o, "ar", [], () => tree.nodes, {
+  ...popup,
+  document: { ...popup.document, write() { throw new Error("write failed"); } },
+  close() { failedPopupClosed = true; },
+}), /write failed/);
+assert(failedPopupClosed);
+
 console.log(
   "PASS: DOCX defaults/options, XLSX style/plain/sums, YAML roundtrip, JSON selection, TXT hierarchy, PDF shared layout",
 );
@@ -263,7 +280,7 @@ assert.equal(
 );
 console.log("PASS images: clickable Word and Excel hyperlinks");
 const { propertyTokens, insertTemplateText } =
-  await import("../app/lib/template-fields.ts");
+  await import("../src/domain/properties/template-fields.ts");
 const chosenTemplate = propertyTokens(["p:p1", "p:p2"], " / ", {
   "p:p1": "عدد",
   "p:p2": "لون",

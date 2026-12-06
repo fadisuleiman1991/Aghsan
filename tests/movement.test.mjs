@@ -6,11 +6,11 @@ import React from 'react';
 import {create,act} from 'react-test-renderer';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
-const {relocate,branchMove}=await import('../app/lib/node-movement.ts');
-const {children,validateNodes}=await import('../app/lib/model.ts');
-const {libraryNodes}=await import('../app/lib/library-movement.ts');
-const {normalizeProperties,validateDefinitions}=await import('../app/lib/tree-properties.ts');
-const {cardExpression,cardValue,defaultCardFaces}=await import('../app/lib/card-faces.ts');
+const {relocate,branchMove}=await import('../src/domain/trees/node-movement.ts');
+const {children,validateNodes}=await import('../src/domain/trees/model.ts');
+const {libraryNodes}=await import('../src/domain/library/library-movement.ts');
+const {normalizeProperties,validateDefinitions}=await import('../src/domain/properties/tree-properties.ts');
+const {cardExpression,cardValue,defaultCardFaces}=await import('../src/domain/trees/card-faces.ts');
 const node=(id,parentId=null,order=0,kind='category')=>({id,parentId,order,kind,name:id,description:'',image:'',color:'#abcdef',props:[]});
 const nodes=[node('p'),node('a','p'),node('b','p',1),node('c','p',2),node('kid','b'),node('outer',null,1)];
 const ids=(ns,parent)=>children(ns,parent).map(n=>n.id);
@@ -38,7 +38,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.window={addEventListener(){},removeEventListener(){},dispatchEvent(){}};
 globalThis.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 globalThis.fetch=async()=>({ok:true,json:async()=>({trees:[],folders:[],types:[],user:null,folderRevision:0})});
-const {useWorkspaceController}=await import('../app/workspace/controller.tsx');
+const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
 let controller;function Probe(){controller=useWorkspaceController();return null}
 let instance;await act(async()=>{instance=create(React.createElement(Probe))});
 await act(async()=>{controller.setUser({id:'u',must_change:0});controller.setTree({id:'t',owner:'u',nodes,version:1,propertyDefinitions:[]})});
@@ -54,9 +54,9 @@ controller.drag.current='b';await act(async()=>controller.drop({preventDefault()
 await act(async()=>instance.unmount());console.log('PASS controller: three-state branch selection, leaf selection and undoable branch movement');
 
 const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
-const {WorkspaceContext}=await import('../app/workspace/context.tsx');
-const {default:NodeCard}=await import('../app/workspace/components/NodeCard.tsx');
-const {default:CardFacesEditor}=await import('../app/workspace/components/CardFacesEditor.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
+const {default:CardFacesEditor}=await import('../src/features/tree-editor/components/CardFacesEditor.tsx');
 const faces={front:[{key:'image',showName:false,expression:''},{key:'p:text',showName:true,expression:'{{name}}\n{{p:text}}'}],back:[{key:'description',showName:false,expression:''}]};
 memory.set('tree:t:cardFaces',JSON.stringify(faces));
 const cardContext={...controller,tree:{id:'t',nodes:[clean],propertyDefinitions:schema},view:'grid',owned:false,cardFace:'image',selected:null,multiIds:new Set(),$tr:x=>x,activeType:{semantics:'content'}};

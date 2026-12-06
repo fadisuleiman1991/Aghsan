@@ -9,13 +9,13 @@ for(const file of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())sq
 class Statement{constructor(sql,args=[]){this.sql=sql;this.args=args}bind(...args){return new Statement(this.sql,args)}async run(){if(/^SELECT/i.test(this.sql))return {results:sqlite.prepare(this.sql).all(...this.args),success:true,meta:{changes:0}};const r=sqlite.prepare(this.sql).run(...this.args);return {success:true,meta:{changes:Number(r.changes)}}}async first(){return sqlite.prepare(this.sql).get(...this.args)||null}async all(){return {results:sqlite.prepare(this.sql).all(...this.args)}}}
 const DB={prepare(sql){return new Statement(sql)},async batch(statements){sqlite.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 globalThis.__env={DB,ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD_SALT:'test-salt',AUTH_PEPPER:'local-test-pepper'};
-const server=await import('../app/lib/server.ts');
+const server=await import('../src/infrastructure/cloudflare/server.ts');
 globalThis.__env.ADMIN_PASSWORD_HASH=await server.hashPassword('temporary-admin-test-password','test-salt');
 const auth=await import('../app/api/auth/route.ts');
 const trees=await import('../app/api/trees/route.ts');
 const space=await import('../app/api/workspace/route.ts');
 const meta=await import('../app/api/meta/route.ts');
-const {readMetaTree}=await import('../app/lib/meta-tree-service.ts');
+const {readMetaTree}=await import('../src/application/meta-tree-service.ts');
 const base='https://local.example.test';
 async function request(module,method,body,cookie='',query=''){const req=new Request(base+'/api/test'+query,{method,headers:{'Content-Type':'application/json','Origin':base,...(cookie?{Cookie:cookie}:{})},body:method==='GET'?undefined:JSON.stringify(body)});const r=await module[method](req);return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}}
 let r=await request(auth,'POST',{action:'register',email:'meta-owner@example.test',password:'meta-owner-test-password'});

@@ -36,10 +36,10 @@ registerHooks({
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const { normalizeProperties, validateDefinitions, propertyValue, projectProperties } =
-  await import('../app/lib/tree-properties.ts');
-const { validateNodes } = await import('../app/lib/model.ts');
-const { PropertyValueFields } = await import('../app/workspace/components/properties.tsx');
-const { default: ExpressionInput } = await import('../app/workspace/components/ExpressionInput.tsx');
+  await import('../src/domain/properties/tree-properties.ts');
+const { validateNodes } = await import('../src/domain/trees/model.ts');
+const { PropertyValueFields } = await import('../src/features/tree-editor/components/properties.tsx');
+const { default: ExpressionInput } = await import('../src/shared/ui/ExpressionInput.tsx');
 
 const prop = (value) => ({ id: 'amount', name: 'Amount', value, children: [] });
 const amount = { id: 'amount', name: 'Amount', type: 'number', defaultMode: 'childrenSum', options: [], children: [] };

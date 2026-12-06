@@ -30,13 +30,13 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const { WorkspaceContext } = await import("../app/workspace/context.tsx");
-const { default: ImportOptions } = await import("../app/workspace/components/ImportOptions.tsx");
-const { default: ExpressionInput } = await import("../app/workspace/components/ExpressionInput.tsx");
-const { defaultImportSettings, parseTemplate } = await import("../app/lib/import-mapping.ts");
-const { textToNodes } = await import("../app/lib/import-text.ts");
-const { insertSeparatedTemplateToken } = await import("../app/lib/template-fields.ts");
-const { messages } = await import("../app/translations.ts");
+const { WorkspaceContext } = await import("../src/workspace/context.tsx");
+const { default: ImportOptions } = await import("../src/features/import/components/ImportOptions.tsx");
+const { default: ExpressionInput } = await import("../src/shared/ui/ExpressionInput.tsx");
+const { defaultImportSettings, parseTemplate } = await import("../src/features/import/import-mapping.ts");
+const { textToNodes } = await import("../src/features/import/import-text.ts");
+const { insertSeparatedTemplateToken } = await import("../src/domain/properties/template-fields.ts");
+const { messages } = await import("../src/shared/i18n/translations.ts");
 
 test("insert tokens with valid delimiters before, after or inside a previously saved template", () => {
   const withDesc = insertSeparatedTemplateToken("{{name}}", "{{description}}", " | ");
@@ -118,8 +118,8 @@ test("text import buttons offer parser-backed fields and use existing property n
 });
 
 test("template previews preserve existing typed fields by name or export ID, and still infer new fields", async () => {
-  const { previewImport } = await import("../app/lib/import-source.ts");
-  const { importIntoTree } = await import("../app/lib/import-into-tree.ts");
+  const { previewImport } = await import("../src/features/import/import-source.ts");
+  const { importIntoTree } = await import("../src/features/import/import-into-tree.ts");
   const oldLocation = globalThis.location;
   globalThis.location = { origin: "https://aghsan.test" };
   try {

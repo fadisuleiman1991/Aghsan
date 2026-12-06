@@ -36,11 +36,11 @@ globalThis.__env = {
   }) }) },
   AUTH_PEPPER:'fake-local-pepper',
 };
-const { digest } = await import('../app/lib/server.ts');
+const { digest } = await import('../src/infrastructure/cloudflare/server.ts');
 const { GET, POST } = await import('../app/api/language-packs/route.ts');
 const prefs = await import('../app/api/preferences/route.ts');
 const { canonicalLanguagePackCode, validateLanguagePack, validateLanguagePackData } =
-  await import('../app/lib/language-packs.ts');
+  await import('../src/features/preferences/language-packs.ts');
 const ownerToken = 'a'.repeat(64), otherToken = 'b'.repeat(64), resetToken = 'c'.repeat(64);
 const expiry = Date.now()+600_000;
 for (const [token,id] of [[ownerToken,'u1'],[otherToken,'u2'],[resetToken,'u3']])

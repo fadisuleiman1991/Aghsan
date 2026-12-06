@@ -34,15 +34,15 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { WorkspaceContext } = await import('../app/workspace/context.tsx');
-const { default: NodeCard } = await import('../app/workspace/components/NodeCard.tsx');
-const { NodeTypeProvider } = await import('../app/workspace/components/NodeTypeProvider.tsx');
-const { default: NodeIndicators } = await import('../app/workspace/components/NodeIndicators.tsx');
-const { SettingsStore, useSettings } = await import('../app/settings-store.tsx');
-const { defaultCardFaces } = await import('../app/lib/card-faces.ts');
-const { baseTypes } = await import('../app/lib/model.ts');
-const { emptyQuiz } = await import('../app/lib/quiz.ts');
-const { translateText } = await import('../app/lib/i18n.ts');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
+const { default: NodeCard } = await import('../src/features/tree-editor/components/NodeCard.tsx');
+const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
+const { default: NodeIndicators } = await import('../src/features/tree-editor/components/NodeIndicators.tsx');
+const { SettingsStore, useSettings } = await import('../src/features/preferences/settings-store.tsx');
+const { defaultCardFaces } = await import('../src/domain/trees/card-faces.ts');
+const { baseTypes } = await import('../src/domain/trees/model.ts');
+const { emptyQuiz } = await import('../src/domain/trees/quiz.ts');
+const { translateText } = await import('../src/shared/i18n/i18n.ts');
 
 const category = {
   id: 'group', parentId: null, kind: 'category', name: 'Group',

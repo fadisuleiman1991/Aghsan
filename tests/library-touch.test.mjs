@@ -25,9 +25,9 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const {default:LibraryDragHandle}=await import('../app/workspace/components/LibraryDragHandle.tsx');
-const {WorkspaceContext}=await import('../app/workspace/context.tsx');
-const {libraryNodes}=await import('../app/lib/library-movement.ts');
+const {default:LibraryDragHandle}=await import('../src/features/library/components/LibraryDragHandle.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {libraryNodes}=await import('../src/domain/library/library-movement.ts');
 class Surface extends EventTarget {}
 const surface=new Surface();
 const folder={id:'f',name:'Folder',parent:null,sort_order:0};

@@ -9,7 +9,7 @@ for(const file of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())sq
 class Statement{constructor(sql,args=[]){this.sql=sql;this.args=args}bind(...args){return new Statement(this.sql,args)}async run(){if(/^SELECT/i.test(this.sql))return {results:sqlite.prepare(this.sql).all(...this.args),success:true,meta:{changes:0}};const r=sqlite.prepare(this.sql).run(...this.args);return {success:true,meta:{changes:Number(r.changes)}}}async first(){return sqlite.prepare(this.sql).get(...this.args)||null}async all(){return {results:sqlite.prepare(this.sql).all(...this.args)}}}
 const DB={prepare(sql){return new Statement(sql)},async batch(statements){sqlite.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 globalThis.__env={DB,ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD_SALT:'test-salt',AUTH_PEPPER:'local-test-pepper'};
-const server=await import('../app/lib/server.ts');
+const server=await import('../src/infrastructure/cloudflare/server.ts');
 globalThis.__env.ADMIN_PASSWORD_HASH=await server.hashPassword('temporary-admin-test-password','test-salt');
 const auth=await import('../app/api/auth/route.ts');
 const trees=await import('../app/api/trees/route.ts');
@@ -46,9 +46,9 @@ r=await request(trees,'PUT',{id:destination,version:1,action:'transfer',sourceId
 r=await request(trees,'GET',null,user1,'?id='+destination);assert.equal(r.body.nodes.length,1);assert.notEqual(r.body.nodes[0].id,'root');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,0);
 r=await request(trees,'DELETE',{id},user2);assert.equal(r.status,403);
-const {initialQuizNodes}=await import('../app/lib/quiz-example.ts');
-const {baseTypes}=await import('../app/lib/model.ts');
-const {translateText}=await import('../app/lib/i18n.ts');
+const {initialQuizNodes}=await import('../src/domain/trees/quiz-example.ts');
+const {baseTypes}=await import('../src/domain/trees/model.ts');
+const {translateText}=await import('../src/shared/i18n/i18n.ts');
 const seed=initialQuizNodes(true,'quiz',baseTypes,(key,...values)=>translateText(key,'de',...values));
 r=await request(trees,'POST',{name:'Quiz example',type:'quiz',folder,nodes:seed},user1);
 assert.equal(r.status,201);const quizExampleId=r.body.id;

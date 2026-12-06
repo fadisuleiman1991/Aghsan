@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
-import { catalog, dictionary, messages, legalCopy } from "../app/translations.ts";
+import { catalog, dictionary, messages, legalCopy } from "../src/shared/i18n/translations.ts";
 
 const languages = ["ar", "en", "de"];
 for (const [key, copy] of Object.entries(catalog)) {
@@ -28,19 +28,19 @@ const nonCopy = new Set([
   "نوع", "الوصف", "اللون", "الصورة", "العمق", "المستوى", "، ",
 ]);
 function technicalImportToken(file, text, node) {
-  return (file === "app/lib/import-mapping.ts" && ts.isArrayLiteralExpression(node.parent) && nonCopy.has(text)) ||
-    (file === "app/lib/office.ts" && text === "المعرف") ||
-    (file === "app/lib/export-data.ts" && text === "، ");
+  return (file === "src/features/import/import-mapping.ts" && ts.isArrayLiteralExpression(node.parent) && nonCopy.has(text)) ||
+    (file === "src/features/import/office.ts" && text === "المعرف") ||
+    (file === "src/features/export/export-data.ts" && text === "، ");
 }
 
 let references = 0;
-for (const file of paths("app").filter((file) => file !== "app/translations.ts")) {
+for (const file of [...paths("app"), ...paths("src")].filter((file) => file !== "src/shared/i18n/translations.ts")) {
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   function visit(node) {
     const line = () => `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
     if (ts.isStringLiteral(node) || ts.isJsxText(node) || ts.isTemplateLiteralToken(node)) {
       if (/\p{Script=Arabic}/u.test(node.text)) {
-        assert.ok(technicalImportToken(file, node.text, node), `${line()}: move authored copy to app/translations.ts`);
+        assert.ok(technicalImportToken(file, node.text, node), `${line()}: move authored copy to src/shared/i18n/translations.ts`);
       }
     }
     if (ts.isPropertyAccessExpression(node) && node.expression.getText(source) === "messages") {

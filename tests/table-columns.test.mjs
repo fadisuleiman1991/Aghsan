@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeColumns,columnRegions,toggleColumn,moveColumn} from '../app/lib/table-columns.ts';
+import {normalizeColumns,columnRegions,toggleColumn,moveColumn} from '../src/features/tree-editor/table-columns.ts';
 const keys=['name','kind','description','color','image'];
 let state=normalizeColumns(null,keys);
 assert.deepEqual(columnRegions(state,keys,false),{pinned:['name'],free:keys.slice(1)});

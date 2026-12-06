@@ -11,7 +11,7 @@ const listeners=new Map();
 globalThis.document={addEventListener:(name,fn)=>{const set=listeners.get(name)||new Set();set.add(fn);listeners.set(name,set)},removeEventListener:(name,fn)=>listeners.get(name)?.delete(fn)};
 const frames=new Map();let sequence=0;
 globalThis.requestAnimationFrame=fn=>{frames.set(++sequence,fn);return sequence};globalThis.cancelAnimationFrame=id=>frames.delete(id);
-const {useCanvasDrag}=await import('../app/workspace/hooks/useCanvasDrag.ts');
+const {useCanvasDrag}=await import('../src/features/tree-editor/hooks/useCanvasDrag.ts');
 let hook,outside=0,totalScroll=0;const source={current:'source'};
 function Probe(){hook=useCanvasDrag(source,()=>outside++);return null}
 let instance;await act(async()=>{instance=create(React.createElement(Probe))});
@@ -23,8 +23,8 @@ hook.trackNodeDrag({clientX:400,clientY:290});assert.equal(outside,1);assert.equ
 hook.trackNodeDrag({clientX:100,clientY:295});hook.stopDragScroll();assert.equal(frames.size,0);
 await act(async()=>instance.unmount());assert.equal(listeners.get('dragover').size,0);
 console.log('PASS workspace drag scroll: both edges, stationary dragging, cancel and outside-boundary cleanup');
-const {WorkspaceContext}=await import('../app/workspace/context.tsx');
-const {default:CanvasActions}=await import('../app/workspace/components/CanvasActions.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
 const node=(id,parentId=null)=>({id,parentId,name:id,kind:'item',color:'#abcdef',image:'',description:'',props:[],order:0});
 const nodes=[node('root'),node('closed','root'),node('deep','closed')];
 let selected=new Set();const base={owned:true,multiIds:new Set(),tree:{nodes},levelNodes:[nodes[0]],outlineRows:[{node:nodes[0]}],displayLimit:200,slide:0,visibleRows:[{node:nodes[0]}],expanded:new Set(),$tr:x=>x,setMultiIds:fn=>{selected=typeof fn==='function'?fn(selected):fn}};
@@ -33,7 +33,7 @@ for(const view of ['tree','table','grid','slides']){
  await act(async()=>instance.root.findByProps({'aria-label':'تحديد الكل'}).props.onChange());assert.deepEqual([...selected].sort(),['root']);await act(async()=>instance.unmount());selected=new Set();
 }
 console.log('PASS select all: collapsed descendants stay unselected in every view');
-const {default:BranchMovement}=await import('../app/workspace/components/BranchMovement.tsx');
+const {default:BranchMovement}=await import('../src/features/tree-editor/components/BranchMovement.tsx');
 const commands=[];const moveContext={...base,owned:true,tree:{nodes},movementNode:'root',setMovementNode(){},performBranchMove:(id,mode,dry)=>{if(!dry)commands.push(mode);return true}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:moveContext},React.createElement(BranchMovement,{id:'root'})))});
 assert.equal(instance.root.findAllByProps({className:'action-button '}).length,2);
@@ -43,7 +43,7 @@ await act(async()=>instance.root.findByType('input').props.onChange({target:{che
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[0].props.onClick());assert.equal(commands.at(-1),'indentOnly');
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdent');await act(async()=>instance.unmount());
 console.log('PASS simplified movement dialog: exactly two actions mapped to the adaptation checkbox');
-const {default:SlidesView}=await import('../app/workspace/components/SlidesView.tsx');
+const {default:SlidesView}=await import('../src/features/tree-editor/components/SlidesView.tsx');
 const intervals=new Map();globalThis.setInterval=fn=>{intervals.set(++sequence,fn);return sequence};globalThis.clearInterval=id=>intervals.delete(id);
 let slide=0;const drag={current:'root'};
 const slideContext={...base,owned:false,tree:{id:'test',nodes},view:'slides',levelNodes:nodes,slide:0,setSlide:fn=>{slide=fn(slide)},drag,setNodeDropTarget(){},cardFace:'image',activeType:{semantics:'content'},selected:null};
@@ -92,7 +92,7 @@ console.log('PASS fullscreen: toggle in and out, browser exit, embedded fallback
 
 
 // Opening a leaf does not replace the Slides controls with a generic empty view.
-const {messages}=await import('../app/translations.ts');
+const {messages}=await import('../src/shared/i18n/translations.ts');
 const slideCommands=[];
 const branchContext={...slideContext,owned:true,scope:'deep',setScope:id=>slideCommands.push(['scope',id]),setSelected:id=>slideCommands.push(['select',id]),addNode:id=>slideCommands.push(['add',id])};
 const slideDeck = context => React.createElement(WorkspaceContext.Provider,{value:context},React.createElement(SlidesView));
@@ -222,7 +222,7 @@ delete globalThis.window;
 console.log('PASS fullscreen Back: same route and card, native and fallback, no extra traversal, rapid re-entry, empty branches and normal exit');
 
 // Native touch listeners cover the whole frame, including nested scrolling bodies.
-const {useSlideSwipe}=await import('../app/workspace/hooks/useSlideSwipe.ts');
+const {useSlideSwipe}=await import('../src/features/tree-editor/hooks/useSlideSwipe.ts');
 class TouchSurface {
  constructor(){this.listeners=new Map();this.captures=0;}
  addEventListener(type,fn,options){this.listeners.set(type,{fn,options});}
@@ -252,7 +252,7 @@ await act(async()=>instance.unmount());assert.equal(surface.listeners.size,0,'na
 enabled=false;await act(async()=>{instance=create(React.createElement(SwipeProbe))});assert.equal(surface.listeners.size,0,'no gallery listeners outside slides');await act(async()=>instance.unmount());
 
 // Reproduce browser pointercancel while the native touch continues: pickup must survive.
-const {default:NodeDragHandle}=await import('../app/workspace/components/NodeDragHandle.tsx');
+const {default:NodeDragHandle}=await import('../src/features/tree-editor/components/NodeDragHandle.tsx');
 let moves=0,drops=0;document.dispatchEvent=()=>true;
 function fireDocument(type,event){for(const fn of [...(listeners.get(type)||[])])fn(event);}
 const targetNode={getAttribute:()=>'closed',getBoundingClientRect:()=>({top:100,height:100}),closest(){return this}};
@@ -279,12 +279,12 @@ assert.equal(drops,2,'pickup completes a real drop callback in both card views')
 assert.equal(listeners.get('touchmove').size,0);assert.equal(listeners.get('touchend').size,0);
 console.log('PASS pickup lifecycle: scroll vs hold, pointercancel during continuing touch, visible pickup, move and guarded drop in grid/slides, touchcancel and cleanup');
 // Whole-card desktop dragging remains available; touching disables native HTML pickup.
-const {default:NodeCard}=await import('../app/workspace/components/NodeCard.tsx');
+const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...slideContext,owned:true,view:'grid'}},React.createElement(NodeCard,{node:nodes[0]})))});
 const article=instance.root.findByType('article');assert.equal(article.props.draggable,true);await act(async()=>article.props.onPointerDownCapture({pointerType:'touch'}));assert.equal(article.props.draggable,false);await act(async()=>article.props.onPointerDownCapture({pointerType:'mouse'}));assert.equal(article.props.draggable,true);await act(async()=>instance.unmount());
 console.log('PASS desktop/touch separation: full-card mouse drag retained, native touch HTML drag disabled');
 
-const {useCardFlip}=await import('../app/workspace/hooks/useCardFlip.ts');
+const {useCardFlip}=await import('../src/features/tree-editor/hooks/useCardFlip.ts');
 let flipState,cardKey='first';
 globalThis.document.documentElement={dataset:{motion:'off'}};
 function FlipProbe(){flipState=useCardFlip(false,cardKey,true);return null}
@@ -323,7 +323,7 @@ await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
 assert.equal(drag.current,null,'holding a slide cannot pick up the card');
 await act(async()=>instance.unmount());
 console.log('PASS slides exclude touch pickup while grid keeps whole-card holds');
-const {dropZone}=await import('../app/lib/drop-zone.ts');
+const {dropZone}=await import('../src/features/tree-editor/drop-zone.ts');
 const cardRect={left:100,top:50,width:200,height:100};
 assert.equal(dropZone({clientX:110,clientY:100},cardRect,true,false),'before');
 assert.equal(dropZone({clientX:290,clientY:100},cardRect,true,false),'after');
@@ -341,7 +341,7 @@ await act(async()=>globalFlip.complete());assert.equal(globalFlip.phase,'idle');
 globalBack=false;await act(async()=>instance.update(React.createElement(GlobalFlipProbe)));assert.equal(globalFlip.phase,'out');
 await act(async()=>instance.unmount());
 console.log('PASS grid horizontal drop zones in both directions and animated global card flip');
-const {default:GridView}=await import('../app/workspace/components/GridView.tsx');
+const {default:GridView}=await import('../src/features/tree-editor/components/GridView.tsx');
 const gridBase={...slideContext,view:'grid',displayLimit:50,drag:{current:'root'}};
 const gridRender=target=>React.createElement(WorkspaceContext.Provider,{value:{...gridBase,nodeDropTarget:target}},React.createElement(GridView));
 await act(async()=>{instance=create(gridRender({id:'closed',zone:'after'}))});

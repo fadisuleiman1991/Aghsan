@@ -45,9 +45,9 @@ yarn-error.log*
 .DS_Store
 
 # Android local build state and signing material
-/mobile/android/.gradle/
-/mobile/android/**/build/
-/mobile/android/local.properties
-/mobile/android/.signing/
-/mobile/android/*.jks
-/mobile/android/*.keystore
+/apps/android/.gradle/
+/apps/android/**/build/
+/apps/android/local.properties
+/apps/android/.signing/
+/apps/android/*.jks
+/apps/android/*.keystore

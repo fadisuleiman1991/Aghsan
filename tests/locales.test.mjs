@@ -1,10 +1,11 @@
 import { registerHooks } from "node:module";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import assert from "node:assert/strict";
 import postcss from "postcss";
 import { workspaceCss } from "./helpers/styles.mjs";
+import { sourceFiles } from "./helpers/source-files.mjs";
 import React from "react";
 import { act, create } from "react-test-renderer";
 registerHooks({
@@ -42,11 +43,11 @@ registerHooks({
   },
 });
 const { getLocale, locales, localeCss, supportedLanguages, fontStacks } =
-  await import("../app/lib/locales.ts");
-const { translateText } = await import("../app/lib/i18n.ts");
-const { dictionary, messages } = await import("../app/translations.ts");
+  await import("../src/shared/i18n/locales.ts");
+const { translateText } = await import("../src/shared/i18n/i18n.ts");
+const { dictionary, messages } = await import("../src/shared/i18n/translations.ts");
 const { Preferences, usePreferences, translate } =
-  await import("../app/preferences.tsx");
+  await import("../src/features/preferences/preferences.tsx");
 for (const lang of supportedLanguages) {
   assert.equal(getLocale(lang), locales[lang]);
   assert(localeCss.includes(`html:lang(${lang})`));
@@ -83,10 +84,10 @@ postcss.parse(workspaceCss()).walkDecls((d) => {
   if (d.prop === "text-align")
     assert(!["left", "right"].includes(d.value), "Physical text alignment");
 });
-for (const file of readdirSync("app/workspace/components").filter((f) =>
+for (const file of [...sourceFiles("src/workspace"), ...sourceFiles("src/features")].filter((f) =>
   f.endsWith(".tsx"),
 )) {
-  const code = readFileSync("app/workspace/components/" + file, "utf8");
+  const code = readFileSync(file, "utf8");
   assert(
     !code.includes('dir="auto"'),
     file + ": content-driven block alignment",

@@ -25,15 +25,10 @@ No destructive restore is run against real user data during validation. `tests/b
 
 ## Application layout
 
-- `app/page.tsx`: workspace provider entry point.
-- `app/workspace/controller.tsx`: orchestration of authenticated workspace requests and user operations.
-- `app/workspace/hooks/useTreeEditor.ts`: tree ownership, validated edits, undo/redo history.
-- `app/workspace/hooks/useTreePresentation.ts`: view scope, selection, filtering, sorting and outline derivation.
-- `app/workspace/components/`: sidebar/navigation, four view components, cards/actions, inspector canvas, account/import/export/editor dialogs, backup dashboard.
-- `app/workspace/api.ts`: shared browser API client.
-- `app/styles/`: component CSS, responsive rules, direction rules and themes. `globals.scss` fixes their cascade order.
-- `app/lib/backups.ts`: shared snapshot, validation, restore, retention and cleanup operations.
-- `app/api/backups/route.ts`: administrator dashboard API.
+See [code structure and rollback](docs/CODE-STRUCTURE.md) for directory ownership, CSS cascade and release checkpoints.
+
+- `src/features/backups/backups.ts`: snapshot, validation, restore, retention and cleanup operations.
+- `app/api/backups/route.ts`: administrator dashboard API entry point.
 - `app/mcp/route.ts`: owner-only unattended maintenance tools.
 
 Production still uses React/TypeScript with Vinext, Cloudflare Workers, D1 (SQLite), and R2. This deployment is not running Spring/PostgreSQL/Docker; that separate stack requires a host supporting those services.

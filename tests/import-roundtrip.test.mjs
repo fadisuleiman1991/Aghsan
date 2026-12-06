@@ -13,16 +13,16 @@ registerHooks({
   },
 });
 const { exportObject, toYaml, toTxt } =
-  await import("../app/lib/export-data.ts");
+  await import("../src/features/export/export-data.ts");
 const { readImportSource, previewImport, checkDataGraph, detectFormat } =
-  await import("../app/lib/import-source.ts");
+  await import("../src/features/import/import-source.ts");
 const { defaultImportSettings, detectMapping, recordsToNodes, parseTemplate } =
-  await import("../app/lib/import-mapping.ts");
-const { textToNodes } = await import("../app/lib/import-text.ts");
-const { exportExcel } = await import("../app/lib/office.ts");
-const { pdfPageText } = await import("../app/lib/import-pdf-layout.ts");
+  await import("../src/features/import/import-mapping.ts");
+const { textToNodes } = await import("../src/features/import/import-text.ts");
+const { exportExcel } = await import("../src/features/export/excel.ts");
+const { pdfPageText } = await import("../src/features/import/import-pdf-layout.ts");
 const { updateAvailable, UPDATE_SNOOZE } =
-  await import("../app/lib/update-policy.ts");
+  await import("../src/features/tree-editor/update-policy.ts");
 global.location = { origin: "https://test.example" };
 global.window = { location };
 let blob;

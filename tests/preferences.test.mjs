@@ -9,9 +9,9 @@ registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){fo
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mem=new Map();globalThis.localStorage={get length(){return mem.size},key:i=>[...mem.keys()][i],getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
 globalThis.window=new EventTarget();
-const {SettingsStore,useSettings,useSavedState}=await import('../app/settings-store.tsx');
-const {validPreferenceKey,validatePreferenceValue}=await import('../app/lib/preference-keys.ts');
-const {useNodeFavorites}=await import('../app/workspace/hooks/useNodeFavorites.ts');
+const {SettingsStore,useSettings,useSavedState}=await import('../src/features/preferences/settings-store.tsx');
+const {validPreferenceKey,validatePreferenceValue}=await import('../src/features/preferences/preference-keys.ts');
+const {useNodeFavorites}=await import('../src/features/tree-editor/hooks/useNodeFavorites.ts');
 const favoritesKey='tree:t:favorites',answersKey='tree:t:quizAnswers',effectsKey='tree:t:taskEffects';
 assert(validPreferenceKey(favoritesKey));assert(validPreferenceKey(answersKey));assert(validPreferenceKey(effectsKey));
 assert.equal(validatePreferenceValue(['a','tree:b'],favoritesKey),'["a","tree:b"]');
@@ -46,7 +46,7 @@ console.log('PASS preference client: cloud reload, per-account separation, indep
 // Minimal asynchronous IDB adapter verifies application transactions and owner partitioning.
 const rows=new Map();
 globalThis.indexedDB={open(){const req={};queueMicrotask(()=>{req.result={close(){},transaction(){const tx={objectStore(){return {put(value){const r={};queueMicrotask(()=>{rows.set(value.key,structuredClone(value));r.result=value.key;tx.oncomplete()});return r},delete(key){const r={};queueMicrotask(()=>{rows.delete(key);tx.oncomplete()});return r},getAll(){const r={};queueMicrotask(()=>{r.result=structuredClone([...rows.values()]);tx.oncomplete()});return r}}}};return tx}};req.onsuccess()});return req}};
-const {saveDraft,listDrafts,removeDraft,canRestoreDraft}=await import('../app/lib/drafts.ts');
+const {saveDraft,listDrafts,removeDraft,canRestoreDraft}=await import('../src/infrastructure/browser/drafts.ts');
 const tree={id:'a',owner:'u',version:3,nodes:[],name:'A'};
 await saveDraft('u',tree);await saveDraft('u',{...tree,id:'b',name:'B'});await saveDraft('v',{...tree,owner:'v'});
 assert.equal((await listDrafts('u')).length,2);assert.equal((await listDrafts('v')).length,1);
@@ -54,9 +54,9 @@ const d=(await listDrafts('u')).find(d=>d.treeId==='a');assert(canRestoreDraft(d
 await removeDraft('u','a');assert.equal((await listDrafts('u'))[0].treeId,'b');assert.equal((await listDrafts('v')).length,1);
 console.log('PASS multi-drafts: separate trees/accounts, durable transaction copies, conflict/ownership detection and deletion of saved draft only');
 // Exercise the real controller's leave workflow against isolated network/IDB adapters.
-const {Preferences}=await import('../app/preferences.tsx');
-const {useWorkspaceController}=await import('../app/workspace/controller.tsx');
-const {messages}=await import('../app/translations.ts');
+const {Preferences}=await import('../src/features/preferences/preferences.tsx');
+const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
+const {messages}=await import('../src/shared/i18n/translations.ts');
 globalThis.location={hash:''};
 globalThis.document={documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''};
 let failSave=false,putCount=0,controller;
@@ -122,11 +122,11 @@ console.log('PASS leave workflow: cancel preserves edits, draft persists before 
 
 // A visitor can star a node directly without touching its action menu or
 // tree data. Only matches remain in each view with favorites and filters combined.
-const {WorkspaceContext}=await import('../app/workspace/context.tsx');
-const {default:FavoriteNodes}=await import('../app/workspace/components/FavoriteNodes.tsx');
-const {default:NodeActions}=await import('../app/workspace/components/NodeActions.tsx');
-const {useTreePresentation}=await import('../app/workspace/hooks/useTreePresentation.ts');
-const {defaultRule}=await import('../app/lib/filtering.ts');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {default:FavoriteNodes}=await import('../src/features/tree-editor/components/FavoriteNodes.tsx');
+const {default:NodeActions}=await import('../src/features/tree-editor/components/NodeActions.tsx');
+const {useTreePresentation}=await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
+const {defaultRule}=await import('../src/domain/filtering/filtering.ts');
 const linked=(id,parentId,kind,name)=>({id,parentId,kind,name,description:'',image:'',color:'#123456',props:[],order:0});
 const favoritesTree={...source,id:'public-t',owner:'v',visibility:'public',nodes:[linked('r',null,'category','First'),linked('sub','r','category','Nested'),linked('fav','sub','item','Target'),linked('x',null,'category','Target unrelated')]};
 let presentation;
