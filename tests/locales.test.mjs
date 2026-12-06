@@ -1,9 +1,11 @@
 import { registerHooks } from "node:module";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import assert from "node:assert/strict";
 import postcss from "postcss";
+import { workspaceCss } from "./helpers/styles.mjs";
+import { sourceFiles } from "./helpers/source-files.mjs";
 import React from "react";
 import { act, create } from "react-test-renderer";
 registerHooks({
@@ -41,11 +43,11 @@ registerHooks({
   },
 });
 const { getLocale, locales, localeCss, supportedLanguages, fontStacks } =
-  await import("../app/lib/locales.ts");
-const { translateText } = await import("../app/lib/i18n.ts");
-const { dictionary } = await import("../app/translations.ts");
+  await import("../src/shared/i18n/locales.ts");
+const { translateText } = await import("../src/shared/i18n/i18n.ts");
+const { dictionary, messages } = await import("../src/shared/i18n/translations.ts");
 const { Preferences, usePreferences, translate } =
-  await import("../app/preferences.tsx");
+  await import("../src/features/preferences/preferences.tsx");
 for (const lang of supportedLanguages) {
   assert.equal(getLocale(lang), locales[lang]);
   assert(localeCss.includes(`html:lang(${lang})`));
@@ -66,25 +68,26 @@ assert.equal(
 );
 assert.equal(translateText("Value {0}", "en", [0]), "Value 0");
 assert.equal(translateText("Fallback", "de"), "Fallback");
-for (const file of readdirSync("app/styles").filter((f) =>
-  f.endsWith(".css"),
-)) {
-  postcss.parse(readFileSync("app/styles/" + file, "utf8")).walkDecls((d) => {
-    assert(
-      !/^(?:left|right|(?:margin|padding|border)-(?:left|right))$/.test(d.prop),
-      file + ": physical inline position " + d.prop,
-    );
-    if (d.prop === "text-align")
-      assert(
-        !["left", "right"].includes(d.value),
-        file + ": physical text alignment",
-      );
-  });
-}
-for (const file of readdirSync("app/workspace/components").filter((f) =>
+assert.equal(translateText(messages.invalidEmail, "en"), "Invalid email address.");
+assert.equal(translateText(messages.invalidEmail, "de"), "Ungültige E-Mail-Adresse.");
+assert.equal(translateText(messages.invalidEmail, "ar"), messages.invalidEmail);
+assert.equal(
+  translateText(messages.spreadsheetParentMissing + "Node {0}", "en"),
+  "Parent not found: Node {0}",
+);
+
+postcss.parse(workspaceCss()).walkDecls((d) => {
+  assert(
+    !/^(?:left|right|(?:margin|padding|border)-(?:left|right))$/.test(d.prop),
+    "Physical inline position " + d.prop,
+  );
+  if (d.prop === "text-align")
+    assert(!["left", "right"].includes(d.value), "Physical text alignment");
+});
+for (const file of [...sourceFiles("src/workspace"), ...sourceFiles("src/features")].filter((f) =>
   f.endsWith(".tsx"),
 )) {
-  const code = readFileSync("app/workspace/components/" + file, "utf8");
+  const code = readFileSync(file, "utf8");
   assert(
     !code.includes('dir="auto"'),
     file + ": content-driven block alignment",
@@ -122,15 +125,15 @@ await act(async () => {
 assert.equal(document.documentElement.lang, "en");
 assert.equal(document.documentElement.dir, "ltr");
 assert.equal(document.title, locales.en.title);
-assert.equal(preferences.t("الاسم"), dictionary["الاسم"].en);
+assert.equal(preferences.t(messages.name), dictionary["الاسم"].en);
 await act(async () => preferences.setLanguage("de"));
 assert.equal(document.documentElement.dir, "ltr");
 assert.equal(document.title, locales.de.title);
 assert.equal(memory.get("aghsan-language"), "de");
-assert.equal(translate("الاسم"), dictionary["الاسم"].de);
+assert.equal(translate(messages.name), dictionary["الاسم"].de);
 await act(async () => preferences.setLanguage("ar"));
 assert.equal(document.documentElement.dir, "rtl");
-assert.equal(preferences.t("الاسم"), "الاسم");
+assert.equal(preferences.t(messages.name), "الاسم");
 assert.equal(document.title, locales.ar.title);
 await act(async () => instance.unmount());
 delete globalThis.document;

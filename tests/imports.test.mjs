@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){const u=new URL(s+'.ts',c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}return next(s,c)}});
-const {textToNodes}=await import('../app/lib/import-text.ts');const {flatten,validateNodes,visibleOutline}=await import('../app/lib/model.ts');const {localPlan,applyPlan}=await import('../app/lib/assistant-model.ts');
+const {textToNodes}=await import('../src/features/import/import-text.ts');const {flatten,validateNodes,visibleOutline}=await import('../src/domain/trees/model.ts');const {localPlan,applyPlan}=await import('../src/features/assistant/assistant-model.ts');
 const nodes=textToNodes('Knowledge:\n  Programming:\n    Java\n    Python\n  Math:\n    Algebra');
 assert.equal(nodes.length,6);assert.equal(nodes[2].parentId,nodes[1].id);assert.equal(nodes[0].kind,'category');
 for(const [command,language] of [['أضف عنصر «Rust» تحت «Programming»','ar'],['add item “Rust” under “Programming”','en'],['füge Element „Rust“ unter „Programming“','de']]){const plan=localPlan(command,nodes,null,language);const next=applyPlan(nodes,plan.operations);assert.equal(next.at(-1).name,'Rust');assert.equal(next.at(-1).parentId,nodes[1].id)}

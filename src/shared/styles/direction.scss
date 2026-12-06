@@ -1,0 +1,11 @@
+@use "../../features/tree-editor/styles/slides";
+/* Alignment is inherited from the application direction, never detected from content. */
+body {
+  text-align: start;
+}
+input,
+textarea,
+select {
+  text-align: start;
+}
+@include slides.directional-icons;

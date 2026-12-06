@@ -26,7 +26,10 @@ globalThis.document = {
   body: { appendChild() {} },
 };
 // No disk, network or real user records are used by this test.
-const office = await import("../app/lib/office.ts");
+const { exportWord } = await import("../src/features/export/word.ts");
+const { exportExcel } = await import("../src/features/export/excel.ts");
+const { downloadJson } = await import("../src/features/export/structured.ts");
+const { importTree } = await import("../src/features/import/office.ts");
 const property = {
   id: "p",
   name: "الميزانية",
@@ -68,13 +71,13 @@ const tree = {
     },
   ],
 };
-await office.exportExcel(
+await exportExcel(
   tree,
   ["name", "kind", "description", "p:الميزانية"],
   true,
 );
 assert.ok(blob.size > 1000);
-const imported = await office.importTree(
+const imported = await importTree(
   new File([blob], "test.xlsx"),
   "excel",
 );
@@ -84,7 +87,7 @@ assert.equal(imported[1].props[0].name, property.name);
 assert.equal(imported[1].props[0].value, property.value);
 assert.equal(imported[1].props[0].children[0].value, "EUR");
 assert.equal(imported[1].description, "فقرة عربية");
-await office.exportWord(tree, {
+await exportWord(tree, {
   pageColumns: 2,
   pageNumbers: true,
   toc: false,
@@ -132,19 +135,19 @@ const typedTree = {
     ],
   })),
 };
-await office.exportExcel(typedTree, ["name", "p:cost", "p:state"], true, "en");
+await exportExcel(typedTree, ["name", "p:cost", "p:state"], true, "en");
 let schema;
-const typedImported = await office.importTree(
+const typedImported = await importTree(
   new File([blob], "typed.xlsx"),
   "excel",
   { onDefinitions: (v) => (schema = v) },
 );
 assert.deepEqual(schema, typedSchema);
 assert.deepEqual(typedImported[1].props, typedTree.nodes[1].props);
-office.downloadJson(typedTree);
+downloadJson(typedTree);
 const json = JSON.parse(await blob.text());
 assert.deepEqual(json.propertyDefinitions, typedSchema);
-const jsonImported = await office.importTree(
+const jsonImported = await importTree(
   new File([blob], "typed.json"),
   "json",
   { onDefinitions: (v) => (schema = v) },

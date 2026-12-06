@@ -1,5 +1,5 @@
-import { config, reply, db, random, digest } from "../lib/server";
-import { maintenance, listBackups, backupSummary } from "../lib/backups";
+import { config, reply, db, random, digest } from "../../src/infrastructure/cloudflare/server";
+import { maintenance, listBackups, backupSummary } from "../../src/features/backups/backups";
 // Sites dispatch supplies verified caller headers; a public visitor is never sufficient.
 export async function POST(r: Request) {
   let id: unknown = null;

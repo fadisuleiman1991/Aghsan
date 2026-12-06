@@ -9,18 +9,29 @@ registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){fo
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mem=new Map();globalThis.localStorage={get length(){return mem.size},key:i=>[...mem.keys()][i],getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
 globalThis.window=new EventTarget();
-const {SettingsStore,useSettings,useSavedState}=await import('../app/settings-store.tsx');
-let owner='u',store,columns,updateColumns;
+const {SettingsStore,useSettings,useSavedState}=await import('../src/features/preferences/settings-store.tsx');
+const {validPreferenceKey,validatePreferenceValue}=await import('../src/features/preferences/preference-keys.ts');
+const {useNodeFavorites}=await import('../src/features/tree-editor/hooks/useNodeFavorites.ts');
+const favoritesKey='tree:t:favorites',answersKey='tree:t:quizAnswers',effectsKey='tree:t:taskEffects';
+assert(validPreferenceKey(favoritesKey));assert(validPreferenceKey(answersKey));assert(validPreferenceKey(effectsKey));
+assert.equal(validatePreferenceValue(['a','tree:b'],favoritesKey),'["a","tree:b"]');
+assert.equal(validatePreferenceValue({a:'2'},answersKey),'{"a":"2"}');
+assert.equal(validatePreferenceValue({strikeDone:true,redBlocked:false},effectsKey),'{"strikeDone":true,"redBlocked":false}');
+assert.throws(()=>validatePreferenceValue(['a',12],favoritesKey));
+assert.throws(()=>validatePreferenceValue({a:{nested:true}},answersKey));
+assert.throws(()=>validatePreferenceValue({strikeDone:true,redBlocked:'no'},effectsKey));
+const favoritesFixture={id:'t',visibility:'public',owner:'v',nodes:[{id:'a',kind:'category'},{id:'tree:b',kind:'item'}]};
+let owner='u',store,columns,updateColumns,favorites;
 const remote={u:{},v:{'account:library':'type'}};
 globalThis.fetch=async(_url,options)=>{if(!options?.method)return Response.json({owner,values:structuredClone(remote[owner])});const b=JSON.parse(options.body);assert.equal(b.owner,owner);if(b.action==='reset')remote[owner]={};else if(b.action==='resetTree'){for(const k of Object.keys(remote[owner]))if(k.startsWith('tree:'+b.treeId+':'))delete remote[owner][k];}else remote[owner][b.key]=b.value;return Response.json({ok:true});};
-function Probe(){store=useSettings();[columns,updateColumns]=useSavedState('tree:t:columns',{pinned:['name']});return null;}
+function Probe(){store=useSettings();[columns,updateColumns]=useSavedState('tree:t:columns',{pinned:['name']});favorites=useNodeFavorites(favoritesFixture,owner);return null;}
 let instance;await act(async()=>{instance=create(React.createElement(SettingsStore,null,React.createElement(Probe)));});
 await act(async()=>store.load('u'));
-await act(async()=>{updateColumns({pinned:['name','color']});store.set('account:locale',{language:'de',theme:'forest'});});
+await act(async()=>{updateColumns({pinned:['name','color']});store.set('account:locale',{language:'de',theme:'forest'});favorites.toggle('a');favorites.toggle('tree:b');favorites.toggle('a');favorites.toggle('unknown');});
 await act(async()=>{await new Promise(r=>setTimeout(r,450));});
-assert.deepEqual(remote.u['tree:t:columns'].pinned,['name','color']);assert.equal(remote.u['account:locale'].language,'de');
-owner='v';await act(async()=>store.load('v'));assert.deepEqual(columns.pinned,['name']);assert.equal(store.values['account:library'],'type');
-owner='u';await act(async()=>store.load('u'));assert.deepEqual(columns.pinned,['name','color']);
+assert.deepEqual(remote.u['tree:t:columns'].pinned,['name','color']);assert.equal(remote.u['account:locale'].language,'de');assert.deepEqual(remote.u[favoritesKey],['tree:b']);
+owner='v';await act(async()=>store.load('v'));assert.deepEqual(columns.pinned,['name']);assert.equal(store.values['account:library'],'type');assert.equal(favorites.ids.size,0,'foreign account cannot see the previous account favorites');
+owner='u';await act(async()=>store.load('u'));assert.deepEqual(columns.pinned,['name','color']);assert(favorites.ids.has('tree:b'),'favorite reloads for its account');
 await act(async()=>{store.set('tree:t:cardFaces',{front:[]});store.set('tree:t2:columns',{pinned:['color']});store.set('account:library','visibility');await store.resetTree('t');});
 await act(async()=>{await new Promise(r=>setTimeout(r,450));});
 assert.deepEqual(columns.pinned,['name']);assert.equal(remote.u['tree:t:columns'],undefined);assert.equal(remote.u['tree:t:cardFaces'],undefined);assert.deepEqual(remote.u['tree:t2:columns'],{pinned:['color']});assert.equal(remote.u['account:locale'].language,'de');assert.equal(remote.u['account:library'],'visibility');
@@ -35,7 +46,7 @@ console.log('PASS preference client: cloud reload, per-account separation, indep
 // Minimal asynchronous IDB adapter verifies application transactions and owner partitioning.
 const rows=new Map();
 globalThis.indexedDB={open(){const req={};queueMicrotask(()=>{req.result={close(){},transaction(){const tx={objectStore(){return {put(value){const r={};queueMicrotask(()=>{rows.set(value.key,structuredClone(value));r.result=value.key;tx.oncomplete()});return r},delete(key){const r={};queueMicrotask(()=>{rows.delete(key);tx.oncomplete()});return r},getAll(){const r={};queueMicrotask(()=>{r.result=structuredClone([...rows.values()]);tx.oncomplete()});return r}}}};return tx}};req.onsuccess()});return req}};
-const {saveDraft,listDrafts,removeDraft,canRestoreDraft}=await import('../app/lib/drafts.ts');
+const {saveDraft,listDrafts,removeDraft,canRestoreDraft}=await import('../src/infrastructure/browser/drafts.ts');
 const tree={id:'a',owner:'u',version:3,nodes:[],name:'A'};
 await saveDraft('u',tree);await saveDraft('u',{...tree,id:'b',name:'B'});await saveDraft('v',{...tree,owner:'v'});
 assert.equal((await listDrafts('u')).length,2);assert.equal((await listDrafts('v')).length,1);
@@ -43,8 +54,9 @@ const d=(await listDrafts('u')).find(d=>d.treeId==='a');assert(canRestoreDraft(d
 await removeDraft('u','a');assert.equal((await listDrafts('u'))[0].treeId,'b');assert.equal((await listDrafts('v')).length,1);
 console.log('PASS multi-drafts: separate trees/accounts, durable transaction copies, conflict/ownership detection and deletion of saved draft only');
 // Exercise the real controller's leave workflow against isolated network/IDB adapters.
-const {Preferences}=await import('../app/preferences.tsx');
-const {useWorkspaceController}=await import('../app/workspace/controller.tsx');
+const {Preferences}=await import('../src/features/preferences/preferences.tsx');
+const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
+const {messages}=await import('../src/shared/i18n/translations.ts');
 globalThis.location={hash:''};
 globalThis.document={documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''};
 let failSave=false,putCount=0,controller;
@@ -52,7 +64,7 @@ const source={...tree,type:'content',folder:null,color:'#73dcc5',visibility:'pri
 globalThis.fetch=async(url,options)=>{
  if(url==='/api/workspace')return Response.json({user:{id:'u',email:'test@example.test',role:'user',must_change:0},trees:[],folders:[],types:[]});
  if(url==='/api/preferences')return Response.json(options?.method?{ok:true}:{owner:'u',values:{}});
- if(url==='/api/trees'&&options?.method==='PUT'){putCount++;return Response.json(failSave?{error:'save failed'}:{version:4},{status:failSave?409:200});}
+ if(url==='/api/trees'&&options?.method==='PUT'){putCount++;return Response.json(failSave?{error:messages.saveConflict}:{version:4},{status:failSave?409:200});}
  if(String(url).startsWith('/api/trees?id='))return Response.json({...source,id:'b'});
  if(url==='/api/auth')return Response.json({ok:true});
  return Response.json({});
@@ -83,6 +95,84 @@ globalThis.indexedDB={open(){const req={};queueMicrotask(()=>{req.error=new Erro
 await act(async()=>controller.updateApplication());
 assert.equal(updateReloads,1,'failed draft prevents reload');assert(controller.error);assert(controller.dirty);assert(!controller.leaving);
 globalThis.indexedDB=workingIDB;
+// Save failures and successes retain their source message while an open
+// workspace switches languages. No real network or user data is used.
+await act(async()=>controller.setLanguage('de'));
+assert.equal(controller.error, 'Entwurf konnte auf diesem Gerät nicht gespeichert werden.');
+failSave=true;
+await act(async()=>controller.save());
+assert.equal(controller.error, 'Speicherkonflikt.');
+await act(async()=>controller.setLanguage('en'));
+assert.equal(controller.error, 'Save conflict.');
+await act(async()=>controller.setLanguage('ar'));
+assert.equal(controller.error, messages.saveConflict);
+failSave=false;
+await act(async()=>controller.save());
+assert.equal(controller.notice, messages.treeSaved);
+await act(async()=>controller.setLanguage('en'));
+assert.equal(controller.notice, 'Tree saved.');
+await act(async()=>controller.setLanguage('de'));
+assert.equal(controller.notice, 'Baum gespeichert.');
+await act(async()=>controller.setLanguage('ar'));
+assert.equal(controller.notice, messages.treeSaved);
+console.log('PASS workspace notifications: API and draft errors, successful save, and live retranslation across AR/EN/DE');
 console.log('PASS update: draft committed before reload, no server save or leave prompt, failed draft preserves editing');
 await act(async()=>instance.unmount());
 console.log('PASS leave workflow: cancel preserves edits, draft persists before navigation, discard removes only current draft, failed Save blocks navigation, successful Save continues to requested tree');
+
+// A visitor can star a node directly without touching its action menu or
+// tree data. Only matches remain in each view with favorites and filters combined.
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {default:FavoriteNodes}=await import('../src/features/tree-editor/components/FavoriteNodes.tsx');
+const {default:NodeActions}=await import('../src/features/tree-editor/components/NodeActions.tsx');
+const {useTreePresentation}=await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
+const {defaultRule}=await import('../src/domain/filtering/filtering.ts');
+const linked=(id,parentId,kind,name)=>({id,parentId,kind,name,description:'',image:'',color:'#123456',props:[],order:0});
+const favoritesTree={...source,id:'public-t',owner:'v',visibility:'public',nodes:[linked('r',null,'category','First'),linked('sub','r','category','Nested'),linked('fav','sub','item','Target'),linked('x',null,'category','Target unrelated')]};
+let presentation;
+function FavoritesProbe(){
+  store=useSettings();
+  presentation=useTreePresentation(favoritesTree,undefined,'u');
+  const [ops,setOps]=React.useState(null);
+  return React.createElement(WorkspaceContext.Provider,{value:{...presentation,tree:favoritesTree,user:{id:'u'},$tr:(s)=>s,owned:false,ops,setOps}},
+    React.createElement(FavoriteNodes),
+    ...favoritesTree.nodes.map(node=>React.createElement(NodeActions,{node,key:node.id})));
+}
+await act(async()=>{instance=create(React.createElement(SettingsStore,null,React.createElement(Preferences,null,React.createElement(FavoritesProbe))));});
+await act(async()=>store.load('u'));
+const byLabel=(label)=>instance.root.findAllByType('button').find((b)=>b.props['aria-label']===label);
+const filterStar=()=>byLabel(messages.favoriteNodes);
+const actionEvent={stopPropagation(){this.stopped=true},stopped:false};
+for(const name of ['First','Target']){
+ await act(async()=>byLabel(messages.addNodeToFavorites+': '+name).props.onClick(actionEvent));
+ assert(actionEvent.stopped,'direct star does not trigger selecting the row or flipping the card');
+ assert(byLabel(messages.removeNodeFromFavorites+': '+name));
+}
+assert.deepEqual(store.values['tree:public-t:favorites'],['r','fav']);
+await act(async()=>{presentation.setSelected('x',false);filterStar().props.onClick()});
+assert.equal(filterStar().props['aria-pressed'],true);
+assert.equal(presentation.selected,'r','a non-favorite does not stay selected');
+assert.deepEqual(presentation.outlineRows.map(({node,depth})=>[node.id,depth]),[['r',0],['fav',1]]);
+assert.deepEqual(presentation.filteredTreeNodes().map(({id,parentId})=>[id,parentId]),[['r',null],['fav','r']]);
+for(const view of ['tree','table','grid','slides']){
+ await act(async()=>{presentation.setView(view);presentation.setScope(null);presentation.setSearch('target');});
+ assert.equal(presentation.view,view);
+ assert.equal(presentation.selected,'fav');
+ const rows=view==='tree'?presentation.outlineRows.map(row=>row.node):view==='table'?presentation.visibleRows.map(row=>row.node):presentation.levelNodes;
+ assert.deepEqual(rows.map(node=>node.id),['fav']);
+ await act(async()=>presentation.setFilterRule('kind',{...defaultRule('select'),value:'category'}));
+ assert.equal(presentation.selected,null,'the column filter combines with search and favorites');
+ await act(async()=>presentation.clearFilters());
+ assert(presentation.favoritesOnly,'clearing search and column filters leaves the favorites toggle alone');
+}
+await act(async()=>presentation.depth(favoritesTree.nodes[0]));
+assert.equal(presentation.scope,'r');assert.deepEqual(presentation.levelNodes.map(node=>node.id),['fav']);
+await act(async()=>byLabel(messages.removeNodeFromFavorites+': Target').props.onClick(actionEvent));
+assert.deepEqual(store.values['tree:public-t:favorites'],['r']);
+assert.equal(presentation.selected,null);
+await act(async()=>filterStar().props.onClick());
+assert.equal(filterStar().props['aria-pressed'],false);
+assert.deepEqual(presentation.levelNodes.map(node=>node.id),['sub']);
+assert.equal(favoritesTree.nodes.length,4);
+await act(async()=>instance.unmount());
+console.log('PASS favorite nodes: private preferences; visible star, subtree hierarchy, combined search and column filters across the four views');

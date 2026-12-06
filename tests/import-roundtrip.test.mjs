@@ -13,16 +13,16 @@ registerHooks({
   },
 });
 const { exportObject, toYaml, toTxt } =
-  await import("../app/lib/export-data.ts");
+  await import("../src/features/export/export-data.ts");
 const { readImportSource, previewImport, checkDataGraph, detectFormat } =
-  await import("../app/lib/import-source.ts");
+  await import("../src/features/import/import-source.ts");
 const { defaultImportSettings, detectMapping, recordsToNodes, parseTemplate } =
-  await import("../app/lib/import-mapping.ts");
-const { textToNodes } = await import("../app/lib/import-text.ts");
-const { exportExcel } = await import("../app/lib/office.ts");
-const { pdfPageText } = await import("../app/lib/import-pdf-layout.ts");
+  await import("../src/features/import/import-mapping.ts");
+const { textToNodes } = await import("../src/features/import/import-text.ts");
+const { exportExcel } = await import("../src/features/export/excel.ts");
+const { pdfPageText } = await import("../src/features/import/import-pdf-layout.ts");
 const { updateAvailable, UPDATE_SNOOZE } =
-  await import("../app/lib/update-policy.ts");
+  await import("../src/features/tree-editor/update-policy.ts");
 global.location = { origin: "https://test.example" };
 global.window = { location };
 let blob;
@@ -168,6 +168,16 @@ const excel = await readImportSource(
 );
 assert(excel.metadata);
 assert.deepEqual(previewImport(excel, settings).nodes, tree.nodes);
+const thresholdTree = {
+  ...tree, type: "quiz",
+  nodes: tree.nodes.map((n) => n.id === "root" ? { ...n, quizPassMinimum: 2.5,
+    dataTranslations: [{source: n.name, values: {ar: "جذر", de: "Wurzel" + "🌿".repeat(16000)}}],
+  }
+    : n.id === "sub" ? { ...n, quizPassMinimum: 0 } : n),
+};
+await exportExcel(thresholdTree, ["name"], false, "en");
+const thresholdExcel = await readImportSource(new File([blob], "quiz.xlsx"), "auto", settings);
+assert.deepEqual(previewImport(thresholdExcel, settings).nodes, thresholdTree.nodes);
 const ExcelJS = (await import("exceljs")).default;
 const workbook = new ExcelJS.Workbook();
 const sheet = workbook.addWorksheet("Custom");

@@ -2,7 +2,7 @@ name: Android preview build
 on:
   workflow_dispatch:
   push:
-    paths: ['mobile/android/**', '.github/workflows/android.yml']
+    paths: ['apps/android/**', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -21,20 +21,20 @@ jobs:
       - name: Install SDK
         run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - name: Generate disposable preview key
-        working-directory: mobile/android
+        working-directory: apps/android
         run: |
           mkdir -p .signing
           keytool -genkeypair -keystore .signing/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Aghsan Preview,O=Android,C=DE'
       - name: Verify native export/print transport
-        working-directory: mobile/android
+        working-directory: apps/android
         run: node test-native-hooks.mjs
       - name: Build preview APK and unsigned release bundle
-        working-directory: mobile/android
+        working-directory: apps/android
         run: gradle --no-daemon :app:assembleDebug :app:bundleRelease :app:lint
       - uses: actions/upload-artifact@v4
         with:
           name: aghsan-android-preview
           path: |
-            mobile/android/app/build/outputs/apk/debug/*.apk
-            mobile/android/app/build/outputs/bundle/release/*.aab
-            mobile/android/app/build/reports/lint-results*.html
+            apps/android/app/build/outputs/apk/debug/*.apk
+            apps/android/app/build/outputs/bundle/release/*.aab
+            apps/android/app/build/reports/lint-results*.html

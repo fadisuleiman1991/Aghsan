@@ -10,8 +10,8 @@ const DB={prepare(sql){return new Statement(sql)},async batch(ss){sqlite.exec('B
 const files=new Map();let failWrites=false;
 const BUCKET={async put(k,v){if(failWrites)throw Error('Storage unavailable');files.set(k,typeof v==='string'?new TextEncoder().encode(v):new Uint8Array(v))},async get(k){const b=files.get(k);if(!b)return null;return {async text(){return new TextDecoder().decode(b)},async json(){return JSON.parse(new TextDecoder().decode(b))},async arrayBuffer(){return b.slice().buffer}}},async delete(keys){for(const k of Array.isArray(keys)?keys:[keys])files.delete(k)},async list({prefix='',cursor}={}){const all=[...files.keys()].filter(k=>k.startsWith(prefix)).sort(),start=cursor?all.findIndex(k=>k>cursor):0;const keys=all.slice(start<0?all.length:start,(start<0?all.length:start)+3);const more=keys.length>0&&keys.at(-1)!==all.at(-1);return {objects:keys.map(key=>({key})),truncated:more,cursor:more?keys.at(-1):undefined}}};
 globalThis.__env={DB,BUCKET,AUTH_PEPPER:'test-pepper',ADMIN_EMAIL:'admin@example.test'};
-const {storeNodes,readNodes,session}=await import('../app/lib/server.ts');
-const backups=await import('../app/lib/backups.ts'),route=await import('../app/api/backups/route.ts'),mcp=await import('../app/mcp/route.ts');
+const {storeNodes,readNodes,session}=await import('../src/infrastructure/cloudflare/server.ts');
+const backups=await import('../src/features/backups/backups.ts'),route=await import('../app/api/backups/route.ts'),mcp=await import('../app/mcp/route.ts');
 sqlite.exec("INSERT INTO users VALUES ('admin','admin@example.test','salt','hash','admin',0,1,1);INSERT INTO users VALUES ('owner','owner@example.test','salt','hash','user',0,1,1)");
 const image=crypto.randomUUID();await BUCKET.put(image,new Uint8Array([137,80,78,71,1,2,3]));sqlite.prepare('INSERT INTO media VALUES (?,?,?)').run(image,'owner','image/png');
 const node={id:'root',parentId:null,kind:'category',name:'شجرة النسخ',description:'UTF-8 geprüft',image:'/api/media?id='+image,color:'#73dcc5',props:[{id:'p',name:'خاصية',value:'Wert',children:[]}],order:0};

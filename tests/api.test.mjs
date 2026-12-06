@@ -9,7 +9,7 @@ for(const file of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())sq
 class Statement{constructor(sql,args=[]){this.sql=sql;this.args=args}bind(...args){return new Statement(this.sql,args)}async run(){if(/^SELECT/i.test(this.sql))return {results:sqlite.prepare(this.sql).all(...this.args),success:true,meta:{changes:0}};const r=sqlite.prepare(this.sql).run(...this.args);return {success:true,meta:{changes:Number(r.changes)}}}async first(){return sqlite.prepare(this.sql).get(...this.args)||null}async all(){return {results:sqlite.prepare(this.sql).all(...this.args)}}}
 const DB={prepare(sql){return new Statement(sql)},async batch(statements){sqlite.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 globalThis.__env={DB,ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD_SALT:'test-salt',AUTH_PEPPER:'local-test-pepper'};
-const server=await import('../app/lib/server.ts');
+const server=await import('../src/infrastructure/cloudflare/server.ts');
 globalThis.__env.ADMIN_PASSWORD_HASH=await server.hashPassword('temporary-admin-test-password','test-salt');
 const auth=await import('../app/api/auth/route.ts');
 const trees=await import('../app/api/trees/route.ts');
@@ -46,6 +46,21 @@ r=await request(trees,'PUT',{id:destination,version:1,action:'transfer',sourceId
 r=await request(trees,'GET',null,user1,'?id='+destination);assert.equal(r.body.nodes.length,1);assert.notEqual(r.body.nodes[0].id,'root');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,0);
 r=await request(trees,'DELETE',{id},user2);assert.equal(r.status,403);
+const {initialQuizNodes}=await import('../src/domain/trees/quiz-example.ts');
+const {baseTypes}=await import('../src/domain/trees/model.ts');
+const {translateText}=await import('../src/shared/i18n/i18n.ts');
+const seed=initialQuizNodes(true,'quiz',baseTypes,(key,...values)=>translateText(key,'de',...values));
+r=await request(trees,'POST',{name:'Quiz example',type:'quiz',folder,nodes:seed},user1);
+assert.equal(r.status,201);const quizExampleId=r.body.id;
+r=await request(trees,'GET',null,user1,'?id='+quizExampleId);
+assert.equal(r.body.visibility,'private');
+assert.equal(r.body.folder,folder);
+assert.equal(r.body.nodes.filter(n=>n.kind==='item'&&n.quiz).length,10);
+assert.equal(r.body.nodes.filter(n=>n.kind==='category'&&n.quizPassMinimum===3).length,2);
+assert.equal(r.body.nodes.find(n=>n.quiz?.correct==='0,3').quiz.kind,'choice');
+r=await request(trees,'DELETE',{id:quizExampleId},user1);
+assert.equal(r.status,200);
+console.log('PASS private quiz example creation: persisted ten questions, localized data, multi-select and category targets');
 r=await request(auth,'POST',{action:'logout'},user1);assert.equal(r.status,200);
 r=await request(auth,'GET',null,user1);assert.equal(r.body.user,null);
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='names'").get().n,0);
@@ -178,6 +193,19 @@ assert.equal((await request(prefs,'POST',{owner:prefOwner,key:'account:locale',v
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:'trees:owner',value:'hijack'},upgradedUser)).status,400);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:'account:export',value:'a'.repeat(1100000)},upgradedUser)).status,400);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:'account:locale',value:{}},'')).status,401);
+const sharedFavorites='tree:'+sharedForFolder+':favorites',sharedAnswers='tree:'+sharedForFolder+':quizAnswers',sharedEffects='tree:'+sharedForFolder+':taskEffects';
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedFavorites,value:['shared-root']},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedAnswers,value:{'shared-root':'42'}},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedEffects,value:{strikeDone:false,redBlocked:true}},upgradedUser)).status,200);
+assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[sharedFavorites],['shared-root']);
+assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[sharedAnswers],{'shared-root':'42'});
+assert.deepEqual((await request(prefs,'GET',null,user2)).body.values,{});
+assert.deepEqual(sqlite.prepare('SELECT * FROM trees WHERE id=?').get(sharedForFolder),sharedBefore,'public tree personal preferences cannot mutate the shared source');
+assert.equal((await request(prefs,'POST',{owner:prefOwner2,key:sharedFavorites,value:['shared-root']},upgradedUser)).status,409);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedAnswers,value:{'shared-root':42}},upgradedUser)).status,400);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedFavorites,value:{'shared-root':true}},upgradedUser)).status,400);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedEffects,value:{strikeDone:false,redBlocked:'true'}},upgradedUser)).status,400);
+
 await request(prefs,'POST',{owner:prefOwner2,key:'account:library',value:'type'},user2);
 const beforeReset=sqlite.prepare('SELECT * FROM trees ORDER BY id').all();
 const beforeFolders=sqlite.prepare('SELECT * FROM folders ORDER BY id').all();
@@ -224,3 +252,40 @@ const sourceBeforeUnified=sqlite.prepare('SELECT * FROM trees WHERE id=?').get(s
 r=await unifiedMove({id:'tree:'+sharedForFolder,parent:'folder:'+moveParent});assert.equal(r.status,200);assert.deepEqual(sqlite.prepare('SELECT * FROM trees WHERE id=?').get(sharedForFolder),sourceBeforeUnified);
 r=await unifiedMove({id:'tree:'+hiddenSource,parent:null});assert.equal(r.status,400);
 console.log('PASS unified library API: atomic indent-only promotion, outdent and merge of folders/trees, persistent ordering, cycle/leaf/foreign rejection, stale library and tree versions, unchanged content and shared source');
+
+// A normal tree's type changes atomically with Save; existing data survives semantic changes.
+const mixedNode = {
+  ...typedNode, kind: 'item', status: 'blocked',
+  quiz: {points: 3, kind: 'value', prompt: 'Two plus two?', choices: [], correct: '4', correctExplanation: '2+2=4', wrongExplanation: 'Try adding again.'},
+};
+r=await request(trees,'POST',{name:'Tree type conversion',type:'content',folder:moveParent,color:'#123456',nodes:[mixedNode],propertyDefinitions:definitions},upgradedUser);
+assert.equal(r.status,201);const typeTreeId=r.body.id;
+const initialTypeTree=(await request(trees,'GET',null,upgradedUser,'?id='+typeTreeId)).body;
+const convert=(type,version=1,cookie=upgradedUser)=>request(trees,'PUT',{
+  id:typeTreeId,name:initialTypeTree.name,folder:initialTypeTree.folder,version,nodes:initialTypeTree.nodes,
+  propertyDefinitions:initialTypeTree.propertyDefinitions,...(type===undefined?{}:{type}),
+},cookie);
+const hiddenType=(await request(space,'POST',{action:'type',name:'Private type from another account',semantics:'content'},user2)).body.id;
+for(const value of ['missing',null,{},hiddenType]) assert.equal((await convert(value)).status,400);
+assert.equal((await convert('tasks',1,user2)).status,403);
+assert.equal((await convert('tasks',0)).status,409);
+assert.equal((await request(trees,'GET',null,upgradedUser,'?id='+typeTreeId)).body.type,'content');
+r=await convert('tasks');assert.equal(r.status,200);assert.equal(r.body.typeChanged,true);
+const tasksTypeTree=(await request(trees,'GET',null,upgradedUser,'?id='+typeTreeId)).body;
+assert.equal(tasksTypeTree.type,'tasks');
+for(const key of ['id','name','owner','folder','color','visibility','pending','nodes','propertyDefinitions'])
+  assert.deepEqual(tasksTypeTree[key],initialTypeTree[key],key+' survives changing the type');
+assert.equal((await request(space,'GET',null,upgradedUser)).body.trees.find(t=>t.id===typeTreeId).type,'tasks');
+r=await convert(undefined,2);assert.equal(r.status,200);assert.equal(r.body.typeChanged,false);
+r=await convert('quiz',3);assert.equal(r.status,200);assert.equal(r.body.typeChanged,true);
+const quizTypeTree=(await request(trees,'GET',null,upgradedUser,'?id='+typeTreeId)).body;
+assert.equal(quizTypeTree.type,'quiz');
+assert.deepEqual(quizTypeTree.nodes,initialTypeTree.nodes);
+const ownType=(await request(space,'POST',{action:'type',name:'Custom type',semantics:'knowledge'},upgradedUser)).body.id;
+assert.equal((await convert(ownType,4)).status,200);
+const sharedTypeTree=(await request(trees,'POST',{name:'Public type source',type:hiddenType,nodes:[]},user2)).body.id;
+assert.equal((await request(trees,'PUT',{id:sharedTypeTree,action:'approve'},admin)).status,200);
+assert.equal((await convert(hiddenType,5)).status,200);
+assert.equal((await request(trees,'PUT',{id:sharedTypeTree,action:'unpublish'},admin)).status,200);
+assert.equal((await convert(hiddenType,6)).status,200,'an unavailable type is retained on an unchanged save');
+console.log('PASS tree-type conversion: authorized, revision-guarded changes; owned/public types allowed; inaccessible types rejected; task, quiz and custom data preserved');

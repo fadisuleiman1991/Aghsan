@@ -8,9 +8,9 @@ import {renderToString} from 'react-dom/server';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const f=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(f,'utf8'),{fileName:f,compilerOptions:{target:99,module:99,jsx:4}}).outputText,shortCircuit:true}}return next(url,c)}});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const {validateDefinitions,normalizeProperties,propertyValue,mergePropertySchemas}=await import('../app/lib/tree-properties.ts');
-const {parsePropertyExpression}=await import('../app/lib/property-expressions.ts');
-const {libraryGroups}=await import('../app/lib/library-view.ts');
+const {validateDefinitions,normalizeProperties,propertyValue,mergePropertySchemas}=await import('../src/domain/properties/tree-properties.ts');
+const {parsePropertyExpression}=await import('../src/domain/properties/property-expressions.ts');
+const {libraryGroups}=await import('../src/features/library/library-view.ts');
 const d=(id,name,type='number',extra={})=>({id,name,type,options:[],children:[],...extra});
 const node={id:'n',parentId:null,kind:'item',name:'Notebook',color:'#abcdef',image:'',description:'',order:0,props:[]};
 const schema=validateDefinitions([
@@ -44,10 +44,10 @@ assert.throws(()=>mergePropertySchemas([d('other','السعر','number')],schema
 const trees=[{id:'mine',owner:'u',visibility:'private',type:'content',name:'Private',folder:'f'},{id:'pub',owner:'u',visibility:'public',type:'tasks',name:'Published',folder:null},{id:'other',owner:'v',visibility:'public',type:'custom',name:'Other',folder:null},{id:'secret',owner:'v',visibility:'private',type:'content',name:'Secret',folder:null}];
 const groups=libraryGroups(trees,'visibility',[],'u');assert.deepEqual(groups.map(g=>g.trees.map(t=>t.id)),[['pub'],['mine'],['other']]);
 assert.equal(libraryGroups(trees,'type',[],'u').flatMap(g=>g.trees).length,3);assert.equal(libraryGroups(trees,'visibility',[],undefined).flatMap(g=>g.trees).length,2);
-const {PropertyValueFields}=await import('../app/workspace/components/properties.tsx');
+const {PropertyValueFields}=await import('../src/features/tree-editor/components/properties.tsx');
 const html=renderToString(React.createElement(PropertyValueFields,{definitions:schema,value:filled.props,onChange(){}}));assert(html.includes('fieldset class="typed-property" disabled=""'));
 console.log('PASS defaults: constants, safe expressions, chaining, numeric zero, editable/empty overrides, server read-only enforcement, nested fields, cycle/missing-reference/type errors, injection/size limits, import ID remapping; library grouping excludes inaccessible private trees');
-const {useTreeEditor}=await import('../app/workspace/hooks/useTreeEditor.ts');
+const {useTreeEditor}=await import('../src/features/tree-editor/hooks/useTreeEditor.ts');
 let editor,editError='';function EditorProbe(){editor=useTreeEditor({id:'u',must_change:0},e=>editError=e);return null;}
 let instance;await act(async()=>{instance=create(React.createElement(EditorProbe))});
 await act(async()=>editor.setTree({id:'t',owner:'u',nodes:[filled],propertyDefinitions:schema,version:1,name:'Test',type:'content',folder:null,visibility:'private',pending:0,updated:1}));
@@ -56,7 +56,7 @@ assert.equal(editError,'');assert.equal(propertyValue(editor.tree.nodes[0].props
 await act(async()=>editor.undo());assert.equal(propertyValue(editor.tree.nodes[0].props,'total'),'14');
 await act(async()=>editor.redo());assert.equal(propertyValue(editor.tree.nodes[0].props,'total'),'60');
 await act(async()=>instance.unmount());
-const {useLibraryView}=await import('../app/workspace/hooks/useLibraryView.ts');
+const {useLibraryView}=await import('../src/features/library/hooks/useLibraryView.ts');
 const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)};
 let preference;function ViewProbe({identity}){preference=useLibraryView(identity);return null;}
 await act(async()=>{instance=create(React.createElement(ViewProbe,{identity:'u'}))});
@@ -65,8 +65,9 @@ await act(async()=>instance.update(React.createElement(ViewProbe,{identity:'v'})
 await act(async()=>instance.update(React.createElement(ViewProbe,{identity:'u'})));assert.equal(preference.libraryView,'type');
 await act(async()=>instance.unmount());delete globalThis.localStorage;
 console.log('PASS editor/default integration: source edits recalculate results, undo/redo restore them; library grouping preference persists and is isolated by user');
-const {WorkspaceContext}=await import('../app/workspace/context.tsx');
-const {default:PropertySchemaDialog}=await import('../app/workspace/components/PropertySchemaDialog.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/PropertySchemaDialog.tsx');
+const {messages}=await import('../src/shared/i18n/translations.ts');
 let applied;
 const schemaContext={tree:{nodes:[node]},definitions:[],owned:true,busy:false,$tr:v=>v,clearFilters(){},setModal(){},commitSchema:v=>(applied=v,true)};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
@@ -74,12 +75,12 @@ await act(async()=>instance.root.findAllByType('button').find(b=>b.children.incl
 await act(async()=>instance.root.findAllByType('input')[0].props.onChange({target:{value:'Greeting'}}));
 await act(async()=>instance.root.findAllByType('select').find(s=>s.props.value==='none').props.onChange({target:{value:'constant'}}));
 await act(async()=>instance.root.findAllByType('input').find(i=>i.props.maxLength===10000).props.onChange({target:{value:'Hi'}}));
-await act(async()=>instance.root.findAllByType('input').find(i=>i.props.type==='checkbox').props.onChange({target:{checked:true}}));
+await act(async()=>instance.root.findAllByType('label').find(l=>l.children.includes(messages.readOnlyValueUpdatesAutomatically)).findByType('input').props.onChange({target:{checked:true}}));
 await act(async()=>instance.root.findByType('form').props.onSubmit({preventDefault(){}}));
 assert.equal(applied[0].defaultMode,'constant');assert.equal(applied[0].defaultValue,'Hi');assert.equal(applied[0].readOnly,true);
 await act(async()=>instance.unmount());
 console.log('PASS schema dialog interaction: create property, select constant fill, type default, enable read-only, apply validated configuration');
-const {planLibraryDrop,readLibraryDrag}=await import('../app/lib/library-drag.ts');
+const {planLibraryDrop,readLibraryDrag}=await import('../src/features/library/library-drag.ts');
 const dragFolders=[{id:'a',owner:'u',parent:null,name:'A',color:'#abcdef',sort_order:0},{id:'b',owner:'u',parent:'a',name:'B',color:'#abcdef',sort_order:0},{id:'c',owner:'u',parent:null,name:'C',color:'#abcdef',sort_order:1},{id:'foreign',owner:'v',parent:null,name:'Foreign',color:'#abcdef',sort_order:0}];
 assert.equal(planLibraryDrop({kind:'folder',id:'a'},null,dragFolders,trees,'u'),null);
 assert.throws(()=>planLibraryDrop({kind:'folder',id:'a'},'b',dragFolders,trees,'u'));
@@ -103,14 +104,4 @@ assert(instance.root.findByProps({'aria-label':'تعبير القيمة الاف
 assert(instance.root.findAllByType('button').some(b=>b.props.className?.includes('schema-remove')));
 await act(async()=>instance.unmount());
 console.log('PASS schema layout controls: multiline expression textarea retains text, delete button has a dedicated field-alignment class');
-const {default:LibraryDragHandle}=await import('../app/workspace/components/LibraryDragHandle.tsx');
-let touchMove,touchTarget;const originalDocument=globalThis.document;
-globalThis.document={elementFromPoint:()=>({closest:()=>({getAttribute:()=> 'a'})})};
-const touchContext={folders:dragFolders,trees,user:{id:'u'},$tr:v=>v,setLibraryDrag(){},setLibraryDropTarget:v=>touchTarget=v,finishLibraryDrag(){},moveLibraryItem:(item,target)=>touchMove={item,target}};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:touchContext},React.createElement(LibraryDragHandle,{item:{kind:'tree',id:'mine'},disabled:false})))});
-const touchButton=instance.root.findByProps({'aria-label':'سحب للنقل في المكتبة'});const pointer={pointerType:'touch',pointerId:1,clientX:10,clientY:10,preventDefault(){},stopPropagation(){},currentTarget:{setPointerCapture(){},hasPointerCapture:()=>true,releasePointerCapture(){}}};
-await act(async()=>touchButton.props.onPointerDown(pointer));
-await act(async()=>touchButton.props.onPointerMove({...pointer,clientY:40}));assert.equal(touchTarget,'a');
-await act(async()=>touchButton.props.onPointerUp(pointer));assert.deepEqual(touchMove,{item:{kind:'tree',id:'mine'},target:'a'});
-await act(async()=>instance.unmount());globalThis.document=originalDocument;
-console.log('PASS touch library handle: pointer gesture identifies a valid folder and dispatches the same validated move path');
+// Deliberate touch movement and cancellation are covered in library-touch.test.mjs.
