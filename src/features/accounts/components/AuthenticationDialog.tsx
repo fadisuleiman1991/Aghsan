@@ -1,7 +1,7 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import PasswordInput from "../../../shared/ui/PasswordInput";
-import { useWorkspace } from "../../../workspace/context";
+import { useAccountsState } from "../../../workspace/context";
 
 export default function AuthenticationDialog() {
   const {
@@ -15,7 +15,7 @@ export default function AuthenticationDialog() {
     authMode,
     setAuthMode,
     authenticate,
-  } = useWorkspace();
+  } = useAccountsState();
   return (
     (modal === "auth" || modal === "password") && (
       <form onSubmit={authenticate}>

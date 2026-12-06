@@ -3,9 +3,9 @@ import { messages } from "../../../shared/i18n/translations";
 import Dialog from "../../../shared/ui/Dialog";
 import { useRef } from "react";
 import { Info } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useExportState } from "../../../workspace/context";
 export default function TransferInfo({ kind, importWarnings = [] }: { kind: "import" | "export"; importWarnings?: string[] }) {
-  const { $tr } = useWorkspace();
+  const { $tr } = useExportState();
   const dialog = useRef<HTMLDialogElement>(null);
 
   const title =

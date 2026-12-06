@@ -4,7 +4,7 @@ import { messages } from "../../../shared/i18n/translations";
 import type { Node } from "../../../domain/trees/model";
 import { taskStatus } from "../../../domain/trees/tasks";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeCardsState } from "../../../workspace/context";
 import { useNodeTypeState } from "./NodeTypeProvider";
 
 export function StyledNodeName({ node }: { node: Node }) {
@@ -23,7 +23,7 @@ export default function NodeIndicators({
   node: Node;
   display?: "summary" | "card-front" | "card-back";
 }) {
-  const { $tr } = useWorkspace();
+  const { $tr } = useNodeCardsState();
   const state = useNodeTypeState();
   const { language } = usePreferences();
   if (!state?.quiz) return null;

@@ -54,21 +54,21 @@ controller.drag.current='b';await act(async()=>controller.drop({preventDefault()
 await act(async()=>instance.unmount());console.log('PASS controller: three-state branch selection, leaf selection and undoable branch movement');
 
 const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
-const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
 const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
 const {default:CardFacesEditor}=await import('../src/features/tree-editor/components/CardFacesEditor.tsx');
 const faces={front:[{key:'image',showName:false,expression:''},{key:'p:text',showName:true,expression:'{{name}}\n{{p:text}}'}],back:[{key:'description',showName:false,expression:''}]};
 memory.set('tree:t:cardFaces',JSON.stringify(faces));
 const cardContext={...controller,tree:{id:'t',nodes:[clean],propertyDefinitions:schema},view:'grid',owned:false,cardFace:'image',selected:null,multiIds:new Set(),$tr:x=>x,activeType:{semantics:'content'}};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:{...clean,image:'/image.jpg'}})))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:cardContext},React.createElement(NodeCard,{node:{...clean,image:'/image.jpg'}})))});
 assert.equal(liveRoot(instance).findAllByType('img').length,1);assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findByType('bdi').children[0],'translated\nمرحبا');assert.equal(liveRoot(instance).findAllByType('strong')[0].children[0],'Word');assert.equal(liveRoot(instance).findAllByType('h3').length,1);
 await act(async()=>instance.root.findByType('article').props.onClick());await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);await act(async()=>instance.unmount());
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor)))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:cardContext},React.createElement(CardFacesEditor)))});
 const field=instance.root.findAllByType('textarea').find(t=>t.props.value==='{{name}}\n{{p:text}}');
 await act(async()=>field.props.onChange({target:{value:'Value:\n{{p:text}}'}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[1].expression,'Value:\n{{p:text}}');await act(async()=>instance.unmount());
 console.log('PASS card UI: persisted front/back fields, hidden name, image presence per face, labels, multiline template rendering and editing');
 const inspectorDrag={current:null};const inspectorContext={...cardContext,owned:true,drag:inspectorDrag};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:inspectorContext},React.createElement(NodeCard,{node:{...clean,image:'/image.jpg'},inspector:true})))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:inspectorContext},React.createElement(NodeCard,{node:{...clean,image:'/image.jpg'},inspector:true})))});
 let prevented=false;instance.root.findByType('article').props.onDragStart({preventDefault(){prevented=true},stopPropagation(){}});assert.equal(prevented,true);assert.equal(inspectorDrag.current,null);assert.equal(instance.root.findByType('article').props['data-node-id'],undefined);assert.equal(liveRoot(instance).findByType('img').props.draggable,false);await act(async()=>instance.unmount());
 console.log('PASS inspector boundary: no node drop target or image/native node drag can originate in the inspector');
 
@@ -76,16 +76,16 @@ async function finishCardFlip(instance){for(let i=0;i<2;i++){const element={};aw
 
 const separateTitles={showBackTitle:false,front:[{key:'name',showName:true,expression:'Name in content: {{name}}'}],back:[{key:'name',showName:false,expression:''},{key:'description',showName:false,expression:''}]};
 memory.set('tree:t:cardFaces',JSON.stringify(separateTitles));
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:clean})))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:cardContext},React.createElement(NodeCard,{node:clean})))});
 assert.equal(liveRoot(instance).findByType('h3').findByType('bdi').children[0],'translated','front title is the actual node name');
 assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findByType('bdi').children[0],'Name in content: translated');
 await act(async()=>instance.root.findByType('article').props.onClick());assert.equal(instance.root.findByType('article').props['data-card-face'],'front');assert(flipSurface(instance).props.className.includes('card-flip-out'));
 let animationElement={};await act(async()=>flipSurface(instance).props.onAnimationEnd({target:animationElement,currentTarget:animationElement}));
 assert.equal(instance.root.findByType('article').props['data-card-face'],'back');assert(flipSurface(instance).props.className.includes('card-flip-in'));assert.equal(liveRoot(instance).findAllByType('h3').length,0,'back title can be hidden');assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findAllByType('bdi')[0].children[0],'translated','name remains in content when back title is hidden');
 await act(async()=>flipSurface(instance).props.onAnimationEnd({target:animationElement,currentTarget:animationElement}));assert(flipSurface(instance).props.className.includes('card-flip-idle'));await act(async()=>instance.unmount());
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor)))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:cardContext},React.createElement(CardFacesEditor)))});
 await act(async()=>instance.root.findAllByType('input')[0].props.onChange({target:{checked:true}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).showBackTitle,true);assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[0].expression,'Name in content: {{name}}');await act(async()=>instance.unmount());
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:clean})))});assert.equal(liveRoot(instance).findByType('h3').findByType('bdi').children[0],'translated');await act(async()=>instance.unmount());
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:clean})))});assert.equal(liveRoot(instance).findByType('h3').findByType('bdi').children[0],'translated');await act(async()=>instance.unmount());
 console.log('PASS independent card titles: fixed front name, optional back title, repeated name in content, persisted setting and outgoing/midpoint/incoming flip phases');
 
 function liveRoot(instance){return instance.root.findAllByProps({className:"card-live-face"})[0]||instance.root;}

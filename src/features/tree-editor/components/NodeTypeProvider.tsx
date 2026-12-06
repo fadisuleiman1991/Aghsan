@@ -6,13 +6,13 @@ import { type Node } from "../../../domain/trees/model";
 import { quizResults } from "../../../domain/trees/quiz";
 import { defaultTaskEffects, taskStatus } from "../../../domain/trees/tasks";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeEditingState } from "../../../workspace/context";
 
 const noAnswers: Record<string, string> = {};
 const noNodes: Node[] = [];
 
 function useNodeTypes() {
-  const { tree, activeType, user } = useWorkspace();
+  const { tree, activeType, user } = useNodeEditingState();
   const { ready, owner } = useSettings();
   const { answerDictionaries } = usePreferences();
   const prefix = "tree:" + (tree?.id ?? "none") + ":";

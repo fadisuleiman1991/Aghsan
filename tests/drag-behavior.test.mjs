@@ -23,19 +23,19 @@ hook.trackNodeDrag({clientX:400,clientY:290});assert.equal(outside,1);assert.equ
 hook.trackNodeDrag({clientX:100,clientY:295});hook.stopDragScroll();assert.equal(frames.size,0);
 await act(async()=>instance.unmount());assert.equal(listeners.get('dragover').size,0);
 console.log('PASS workspace drag scroll: both edges, stationary dragging, cancel and outside-boundary cleanup');
-const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
 const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
 const node=(id,parentId=null)=>({id,parentId,name:id,kind:'item',color:'#abcdef',image:'',description:'',props:[],order:0});
 const nodes=[node('root'),node('closed','root'),node('deep','closed')];
 let selected=new Set();const base={owned:true,multiIds:new Set(),tree:{nodes},levelNodes:[nodes[0]],outlineRows:[{node:nodes[0]}],displayLimit:200,slide:0,visibleRows:[{node:nodes[0]}],expanded:new Set(),$tr:x=>x,setMultiIds:fn=>{selected=typeof fn==='function'?fn(selected):fn}};
 for(const view of ['tree','table','grid','slides']){
- await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...base,view}},React.createElement(CanvasActions)))});
+ await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{...base,view}},React.createElement(CanvasActions)))});
  await act(async()=>instance.root.findByProps({'aria-label':'تحديد الكل'}).props.onChange());assert.deepEqual([...selected].sort(),['root']);await act(async()=>instance.unmount());selected=new Set();
 }
 console.log('PASS select all: collapsed descendants stay unselected in every view');
 const {default:BranchMovement}=await import('../src/features/tree-editor/components/BranchMovement.tsx');
 const commands=[];const moveContext={...base,owned:true,tree:{nodes},movementNode:'root',setMovementNode(){},performBranchMove:(id,mode,dry)=>{if(!dry)commands.push(mode);return true}};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:moveContext},React.createElement(BranchMovement,{id:'root'})))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:moveContext},React.createElement(BranchMovement,{id:'root'})))});
 assert.equal(instance.root.findAllByProps({className:'action-button '}).length,2);
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[0].props.onClick());assert.equal(commands.at(-1),'indent');
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdentMerge');
@@ -47,7 +47,7 @@ const {default:SlidesView}=await import('../src/features/tree-editor/components/
 const intervals=new Map();globalThis.setInterval=fn=>{intervals.set(++sequence,fn);return sequence};globalThis.clearInterval=id=>intervals.delete(id);
 let slide=0;const drag={current:'root'};
 const slideContext={...base,owned:false,tree:{id:'test',nodes},view:'slides',levelNodes:nodes,slide:0,setSlide:fn=>{slide=fn(slide)},drag,setNodeDropTarget(){},cardFace:'image',activeType:{semantics:'content'},selected:null};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:slideContext},React.createElement(SlidesView)))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:slideContext},React.createElement(SlidesView)))});
 const arrow=instance.root.findByProps({'data-slide-direction':1});await act(async()=>arrow.props.onDragOver({preventDefault(){},stopPropagation(){}}));
 assert.equal(intervals.size,1);await act(async()=>[...intervals.values()][0]());assert.equal(slide,1);assert.equal(drag.current,'root');
 await act(async()=>[...intervals.values()][0]());assert.equal(slide,2);await act(async()=>[...intervals.values()][0]());assert.equal(slide,2,'last slide is bounded');
@@ -64,7 +64,7 @@ const fullscreenTarget = {async requestFullscreen(){nativeFullScreenRequests++;d
 document.fullscreenEnabled = true;
 document.fullscreenElement = null;
 document.exitFullscreen = async () => {document.fullscreenElement=null;emitFullscreen();};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:slideContext},React.createElement(SlidesView)),{createNodeMock:element=>element.props.className==='slides'?fullscreenTarget:null});});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:slideContext},React.createElement(SlidesView)),{createNodeMock:element=>element.props.className==='slides'?fullscreenTarget:null});});
 const enterLabel = fullscreenToggle(instance).props['aria-label'];
 await act(async()=>fullscreenToggle(instance).props.onClick());
 assert.equal(nativeFullScreenRequests,1);
@@ -95,7 +95,7 @@ console.log('PASS fullscreen: toggle in and out, browser exit, embedded fallback
 const {messages}=await import('../src/shared/i18n/translations.ts');
 const slideCommands=[];
 const branchContext={...slideContext,owned:true,scope:'deep',setScope:id=>slideCommands.push(['scope',id]),setSelected:id=>slideCommands.push(['select',id]),addNode:id=>slideCommands.push(['add',id])};
-const slideDeck = context => React.createElement(WorkspaceContext.Provider,{value:context},React.createElement(SlidesView));
+const slideDeck = context => React.createElement(WorkspaceProviders,{value:context},React.createElement(SlidesView));
 document.fullscreenEnabled=false;
 await act(async()=>{instance=create(slideDeck({...branchContext,scope:'closed',levelNodes:[nodes[2]]}),{createNodeMock:element=>element.props.className==='slides'?fullscreenTarget:null});});
 await act(async()=>fullscreenToggle(instance).props.onClick());
@@ -262,7 +262,7 @@ function nativeTouch(dx=0,dy=0){const e=touch(dx,dy);e.currentTarget=document;e.
 for(const view of ['grid','slides']){
  const holdSurface=new TouchSurface();drag.current=null;
  const holdContext={...slideContext,owned:true,view,trackNodeDrag(){moves++},finishNodeDrag(){drag.current=null},canvasRef:{current:{contains:el=>el===targetNode||el===holdSurface}},drop(e,n,zone){assert.equal(e.currentTarget,holdSurface,'native document events must pass a canvas surface to the drop guard');assert.equal(n.id,'closed');assert.equal(zone,'inside');drops++;drag.current=null;}};
- await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:holdContext},React.createElement(NodeDragHandle,{id:'root',activation:'hold'},'Title')),{createNodeMock:()=>holdSurface})});
+ await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:holdContext},React.createElement(NodeDragHandle,{id:'root',activation:'hold'},'Title')),{createNodeMock:()=>holdSurface})});
  const handle=instance.root.findByType('div');const down={...downSurface,currentTarget:holdSurface};
  await act(async()=>{handle.props.onPointerDown(down);holdSurface.fire('touchstart',nativeTouch());fireDocument('touchmove',nativeTouch(2,25));});
  await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));assert.equal(drag.current,null,'quick scrolling cancels pending pickup in '+view);assert.equal(holdSurface.captures,0);
@@ -280,7 +280,7 @@ assert.equal(listeners.get('touchmove').size,0);assert.equal(listeners.get('touc
 console.log('PASS pickup lifecycle: scroll vs hold, pointercancel during continuing touch, visible pickup, move and guarded drop in grid/slides, touchcancel and cleanup');
 // Whole-card desktop dragging remains available; touching disables native HTML pickup.
 const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...slideContext,owned:true,view:'grid'}},React.createElement(NodeCard,{node:nodes[0]})))});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{...slideContext,owned:true,view:'grid'}},React.createElement(NodeCard,{node:nodes[0]})))});
 const article=instance.root.findByType('article');assert.equal(article.props.draggable,true);await act(async()=>article.props.onPointerDownCapture({pointerType:'touch'}));assert.equal(article.props.draggable,false);await act(async()=>article.props.onPointerDownCapture({pointerType:'mouse'}));assert.equal(article.props.draggable,true);await act(async()=>instance.unmount());
 console.log('PASS desktop/touch separation: full-card mouse drag retained, native touch HTML drag disabled');
 
@@ -302,7 +302,7 @@ console.log('PASS slide face remains stable across navigation and return');
 // The card body, outside the heading, owns the same native hold lifecycle.
 const fullCardSurface=new TouchSurface();drag.current=null;
 const fullCardContext={...slideContext,owned:true,view:'grid',finishNodeDrag(){drag.current=null},trackNodeDrag(){},canvasRef:{current:{contains:()=>true}}};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:fullCardContext},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?fullCardSurface:new TouchSurface()})});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:fullCardContext},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?fullCardSurface:new TouchSurface()})});
 await act(async()=>fullCardSurface.fire('touchstart',nativeTouch()));
 await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
 assert.equal(drag.current,'root','holding the card body picks up the card');
@@ -316,7 +316,7 @@ await act(async()=>instance.unmount());
 console.log('PASS whole-card pickup and scroll click suppression');
 
 const slideSurface=new TouchSurface();drag.current=null;
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...fullCardContext,view:'slides'}},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?slideSurface:new TouchSurface()})});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{...fullCardContext,view:'slides'}},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?slideSurface:new TouchSurface()})});
 assert(!slideSurface.listeners.has('touchstart'),'slides never attach the card pickup listener');
 await act(async()=>slideSurface.fire('touchstart',nativeTouch()));
 await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
@@ -343,7 +343,7 @@ await act(async()=>instance.unmount());
 console.log('PASS grid horizontal drop zones in both directions and animated global card flip');
 const {default:GridView}=await import('../src/features/tree-editor/components/GridView.tsx');
 const gridBase={...slideContext,view:'grid',displayLimit:50,drag:{current:'root'}};
-const gridRender=target=>React.createElement(WorkspaceContext.Provider,{value:{...gridBase,nodeDropTarget:target}},React.createElement(GridView));
+const gridRender=target=>React.createElement(WorkspaceProviders,{value:{...gridBase,nodeDropTarget:target}},React.createElement(GridView));
 await act(async()=>{instance=create(gridRender({id:'closed',zone:'after'}))});
 assert.equal(instance.root.findAllByType('article').find(n=>n.props['data-node-id']==='deep').props['data-drop-edge'],'before');
 await act(async()=>instance.update(gridRender(null)));

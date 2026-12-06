@@ -6,7 +6,7 @@ import NodeDragHandle from "./NodeDragHandle";
 import NodeSelection from "./NodeSelection";
 import { Box, ChevronLeft, Folder } from "lucide-react";
 import { children } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 import NodeIndicators, { StyledNodeName } from "./NodeIndicators";
 import NodeActions from "./NodeActions";
@@ -32,7 +32,7 @@ export default function TreeOutline() {
     tree,
     expanded,
     setSelected,
-  } = useWorkspace();
+  } = useTreePresentationState();
   const { language, dataDictionary } = usePreferences();
   return outlineRows.slice(0, displayLimit).map(({ node: n, depth: level }) => (
     <div

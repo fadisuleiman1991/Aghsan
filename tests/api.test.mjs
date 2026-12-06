@@ -35,6 +35,8 @@ r=await request(trees,'PUT',{id,action:'requestPublic'},user1);assert.equal(r.st
 r=await request(trees,'GET',null,admin,'?id='+id);assert.equal(r.status,200);
 r=await request(trees,'PUT',{id,action:'approve'},admin);assert.equal(r.status,200);
 r=await request(trees,'GET',null,'','?id='+id);assert.equal(r.status,200);const version=r.body.version;
+r=await request(trees,'PUT',{id,action:'detach',nodeId:'leaf',version:version-1},user1);assert.equal(r.status,409);
+r=await request(trees,'GET',null,user1,'?id='+id);assert.deepEqual(r.body.nodes.map(n=>n.id),['root','leaf']);
 r=await request(trees,'PUT',{id,action:'detach',nodeId:'leaf',version},user1);assert.equal(r.status,200);const detached=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+detached);assert.equal(r.body.nodes[0].parentId,null);assert.equal(r.body.visibility,'private');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,1);
@@ -42,6 +44,11 @@ r=await request(space,'POST',{action:'folder',name:'Folder'},user1);assert.equal
 r=await request(trees,'POST',{name:'Wrong folder',folder,type:'content',nodes:[]},user2);assert.equal(r.status,400);
 r=await request(trees,'POST',{name:'Destination',type:'content',nodes:[]},user1);const destination=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+id);const sourceVersion=r.body.version;
+for (const [fromVersion,toVersion] of [[sourceVersion-1,1],[sourceVersion,0]]) {
+  r=await request(trees,'PUT',{id:destination,version:toVersion,action:'transfer',sourceId:id,sourceVersion:fromVersion,nodeId:'root',parentId:null},user1);assert.equal(r.status,409);
+  r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.version,sourceVersion);assert.equal(r.body.nodes[0].id,'root');
+  r=await request(trees,'GET',null,user1,'?id='+destination);assert.equal(r.body.version,1);assert.equal(r.body.nodes.length,0);
+}
 r=await request(trees,'PUT',{id:destination,version:1,action:'transfer',sourceId:id,sourceVersion,nodeId:'root',parentId:null},user1);assert.equal(r.status,200);
 r=await request(trees,'GET',null,user1,'?id='+destination);assert.equal(r.body.nodes.length,1);assert.notEqual(r.body.nodes[0].id,'root');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,0);

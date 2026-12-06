@@ -1,7 +1,7 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { Send } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useAssistantState } from "../../../workspace/context";
 
 export default function ChatDialog() {
   const {
@@ -17,7 +17,7 @@ export default function ChatDialog() {
     busy,
     chat,
     chatPlan,
-  } = useWorkspace();
+  } = useAssistantState();
   return (
     modal === "chat" &&
     tree && (

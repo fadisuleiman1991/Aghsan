@@ -2,7 +2,7 @@
 import { messages } from "../../shared/i18n/translations";
 import { GitBranch, LogIn, Plus } from "lucide-react";
 import { baseTypes } from "../../domain/trees/model";
-import { useWorkspace } from "../context";
+import { useWorkspaceShellState } from "../context";
 import { NodeTypeProvider } from "../../features/tree-editor/components/NodeTypeProvider";
 import Breadcrumb from "../../features/tree-editor/components/Breadcrumb";
 import TreeCanvas from "../../features/tree-editor/components/TreeCanvas";
@@ -12,7 +12,7 @@ import WorkspaceToolbar from "./WorkspaceToolbar";
 
 export default function WorkspaceContent() {
   const { $tr, user, tree, loading, setModal, typeName, protect } =
-    useWorkspace();
+    useWorkspaceShellState();
   return loading ? (
     <div className="welcome">
       <GitBranch size={40} />

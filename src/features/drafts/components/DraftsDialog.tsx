@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { Trash2 } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useDraftsState } from "../../../workspace/context";
 import ActionButton from "../../../shared/ui/ActionButton";
 export default function DraftsDialog() {
   const {
@@ -15,7 +15,7 @@ export default function DraftsDialog() {
     user,
     draftTreeId,
     deleteSavedDraft,
-  } = useWorkspace();
+  } = useDraftsState();
   const draftItems = allDrafts.filter(
     (d) => d.owner === user?.id && (!draftTreeId || d.treeId === draftTreeId),
   );

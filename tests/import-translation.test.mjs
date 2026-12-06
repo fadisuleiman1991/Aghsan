@@ -30,7 +30,7 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const { WorkspaceContext } = await import("../src/workspace/context.tsx");
+const { WorkspaceProviders } = await import("../src/workspace/context.tsx");
 const { default: ImportPreviewDialog } = await import("../src/features/import/components/ImportPreviewDialog.tsx");
 const { defaultImportSettings } = await import("../src/features/import/import-mapping.ts");
 const { messages } = await import("../src/shared/i18n/translations.ts");
@@ -46,7 +46,7 @@ test("translation consent is off in each fresh import, disclosed, reversible and
       importSettings: defaultImportSettings, confirmImport(optIn) { calls.push(optIn); },
     },
   };
-  const make = extra => React.createElement(WorkspaceContext.Provider, { value: { ...base, ...extra } },
+  const make = extra => React.createElement(WorkspaceProviders, { value: { ...base, ...extra } },
     React.createElement(ImportPreviewDialog));
   let instance;
   let available = true;

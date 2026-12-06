@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
 const {Preferences}=await import('../src/features/preferences/preferences.tsx');
 const {default:App}=await import('../app/page.tsx');
-const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
 const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
 const {baseTypes,children,flatten,visibleOutline}=await import('../src/domain/trees/model.ts');
 const {default:TreeCanvas}=await import('../src/features/tree-editor/components/TreeCanvas.tsx');
@@ -17,7 +17,7 @@ const {default:WorkspaceScreen}=await import('../src/workspace/components/Worksp
 const root={id:'root',parentId:null,kind:'category',name:'Root category',color:'#73dcc5',image:'',description:'Root description',props:[{id:'p',name:'Weight',value:'42',children:[]}],order:0};
 const leaf={...root,id:'leaf',parentId:'root',kind:'item',name:'Leaf item',description:'Leaf description',props:[]};
 const tree={id:'t',owner:'u',folder:null,name:'Workspace tree',type:'content',visibility:'public',pending:0,version:1,updated:1,nodes:[root,leaf]};
-function Harness({view='tree',component=TreeCanvas,modal=null,extra={}}){const base=useWorkspaceController();const value={...base,tree,current:root,selected:root.id,owned:false,loading:false,view,modal,levelNodes:children(tree.nodes,null),outlineRows:visibleOutline(tree.nodes,null,new Set(['root'])),visibleRows:flatten(tree.nodes),expanded:new Set(['root']),trees:[tree],...extra,importFlow:{...base.importFlow,...extra.importFlow}};return React.createElement(WorkspaceContext.Provider,{value},React.createElement(component));}
+function Harness({view='tree',component=TreeCanvas,modal=null,extra={}}){const base=useWorkspaceController();const value={...base,tree,current:root,selected:root.id,owned:false,loading:false,view,modal,levelNodes:children(tree.nodes,null),outlineRows:visibleOutline(tree.nodes,null,new Set(['root'])),visibleRows:flatten(tree.nodes),expanded:new Set(['root']),trees:[tree],...extra,importFlow:{...base.importFlow,...extra.importFlow}};return React.createElement(WorkspaceProviders,{value},React.createElement(component));}
 const render=(props)=>renderToString(React.createElement(Preferences,null,React.createElement(Harness,props)));
 const initial=renderToString(React.createElement(Preferences,null,React.createElement(App)));assert.ok(initial.includes('جارٍ تجهيز مساحة العمل'));assert.ok(initial.includes('عرض الأشجار حسب'));
 for(const view of ['tree','grid','table','slides']){const html=render({view});assert.ok(html.includes('Root category'),view);assert.ok(html.includes('الغرض الحالي'),view);assert.ok(html.includes('Weight'),view);assert.ok(html.includes('node-buttons'),view);if(view==='tree'||view==='table')assert.ok(html.includes('Leaf item'));if(view==='table')assert.ok(html.includes('table-pinned'));if(view==='slides')assert.ok(html.includes('slide-controls'));}
@@ -243,7 +243,7 @@ const deepBreadcrumb=render({component:Breadcrumb,extra:{current:leaf,selected:'
 assert.ok(deepBreadcrumb.indexOf('Root category')<deepBreadcrumb.indexOf('Leaf item'));
 assert.ok(deepBreadcrumb.includes('aria-current="location"'));
 let nextScope='leaf',nextSelected='leaf';
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{tree,current:leaf,scope:'root',owned:false,$tr:v=>v,setScope:v=>nextScope=v,setSelected:v=>nextSelected=v}},React.createElement(Breadcrumb)));});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{tree,current:leaf,scope:'root',owned:false,$tr:v=>v,setScope:v=>nextScope=v,setSelected:v=>nextSelected=v}},React.createElement(Breadcrumb)));});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.props.title==='Root category').props.onClick());
 assert.equal(nextScope,'root');assert.equal(nextSelected,'root');
 await act(async()=>instance.root.findAllByType('button')[0].props.onClick());
@@ -252,11 +252,11 @@ await act(async()=>instance.unmount());
 const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
 let nextExpanded;
 const actionContext={view:'table',owned:false,multiIds:new Set(),levelNodes:[],visibleRows:[],tree,expanded:new Set(),sortActive:false,searchActive:false,$tr:v=>v,setExpanded:v=>nextExpanded=v};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:actionContext},React.createElement(CanvasActions)));});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:actionContext},React.createElement(CanvasActions)));});
 await act(async()=>instance.root.findByProps({'aria-label':'فتح الكل'}).props.onClick());assert.deepEqual([...nextExpanded],['root']);
-await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...actionContext,expanded:nextExpanded}},React.createElement(CanvasActions))));
+await act(async()=>instance.update(React.createElement(WorkspaceProviders,{value:{...actionContext,expanded:nextExpanded}},React.createElement(CanvasActions))));
 await act(async()=>instance.root.findByProps({'aria-label':'إغلاق الكل'}).props.onClick());assert.equal(nextExpanded.size,0);
-await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...actionContext,sortActive:true}},React.createElement(CanvasActions))));
+await act(async()=>instance.update(React.createElement(WorkspaceProviders,{value:{...actionContext,sortActive:true}},React.createElement(CanvasActions))));
 assert.equal(instance.root.findByProps({'aria-label':'فتح الكل'}).props.disabled,true);
 await act(async()=>instance.unmount());
 console.log('PASS complete iterative current-node paths, deep/corrupt trees, clickable ancestor/root navigation, table expand/collapse-all and filtered/sorted flat mode');
@@ -272,7 +272,7 @@ globalThis.window={addEventListener(){},removeEventListener(){}};
 globalThis.location={reload(){reloads++}};
 globalThis.localStorage={getItem:k=>deferred.get(k)||null,setItem:(k,v)=>deferred.set(k,v)};
 globalThis.setInterval=()=>7;globalThis.clearInterval=()=>{};
-const notice=(dirty=false,modal=null)=>React.createElement(WorkspaceContext.Provider,{value:{language:'en',dirty,modal,busy:false,leaving:false,updateApplication:()=>{if(!dirty)location.reload()},$tr:v=>translateText(v,'en')}},React.createElement(UpdateNotice));
+const notice=(dirty=false,modal=null)=>React.createElement(WorkspaceProviders,{value:{language:'en',dirty,modal,busy:false,leaving:false,updateApplication:()=>{if(!dirty)location.reload()},$tr:v=>translateText(v,'en')}},React.createElement(UpdateNotice));
 await act(async()=>{instance=create(notice(true));});assert.equal(polls,1);const refresh=instance.root.findAllByType('button')[0];assert.equal(refresh.props.disabled,false);await act(async()=>refresh.props.onClick());assert.equal(reloads,0);
 await act(async()=>instance.update(notice(false)));assert.equal(instance.root.findAllByType('button')[0].props.disabled,false);
 await act(async()=>instance.update(notice(false,'import')));assert.equal(instance.root.findAllByType('button')[0].props.disabled,false);
@@ -284,7 +284,7 @@ const plainOps=render({component:WorkspaceScreen,modal:'treeOps'});assert(!plain
 const automaticImport=render({component:WorkspaceScreen,modal:'import',extra:{importFlow:{importFormat:'auto'}}});assert(!automaticImport.match(/type="file"[^>]*accept=/));assert(automaticImport.includes('<option value="json">JSON</option>'));assert(!automaticImport.includes('نسخة أغصان JSON'));assert(automaticImport.includes('معلومات الاستيراد'));assert(automaticImport.includes('دون استبدال بياناتها'));
 const {default:TemplateFields}=await import('../src/features/tree-editor/components/TemplateFields.tsx');
 let templateState;globalThis.requestAnimationFrame=fn=>fn();
-function TemplateProbe(){const [options,setOptions]=React.useState({template:'{{name}}'});templateState=options;return React.createElement(WorkspaceContext.Provider,{value:{language:'en',$tr:v=>translateText(v,'en'),exportOptions:options,setExportOptions:setOptions,keys:['name','p:cost','p:color'],label:k=>({name:'Name','p:cost':'Cost','p:color':'Color'}[k])}},React.createElement(TemplateFields));}
+function TemplateProbe(){const [options,setOptions]=React.useState({template:'{{name}}'});templateState=options;return React.createElement(WorkspaceProviders,{value:{language:'en',$tr:v=>translateText(v,'en'),exportOptions:options,setExportOptions:setOptions,keys:['name','p:cost','p:color'],label:k=>({name:'Name','p:cost':'Cost','p:color':'Color'}[k])}},React.createElement(TemplateFields));}
 await act(async()=>{instance=create(React.createElement(TemplateProbe));});
 const chooserCheckbox=instance.root.findAllByType('input').filter(i=>i.props.type==='checkbox');await act(async()=>chooserCheckbox[0].props.onChange({target:{checked:true}}));
 await act(async()=>instance.root.findByType('select').props.onChange({target:{value:'custom'}}));
@@ -399,21 +399,21 @@ assert(!library.includes('الأشجار العامة للآخرين'));assert(!
 console.log('PASS library/table UI: shared rows live directly under folders, no extra dot handles, enum/color column comparison controls removed');
 
 let outsideClosed=false;
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...extra,$tr:x=>x,types:[],trees:[],librarySearch:'',sidebar:true,tree:null,setSidebar:v=>{outsideClosed=v===false},libraryDropProps:()=>({}),libraryItemDropProps:()=>({}),libraryOrder:{}}},React.createElement(LibrarySidebar)));});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{...extra,$tr:x=>x,types:[],trees:[],librarySearch:'',sidebar:true,tree:null,setSidebar:v=>{outsideClosed=v===false},libraryDropProps:()=>({}),libraryItemDropProps:()=>({}),libraryOrder:{}}},React.createElement(LibrarySidebar)));});
 await act(async()=>instance.root.findByProps({className:'sidebar-backdrop'}).props.onClick());assert(outsideClosed);await act(async()=>instance.unmount());
 console.log('PASS mobile sidebar: backdrop closes the library without forwarding the click to workspace actions');
 
 const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
 let depthCalls=0;
 const cardContext={...extra,$tr:x=>x,multiIds:new Set(),selected:null,drag:{current:null},drop(){},view:'grid',depth(){depthCalls++},setSelected(){},activeType:{semantics:'content'},tree,cardFace:'image',toggleMulti(){},setShowProps(){},setOps(){}};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}})));});
+await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:cardContext},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}})));});
 assert.equal(liveRoot(instance).findAllByType('img').length,1);assert.equal(instance.root.findAllByProps({className:'description'}).length,0);
 await act(async()=>instance.root.findByType('article').props.onClick());await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findByType('bdi').children[0],'Root description');assert.equal(depthCalls,0);
 await act(async()=>instance.root.findByType('article').props.onClick());await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,1);
-await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}}))));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);
+await act(async()=>instance.update(React.createElement(WorkspaceProviders,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}}))));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);
 await act(async()=>instance.unmount());
 const renderPreviewCard = (view, cardFace = 'image') =>
-  React.createElement(WorkspaceContext.Provider, {value: {...cardContext, view, cardFace}},
+  React.createElement(WorkspaceProviders, {value: {...cardContext, view, cardFace}},
     React.createElement(NodeCard, {node: {...root, image: '/picture.jpg'}}));
 await act(async()=>{instance=create(renderPreviewCard('slides'));});
 const slide = liveRoot(instance);

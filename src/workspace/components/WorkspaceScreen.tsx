@@ -10,7 +10,7 @@ import UpdateNotice from "./UpdateNotice";
 import { useMotion } from "../../shared/motion/useMotion";
 import { nodePath } from "../../domain/trees/model";
 import { X, LoaderCircle } from "lucide-react";
-import { useWorkspace } from "../context";
+import { useWorkspaceShellState } from "../context";
 import AccountDialog from "../../features/accounts/components/AccountDialog";
 import ApprovalsDialog from "../../features/meta/components/ApprovalsDialog";
 import AuthenticationDialog from "../../features/accounts/components/AuthenticationDialog";
@@ -55,7 +55,7 @@ export default function WorkspaceScreen() {
     slide,
     dialogDepth,
     importFlow,
-  } = useWorkspace();
+  } = useWorkspaceShellState();
   const motionRoot = useMotion();
   return (
     <div

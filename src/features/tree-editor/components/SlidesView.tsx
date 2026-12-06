@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, ChevronUp, GitBranch, Maximize, Minimize, Plus, Star } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import NodeCard from "./NodeCard";
 import NodeActions from "./NodeActions";
 import CountLabel from "../../../shared/ui/CountLabel";
@@ -13,7 +13,7 @@ import { nodeIndex } from "../../../domain/trees/model";
 import { getLocale } from "../../../shared/i18n/locales";
 export default function SlidesView() {
   const { view, $tr, levelNodes, slide, setSlide, drag, setNodeDropTarget, tree, scope, setScope, setSelected, owned, addNode, favoritesOnly } =
-    useWorkspace();
+    useTreePresentationState();
   const { language } = usePreferences();
   const frame = useRef<HTMLDivElement>(null);
   const slides = useRef<HTMLDivElement>(null);

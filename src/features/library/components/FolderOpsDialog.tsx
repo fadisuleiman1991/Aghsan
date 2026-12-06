@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useLibraryState } from "../../../workspace/context";
 export default function FolderOpsDialog() {
   const {
     modal,
@@ -16,7 +16,7 @@ export default function FolderOpsDialog() {
     setFolderForm,
     newFolder,
     busy,
-  } = useWorkspace();
+  } = useLibraryState();
   const folder = folders.find((f) => f.id === folderForm.id);
   if (modal !== "folderOps" || !folder) return null;
   function edit() {

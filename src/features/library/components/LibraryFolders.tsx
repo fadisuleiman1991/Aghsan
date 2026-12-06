@@ -4,7 +4,7 @@ import BranchMovement from "../../tree-editor/components/BranchMovement";
 import LibraryDragHandle from "./LibraryDragHandle";
 import { Ellipsis, Folder, FolderOpen } from "lucide-react";
 import { folderSiblings } from "../../../domain/library/library-folders";
-import { useWorkspace } from "../../../workspace/context";
+import { useLibraryState } from "../../../workspace/context";
 import LibraryTrees from "./LibraryTrees";
 export default function LibraryFolders({
   parent,
@@ -26,7 +26,7 @@ export default function LibraryFolders({
     finishLibraryDrag,
     libraryDropProps,
     libraryDropTarget,
-  } = useWorkspace();
+  } = useLibraryState();
   return folderSiblings(folders, parent).map((f) => (
     <div key={f.id} className="library-folder-branch">
       <div

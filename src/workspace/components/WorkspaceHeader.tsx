@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { isLanguage, locales, supportedLanguages } from "../../shared/i18n/locales";
 import { usePreferences } from "../../features/preferences/preferences";
-import { useWorkspace } from "../context";
+import { useWorkspaceShellState } from "../context";
 import LanguagePacksDialog from "../../features/preferences/components/LanguagePacksDialog";
 
 export default function WorkspaceHeader() {
@@ -28,7 +28,7 @@ export default function WorkspaceHeader() {
     theme,
     setTheme,
     setModal,
-  } = useWorkspace();
+  } = useWorkspaceShellState();
   const { activeLanguage, languagePacks, setActiveLanguage } = usePreferences();
   const [packDialogOpen, setPackDialogOpen] = useState(false);
   const canManagePacks = !!user && !user.must_change;

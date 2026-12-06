@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import PasswordInput from "../../../shared/ui/PasswordInput";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { usePreferencesState } from "../../../workspace/context";
 
 export default function ResetDialog() {
   const {
@@ -17,7 +17,7 @@ export default function ResetDialog() {
     setNotice,
     $tr,
     busy,
-  } = useWorkspace();
+  } = usePreferencesState();
   return (
     modal === "reset" && (
       <form

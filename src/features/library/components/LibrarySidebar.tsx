@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { useLibraryState } from "../../../workspace/context";
 import LibraryCatalog from "./LibraryCatalog";
 import { useLibraryView } from "../hooks/useLibraryView";
 import type { LibraryView } from "../library-view";
@@ -51,7 +51,7 @@ export default function LibrarySidebar() {
     setTree,
     setDirty,
     workspace,
-  } = useWorkspace();
+  } = useLibraryState();
   const [collapsed, setCollapsed] = useDeviceState("libraryCollapsed", false);
   const { libraryView, setLibraryView } = useLibraryView(user?.id || "guest");
   return (

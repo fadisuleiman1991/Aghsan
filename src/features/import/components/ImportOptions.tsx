@@ -1,10 +1,10 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import { useWorkspace } from "../../../workspace/context";
+import { useImportState } from "../../../workspace/context";
 import { importFields } from "../import-mapping";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 export default function ImportOptions() {
-  const { $tr, definitions, importFlow } = useWorkspace();
+  const { $tr, definitions, importFlow } = useImportState();
   const {
     importSettings: s, setImportSettings: set, importSource: source,
     ocrLanguage, setOcrLanguage, forceOcr, setForceOcr, importTarget,

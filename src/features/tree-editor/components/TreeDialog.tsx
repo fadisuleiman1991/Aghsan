@@ -2,7 +2,7 @@
 import { useId, useState } from "react";
 import { supportsQuizExample } from "../../../domain/trees/quiz-example";
 import { messages } from "../../../shared/i18n/translations";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreeControlsState } from "../../../workspace/context";
 
 export default function TreeDialog() {
   const {
@@ -15,7 +15,7 @@ export default function TreeDialog() {
     typeName,
     folders,
     busy,
-  } = useWorkspace();
+  } = useTreeControlsState();
   const [includeExample, setIncludeExample] = useState(false);
   const exampleDescriptionId = useId();
   const offerExample = supportsQuizExample(newTree.type, types);

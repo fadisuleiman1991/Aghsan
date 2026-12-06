@@ -3,7 +3,7 @@ import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
 import TemplateFields from "../../tree-editor/components/TemplateFields";
 import { FileDown } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useExportState } from "../../../workspace/context";
 import { exportFields } from "../export-data";
 export default function ExportDialog() {
   const {
@@ -19,7 +19,7 @@ export default function ExportDialog() {
     label,
     busy,
     exportFile,
-  } = useWorkspace();
+  } = useExportState();
 
   const check = (
     key: "compact" | "pageNumbers" | "toc" | "rtl" | "excelStyled" | "sum",

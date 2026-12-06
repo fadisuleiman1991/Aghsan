@@ -4,10 +4,10 @@ import { useState } from "react";
 import { useSavedState } from "../../preferences/settings-store";
 import { cardFields, defaultCardFaces } from "../../../domain/trees/card-faces";
 import type { CardFaces, CardField } from "../../../domain/trees/card-faces";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeEditingState } from "../../../workspace/context";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 export default function CardFacesEditor() {
-  const { tree, $tr } = useWorkspace();
+  const { tree, $tr } = useNodeEditingState();
   const [faces, setFaces] = useSavedState<CardFaces>(
     "tree:" + (tree?.id || "none") + ":cardFaces",
     defaultCardFaces,

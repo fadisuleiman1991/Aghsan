@@ -3,7 +3,7 @@ import { messages } from "../../../shared/i18n/translations";
 import PreferenceActions from "../../preferences/components/PreferenceActions";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { Mail } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useAccountsState } from "../../../workspace/context";
 
 export default function AccountDialog() {
   const {
@@ -16,7 +16,7 @@ export default function AccountDialog() {
     openChildModal,
     setAuth,
     auth,
-  } = useWorkspace();
+  } = useAccountsState();
   return (
     modal === "account" &&
     user && (

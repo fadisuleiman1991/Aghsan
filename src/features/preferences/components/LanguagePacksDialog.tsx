@@ -5,7 +5,7 @@ import { usePreferences } from "../preferences";
 import type { LanguagePack } from "../language-packs";
 import { messages } from "../../../shared/i18n/translations";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { usePreferencesState } from "../../../workspace/context";
 import { languagePackTemplate, readLanguagePackFile } from "../language-pack-file";
 import ActionButton from "../../../shared/ui/ActionButton";
 import Dialog from "../../../shared/ui/Dialog";
@@ -13,7 +13,7 @@ import Dialog from "../../../shared/ui/Dialog";
 type PendingAction = { kind: "remove"; code: string } | { kind: "translate"; code: string; treeId: string };
 
 export default function LanguagePacksDialog({ onClose }: { onClose: () => void }) {
-  const { $tr, tree, owned, busy: workspaceBusy } = useWorkspace();
+  const { $tr, tree, owned, busy: workspaceBusy } = usePreferencesState();
   const { activeLanguage, languagePacks, setActiveLanguage, installLanguagePack,
     removeLanguagePack, translateDataForLanguage } = usePreferences();
   const [file, setFile] = useState<File | null>(null);

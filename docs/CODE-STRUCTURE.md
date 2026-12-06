@@ -1,7 +1,7 @@
 # Aghsan code structure
 
 - `app/`: Vinext pages, framework layout and HTTP/MCP entry points. HTTP API URLs stay stable; handlers live in `src/application/http/`. The owner Sites MCP route remains a small deployment-specific integration.
-- `src/workspace/`: assembles the workspace, shared screen state and dialogs. Feature components consume this context today; extract narrower contracts when changing their internals rather than adding new workspace dependencies.
+- `src/workspace/`: assembles the workspace, shared screen state and dialogs. Feature components consume the named, narrow hooks composed by `src/workspace/context.tsx`. Add shared workspace state only when a specific workflow owns it.
 - `src/features/`: feature-facing UI and adapters for accounts, library, meta administration, tree editing, import, export, drafts, preferences, backups and the assistant. Import and export are separate; Excel, Word, PDF and structured exporters load on demand.
 - `src/domain/`: tree, library, meta, property/expression and filtering models and rules. Domain code must not perform storage, HTTP or DOM operations. A few defaults reuse the shared translation and color tables.
 - `src/application/`: server workflows for accounts, libraries, trees, preferences and administration, using the infrastructure below.
@@ -41,4 +41,14 @@ Keep PDF popup creation synchronous with the triggering click, before work or dy
 | Assistant request, stale-tree guard and applying the plan | `features/assistant/` |
 | Export preferences and coordinating the existing format exporters | `features/export/` |
 
-The previous import extraction stays in `features/import/`. Presentation state and undo/redo stay in the existing editor hooks. Each workflow receives only the data and operations it needs; feature components still use the existing workspace context, so this split does not change their contract. There is no data or schema migration. Deployment **104** is the fallback before this split.
+The previous import extraction stays in `features/import/`. Presentation state and undo/redo stay in the existing editor hooks. Each workflow and UI feature receives only the data and operations in its contract. There is no data or schema migration. Deployment **104** is the fallback before this split.
+
+## Quality checks and rollback
+
+- `npm run check:types`: type-check source and configuration.
+- `npm test`: run UI, pure domain, in-memory HTTP/D1 integration and Android JS bridge regression tests.
+- `npm run build`: compile the production web bundle. Run all three before merging a structural change.
+
+`src/workspace/state/` defines feature contracts. Only `WorkspaceProviders` receives the full workspace; each feature hook exposes a typed subset at runtime as well. There is no global consumer hook. `domain/trees/` separates data types, validation and hierarchy traversal, retaining the existing `model.ts` import surface. `application/trees/branch-mutations.ts` owns transfer/detach transactions; `application/http/trees.ts` still owns request parsing, authorization, dispatch and response errors. Library loading uses a typed response contract; D1/R2 and HTTP formats are unchanged.
+
+The code-quality series starts from GitHub merge `3e76f1a` (the same source as Sites 105). Before merge, leave the branch unmerged to keep that baseline. After merge, revert the merge commit with `git revert -m 1 <merge-commit>` in a new branch; to revert a specific dependent change, review the later commits first. This branch does not publish to Sites or modify the database. If later published, Sites version 105 remains the last pre-refactor deployment.

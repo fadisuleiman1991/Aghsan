@@ -1,5 +1,5 @@
 "use client";
-import { useWorkspace } from "../../../workspace/context";
+import { useImportState } from "../../../workspace/context";
 
 const acceptedFiles: Record<string, string> = {
   yaml: ".yaml,.yml",
@@ -12,7 +12,7 @@ const acceptedFiles: Record<string, string> = {
 };
 
 export default function ImportFileInput() {
-  const { importFlow } = useWorkspace();
+  const { importFlow } = useImportState();
   const { fileRef, importFormat, selectFile } = importFlow;
   return (
     <input

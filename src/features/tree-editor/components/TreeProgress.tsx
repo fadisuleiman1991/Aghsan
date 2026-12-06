@@ -2,7 +2,7 @@
 import { useState, type CSSProperties } from "react";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreeControlsState } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 import { flatten } from "../../../domain/trees/model";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
@@ -13,7 +13,7 @@ import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 
 export default function TreeProgress() {
-  const { $tr, modal, tree } = useWorkspace();
+  const { $tr, modal, tree } = useTreeControlsState();
   const { language, dataDictionary } = usePreferences();
   const state = useNodeTypeState();
   const [dialog, setDialog] = useState<"progress" | "confirm" | null>(null);

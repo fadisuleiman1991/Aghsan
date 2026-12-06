@@ -5,11 +5,11 @@ import { Fragment } from "react";
 import { nodePath } from "../../../domain/trees/model";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { usePreferences } from "../../preferences/preferences";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 
 export default function Breadcrumb() {
   const { setScope, setSelected, $tr, scope, current, tree, owned, view } =
-    useWorkspace();
+    useTreePresentationState();
   const { language, dataDictionary } = usePreferences();
   if (!tree) return null;
   const nodes = tree.nodes;

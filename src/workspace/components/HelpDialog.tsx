@@ -1,9 +1,9 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
-import { useWorkspace } from "../context";
+import { useWorkspaceShellState } from "../context";
 
 export default function HelpDialog() {
-  const { modal, $tr } = useWorkspace();
+  const { modal, $tr } = useWorkspaceShellState();
   return modal === "help" && (
     <div className="help">
       <p>{$tr(messages.aghsanIsASpaceForOrganizingIdeas)}</p>

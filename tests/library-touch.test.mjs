@@ -26,7 +26,7 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {default:LibraryDragHandle}=await import('../src/features/library/components/LibraryDragHandle.tsx');
-const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
 const {libraryNodes}=await import('../src/domain/library/library-movement.ts');
 class Surface extends EventTarget {}
 const surface=new Surface();
@@ -51,7 +51,7 @@ const context={
 let instance;
 await act(async()=>{
   instance=create(
-    React.createElement(WorkspaceContext.Provider,{value:context},
+    React.createElement(WorkspaceProviders,{value:context},
       React.createElement(LibraryDragHandle,{item:{kind:'tree',id:'t'},disabled:false},'Tree icon')),
     {createNodeMock:()=>surface},
   );

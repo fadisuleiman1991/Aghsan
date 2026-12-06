@@ -1,7 +1,7 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { descendants } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeCardsState } from "../../../workspace/context";
 export default function NodeSelection({
   id,
   name,
@@ -9,7 +9,7 @@ export default function NodeSelection({
   id: string;
   name: string;
 }) {
-  const { tree, multiIds, toggleMulti, $tr } = useWorkspace();
+  const { tree, multiIds, toggleMulti, $tr } = useNodeCardsState();
   const branch = tree ? descendants(tree.nodes, id) : new Set([id]);
   const selected = multiIds.has(id),
     all = selected && [...branch].every((k) => multiIds.has(k));
