@@ -3,7 +3,7 @@ import { messages } from "../../../shared/i18n/translations";
 import { RotateCcw, FileClock } from "lucide-react";
 import { useSavedState } from "../settings-store";
 import type { MotionMode } from "../../../shared/motion/motion";
-import { useWorkspace } from "../../../workspace/context";
+import { usePreferencesState } from "../../../workspace/context";
 import ActionButton from "../../../shared/ui/ActionButton";
 export default function PreferenceActions() {
   const {
@@ -16,7 +16,7 @@ export default function PreferenceActions() {
     inspectorSize,
     setInspectorSize,
     user,
-  } = useWorkspace();
+  } = usePreferencesState();
   const [motion, setMotion] = useSavedState<MotionMode>(
     "account:motion",
     "auto",

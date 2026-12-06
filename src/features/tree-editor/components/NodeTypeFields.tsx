@@ -12,10 +12,10 @@ import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { getLocale } from "../../../shared/i18n/locales";
 import { usePreferences } from "../../preferences/preferences";
 import type { Node } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeEditingState } from "../../../workspace/context";
 
 export default function NodeTypeFields({ draft, setDraft }: { draft: Node; setDraft: (draft: Node) => void }) {
-  const { $tr, tree, activeType } = useWorkspace();
+  const { $tr, tree, activeType } = useNodeEditingState();
   const correctGroup = useId();
   const { language } = usePreferences();
   const { direction } = getLocale(language);

@@ -1,10 +1,10 @@
 "use client";
 import { Star } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 
 export default function FavoriteNodes() {
-  const { $tr, favoritesReady, favoritesOnly, setFavoritesOnly } = useWorkspace();
+  const { $tr, favoritesReady, favoritesOnly, setFavoritesOnly } = useTreePresentationState();
   const title = $tr(messages.favoriteNodes);
   return (
     <button

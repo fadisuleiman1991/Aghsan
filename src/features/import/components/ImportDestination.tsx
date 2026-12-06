@@ -1,9 +1,9 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { children, flatten } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useImportState } from "../../../workspace/context";
 export default function ImportDestination() {
-  const { $tr, tree, importFlow } = useWorkspace();
+  const { $tr, tree, importFlow } = useImportState();
   const {
     importTarget, importParent, setImportParent, importPosition, setImportPosition, importNodes,
   } = importFlow;

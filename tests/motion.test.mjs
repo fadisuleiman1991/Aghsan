@@ -121,11 +121,11 @@ assert.equal(body.children.length,0,"return animation removes its temporary over
 stopBranchMotion();
 
 const {default:NodeActions} = await import('../src/features/tree-editor/components/NodeActions.tsx');
-const {WorkspaceContext} = await import('../src/workspace/context.tsx');
+const {WorkspaceProviders} = await import('../src/workspace/context.tsx');
 const {messages} = await import('../src/shared/i18n/translations.ts');
 const {renderToStaticMarkup} = await import('react-dom/server');
 for (const view of ["tree", "table", "grid", "slides"]) {
-  const html = renderToStaticMarkup(React.createElement(WorkspaceContext.Provider, {value: {view, $tr: value => value}},
+  const html = renderToStaticMarkup(React.createElement(WorkspaceProviders, {value: {view, $tr: value => value}},
     React.createElement(NodeActions, {node: {id:"branch", name:"Branch"}})));
   const cardView = view === "grid" || view === "slides";
   assert.equal(html.includes(messages.enterTheNextLevel), cardView);

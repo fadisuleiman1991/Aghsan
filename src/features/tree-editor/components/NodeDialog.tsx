@@ -6,7 +6,7 @@ import { messages } from "../../../shared/i18n/translations";
 import { children, descendants } from "../../../domain/trees/model";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { normalizeProperties } from "../../../domain/properties/tree-properties";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeEditingState } from "../../../workspace/context";
 import { PropertyValueFields } from "./properties";
 import MediaPreview from "./MediaPreview";
 
@@ -23,7 +23,7 @@ export default function NodeDialog() {
     definitions,
     types,
     user,
-  } = useWorkspace();
+  } = useNodeEditingState();
   const [autoTranslate, setAutoTranslate] = useState(false);
   useEffect(() => setAutoTranslate(false), [modal, draft?.id]);
   const childNodes = tree && draft ? children(tree.nodes, draft.id) : [];

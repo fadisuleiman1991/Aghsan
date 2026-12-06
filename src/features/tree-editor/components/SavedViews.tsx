@@ -3,7 +3,7 @@ import { messages } from "../../../shared/i18n/translations";
 import React, { useState } from "react";
 import { Bookmark, Trash2 } from "lucide-react";
 import { useSettings, useSavedState } from "../../preferences/settings-store";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 type SavedView = {
@@ -17,7 +17,7 @@ type SavedView = {
   columns: any;
 };
 export default function SavedViews() {
-  const w = useWorkspace(),
+  const w = useTreePresentationState(),
     settings = useSettings();
   const key = "tree:" + (w.tree?.id || "none");
   const [views, setViews] = useSavedState<SavedView[]>(key + ":views", []);

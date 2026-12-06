@@ -1,10 +1,10 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import { useWorkspace } from "../../../workspace/context";
+import { useAccountsState } from "../../../workspace/context";
 
 export default function ForgotDialog() {
   const { modal, accountAction, $tr, auth, setAuth, capabilities, busy } =
-    useWorkspace();
+    useAccountsState();
   return (
     modal === "forgot" && (
       <form

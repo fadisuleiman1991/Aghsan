@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { ReactNode, DragEvent, RefObject } from "react";
-import { useWorkspace } from "../../../workspace/context";
+import { useBranchEditingState } from "../../../workspace/context";
 import { dropZone } from "../drop-zone";
 import { useTouchPickup } from "../../../shared/ui/hooks/useTouchPickup";
 // The existing icon or card heading is the touch surface; no extra grip icon.
@@ -33,7 +33,7 @@ export default function NodeDragHandle({
     canvasRef,
     trackNodeDrag,
     finishNodeDrag,
-  } = useWorkspace();
+  } = useBranchEditingState();
   const movable = owned && !favoritesOnly;
   const gesture = useRef<{
       x: number;

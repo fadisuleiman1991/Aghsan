@@ -13,7 +13,7 @@ import {
   definitionColumns,
 } from "../../../domain/properties/tree-properties";
 import { usePreferences } from "../../preferences/preferences";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeEditingState } from "../../../workspace/context";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 
 const standardReferences = {
@@ -231,7 +231,7 @@ export default function PropertySchemaDialog() {
     owned,
     busy,
     $tr,
-  } = useWorkspace();
+  } = useNodeEditingState();
   const [draft, setDraft] = useState(() => structuredClone(definitions)),
     [error, setError] = useState("");
   if (!tree) return null;

@@ -5,7 +5,7 @@ import { Globe, Lock, Users } from "lucide-react";
 import LibraryDragHandle from "./LibraryDragHandle";
 import { treeAudience } from "../library-view";
 import type { LibraryTree } from "../library-view";
-import { useWorkspace } from "../../../workspace/context";
+import { useLibraryState } from "../../../workspace/context";
 
 export default function LibraryTrees({
   folder,
@@ -31,7 +31,7 @@ export default function LibraryTrees({
     busy,
     startLibraryDrag,
     finishLibraryDrag,
-  } = useWorkspace();
+  } = useLibraryState();
   return (
     items ||
     trees.filter(

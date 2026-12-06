@@ -18,7 +18,7 @@ import React, { useRef, useState } from "react";
 import { useCardFlip } from "../hooks/useCardFlip";
 import type { Node } from "../../../domain/trees/model";
 import { children } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeCardsState } from "../../../workspace/context";
 import QuizFace from "./QuizFace";
 import NodeIndicators, { StyledNodeName } from "./NodeIndicators";
 import { useNodeTypeState } from "./NodeTypeProvider";
@@ -59,7 +59,7 @@ export default function NodeCard({
     tree,
     showProps,
     setShowProps,
-  } = useWorkspace();
+  } = useNodeCardsState();
   const { language, dataDictionary } = usePreferences();
   const nodeTypeState = useNodeTypeState();
   const [faces] = useSavedState<CardFaces>(

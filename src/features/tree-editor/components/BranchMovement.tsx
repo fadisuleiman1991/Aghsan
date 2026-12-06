@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import { useState } from "react";
 import { ArrowLeftRight, IndentIncrease, IndentDecrease } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useBranchEditingState } from "../../../workspace/context";
 import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { branchMove } from "../../../domain/trees/node-movement";
@@ -33,7 +33,7 @@ export default function BranchMovement({
     folders,
     trees,
     libraryOrder,
-  } = useWorkspace();
+  } = useBranchEditingState();
   const [adapt, setAdapt] = useState(true);
   const active = library ? libraryMovement : movementNode,
     setActive = library ? setLibraryMovement : setMovementNode;

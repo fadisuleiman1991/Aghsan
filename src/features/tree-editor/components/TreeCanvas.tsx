@@ -16,7 +16,7 @@ import {
   Star,
 } from "lucide-react";
 import { children } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import GridView from "./GridView";
 import NodeCard from "./NodeCard";
 import SlidesView from "./SlidesView";
@@ -46,7 +46,7 @@ export default function TreeCanvas() {
     current,
     selected,
     editNode,
-  } = useWorkspace();
+  } = useTreePresentationState();
   const selectedIndex = !selected || view === "slides" ? -1 : view === "grid"
     ? levelNodes.findIndex((node) => node.id === selected)
     : (view === "tree" ? outlineRows : visibleRows).findIndex(({ node }) => node.id === selected);

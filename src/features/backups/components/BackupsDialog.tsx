@@ -5,7 +5,7 @@ import ActionButton from "../../../shared/ui/ActionButton";
 import { DatabaseBackup, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { useBackupsState } from "../../../workspace/context";
 type Backup = {
   id: string;
   created: number;
@@ -14,7 +14,7 @@ type Backup = {
   users: number;
 };
 export default function BackupsDialog() {
-  const { $tr, language, workspace, openTree, dirty } = useWorkspace();
+  const { $tr, language, workspace, openTree, dirty } = useBackupsState();
   const [backups, setBackups] = useState<Backup[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),

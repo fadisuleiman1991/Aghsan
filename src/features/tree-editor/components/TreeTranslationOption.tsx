@@ -2,12 +2,12 @@
 import { useEffect, useId, useState } from "react";
 import { messages } from "../../../shared/i18n/translations";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeEditingState } from "../../../workspace/context";
 
 export default function TreeTranslationOption({ checked, onChange, disabled }: {
   checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean;
 }) {
-  const { $tr } = useWorkspace();
+  const { $tr } = useNodeEditingState();
   const describedBy = useId();
   const [available, setAvailable] = useState<boolean | undefined>(undefined);
   useEffect(() => {

@@ -6,7 +6,7 @@ import { children as nodeChildren } from "../../../domain/trees/model";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import type { LibraryDrag } from "../library-drag";
-import { useWorkspace } from "../../../workspace/context";
+import { useLibraryState } from "../../../workspace/context";
 import { useTouchPickup } from "../../../shared/ui/hooks/useTouchPickup";
 
 type Point = { clientX: number; clientY: number };
@@ -29,7 +29,7 @@ export default function LibraryDragHandle({
     performLibraryMove,
     setLibraryZone,
     libraryNodeList,
-  } = useWorkspace();
+  } = useLibraryState();
   const surface = useRef<HTMLSpanElement>(null);
   const origin = useRef<Point | null>(null);
   const source = item.kind + ":" + item.id;

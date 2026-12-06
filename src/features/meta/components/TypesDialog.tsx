@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import { baseTypes } from "../../../domain/trees/model";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { useAdministrationState } from "../../../workspace/context";
 
 export default function TypesDialog() {
   const {
@@ -16,7 +16,7 @@ export default function TypesDialog() {
     setTypeForm,
     setNotice,
     busy,
-  } = useWorkspace();
+  } = useAdministrationState();
   return (
     modal === "types" && (
       <>

@@ -3,7 +3,7 @@ import { messages } from "../../../shared/i18n/translations";
 import { Search } from "lucide-react";
 import type { FilterRule } from "../../../domain/filtering/filtering";
 import { defaultRule } from "../../../domain/filtering/filtering";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import { FilterValueInput } from "./FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
 export default function SearchControl() {
@@ -16,7 +16,7 @@ export default function SearchControl() {
     keys,
     label,
     $tr,
-  } = useWorkspace();
+  } = useTreePresentationState();
   const info =
     searchOptions.field === "all"
       ? { type: "text" as const, options: [] }

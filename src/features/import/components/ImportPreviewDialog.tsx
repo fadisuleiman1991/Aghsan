@@ -6,17 +6,17 @@ import ImportDestination from "./ImportDestination";
 import ImportOptions from "./ImportOptions";
 import TreeTranslationOption from "../../tree-editor/components/TreeTranslationOption";
 import { flatten } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useImportState } from "../../../workspace/context";
 
 export default function ImportPreviewDialog() {
-  const { modal, importFlow } = useWorkspace();
+  const { modal, importFlow } = useImportState();
   const { importNodes, importSource } = importFlow;
   return modal === "importPreview" && (importNodes || importSource) ? <ImportPreviewContent /> : null;
 }
 
 function ImportPreviewContent() {
   const [automaticTranslation, setAutomaticTranslation] = useState(false);
-  const { tree, $tr, busy, importFlow } = useWorkspace();
+  const { tree, $tr, busy, importFlow } = useImportState();
   const {
     importTarget, importParent, importSource, importImageCount, importNeedsPreview,
     refreshPreview, importNodes, importName, setImportName, confirmImport,

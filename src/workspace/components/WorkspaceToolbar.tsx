@@ -1,14 +1,14 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
 import { GalleryHorizontal, LayoutGrid, Network, Table2 } from "lucide-react";
-import { useWorkspace } from "../context";
+import { useWorkspaceShellState } from "../context";
 import FavoriteNodes from "../../features/tree-editor/components/FavoriteNodes";
 import SavedViews from "../../features/tree-editor/components/SavedViews";
 import SearchControl from "../../features/tree-editor/components/SearchControl";
 import TreeProgress from "../../features/tree-editor/components/TreeProgress";
 
 export default function WorkspaceToolbar() {
-  const { $tr, tree, view, setView, toggleCardFace } = useWorkspace();
+  const { $tr, tree, view, setView, toggleCardFace } = useWorkspaceShellState();
   return (
     <div className="workspace-toolbar">
       <div className="view-tools">

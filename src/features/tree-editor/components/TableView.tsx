@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import type { Node } from "../../../domain/trees/model";
 import { children } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import { FilterValueInput } from "./FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
 import { StyledNodeName } from "./NodeIndicators";
@@ -61,7 +61,7 @@ export default function TableView() {
     expanded,
     setSelected,
     cell,
-  } = useWorkspace();
+  } = useTreePresentationState();
   const { language, dataDictionary } = usePreferences();
   const { direction } = getLocale(language);
   const [settingsOpen, setSettingsOpen] = useState(false);

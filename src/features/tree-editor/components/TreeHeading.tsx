@@ -4,7 +4,7 @@ import { isMetaTree } from "../../../domain/meta/meta-tree";
 import CountLabel from "../../../shared/ui/CountLabel";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { Ellipsis, Save, Plus, Undo2, Redo2 } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreeControlsState } from "../../../workspace/context";
 
 export default function TreeHeading() {
   const {
@@ -22,7 +22,7 @@ export default function TreeHeading() {
     redo,
     addNode,
     scope,
-  } = useWorkspace();
+  } = useTreeControlsState();
   if (!tree) return null;
   return (
     <div className="tree-heading">

@@ -1,9 +1,9 @@
 "use client";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreePresentationState } from "../../../workspace/context";
 import TreeOutline from "./TreeOutline";
 
 export default function TreeView() {
-  const { view, owned, drop, tree } = useWorkspace();
+  const { view, owned, drop, tree } = useTreePresentationState();
   if (!tree) return null;
   return (
     view === "tree" && (

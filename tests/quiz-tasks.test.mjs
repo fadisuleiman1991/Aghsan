@@ -98,7 +98,7 @@ test('multiple correct answers grade the exact set and old single indices remain
 });
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const { WorkspaceContext } = await import('../src/workspace/context.tsx');
+const { WorkspaceProviders } = await import('../src/workspace/context.tsx');
 const { default: NodeTypeFields } = await import('../src/features/tree-editor/components/NodeTypeFields.tsx');
 const { default: QuizFace } = await import('../src/features/tree-editor/components/QuizFace.tsx');
 const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
@@ -114,7 +114,7 @@ test('question editor uses one aligned checkbox per option, and deletion remaps 
   let draft, renderer;
   const Probe=()=>{
     const [current,setDraft]=React.useState(quizTree.nodes[0]);draft=current;
-    return React.createElement(WorkspaceContext.Provider,{value:ws},
+    return React.createElement(WorkspaceProviders,{value:ws},
       React.createElement(NodeTypeFields,{draft:current,setDraft}));
   };
   await act(async()=>{renderer=create(React.createElement(Probe));});
@@ -142,7 +142,7 @@ test('quiz cards persist toggled choices, mark all correct/wrong options on read
   const Probe=()=>{
     const {load}=useSettings();
     React.useEffect(()=>{void load(null);},[load]);
-    return React.createElement(WorkspaceContext.Provider,{value:ws},
+    return React.createElement(WorkspaceProviders,{value:ws},
       React.createElement(NodeTypeProvider,null,
         React.createElement('main',null,
           React.createElement('section',{id:'front'},React.createElement(QuizFace,{node,back:false})),
@@ -219,7 +219,7 @@ test('the category editor saves or clears the minimum; results show pass/fail wi
     settings=useSettings();
     React.useEffect(()=>{void settings.load(null);},[settings.load]);
     const [current,setDraft]=React.useState(cat); draft=current;
-    return React.createElement(WorkspaceContext.Provider,{value:wsCase},
+    return React.createElement(WorkspaceProviders,{value:wsCase},
       React.createElement(NodeTypeProvider,null,
         React.createElement('main',null,
           React.createElement(NodeTypeFields,{draft:current,setDraft}),
@@ -279,7 +279,7 @@ test('the new-tree form offers the example only for quiz types, unchecked by def
     const [newTree,setNewTree]=React.useState({name:'Example',type:'content',folder:''});
     const value={modal:'tree',createTree:(_,include)=>{received=include;},$tr,newTree,setNewTree,
       types:baseTypes,typeName:(type)=>$tr(type.name),folders:[],busy:false};
-    return React.createElement(WorkspaceContext.Provider,{value},React.createElement(TreeDialog));
+    return React.createElement(WorkspaceProviders,{value},React.createElement(TreeDialog));
   }
   await act(async()=>{renderer=create(React.createElement(Probe));});
   const pick=async()=>act(async()=>renderer.root.findAllByType('select')[0].props.onChange({target:{value:'quiz'}}));
@@ -326,7 +326,7 @@ test('the single-answer editor and cards use exclusive radio groups and replace 
     const {load}=useSettings();
     React.useEffect(()=>{void load(null);},[load]);
     const [current,setDraft]=React.useState(node);draft=current;
-    return React.createElement(WorkspaceContext.Provider,{value:wsCase},
+    return React.createElement(WorkspaceProviders,{value:wsCase},
       React.createElement(NodeTypeProvider,null,React.createElement('main',null,
         React.createElement('section',{id:'single-editor'},React.createElement(NodeTypeFields,{draft:current,setDraft})),
         React.createElement('section',{id:'single-front'},React.createElement(QuizFace,{node,back:false})),
@@ -376,7 +376,7 @@ test('answer controls and text follow the live interface direction, not the lang
     React.useEffect(()=>{void load(null);},[load]);
     const wsCase={...ws,tree:localTree,$tr:preferences.t};
     const block=(id,component)=>React.createElement('section',{id,key:id},component);
-    return React.createElement(WorkspaceContext.Provider,{value:wsCase},
+    return React.createElement(WorkspaceProviders,{value:wsCase},
       React.createElement(NodeTypeProvider,null,React.createElement('main',null,
         block('choice-front',React.createElement(QuizFace,{node:currentChoice,back:false})),
         block('choice-back',React.createElement(QuizFace,{node:currentChoice,back:true})),

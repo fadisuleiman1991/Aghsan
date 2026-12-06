@@ -5,7 +5,7 @@ import {
   folderPath,
   folderSiblings,
 } from "../../../domain/library/library-folders";
-import { useWorkspace } from "../../../workspace/context";
+import { useLibraryState } from "../../../workspace/context";
 export default function FolderDialog() {
   const {
     modal,
@@ -18,7 +18,7 @@ export default function FolderDialog() {
     setFolderForm,
     folders,
     busy,
-  } = useWorkspace();
+  } = useLibraryState();
   if (modal !== "folder") return null;
   const excluded = folderForm.id
     ? folderDescendants(folders, folderForm.id)

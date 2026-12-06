@@ -9,7 +9,7 @@ import { getLocale } from "../../../shared/i18n/locales";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { usePreferences } from "../../preferences/preferences";
 import type { Node } from "../../../domain/trees/model";
-import { useWorkspace } from "../../../workspace/context";
+import { useNodeCardsState } from "../../../workspace/context";
 import { useNodeTypeState } from "./NodeTypeProvider";
 
 export default function QuizFace({ node, back, measure = false }: { node: Node; back: boolean; measure?: boolean }) {
@@ -29,7 +29,7 @@ export default function QuizFace({ node, back, measure = false }: { node: Node; 
 function Question({ node, q, back, measure, answer, ready, save }: {
   node: Node; q: Quiz; back: boolean; measure: boolean; answer: string; ready: boolean; save: (answer: string) => void;
 }) {
-  const { $tr } = useWorkspace();
+  const { $tr } = useNodeCardsState();
   const { language, dataDictionary, answerDictionaries } = usePreferences();
   const { direction } = getLocale(language);
   const displayText = (source: string) => translatedTreeText(node, source, language, dataDictionary);

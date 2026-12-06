@@ -4,10 +4,10 @@ import ActionButton from "../../../shared/ui/ActionButton";
 import ImportDestination from "./ImportDestination";
 import ImportOptions from "./ImportOptions";
 import { Upload } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
+import { useImportState } from "../../../workspace/context";
 
 export default function ImportDialog() {
-  const { modal, $tr, newTree, setNewTree, types, typeName, busy, importFlow } = useWorkspace();
+  const { modal, $tr, newTree, setNewTree, types, typeName, busy, importFlow } = useImportState();
   const {
     importTarget, selectFile, importFormat, setImportFormat, ocrLanguage, setOcrLanguage,
     forceOcr, setForceOcr, fileRef, importProgress, importText, setImportText,

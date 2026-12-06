@@ -18,7 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useWorkspace } from "../../../workspace/context";
+import { useTreeControlsState } from "../../../workspace/context";
 
 export default function TreeOpsDialog() {
   const {
@@ -48,7 +48,7 @@ export default function TreeOpsDialog() {
     visibility,
     run,
     workspace,
-  } = useWorkspace();
+  } = useTreeControlsState();
   const meta = isMetaTree(tree);
   return (
     modal === "treeOps" &&

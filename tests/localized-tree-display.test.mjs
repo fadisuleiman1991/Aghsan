@@ -34,7 +34,7 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { WorkspaceContext } = await import('../src/workspace/context.tsx');
+const { WorkspaceProviders } = await import('../src/workspace/context.tsx');
 const { default: NodeCard } = await import('../src/features/tree-editor/components/NodeCard.tsx');
 const { default: Breadcrumb } = await import('../src/features/tree-editor/components/Breadcrumb.tsx');
 const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
@@ -111,7 +111,7 @@ test('interface locale switches localized cards, quiz text, breadcrumbs and sear
       activeType: baseTypes.find((type) => type.id === 'quiz'), user: null, cardFace,
       $tr: preferences.t, setSelected() {}, setScope() {},
     };
-    return React.createElement(WorkspaceContext.Provider, { value: context },
+    return React.createElement(WorkspaceProviders, { value: context },
       React.createElement(NodeTypeProvider, null, React.createElement('main', null,
         React.createElement(Breadcrumb), React.createElement(NodeCard, { node, inspector }))));
   }
@@ -217,7 +217,7 @@ test('private data dictionaries drive display, live filters and quiz scores with
       activeType: baseTypes.find((type) => type.id === 'quiz'), user: { id: owner }, cardFace,
       $tr: preferences.t, setSelected() {}, setScope() {},
     };
-    return React.createElement(WorkspaceContext.Provider, { value: context },
+    return React.createElement(WorkspaceProviders, { value: context },
       React.createElement(NodeTypeProvider, null, React.createElement('main', null,
         React.createElement(Breadcrumb), React.createElement(NodeCard, { node }))));
   }
