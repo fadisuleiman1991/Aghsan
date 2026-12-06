@@ -23,3 +23,22 @@
 Deployment **103** is the fallback before extracting the import workflow. Deployment **102** introduced Sass and is the rollback point for the source layout change. Deployment **101** is the fallback before Sass. Redeploy a previously saved Sites version to restore the published build; do not restore D1/R2 data or rewrite Git history. For source changes, use a revert commit and a fresh build. This migration adds no database migration or permission change.
 
 Keep PDF popup creation synchronous with the triggering click, before work or dynamic imports are awaited, to preserve Android and browser popup permission.
+
+## Workspace controller
+
+`src/workspace/controller.tsx` now wires workflows together instead of implementing them. Use this map to find the owner of a change:
+
+| Responsibility | Folder (under `src/`) |
+| --- | --- |
+| Sign-in, account recovery and authentication guard | `features/accounts/` |
+| Library refresh, folder forms, ordering and drag/drop | `features/library/` |
+| Device drafts, write queue and restore conflicts | `features/drafts/` |
+| Opening/leaving a tree, dirty-state prompt and app reload | `workspace/navigation/` |
+| Saving, creating, duplicating, detaching and publishing a tree | `features/tree-editor/lifecycle/` |
+| Node form, validation, translation and file attachment | `features/tree-editor/node-form/` |
+| Branch selection, movement and canvas drag/drop | `features/tree-editor/movement/` |
+| Copy, cut and paste, including cross-tree transfers | `features/tree-editor/clipboard/` |
+| Assistant request, stale-tree guard and applying the plan | `features/assistant/` |
+| Export preferences and coordinating the existing format exporters | `features/export/` |
+
+The previous import extraction stays in `features/import/`. Presentation state and undo/redo stay in the existing editor hooks. Each workflow receives only the data and operations it needs; feature components still use the existing workspace context, so this split does not change their contract. There is no data or schema migration. Deployment **104** is the fallback before this split.

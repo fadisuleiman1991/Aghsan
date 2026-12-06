@@ -5,7 +5,7 @@ import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { useSavedState, useSettings } from "../../preferences/settings-store";
 import { quizKinds, quizResults } from "../../../domain/trees/quiz";
 import { isQuizColumn, quizColumns, quizColumnLabels, quizColumnValue, quizKindLabel } from "../quiz-columns";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FilterRule, FilterType } from "../../../domain/filtering/filtering";
 import { compileFilter, defaultRule, filterActive } from "../../../domain/filtering/filtering";
 import type { Node, Property, Tree } from "../../../domain/trees/model";
@@ -432,6 +432,16 @@ export function useTreePresentation(tree: Tree | null, types: {id:string;name:st
     setSelected(n.id);
     if (!favoritesOnly) clearFilters();
   }
+  useEffect(() => {
+    setDisplayLimit(200);
+  }, [scope, view, search, searchOptions, sort, filters]);
+  useEffect(() => {
+    if (scope && tree && !tree.nodes.some((node) => node.id === scope))
+      setScope(null);
+    if (selected && tree && !tree.nodes.some((node) => node.id === selected))
+      setSelected(null);
+  }, [tree?.nodes]);
+
   return {
     favoritesOnly,
     setFavoritesOnly,

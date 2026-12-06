@@ -1,0 +1,224 @@
+"use client";
+import { useState } from "react";
+import { messages } from "../../shared/i18n/translations";
+import type { User } from "../../infrastructure/cloudflare/server";
+import type { Run, Setter } from "../../workspace/contracts";
+import type { LibraryFolder } from "../../domain/library/library-folders";
+import { libraryNodes, validateLibraryMovement } from "../../domain/library/library-movement";
+import { children } from "../../domain/trees/model";
+import type { Tree } from "../../domain/trees/model";
+import { branchMove, relocate } from "../../domain/trees/node-movement";
+import type { BranchMove } from "../../domain/trees/node-movement";
+import { libraryDragType, readLibraryDrag, planLibraryDrop } from "./library-drag";
+import type { LibraryDrag } from "./library-drag";
+import type { LibraryTree } from "./library-view";
+
+type TreeMoveUpdate = {
+  id: string;
+  previousVersion: number;
+  version: number;
+  folder: string | null;
+};
+
+export function useLibraryMovement({
+  trees,
+  folders,
+  libraryOrder,
+  user,
+  busy,
+  latestTree,
+  setTree,
+  setFolderExpanded,
+  folderRequest,
+  run,
+  setError,
+  setNotice,
+}: {
+  trees: (LibraryTree & { version: number })[];
+  folders: LibraryFolder[];
+  libraryOrder: Record<string, number>;
+  user: User | null;
+  busy: boolean;
+  latestTree: { current: Tree | null };
+  setTree: Setter<Tree | null>;
+  setFolderExpanded: Setter<Set<string>>;
+  folderRequest: (body: Record<string, unknown>) => Promise<{ treeUpdates?: TreeMoveUpdate[] }>;
+  run: Run;
+  setError: (message: string) => void;
+  setNotice: (message: string) => void;
+}) {
+  const [libraryZone, setLibraryZone] = useState<{
+    id: string;
+    zone: "before" | "inside" | "after";
+  } | null>(null);
+  const [libraryMovement, setLibraryMovement] = useState<string | null>(null);
+  const libraryNodeList = libraryNodes(
+    folders,
+    trees.filter((t) => t.owner === user?.id || t.visibility === "public"),
+    libraryOrder,
+  );
+  async function performLibraryMove(
+    id: string,
+    mode?: BranchMove,
+    parent?: string | null,
+    before?: string,
+    dryRun = false,
+  ) {
+    if (!user || user.must_change || busy) return false;
+    try {
+      const next = validateLibraryMovement(
+        mode
+          ? branchMove(libraryNodeList, id, mode)
+          : relocate(libraryNodeList, id, parent ?? null, before),
+      );
+      if (dryRun) return true;
+      finishLibraryDrag();
+      const success = await run(async () => {
+        const result = await folderRequest({
+          action: "moveLibrary",
+          id,
+          mode,
+          parent,
+          before,
+          treeVersions: Object.fromEntries(
+            trees.map((t) => [
+              t.id,
+              latestTree.current && latestTree.current.id === t.id ? latestTree.current.version : t.version,
+            ]),
+          ),
+        });
+        setLibraryMovement(null);
+        const moved = next.find((n) => n.id === id);
+        if (moved?.parentId) setFolderExpanded((s) => new Set([...s, moved.parentId!.slice(7)]));
+        for (const update of result?.treeUpdates || [])
+          setTree((current) =>
+            current && current.id === update.id && current.version === update.previousVersion
+              ? { ...current, folder: update.folder, version: update.version }
+              : current,
+          );
+        setNotice(messages.movedInTheLibrary);
+      });
+      return success;
+    } catch (e) {
+      if (!dryRun) setError(e instanceof Error ? e.message : messages.anErrorOccurred);
+      return false;
+    }
+  }
+  function libraryItemDropProps(id: string) {
+    return {
+      "data-library-item": id,
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setLibraryZone(null);
+      },
+      "data-drop-zone": libraryZone?.id === id ? libraryZone.zone : undefined,
+      onDragOver: (e: React.DragEvent) => {
+        if (!libraryDrag || busy) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = e.currentTarget.getBoundingClientRect(),
+          fraction = (e.clientY - rect.top) / rect.height;
+        const zone = fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
+        const source = libraryDrag.kind + ":" + libraryDrag.id;
+        try {
+          const target = libraryNodeList.find((n) => n.id === id);
+          if (!target || source === id) throw Error();
+          const parent = zone === "inside" ? id : target.parentId;
+          const siblings = children(libraryNodeList, parent).filter((n) => n.id !== source);
+          const before =
+            zone === "before"
+              ? id
+              : zone === "after"
+                ? siblings[siblings.findIndex((n) => n.id === id) + 1]?.id
+                : undefined;
+          validateLibraryMovement(relocate(libraryNodeList, source, parent, before));
+          setLibraryDropTarget(undefined);
+          setLibraryZone({ id, zone });
+        } catch {
+          setLibraryZone(null);
+          setLibraryDropTarget(undefined);
+        }
+      },
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const source = libraryDrag;
+        if (!source) return;
+        const target = libraryNodeList.find((n) => n.id === id);
+        if (!target) return;
+        let parent: string | null = id,
+          before: string | undefined;
+        if (libraryZone?.zone !== "inside") {
+          parent = target.parentId;
+          const siblings = children(libraryNodeList, parent).filter(
+            (n) => n.id !== source.kind + ":" + source.id,
+          );
+          before =
+            libraryZone?.zone === "before" ? id : siblings[siblings.findIndex((n) => n.id === id) + 1]?.id;
+        }
+        void performLibraryMove(source.kind + ":" + source.id, undefined, parent, before);
+      },
+    };
+  }
+  const [libraryDrag, setLibraryDrag] = useState<LibraryDrag | null>(null);
+  const [libraryDropTarget, setLibraryDropTarget] = useState<string | null | undefined>(undefined);
+  const finishLibraryDrag = () => {
+    setLibraryZone(null);
+    setLibraryDrag(null);
+    setLibraryDropTarget(undefined);
+  };
+  function startLibraryDrag(e: React.DragEvent, item: LibraryDrag) {
+    if (busy || !user || user.must_change) {
+      e.preventDefault();
+      return;
+    }
+    e.dataTransfer.setData(libraryDragType, JSON.stringify(item));
+    e.dataTransfer.effectAllowed = "move";
+    setLibraryDrag(item);
+  }
+  async function moveLibraryItem(item: LibraryDrag, target: string | null) {
+    await performLibraryMove(item.kind + ":" + item.id, undefined, target ? "folder:" + target : null);
+  }
+  function libraryDropProps(target: string | null) {
+    return {
+      "data-library-folder": target || "root",
+      onDragOver: (e: React.DragEvent) => {
+        if (!libraryDrag || busy || !user) return;
+        try {
+          if (!planLibraryDrop(libraryDrag, target, folders, trees, user.id)) return;
+        } catch {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "move";
+        setLibraryDropTarget(target);
+      },
+      onDragLeave: () => setLibraryDropTarget(undefined),
+      onDrop: (e: React.DragEvent) => {
+        const item = readLibraryDrag(e.dataTransfer.getData(libraryDragType));
+        if (!item) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void moveLibraryItem(item, target);
+      },
+    };
+  }
+
+  return {
+    libraryNodeList,
+    libraryZone,
+    setLibraryZone,
+    libraryMovement,
+    setLibraryMovement,
+    performLibraryMove,
+    libraryItemDropProps,
+    libraryDrag,
+    setLibraryDrag,
+    libraryDropTarget,
+    setLibraryDropTarget,
+    startLibraryDrag,
+    finishLibraryDrag,
+    moveLibraryItem,
+    libraryDropProps,
+  };
+}

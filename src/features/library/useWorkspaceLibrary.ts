@@ -1,0 +1,155 @@
+"use client";
+import { useEffect, useState } from "react";
+import { api } from "../../infrastructure/browser/workspace-api";
+import { messages } from "../../shared/i18n/translations";
+import type { User } from "../../infrastructure/cloudflare/server";
+import type { Node, Tree } from "../../domain/trees/model";
+import type { Run, Setter } from "../../workspace/contracts";
+
+import { useSavedState } from "../preferences/settings-store";
+import { folderColor, folderSiblings } from "../../domain/library/library-folders";
+import type { LibraryFolder } from "../../domain/library/library-folders";
+import { baseTypes } from "../../domain/trees/model";
+import type { useDialogNavigation } from "../../workspace/hooks/useDialogNavigation";
+import { useLibraryMovement } from "./useLibraryMovement";
+
+type Dialogs = ReturnType<typeof useDialogNavigation>;
+
+export function useWorkspaceLibrary({
+  user,
+  setUser,
+  loadPreferences,
+  modal,
+  setModal,
+  openChildModal,
+  latestTree,
+  setTree,
+  busy,
+  protect,
+  run,
+  setError,
+  setNotice,
+}: Pick<Dialogs, "modal" | "setModal" | "openChildModal"> & {
+  user: User | null;
+  setUser: Setter<User | null>;
+  loadPreferences: (owner: string | null) => Promise<void>;
+  latestTree: { current: Tree | null };
+  setTree: Setter<Tree | null>;
+  busy: boolean;
+  protect: () => boolean;
+  run: Run;
+  setError: (message: string) => void;
+  setNotice: (message: string) => void;
+}) {
+  const [folderRevision, setFolderRevision] = useState(0);
+  const [trees, setTrees] = useState<any[]>([]),
+    [folders, setFolders] = useState<LibraryFolder[]>([]),
+    [types, setTypes] = useState<any[]>(baseTypes);
+  const [folderExpandedValues, setFolderExpandedValues] = useSavedState<string[]>("account:folders", []);
+  const folderExpanded = new Set(folderExpandedValues);
+  const setFolderExpanded: React.Dispatch<React.SetStateAction<Set<string>>> = (next) =>
+    setFolderExpandedValues((old) => Array.from(typeof next === "function" ? next(new Set(old)) : next));
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [folderForm, setFolderForm] = useState<{
+    id: string | null;
+    name: string;
+    parent: string;
+    color: string;
+    position: number;
+  }>({ id: null, name: "", parent: "", color: folderColor, position: 0 });
+  const [libraryOrder, setLibraryOrder] = useState<Record<string, number>>({});
+  const [loading, setLoading] = useState(true);
+  async function workspace() {
+    const data = await api("/api/workspace");
+    setUser(data.user);
+    await loadPreferences(data.user?.id || null);
+    setTrees(data.trees);
+    setFolders(data.folders);
+    setLibraryOrder(data.libraryOrder || {});
+    setFolderRevision(data.folderRevision);
+    setTypes(data.types);
+    if (data.user?.must_change) setModal((m) => (m === "reset" ? m : "password"));
+    return data;
+  }
+  useEffect(() => {
+    workspace()
+      .catch((e) => setError(e instanceof Error ? e.message : messages.anErrorOccurred))
+      .finally(() => setLoading(false));
+  }, []);
+  function newFolder(parent = "") {
+    if (!protect()) return;
+    setFolderForm({
+      id: null,
+      name: "",
+      parent,
+      color: folderColor,
+      position: folderSiblings(folders, parent || null).length,
+    });
+    if (modal === "folderOps") openChildModal("folder", () => setFolderForm(folderForm));
+    else setModal("folder");
+  }
+  function manageFolder(id: string) {
+    const f = folders.find((f) => f.id === id);
+    if (!f || !protect()) return;
+    setFolderForm({
+      id: f.id,
+      name: f.name,
+      parent: f.parent || "",
+      color: f.color,
+      position: f.sort_order,
+    });
+    setModal("folderOps");
+  }
+  async function folderRequest(body: Record<string, unknown>) {
+    try {
+      const result = await api("/api/workspace", {
+        ...body,
+        libraryVersion: folderRevision,
+      });
+      await workspace();
+      return result;
+    } catch (e) {
+      await workspace();
+      throw e;
+    }
+  }
+
+  const movement = useLibraryMovement({
+    trees,
+    folders,
+    libraryOrder,
+    user,
+    busy,
+    latestTree,
+    setTree,
+    setFolderExpanded,
+    folderRequest,
+    run,
+    setError,
+    setNotice,
+  });
+
+  return {
+    trees,
+    setTrees,
+    folders,
+    setFolders,
+    types,
+    setTypes,
+    loading,
+    setLoading,
+    workspace,
+    folderRevision,
+    folderExpanded,
+    setFolderExpanded,
+    librarySearch,
+    setLibrarySearch,
+    folderForm,
+    setFolderForm,
+    newFolder,
+    manageFolder,
+    folderRequest,
+    libraryOrder,
+    ...movement,
+  };
+}
