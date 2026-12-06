@@ -31,7 +31,7 @@ No destructive restore is run against real user data during validation. `tests/b
 - `app/workspace/hooks/useTreePresentation.ts`: view scope, selection, filtering, sorting and outline derivation.
 - `app/workspace/components/`: sidebar/navigation, four view components, cards/actions, inspector canvas, account/import/export/editor dialogs, backup dashboard.
 - `app/workspace/api.ts`: shared browser API client.
-- `app/styles/`: component CSS, responsive rules, direction rules and themes. `globals.css` fixes their cascade order.
+- `app/styles/`: component CSS, responsive rules, direction rules and themes. `globals.scss` fixes their cascade order.
 - `app/lib/backups.ts`: shared snapshot, validation, restore, retention and cleanup operations.
 - `app/api/backups/route.ts`: administrator dashboard API.
 - `app/mcp/route.ts`: owner-only unattended maintenance tools.

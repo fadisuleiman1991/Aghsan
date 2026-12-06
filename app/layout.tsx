@@ -2,7 +2,7 @@ import { messages } from "./translations";
 import { localeCss, defaultLanguage, getLocale } from "./lib/locales";
 import { paletteCss } from "./lib/colors";
 import { Preferences } from "./preferences";
-import "./globals.css";
+import "./globals.scss";
 export const metadata = {
   title: getLocale(defaultLanguage).title,
   description: messages.workspaceDescription,

@@ -1,3 +1,4 @@
+@use "../../src/features/tree-editor/styles/slides";
 /* Alignment is inherited from the application direction, never detected from content. */
 body {
   text-align: start;
@@ -7,7 +8,4 @@ textarea,
 select {
   text-align: start;
 }
-html[dir="ltr"] .disclosure svg,
-html[dir="ltr"] .slide-controls svg {
-  transform: scaleX(-1);
-}
+@include slides.directional-icons;

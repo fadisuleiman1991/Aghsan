@@ -1,3 +1,4 @@
+@use "../../src/features/tree-editor/styles/slides";
 /* Density follows available workspace width, including when the library is open.
    Keep document text readable; reclaim padding, forced widths and repeated labels. */
 .tree-workspace {
@@ -642,77 +643,9 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row-reverse; }
   place-items: center;
 }
 .card-selection input { margin: 0; }
-.slides-viewport {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.slides-viewport .slides {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-8);
-  flex: 1 1 0;
-  min-block-size: 0;
-  min-inline-size: 0;
-  inline-size: 100%;
-  max-inline-size: none;
-  max-width: none;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-}
-.slides .node-card {
-  flex: 1 1 0;
-  min-block-size: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-/* A slide has one scroll region below the fixed selection/title row. */
-.slides .slide-card-scroll {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0;
-  min-block-size: 0;
-  min-inline-size: 0;
-}
+@include slides.viewport-and-scroll;
 /* Keep the same space around images and placeholders in both card views. */
-.grid-view .compact-node-card :is(.node-image, .node-cover),
-.slides .slide-card-scroll :is(.node-image, .node-cover) {
-  inline-size: calc(100% - var(--ui-space-24));
-  margin-block: var(--ui-space-8);
-  margin-inline: var(--ui-space-12);
-}
-.slides .slide-card-scroll :is(.node-image, .node-cover) {
-  block-size: min(var(--ui-card-image-height), 45svh);
-  max-block-size: none;
-  flex: none;
-  box-sizing: border-box;
-  padding: var(--ui-space-8);
-}
-.slides .node-cover svg { max-block-size: 50%; }
-.slides .card-body {
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  padding: var(--ui-space-8) var(--ui-space-12);
-}
-.slides .card-title { flex: none; min-block-size: 0; }
-.slides .card-title h3, .slides .description {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.slides .description { flex: 0 1 auto; margin-block: var(--ui-space-4); }
-.slides .node-card details { flex: 0 1 auto; min-block-size: 0; overflow: hidden; }
-.slides :is(.card-live-face, .slide-empty-card) > .card-footer {
-  flex: none;
-  margin: 0;
-  padding: var(--ui-space-6) var(--ui-space-12);
-}
-.slides .slide-controls { flex: none; margin: 0; gap: var(--ui-space-16); }
+@include slides.card-content-and-footer;
 .sidebar-backdrop { display: none; }
 @media (max-width: 760px) {
   .sidebar-backdrop {
@@ -726,7 +659,7 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row-reverse; }
     padding: 0;
   }
 }
-.slides .card-title h3 { margin: 0; }
+@include slides.title-margin;
 /* View tools precede search in the interface reading direction. */
 html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
 .workspace-toolbar { justify-content: flex-start; }
@@ -811,14 +744,10 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
 .card-preview-header { flex-direction: column; align-items: stretch; }
 .card-preview-controls { display: flex; align-items: center; gap: var(--ui-space-8); min-block-size: 28px; inline-size: 100%; }
 .card-preview-header .card-title { inline-size: 100%; align-self: stretch; }
-.slides .card-preview-controls .card-title { flex: 1; inline-size: auto; align-self: center; }
+@include slides.title-alignment;
 .card-actions-size { display: inline-block; block-size: 28px; inline-size: 100px; flex: none; }
 .grid-view .card-fixed-faces .card-body { flex: 1 1 auto; }
-.slides .card-fixed-faces { grid-template-rows: minmax(0,1fr); flex: 1 1 0; min-block-size: 0; }
-.slides .card-live-face { min-block-size: 0; overflow: hidden; }
-.slide-frame { position: relative; display: flex; flex: 1 1 0; min-block-size: 0; min-inline-size: 0; inline-size: 100%; overflow: hidden; isolation: isolate; touch-action: pan-y; }
-.slide-frame > .node-card { inline-size: 100%; max-inline-size: 100%; }
-.slide-frame > [data-motion-ghost] { z-index: 2; }
+@include slides.card-faces-and-frame;
 
 /* Keep the layout box stable while only the faces rotate. */
 .card-fixed-faces { transform-origin: center; backface-visibility: hidden; }
@@ -833,7 +762,7 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
 
 /* Card headings scroll normally until an intentional hold starts a node move. */
 .hold-node-drag { touch-action: auto; -webkit-touch-callout: none; user-select: none; }
-.slides .slide-frame { touch-action: pan-y; }
+@include slides.vertical-swipe-surface;
 
 .node-card:has(.touch-pickup-active) { outline: 2px solid var(--accent); outline-offset: -2px; opacity: .75; cursor: grabbing; }
 
@@ -852,40 +781,7 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
 .grid-view > [data-drop-edge="after"]::after { inset-inline-end: 0; }
 .grid-view > .node-card { position: relative; }
 
-.slides-viewport .slides { padding: var(--ui-space-12); gap: var(--ui-space-12); }
-.slides[data-slide-fullscreen] {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  inline-size: 100%;
-  block-size: 100%;
-  max-block-size: none;
-  margin: 0;
-  padding: max(var(--ui-space-12), env(safe-area-inset-top))
-    max(var(--ui-space-12), env(safe-area-inset-right))
-    max(var(--ui-space-12), env(safe-area-inset-bottom))
-    max(var(--ui-space-12), env(safe-area-inset-left));
-  background: var(--bg);
-}
-.slides .slide-controls {
-  position: relative;
-  min-block-size: 44px;
-  padding-inline: 46px;
-}
-.slides .slide-fullscreen-toggle {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: 50%;
-  translate: 0 -50%;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-}
-
-@media (min-width: 761px) {
-  .slides .slide-controls { font-size: 1.125rem; gap: var(--ui-space-24); }
-  .slides .slide-controls .icon-button { inline-size: 42px; block-size: 42px; }
-  .slides .slide-controls svg { inline-size: 26px; block-size: 26px; }
-}
+@include slides.fullscreen-and-controls;
 
 /* One uncropped image policy across cards, previews and current-item details. */
 .node-image, .table-image, .draft-image img { object-fit: contain; object-position: center; }
@@ -916,9 +812,4 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
 .app-shell[data-dragging="true"] :is(.canvas-scroll,.compact-select):focus-visible,
 .app-shell[data-dragging="true"] .compact-select:focus-within { outline: none; }
 
-.slides .slide-empty-content {
-  flex: 1 1 0;
-  min-block-size: 0;
-  padding-block: var(--ui-space-12);
-  justify-content: safe center;
-}
+@include slides.empty-state;

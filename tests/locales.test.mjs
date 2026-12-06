@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import assert from "node:assert/strict";
 import postcss from "postcss";
+import { workspaceCss } from "./helpers/styles.mjs";
 import React from "react";
 import { act, create } from "react-test-renderer";
 registerHooks({
@@ -74,21 +75,14 @@ assert.equal(
   "Parent not found: Node {0}",
 );
 
-for (const file of readdirSync("app/styles").filter((f) =>
-  f.endsWith(".css"),
-)) {
-  postcss.parse(readFileSync("app/styles/" + file, "utf8")).walkDecls((d) => {
-    assert(
-      !/^(?:left|right|(?:margin|padding|border)-(?:left|right))$/.test(d.prop),
-      file + ": physical inline position " + d.prop,
-    );
-    if (d.prop === "text-align")
-      assert(
-        !["left", "right"].includes(d.value),
-        file + ": physical text alignment",
-      );
-  });
-}
+postcss.parse(workspaceCss()).walkDecls((d) => {
+  assert(
+    !/^(?:left|right|(?:margin|padding|border)-(?:left|right))$/.test(d.prop),
+    "Physical inline position " + d.prop,
+  );
+  if (d.prop === "text-align")
+    assert(!["left", "right"].includes(d.value), "Physical text alignment");
+});
 for (const file of readdirSync("app/workspace/components").filter((f) =>
   f.endsWith(".tsx"),
 )) {

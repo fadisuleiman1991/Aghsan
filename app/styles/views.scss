@@ -1,3 +1,4 @@
+@use "../../src/features/tree-editor/styles/slides";
 .grid-view {
   padding: var(--ui-space-18);
   display: grid;
@@ -24,21 +25,7 @@
   color: var(--muted);
 }
 
-.slides {
-  max-width: 430px;
-  margin: var(--ui-space-25) auto;
-  padding: 0 var(--ui-space-20);
-}
-
-.slide-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ui-space-25);
-  margin: var(--ui-space-20) 0;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
+@include slides.base-view;
 
 .table-note {
   font-size: 0.8rem;
