@@ -58,11 +58,78 @@ const parent=new Element('node:t:p',20,30),child=new Element('node:t:c',20,60);c
 for(const fn of root.listeners.get('click'))fn();visible=[parent];refresh();assert.equal(body.children.length,0,'collapsing a branch never creates a floating clone over surviving rows');
 visible=[stage,a];root.dataset.motionScope='child';root.dataset.motionDepth='1';refresh();assert(animations.some(x=>x.element===stage&&x.keyframes[0].transform.includes('scale(0.98)')));
 const count=animations.length;document.documentElement.dataset.motion='off';a.rect.top=140;refresh();assert.equal(animations.length,count,'disabled animations do not animate layout changes');
+// Rows below the viewport and beyond the old 80-item budget must participate in FLIP.
+document.documentElement.dataset.motion='on';root.dataset.motionView='tree';root.dataset.motionScope='';root.dataset.motionDepth='0';
+const lowerRows=Array.from({length:220},(_,i)=>new Element('node:t:row'+i,20,650+i*32));
+visible=lowerRows;refresh();
+for(const fn of root.listeners.get('click'))fn();
+for(const row of lowerRows)row.rect.top-=500;
+refresh();
+assert(animations.some(x=>x.element===lowerRows[0]&&x.keyframes[0].transform==='translate(0px, 500px)'),'row entering viewport moves with the rows above');
+assert(animations.some(x=>x.element===lowerRows[200]&&x.keyframes[0].transform==='translate(0px, 500px)'),'offscreen row beyond old budget participates in the same movement');
 cleanup();assert.equal(frames.size,0);assert.equal(root.listeners.get('click').size,0);assert.equal(docEvents.listeners.get('drop').size,0);
 console.log('PASS motion: RTL/LTR entry and return, tree/view/slide transitions, FLIP reorder, entry and inert exit presence, ghost cleanup, reduced-motion/off guards and listener cleanup');
 
 const {validPreferenceKey}=await import('../app/lib/preference-keys.ts');assert(validPreferenceKey('account:motion'));assert(!validPreferenceKey('account:permissions'));
 
-const {slideFrames,collapseFrames}=await import('../app/lib/motion.ts');
+const {slideFrames,collapseFrames,branchFrames}=await import('../app/lib/motion.ts');
 for(const direction of [-1,1]){const frames=slideFrames(320,direction);assert.equal(frames.incoming[0].transform,`translateX(${320*direction}px)`);assert.equal(frames.outgoing[1].transform,`translateX(${-320*direction}px)`);}
 assert.equal(collapseFrames(-120).at(-1).transform,'translateY(-120px)');
+
+const branchRect = {left:20,top:30,width:200,height:100};
+const childRect = {left:240,top:210,width:200,height:100};
+const reveal = branchFrames(childRect, branchRect, true);
+const collapse = branchFrames(childRect, branchRect, false);
+assert.deepEqual(reveal, [...collapse].reverse(), "returning mirrors the entry motion");
+assert.equal(reveal[0].transform, "translate(-220px, -180px) scale(0.58)", "the child emerges from the actual parent");
+assert.equal(reveal.at(-1).transform, "translate(0px, 0px) scale(1)");
+
+const navRoot = new Element(), navStage = new Element("stage",0,0,false);
+Object.assign(navStage.rect, {width:700,height:560});
+navRoot.dataset = {motionTree:"branch-test", motionView:"grid", motionScope:"", motionDepth:"0"};
+navRoot.querySelector = selector => selector === ".canvas-scroll" ? navStage : null;
+navRoot.appendChild(navStage);
+const branch = new Element("node:branch-test:branch",20,30);
+branch.classList.add("compact-node-card");
+const kid = new Element("node:branch-test:kid",240,210);
+kid.classList.add("compact-node-card");
+for (const el of [branch, kid]) {
+  const priorClosest = el.closest.bind(el);
+  el.closest = selector => selector.startsWith(".canvas-scroll") ? navStage : priorClosest(selector);
+}
+navStage.appendChild(branch);
+navRoot.querySelectorAll = () => [navStage,...navStage.children];
+const stopBranchMotion = installMotion(navRoot);
+navStage.children = [];
+navStage.appendChild(kid);
+Object.assign(navRoot.dataset,{motionScope:"branch",motionDepth:"1"});
+refresh();
+assert(animations.some(x=>x.element===kid && x.keyframes[0].transform==="translate(-220px, -180px) scale(0.58)"));
+for (const entry of animations) entry.animation.finish();
+await Promise.resolve();
+navStage.children = [];
+navStage.appendChild(branch);
+Object.assign(navRoot.dataset,{motionScope:"",motionDepth:"0"});
+refresh();
+assert.equal(body.children.length,1,"outgoing children collapse in a clipped overlay");
+const ghost = body.children[0].children[0];
+assert(ghost.attributes.has("inert"));
+assert(animations.some(x=>x.element===ghost && x.keyframes.at(-1).transform==="translate(-220px, -180px) scale(0.58)"));
+for (const entry of animations) entry.animation.finish();
+await new Promise(setImmediate);
+assert.equal(body.children.length,0,"return animation removes its temporary overlay");
+stopBranchMotion();
+
+const {default:NodeActions} = await import('../app/workspace/components/NodeActions.tsx');
+const {WorkspaceContext} = await import('../app/workspace/context.tsx');
+const {messages} = await import('../app/translations.ts');
+const {renderToStaticMarkup} = await import('react-dom/server');
+for (const view of ["tree", "table", "grid", "slides"]) {
+  const html = renderToStaticMarkup(React.createElement(WorkspaceContext.Provider, {value: {view, $tr: value => value}},
+    React.createElement(NodeActions, {node: {id:"branch", name:"Branch"}})));
+  const cardView = view === "grid" || view === "slides";
+  assert.equal(html.includes(messages.enterTheNextLevel), cardView);
+  assert.equal(html.includes(messages.viewItemDetails), cardView);
+  assert(html.includes(messages.nodeOperations), "operations remain available in every view");
+}
+console.log("PASS branch transitions: centered expansion and reverse collapse, inert overlay cleanup, and actions per view");

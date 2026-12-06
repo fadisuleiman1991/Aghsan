@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { db } from "./server";
 import { libraryNodes, validateLibraryMovement } from "./library-movement";
 import { branchMove, relocate } from "./node-movement";
@@ -34,7 +35,7 @@ export async function changeLibrary(owner: string, command: any) {
     JSON.parse(state[3].results[0]?.value || "{}"),
   );
   if (typeof command.id !== "string" || !nodes.some((n) => n.id === command.id))
-    throw Error("العنصر غير موجود.");
+    throw Error(messages.itemNotFound);
   const modes = [
     "indent",
     "indentOnly",
@@ -46,7 +47,7 @@ export async function changeLibrary(owner: string, command: any) {
     ? modes.includes(command.mode)
       ? branchMove(nodes, command.id, command.mode)
       : (() => {
-          throw Error("عملية غير صالحة.");
+          throw Error(messages.invalidOperation);
         })()
     : relocate(nodes, command.id, command.parent ?? null, command.before);
   validateLibraryMovement(next);

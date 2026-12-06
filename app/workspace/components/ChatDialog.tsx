@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { Send } from "lucide-react";
 import { useWorkspace } from "../context";
 
@@ -23,11 +24,11 @@ export default function ChatDialog() {
       <div className="chat">
         <p>
           {$tr(
-            "اكتب طلبك لتنفيذه على الشجرة مباشرة. يمكنك التراجع، ثم اضغط حفظ لاعتماد التغييرات.",
+            messages.enterARequestToApplyToThe,
           )}
         </p>
         <label>
-          {$tr("الوضع")}
+          {$tr(messages.mode)}
           <select
             value={chatMode}
             onChange={(e) => {
@@ -36,33 +37,33 @@ export default function ChatDialog() {
             }}
           >
             <option value="commands">
-              {$tr("مساعد الأوامر \u2014 يعمل محليًا")}
+              {$tr(messages.commandAssistantWorksLocally)}
             </option>
             <option value="ai">
-              {$tr("ذكاء اصطناعي \u2014 يتطلب ربط الخدمة")}
+              {$tr(messages.aiRequiresServiceConnection)}
             </option>
           </select>
         </label>
         {chatMode === "ai" && !capabilities.aiEnabled && (
           <p className="service-note">
-            {$tr("خدمة الذكاء الاصطناعي غير مربوطة بعد.")}
+            {$tr(messages.theAiServiceIsNotConnectedYet)}
           </p>
         )}
         <p className="muted">
           {$tr(
-            "مثال: أضف صنف \u00ABالبرمجة\u00BB أو أضف عنصر \u00ABJava\u00BB تحت \u00ABالبرمجة\u00BB.",
+            messages.exampleAddCategoryProgrammingOrAddItem,
           )}
         </p>
         {chatMode === "ai" && (
           <p className="service-note">
             {$tr(
-              "سيُرسل نص رسالتك وبيانات الفرع المحدد إلى OpenAI لتجهيز الخطة. سياق الطلب حتى 300 عقدة.",
+              messages.yourMessageAndSelectedBranchDataWill,
             )}
           </p>
         )}
         <textarea
           rows={4}
-          aria-label={$tr("رسالتك للمساعد")}
+          aria-label={$tr(messages.yourMessageToTheAssistant)}
           value={chatMessage}
           onChange={(e) => setChatMessage(e.target.value)}
         />
@@ -76,7 +77,7 @@ export default function ChatDialog() {
           onClick={chat}
         >
           <Send size={16} />
-          {$tr("تنفيذ الطلب")}
+          {$tr(messages.applyRequest)}
         </button>
         {chatPlan && (
           <div className="plan-preview">
@@ -91,7 +92,7 @@ export default function ChatDialog() {
                 </li>
               ))}
             </ol>
-            <p role="status">{$tr("تم تنفيذ الطلب على الشجرة.")}</p>
+            <p role="status">{$tr(messages.theRequestWasAppliedToTheTree)}</p>
           </div>
         )}
       </div>

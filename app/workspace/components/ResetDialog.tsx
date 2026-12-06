@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import PasswordInput from "../../password-input";
 import { api } from "../api";
 import { useWorkspace } from "../context";
@@ -32,13 +33,13 @@ export default function ResetDialog() {
             setAuth({ ...auth, newPassword: "" });
             setModal("auth");
             await workspace();
-            setNotice($tr("تم تعيين كلمة المرور. سجّل الدخول من جديد."));
+            setNotice(messages.passwordResetLogInAgain);
           });
         }}
       >
-        <p>{$tr("سيتم تسجيل خروج جميع الجلسات السابقة لحسابك.")}</p>
+        <p>{$tr(messages.allPreviousSessionsForThisAccountWill)}</p>
         <label>
-          {$tr("كلمة المرور الجديدة")}
+          {$tr(messages.newPassword)}
           <PasswordInput
             value={auth.newPassword}
             onChange={(e) => setAuth({ ...auth, newPassword: e.target.value })}
@@ -49,7 +50,7 @@ export default function ResetDialog() {
           />
         </label>
         <button className="button primary full" disabled={busy}>
-          {$tr("اعتماد كلمة المرور الجديدة")}
+          {$tr(messages.setNewPassword)}
         </button>
       </form>
     )

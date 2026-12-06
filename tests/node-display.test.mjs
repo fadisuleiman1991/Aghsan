@@ -20,3 +20,33 @@ await act(async()=>instance.root.findByProps({'aria-label':'عدد البطاق�
 assert.equal(instance.root.findByProps({className:'grid-view'}).props.style,undefined);
 await act(async()=>instance.unmount());
 console.log('PASS grid count switches between exact columns and automatic layout');
+
+// Bulk selection follows rendered rows, including ancestor context in tree view.
+const nodes = ['parent', 'match', 'hidden', 'unloaded'].map(id => ({id, parentId:null}));
+let selection = new Set(['hidden']);
+let selectionContext;
+function SelectionHarness({view, limit = 2, slide = 0}) {
+  const [ids, setIds] = React.useState(selection);
+  selection = ids;
+  selectionContext = {view, owned:true, tree:{nodes}, multiIds:ids, setMultiIds:setIds,
+    expanded:new Set(), outlineRows:nodes.slice(0,2).map(node=>({node})),
+    visibleRows:[{node:nodes[1]}, {node:nodes[3]}],
+    levelNodes:[nodes[1], nodes[3]], displayLimit:limit, slide, $tr:x=>x};
+  return React.createElement(WorkspaceContext.Provider,{value:selectionContext},React.createElement(CanvasActions));
+}
+for (const [view, limit, slide, expected] of [
+  ['tree', 2, 0, ['parent','match']],
+  ['table', 1, 0, ['match']],
+  ['grid', 1, 0, ['match']],
+  ['slides', 2, 1, ['unloaded']],
+]) {
+  selection = new Set(['hidden']);
+  await act(async()=>{instance=create(React.createElement(SelectionHarness,{view,limit,slide}))});
+  await act(async()=>instance.root.findByProps({'aria-label':'تحديد الكل'}).props.onChange());
+  assert.deepEqual([...selection], expected, view+' selects only displayed nodes and clears hidden selection');
+  assert.equal(instance.root.findByProps({'aria-label':'تحديد الكل'}).props.checked, true);
+  await act(async()=>instance.root.findByProps({'aria-label':'تحديد الكل'}).props.onChange());
+  assert.equal(selection.size, 0);
+  await act(async()=>instance.unmount());
+}
+console.log('PASS select all respects collapsed/filtered rows, load limit and current slide');

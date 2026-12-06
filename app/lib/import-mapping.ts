@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { dataColors } from "./colors";
 import type { Node, Property } from "./model";
 import { validateNodes } from "./model";
@@ -129,13 +130,13 @@ export function recordsToNodes(
       : "";
   const rows = records.filter((r) => text(r, mapping.name).trim());
   if (!rows.length)
-    throw Error("اختر حقل الاسم؛ لم يتم العثور على أسماء قابلة للاستيراد.");
+    throw Error(messages.importNameFieldRequired);
   const ids = new Map<string, string>(),
     names = new Map<string, string | null>();
   const nodes: Node[] = rows.map((r, i) => {
     const sourceId = text(r, mapping.id),
       id = sourceId || crypto.randomUUID();
-    if (ids.has(id)) throw Error("معرّفات مكررة في الملف.");
+    if (ids.has(id)) throw Error(messages.duplicateImportedIds);
     ids.set(id, id);
     const name = text(r, mapping.name).trim();
     names.set(name, names.has(name) ? null : id);
@@ -162,13 +163,13 @@ export function recordsToNodes(
         value: rawImage.slice(0, 10000),
         children: [],
       });
-      warnings.push("تعذر ربط صورة خارج الموقع؛ احتُفظ برابطها كخاصية.");
+      warnings.push(messages.anExternalImageCouldNotBeLinked);
     }
     const kind = text(r, mapping.kind).trim().toLocaleLowerCase();
     const category = [
       mapping.categoryValue,
       "category",
-      "صنف",
+      messages.category,
       "class",
       "folder",
       "kategorie",
@@ -203,7 +204,7 @@ export function recordsToNodes(
         if (found) n.parentId = found;
         else
           warnings.push(
-            "أصل مفقود أو اسم أصل متكرر؛ وُضعت العقدة في الجذر: " + n.name,
+            messages.importParentMissingOrAmbiguous + n.name,
           );
       }
     } else if (mapping.depth) {
@@ -224,7 +225,7 @@ export function recordsToNodes(
       if (!explicitKind || n.kind === "category") {
         if (parent.kind === "item") {
           parent.kind = "category";
-          if (explicitKind) warnings.push("حُوّل أصل إلى صنف لأن تحته صنفاً.");
+          if (explicitKind) warnings.push(messages.aParentWasConvertedIntoACategory);
         }
       }
     }
@@ -239,7 +240,7 @@ export function recordsToNodes(
     if (!parent) continue;
     if (parent.kind === "item") {
       parent.kind = "category";
-      warnings.push("حُوّل أصل إلى صنف لأن تحته صنفاً.");
+      warnings.push(messages.aParentWasConvertedIntoACategory);
     }
     pending.push(parent);
   }
@@ -252,7 +253,7 @@ export function parseTemplate(
 ): Record<string, string> {
   const matches = [...template.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)];
   if (!matches.length || matches.length > 30)
-    throw Error("استخدم {{name}} وحقولاً تفصلها علامات واضحة في التعبير.");
+    throw Error(messages.importUseSeparatedFields);
   const result: Record<string, string> = {};
   let cursor = 0;
   const prefix = template.slice(0, matches[0].index);
@@ -266,7 +267,7 @@ export function parseTemplate(
       i + 1 < matches.length ? matches[i + 1].index : undefined,
     );
     if (i + 1 < matches.length && !delimiter)
-      throw Error("ضع فاصلاً بين خصائص التعبير.");
+      throw Error(messages.importSeparateProperties);
     const next = delimiter ? text.indexOf(delimiter, cursor) : text.length;
     if (next < 0) return { name: text };
     result[match[1]] = text.slice(cursor, next);

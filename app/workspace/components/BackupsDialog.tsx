@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import CountLabel from "./ui/CountLabel";
 import ActionButton from "./ui/ActionButton";
 import { DatabaseBackup, RefreshCw } from "lucide-react";
@@ -34,7 +35,7 @@ export default function BackupsDialog() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Backup failed");
+      setError(e instanceof Error ? e.message : messages.couldNotCompleteTheOperation);
     } finally {
       setBusy(false);
     }
@@ -47,20 +48,20 @@ export default function BackupsDialog() {
     <div className="backups-panel">
       <p>
         {$tr(
-          "النسخ خاصة بالأدمن وتشمل البيانات والصور. الاستعادة تنشئ شجرة خاصة جديدة ولا تستبدل الأشجار الحالية.",
+          messages.backupsArePrivateToTheAdminAnd,
         )}
       </p>
       <p className="service-note">
         {$tr(
-          "نحتفظ بـ 14 نسخة على الأقل، وبكل النسخ الأحدث من 14 يومًا. تُنظّف أجزاء الحفظ غير المستخدمة بعد 24 ساعة فقط.",
+          messages.atLeast14BackupsAreRetainedPlus,
         )}
       </p>
       {error && (
         <p role="alert" className="form-error">
-          {error}
+          {$tr(error)}
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{$tr(notice)}</p>}
       <div className="backup-actions">
         <ActionButton
           className="button primary"
@@ -70,15 +71,13 @@ export default function BackupsDialog() {
               await api("/api/backups", { action: "create" });
               await load();
               setNotice(
-                $tr(
-                  "تم إنشاء النسخة والتحقق منها وتنظيف الإصدارات القديمة بأمان.",
-                ),
+                messages.backupCreatedAndVerifiedOldRevisionsSafely,
               );
             })
           }
         >
           <DatabaseBackup size={17} />
-          {$tr("نسخ احتياطي الآن")}
+          {$tr(messages.backUpNow)}
         </ActionButton>
         <ActionButton
           className="button"
@@ -86,11 +85,11 @@ export default function BackupsDialog() {
           onClick={() => run(load)}
         >
           <RefreshCw size={17} />
-          {$tr("تحديث القائمة")}
+          {$tr(messages.refreshList)}
         </ActionButton>
       </div>
       <label>
-        {$tr("نقطة الاستعادة")}
+        {$tr(messages.recoveryPoint)}
         <select
           disabled={busy}
           value={selected}
@@ -100,20 +99,20 @@ export default function BackupsDialog() {
             setPreview(null);
           }}
         >
-          <option value="">{$tr("اختر نسخة احتياطية")}</option>
+          <option value="">{$tr(messages.chooseABackup)}</option>
           {backups.map((b) => (
             <option key={b.id} value={b.id}>
               {new Date(b.created).toLocaleString(language)} · {b.trees.length}{" "}
-              {$tr("شجرة")} · {b.media} {$tr("صورة")}
+              {$tr(messages.tree2)} · {b.media} {$tr(messages.image2)}
             </option>
           ))}
         </select>
       </label>
-      {!busy && !backups.length && <p>{$tr("لا توجد نسخ مكتملة بعد.")}</p>}
+      {!busy && !backups.length && <p>{$tr(messages.noCompletedBackupsYet)}</p>}
       {backup && (
         <>
           <label>
-            {$tr("الشجرة المراد استعادتها")}
+            {$tr(messages.treeToRestore)}
             <select
               disabled={busy}
               value={treeId}
@@ -122,11 +121,11 @@ export default function BackupsDialog() {
                 setPreview(null);
               }}
             >
-              <option value="">{$tr("اختر شجرة")}</option>
+              <option value="">{$tr(messages.chooseATree)}</option>
               {backup.trees.map((t) => (
                 <option key={t.id} value={t.id}>
                   <bdi>{t.name}</bdi> ·{" "}
-                  <CountLabel count={t.nodes} label={$tr("عقدة")} />
+                  <CountLabel count={t.nodes} label={$tr(messages.nodes)} />
                 </option>
               ))}
             </select>
@@ -146,7 +145,7 @@ export default function BackupsDialog() {
               )
             }
           >
-            {$tr("فحص ومعاينة الاستعادة")}
+            {$tr(messages.verifyAndPreviewRestore)}
           </button>
         </>
       )}
@@ -156,20 +155,20 @@ export default function BackupsDialog() {
             <bdi>{preview.name}</bdi>
           </h3>
           <p>
-            <CountLabel count={preview.nodes} label={$tr("عقدة")} />
+            <CountLabel count={preview.nodes} label={$tr(messages.nodes)} />
           </p>
           <button
             className="button primary full"
             disabled={busy}
             onClick={() => {
               if (dirty) {
-                setError($tr("احفظ تغييراتك الحالية قبل الاستعادة."));
+                setError(messages.saveYourCurrentChangesBeforeRestoring);
                 return;
               }
               if (
                 !confirm(
                   $tr(
-                    "إنشاء نسخة خاصة جديدة من هذه الشجرة؟ لن تُستبدل البيانات الحالية.",
+                    messages.createANewPrivateCopyOfThis,
                   ),
                 )
               )
@@ -184,11 +183,11 @@ export default function BackupsDialog() {
                 setPreview(null);
                 await workspace();
                 await openTree(result.id);
-                setNotice($tr("تمت استعادة الشجرة كنسخة خاصة جديدة."));
+                setNotice(messages.treeRestoredAsANewPrivateCopy);
               });
             }}
           >
-            {$tr("استعادة كنسخة خاصة")}
+            {$tr(messages.restoreAsAPrivateCopy)}
           </button>
         </div>
       )}

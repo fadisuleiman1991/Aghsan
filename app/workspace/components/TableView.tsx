@@ -1,15 +1,19 @@
 "use client";
+import { messages } from "../../translations";
+import { translatedTreeText } from "../../lib/translated-tree-text";
 import BranchMovement from "./BranchMovement";
 import NodeSelection from "./NodeSelection";
 import Dialog from "./ui/Dialog";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTableColumns } from "../hooks/useTableColumns";
+import { getLocale } from "../../lib/locales";
+import { usePreferences } from "../../preferences";
+import { isQuizColumn, quizAnswerColumns } from "../../lib/quiz-columns";
 import {
-  Columns3,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
-  ArrowLeftRight,
+  Ellipsis,
   Pin,
   PinOff,
 } from "lucide-react";
@@ -18,7 +22,11 @@ import { children } from "../../lib/model";
 import { useWorkspace } from "../context";
 import { FilterValueInput } from "./FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
+import { StyledNodeName } from "./NodeIndicators";
+import TaskStatusField from "./TaskStatusField";
 import NodeActions from "./NodeActions";
+import ActionButton from "./ui/ActionButton";
+import MediaPreview from "./MediaPreview";
 
 export default function TableView() {
   const {
@@ -36,8 +44,9 @@ export default function TableView() {
     setFilterRule,
     fieldInfo,
     searchActive,
+    clearFilters,
+    favoritesOnly,
     multiIds,
-    toggleMulti,
     drag,
     drop,
     nodeDragOver,
@@ -53,15 +62,21 @@ export default function TableView() {
     setSelected,
     cell,
   } = useWorkspace();
+  const { language, dataDictionary } = usePreferences();
+  const { direction } = getLocale(language);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const closeSettings = () => setSettingsOpen(false);
+  useEffect(() => {
+    closeSettings();
+  }, [view, tree?.id]);
+  const requiredColumns = keys.includes("status") ? ["status"] : [];
   const columns = useTableColumns(
     keys,
     (user?.id || "guest") + ":" + (tree?.id || "none"),
+    requiredColumns,
   );
   const tableRef = useRef<HTMLTableElement>(null);
-  const visibilityDialog = useRef<HTMLDialogElement>(null);
-  const orderDialog = useRef<HTMLDialogElement>(null);
-  const dragging = useRef<string | null>(null);
-  const [actionsWidth, setActionsWidth] = useState(104);
+  const [actionsWidth, setActionsWidth] = useState(76);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const orderKey = columns.ordered.join("|");
   useLayoutEffect(() => {
@@ -71,12 +86,9 @@ export default function TableView() {
         "thead th[data-column-key]",
       ),
     ];
+    const corner = tableRef.current.querySelector(".table-actions");
     const measure = () => {
-      setActionsWidth(
-        tableRef.current
-          ?.querySelector(".table-actions")
-          ?.getBoundingClientRect().width || 104,
-      );
+      setActionsWidth(corner?.getBoundingClientRect().width || 76);
       const next = Object.fromEntries(
         headers.map((header) => [
           header.dataset.columnKey!,
@@ -90,6 +102,7 @@ export default function TableView() {
     measure();
     const observer = new ResizeObserver(measure);
     headers.forEach((header) => observer.observe(header));
+    if (corner) observer.observe(corner);
     return () => observer.disconnect();
   }, [orderKey, view, tree?.id]);
   const pinned = new Set(columns.pinned);
@@ -104,7 +117,7 @@ export default function TableView() {
         }
       : undefined;
   const pinLabel = (key: string) =>
-    $tr(pinned.has(key) ? "إلغاء تثبيت العمود" : "تثبيت العمود") +
+    $tr(pinned.has(key) ? messages.unpinColumn : messages.pinColumn) +
     " " +
     label(key);
   const emptyCell = (n: Node, key: string) => {
@@ -124,17 +137,16 @@ export default function TableView() {
                   className="table-pinned table-actions"
                   style={{ insetInlineStart: 0 }}
                 >
-                  <div className="table-actions-heading">
-                    {$tr("العمليات")}
+                  <div className="table-settings-anchor">
                     <button
                       type="button"
-                      className="icon-button"
-                      aria-label={$tr("إظهار وإخفاء الأعمدة")}
-                      title={$tr("إظهار وإخفاء الأعمدة")}
+                      className="icon-button table-settings-button"
+                      aria-label={$tr(messages.tableSettingsMenu)}
+                      title={$tr(messages.tableSettingsMenu)}
                       aria-haspopup="dialog"
-                      onClick={() => visibilityDialog.current?.showModal()}
+                      onClick={() => setSettingsOpen(true)}
                     >
-                      <Columns3 size={17} />
+                      <Ellipsis size={20} />
                     </button>
                   </div>
                 </th>
@@ -152,18 +164,6 @@ export default function TableView() {
                           : "descending"
                         : "none"
                     }
-                    onDragOver={(event) => {
-                      if (
-                        dragging.current &&
-                        pinned.has(dragging.current) === pinned.has(k)
-                      )
-                        event.preventDefault();
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (dragging.current) columns.move(dragging.current, k);
-                      dragging.current = null;
-                    }}
                   >
                     <div className="column-header">
                       <button
@@ -178,47 +178,12 @@ export default function TableView() {
                         {label(k)}{" "}
                         {sort?.key === k && (sort.dir === 1 ? "↑" : "↓")}
                       </button>
-                      <button
-                        type="button"
-                        className="icon-button column-pin"
-                        aria-label={pinLabel(k)}
-                        title={pinLabel(k)}
-                        aria-pressed={pinned.has(k)}
-                        onClick={() => columns.togglePin(k)}
-                      >
-                        {pinned.has(k) ? (
-                          <PinOff size={15} />
-                        ) : (
-                          <Pin size={15} />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-button column-grip"
-                        draggable
-                        aria-label={$tr("ترتيب الأعمدة") + " " + label(k)}
-                        title={$tr("ترتيب الأعمدة") + " " + label(k)}
-                        onClick={() => orderDialog.current?.showModal()}
-                        onDragStart={(event) => {
-                          dragging.current = k;
-                          event.dataTransfer.setData(
-                            "application/x-aghsan-column",
-                            k,
-                          );
-                          event.dataTransfer.effectAllowed = "move";
-                        }}
-                        onDragEnd={() => {
-                          dragging.current = null;
-                        }}
-                      >
-                        <ArrowLeftRight size={15} />
-                      </button>
                     </div>
                     <div className="column-filter">
                       <FilterValueInput
                         rule={filterRule(k)}
                         {...fieldInfo(k)}
-                        label={$tr("فلترة ") + label(k)}
+                        label={$tr(messages.filter) + label(k)}
                         onChange={(r) => setFilterRule(k, r)}
                       />
                       {fieldInfo(k).type !== "select" && (
@@ -257,9 +222,16 @@ export default function TableView() {
                       undefined
                     }
                     data-motion-content={
-                      n.name + ":" + n.color + ":" + !!n.done
+                      n.name + ":" + n.color + ":" + (n.status ?? !!n.done)
                     }
-                    draggable={owned && !sortActive && !searchActive}
+                    draggable={owned && !sortActive && !searchActive && !favoritesOnly}
+                    onClick={(event) => {
+                      if (event.defaultPrevented) return;
+                      const target = event.target as Element;
+                      // Existing controls, including keyboard selection by name, handle their own clicks.
+                      if (target.closest?.("button, input, select, textarea, label, a, summary, [contenteditable=true]")) return;
+                      setSelected(n.id);
+                    }}
                     onDragStart={(e) => {
                       e.stopPropagation();
                       drag.current = n.id;
@@ -267,9 +239,9 @@ export default function TableView() {
                       e.dataTransfer.effectAllowed = "move";
                     }}
                     onDragOver={(e) => {
-                      if (!sortActive && !searchActive) nodeDragOver(e, n);
+                      if (!sortActive && !searchActive && !favoritesOnly) nodeDragOver(e, n);
                     }}
-                    onDrop={(e) => drop(e, n)}
+                    onDrop={(e) => { if (!favoritesOnly) drop(e, n); }}
                     onDragEnd={() => {
                       drag.current = null;
                       setNodeDropTarget(null);
@@ -306,7 +278,7 @@ export default function TableView() {
                         {emptyCell(n, k) ? (
                           <span
                             className="table-empty-value"
-                            aria-label={$tr("لا توجد قيمة")}
+                            aria-label={$tr(messages.noValue2)}
                           >
                             —
                           </span>
@@ -318,11 +290,11 @@ export default function TableView() {
                                 sortActive || searchActive ? 0 : d * 14,
                             }}
                           >
-                            {owned && <NodeSelection id={n.id} name={n.name} />}
-                            {!sortActive && !searchActive && (
+                            {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, language, dataDictionary)} />}
+                            {!sortActive && !searchActive && !favoritesOnly && (
                               <button
                                 className="disclosure"
-                                aria-label={$tr("فتح أو إغلاق ") + n.name}
+                                aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, language, dataDictionary)}
                                 aria-expanded={
                                   children(tree.nodes, n.id).length
                                     ? expanded.has(n.id)
@@ -338,21 +310,19 @@ export default function TableView() {
                                 )}
                               </button>
                             )}
-                                        <BranchMovement id={n.id} />
+                            {!favoritesOnly && <BranchMovement id={n.id} />}
                             <button
                               className="node-name"
                               onClick={() => setSelected(n.id)}
                             >
-                              <bdi>{n.name}</bdi>
+                              <StyledNodeName node={n} />
                             </button>
                           </div>
+                        ) : k === "status" ? (
+                          <TaskStatusField node={n} />
                         ) : k === "image" ? (
                           n.image ? (
-                            <img
-                              className="table-image"
-                              src={n.image}
-                              alt={n.name}
-                            />
+                            <MediaPreview className="table-image" src={n.image} label={translatedTreeText(n, n.name, language, dataDictionary)} compact />
                           ) : (
                             "—"
                           )
@@ -362,8 +332,8 @@ export default function TableView() {
                             {n.color}
                           </span>
                         ) : (
-                          <span className="table-cell-text">
-                            <bdi>{String(cell(n, k) ?? "")}</bdi>
+                          <span className="table-cell-text" title={isQuizColumn(k) ? cell(n, k) : undefined}>
+                            <bdi dir={quizAnswerColumns.has(k) ? direction : undefined}>{String(cell(n, k) ?? "")}</bdi>
                           </span>
                         )}
                       </td>
@@ -373,80 +343,66 @@ export default function TableView() {
             </tbody>
           </table>
         </div>
-        <Dialog
-          ref={visibilityDialog}
-          className="bulk-dialog column-visibility-dialog"
-          aria-label={$tr("إظهار وإخفاء الأعمدة")}
-          title={$tr("إظهار وإخفاء الأعمدة")}
-        >
-          <label className="column-visibility-option">
-            <input type="checkbox" checked disabled readOnly />
-            {$tr("العمليات")}
-          </label>
-          {keys.map((key) => (
-            <label key={key} className="column-visibility-option">
-              <input
-                type="checkbox"
-                checked={!columns.hidden.includes(key)}
-                onChange={() => columns.toggleVisibility(key)}
-              />
-              <bdi>{label(key)}</bdi>
-            </label>
-          ))}
-          <button type="button" className="button" onClick={columns.showAll}>
-            {$tr("إظهار جميع الأعمدة")}
-          </button>
-        </Dialog>
-        <Dialog
-          ref={orderDialog}
-          className="bulk-dialog column-order-dialog"
-          aria-label={$tr("ترتيب الأعمدة")}
-          title={$tr("ترتيب الأعمدة")}
-        >
-          {[
-            { name: $tr("الأعمدة المثبتة"), keys: columns.pinned },
-            { name: $tr("الأعمدة غير المثبتة"), keys: columns.free },
-          ].map((region) => (
-            <section className="column-order-region" key={region.name}>
-              <h3>{region.name}</h3>
-              {region.keys.map((key, index) => (
-                <div className="column-order-row" key={key}>
-                  <span>{label(key)}</span>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={pinLabel(key)}
-                    title={pinLabel(key)}
-                    aria-pressed={pinned.has(key)}
-                    onClick={() => columns.togglePin(key)}
-                  >
-                    {pinned.has(key) ? <PinOff size={16} /> : <Pin size={16} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    disabled={index === 0}
-                    aria-label={$tr("تقديم العمود") + " " + label(key)}
-                    title={$tr("تقديم العمود")}
-                    onClick={() => columns.move(key, region.keys[index - 1])}
-                  >
-                    <ChevronUp size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button"
-                    disabled={index === region.keys.length - 1}
-                    aria-label={$tr("تأخير العمود") + " " + label(key)}
-                    title={$tr("تأخير العمود")}
-                    onClick={() => columns.move(key, region.keys[index + 1])}
-                  >
-                    <ChevronDown size={18} />
-                  </button>
-                </div>
-              ))}
-            </section>
-          ))}
-        </Dialog>
+        {settingsOpen && (
+          <Dialog
+            open
+            className="bulk-dialog column-order-dialog"
+            title={$tr(messages.tableSettingsMenu)}
+            onCloseRequest={closeSettings}
+          >
+            <div className="inline table-settings-actions">
+              <ActionButton type="button" className="button" disabled={!sortActive && !searchActive}
+                onClick={() => { clearFilters(); closeSettings(); }}>
+                {$tr(messages.clearFiltersAndSorting)}
+              </ActionButton>
+              <ActionButton type="button" className="button" disabled={!columns.hidden.some((key) => keys.includes(key))}
+                onClick={columns.showAll}>
+                {$tr(messages.showAllColumns)}
+              </ActionButton>
+            </div>
+            {[
+              { name: $tr(messages.pinnedColumns), keys: columns.pinned },
+              { name: $tr(messages.unpinnedColumns), keys: columns.free },
+            ].filter((region) => region.keys.length > 0).map((region) => (
+              <section className="column-order-region" key={region.name}>
+                <h3>{region.name}</h3>
+                {region.keys.map((key, index) => (
+                  <div className="column-order-row" key={key}>
+                    <label className="column-visibility-option">
+                      <input type="checkbox" checked disabled={requiredColumns.includes(key)}
+                        title={requiredColumns.includes(key) ? $tr(messages.requiredTableColumn) : undefined}
+                        onChange={() => columns.toggleVisibility(key)} />
+                      <bdi>{label(key)}</bdi>
+                    </label>
+                    <button type="button" className="icon-button"
+                      aria-label={pinLabel(key)} title={pinLabel(key)} aria-pressed={pinned.has(key)}
+                      onClick={() => columns.togglePin(key)}>
+                      {pinned.has(key) ? <PinOff size={16} /> : <Pin size={16} />}
+                    </button>
+                    <button type="button" className="icon-button" disabled={index === 0}
+                      aria-label={$tr(messages.moveColumnEarlier) + " " + label(key)}
+                      title={$tr(messages.moveColumnEarlier)}
+                      onClick={() => columns.move(key, region.keys[index - 1])}>
+                      <ChevronUp size={18} />
+                    </button>
+                    <button type="button" className="icon-button" disabled={index === region.keys.length - 1}
+                      aria-label={$tr(messages.moveColumnLater) + " " + label(key)}
+                      title={$tr(messages.moveColumnLater)}
+                      onClick={() => columns.move(key, region.keys[index + 1])}>
+                      <ChevronDown size={18} />
+                    </button>
+                  </div>
+                ))}
+              </section>
+            ))}
+            {keys.filter((key) => columns.hidden.includes(key)).map((key) => (
+              <label className="column-visibility-option" key={key}>
+                <input type="checkbox" checked={false} onChange={() => columns.toggleVisibility(key)} />
+                <bdi>{label(key)}</bdi>
+              </label>
+            ))}
+          </Dialog>
+        )}
       </>
     )
   );

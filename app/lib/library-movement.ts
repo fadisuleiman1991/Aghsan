@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import type { Node } from "./model";
 import type { LibraryFolder } from "./library-folders";
 import type { LibraryTree } from "./library-view";
@@ -35,6 +36,6 @@ export function libraryNodes(
 
 export function validateLibraryMovement(nodes: Node[]) {
   if (nodes.some((n) => n.parentId && !n.parentId.startsWith("folder:")))
-    throw Error("يمكن الإدخال إلى مجلد فقط في المكتبة.");
+    throw Error(messages.libraryItemsCanOnlyBePlacedInside);
   return nodes;
 }

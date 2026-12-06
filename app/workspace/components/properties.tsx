@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import type { Property } from "../../lib/model";
 import type { PropertyDefinition } from "../../lib/tree-properties";
 import { supportedLanguages, locales } from "../../lib/locales";
@@ -7,14 +8,18 @@ export function PropertyValueFields({
   definitions,
   value,
   onChange,
+  hasChildren = false,
 }: {
   definitions: PropertyDefinition[];
   value: Property[];
   onChange: (v: Property[]) => void;
+  hasChildren?: boolean;
 }) {
-  const { t: $tr, language } = usePreferences();
+  const { t: $tr } = usePreferences();
+  const locked = (d: PropertyDefinition) =>
+    !!d.readOnly || (d.defaultMode === "childrenSum" && hasChildren);
   function update(d: PropertyDefinition, patch: Partial<Property>) {
-    if (d.readOnly) return;
+    if (locked(d)) return;
     const existing = value.find((p) => p.id === d.id) || {
       id: d.id,
       name: d.name,
@@ -33,19 +38,19 @@ export function PropertyValueFields({
           <fieldset
             key={d.id}
             className="typed-property"
-            disabled={!!d.readOnly}
+            disabled={locked(d)}
           >
             <label>
               {d.name}
               <span className="muted property-type">
                 {$tr(
                   d.type === "number"
-                    ? "رقم"
+                    ? messages.number
                     : d.type === "select"
-                      ? "قيم محددة"
+                      ? messages.allowedValues
                       : d.type === "tree"
-                        ? "خاصية شجرية"
-                        : "نص",
+                        ? messages.nestedProperty
+                        : messages.text,
                 )}
               </span>
               {d.type === "select" ? (
@@ -54,7 +59,7 @@ export function PropertyValueFields({
                   value={p?.value || ""}
                   onChange={(e) => update(d, { value: e.target.value })}
                 >
-                  <option value="">{$tr("بدون قيمة")}</option>
+                  <option value="">{$tr(messages.noValue)}</option>
                   {d.options.map((v) => (
                     <option key={v} value={v}>
                       {v}
@@ -72,11 +77,12 @@ export function PropertyValueFields({
                 />
               )}
             </label>
-            {d.translatable && <details><summary>{$tr("ترجمات القيمة")}</summary>{supportedLanguages.map(code=><label key={code}>{locales[code].name}<input maxLength={10000} value={p?.translations?.[code]||""} onChange={e=>update(d,{translations:{...p?.translations,[code]:e.target.value}})}/></label>)}</details>}
+            {d.translatable && <details><summary>{$tr(messages.valueTranslations)}</summary>{supportedLanguages.map(code=><label key={code}>{locales[code].name}<input maxLength={10000} value={p?.translations?.[code]||""} onChange={e=>update(d,{translations:{...p?.translations,[code]:e.target.value}})}/></label>)}</details>}
             {d.type === "tree" && (
               <PropertyValueFields
                 definitions={d.children}
                 value={p?.children || []}
+                hasChildren={hasChildren}
                 onChange={(children) => update(d, { children })}
               />
             )}
@@ -84,25 +90,5 @@ export function PropertyValueFields({
         );
       })}
     </div>
-  );
-}
-export function PropertyList({ value }: { value: Property[] }) {
-  const { t: $tr, language } = usePreferences();
-  return (
-    <dl className="properties">
-      {value.map((p) => (
-        <div key={p.id}>
-          <div className="prop-pair">
-            <dt>
-              <bdi>{p.name || $tr("خاصية")}</bdi>
-            </dt>
-            <dd>
-              <bdi>{p.translations?.[language] || p.value || "—"}</bdi>
-            </dd>
-          </div>
-          {p.children?.length > 0 && <PropertyList value={p.children} />}
-        </div>
-      ))}
-    </dl>
   );
 }

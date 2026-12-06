@@ -1,4 +1,6 @@
 "use client";
+import { messages } from "../../translations";
+import { isMetaTree } from "../../lib/meta-tree";
 import { useSavedState } from "../../settings-store";
 import { usePreferences } from "../../preferences";
 import {
@@ -17,8 +19,14 @@ import { useCardFlip } from "../hooks/useCardFlip";
 import type { Node } from "../../lib/model";
 import { children } from "../../lib/model";
 import { useWorkspace } from "../context";
+import QuizFace from "./QuizFace";
+import NodeIndicators, { StyledNodeName } from "./NodeIndicators";
+import { useNodeTypeState } from "./NodeTypeProvider";
 import NodeActions from "./NodeActions";
-import { PropertyList } from "./properties";
+import MediaPreview from "./MediaPreview";
+import PropertyList from "./PropertyList";
+import { translatedTreeText } from "../../lib/translated-tree-text";
+import { definitionColumns } from "../../lib/tree-properties";
 
 export default function NodeCard({
   node: n,
@@ -35,6 +43,7 @@ export default function NodeCard({
     toggleMulti,
     selected,
     owned,
+    favoritesOnly,
     clipboard,
     clipboardIds,
     drag,
@@ -46,13 +55,13 @@ export default function NodeCard({
     view,
     setSelected,
     $tr,
-    activeType,
-    commit,
+    types,
     tree,
     showProps,
     setShowProps,
   } = useWorkspace();
-  const { language } = usePreferences();
+  const { language, dataDictionary } = usePreferences();
+  const nodeTypeState = useNodeTypeState();
   const [faces] = useSavedState<CardFaces>(
     "tree:" + (tree?.id || "none") + ":cardFaces",
     defaultCardFaces,
@@ -60,7 +69,8 @@ export default function NodeCard({
   const [touchPointer, setTouchPointer] = useState(false);
   const pickupSurface = useRef<HTMLElement>(null);
   const pickupSuppress = useRef(false);
-  const preview = !inspector && (view === "grid" || view === "slides");
+  const slidePreview = !inspector && view === "slides";
+  const preview = slidePreview || (!inspector && view === "grid");
   const {
     back: descriptionFace,
     phase,
@@ -68,12 +78,23 @@ export default function NodeCard({
     complete,
   } = useCardFlip(cardFace === "description", (tree?.id || "") + ":" + n.id, view === "slides");
   const fields = faces[descriptionFace ? "back" : "front"];
-  const definitions = cardFields(tree?.propertyDefinitions || []);
+  const schema = tree?.propertyDefinitions || [];
+  const definitions = cardFields(schema);
+  const propertyTypes = new Map(definitionColumns(schema).map(({ definition }) => [definition.id, definition.type]));
+  const name = translatedTreeText(n, n.name, language, dataDictionary);
+  const description = translatedTreeText(n, n.description, language, dataDictionary);
   const selection = !inspector && owned && (
     <label className="card-selection" onClick={(e) => e.stopPropagation()}>
-      <NodeSelection id={n.id} name={n.name} />
+      <NodeSelection id={n.id} name={name} />
     </label>
   );
+  const metadata = isMetaTree(tree) && n.kind === "item" && <p className="muted">
+    {$tr(messages.visibility)}: {$tr(n.metaVisibility === "public" ? messages.public : n.metaVisibility === "requestPublic" ? messages.awaitingAdministratorApproval : messages.private)} · {$tr(messages.type)}: {$tr(types?.find(t=>t.id===n.metaType)?.name || n.metaType || messages.content)}
+  </p>;
+  const hasCardScore = preview && nodeTypeState?.quiz && nodeTypeState.results.scores.get(n.id)?.questions;
+  const scoreBadge = (back: boolean) => hasCardScore ? (
+    <NodeIndicators node={n} display={back ? "card-back" : "card-front"} />
+  ) : null;
   const title = (
     <div className="card-title">
       <h3>
@@ -81,48 +102,26 @@ export default function NodeCard({
           <button
             type="button"
             className="card-face-toggle"
-            aria-label={$tr("قلب بطاقة ") + n.name}
+            aria-label={$tr(messages.flipCard) + name}
             aria-pressed={descriptionFace}
           >
-            <bdi>{n.name}</bdi>
+            <StyledNodeName node={n} />
           </button>
         ) : (
-          <bdi>{n.name}</bdi>
+          <StyledNodeName node={n} />
         )}
       </h3>
-      {activeType.semantics === "tasks" && (
-        <label className="task-check">
-          <input
-            aria-label={$tr("إنجاز ") + n.name}
-            type="checkbox"
-            checked={!!n.done}
-            disabled={!owned}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) =>
-              commit(
-                tree!.nodes.map((x) =>
-                  x.id === n.id ? { ...x, done: e.target.checked } : x,
-                ),
-              )
-            }
-          />
-        </label>
-      )}
+      {!preview && <NodeIndicators node={n} />}
     </div>
   );
-  const imageFor = (list: CardFaces["front"]) =>
+  const imageFor = (list: CardFaces["front"], measuring = false) =>
     list.some((f) => f.key === "image") &&
     (n.image ? (
-      <img
-        className="node-image"
-        src={n.image}
-        alt={n.name}
-        draggable={false}
-      />
+      <MediaPreview className="node-image" src={n.image} label={name} measuring={measuring} />
     ) : (
       <div className="node-cover">
         {n.kind === "category" ? <Folder size={34} /> : <Box size={34} />}
-        <span>{n.kind === "category" ? $tr("صنف") : $tr("عنصر")}</span>
+        <span>{n.kind === "category" ? $tr(messages.category) : $tr(messages.item)}</span>
       </div>
     ));
   const contentFor = (list: CardFaces["front"]) =>
@@ -140,9 +139,9 @@ export default function NodeCard({
             )}
             <bdi>
               {field.expression
-                ? cardExpression(field.expression, n, language)
-                : cardValue(n, field.key, language) ||
-                  (field.key === "description" ? $tr("لا يوجد وصف.") : "—")}
+                ? cardExpression(field.expression, n, language, propertyTypes, dataDictionary)
+                : cardValue(n, field.key, language, propertyTypes, dataDictionary) ||
+                  (field.key === "description" ? $tr(messages.noDescription) : "—")}
             </bdi>
           </p>
         );
@@ -152,11 +151,23 @@ export default function NodeCard({
       <span className="muted">
         <CountLabel
           count={children(tree!.nodes, n.id).length}
-          label={$tr("فرع")}
+          label={$tr(messages.branches)}
         />
       </span>
       <NodeActions node={n} />
     </div>
+  );
+  const showTitle = !descriptionFace || (faces.showBackTitle ?? true);
+  const cardHeading = showTitle && title;
+  const faceContent = (
+    <>
+      {imageFor(fields)}
+      <div className="card-body">
+        <div className="card-face-content">{contentFor(fields)}</div>
+        <QuizFace node={n} back={descriptionFace} />
+        {!slidePreview && footer}
+      </div>
+    </>
   );
   const otherBack = !descriptionFace,
     otherFields = faces[otherBack ? "back" : "front"];
@@ -198,12 +209,12 @@ export default function NodeCard({
           !clipboard.cut) ||
         undefined
       }
-      data-motion-content={n.name + ":" + n.color + ":" + !!n.done}
-      draggable={owned && !inspector && !touchPointer}
+      data-motion-content={n.name + ":" + n.color + ":" + (n.status ?? !!n.done)}
+      draggable={owned && !favoritesOnly && !inspector && !touchPointer}
       onPointerDownCapture={(e) => setTouchPointer(e.pointerType !== "mouse")}
       onTouchStartCapture={() => setTouchPointer(true)}
       onDragStart={(e) => {
-        if (inspector || !owned || touchPointer) {
+        if (inspector || !owned || favoritesOnly || touchPointer) {
           e.preventDefault();
           e.stopPropagation();
           return;
@@ -222,8 +233,10 @@ export default function NodeCard({
       }
       onDrop={inspector ? undefined : (e) => drop(e, n)}
       onClick={() => {
-        if (preview) flip();
-        else setSelected(n.id);
+        if (preview) {
+          if (selected !== n.id) setSelected(n.id, false);
+          flip();
+        } else setSelected(n.id);
       }}
     >
       {preview ? (
@@ -244,68 +257,83 @@ export default function NodeCard({
             >
               <div className="card-preview-controls">
                 {selection}
+                {slidePreview && cardHeading}
+                {scoreBadge(descriptionFace)}
                 <button
                   type="button"
                   className="card-face-indicator"
-                  aria-label={$tr("قلب بطاقة ") + n.name}
+                  aria-label={$tr(messages.flipCard) + name}
                   aria-pressed={descriptionFace}
                 >
                   <RotateCw size={14} />
                   <span>
-                    {$tr(descriptionFace ? "الوجه الخلفي" : "الوجه الأمامي")}
+                    {$tr(descriptionFace ? messages.backFace : messages.frontFace)}
                   </span>
                 </button>
               </div>
-              {(!descriptionFace || (faces.showBackTitle ?? true)) && title}
+              {!slidePreview && <>{cardHeading}{metadata}</>}
             </NodeDragHandle>
-            {imageFor(fields)}
-            <div className="card-body">
-              <div className="card-face-content">{contentFor(fields)}</div>
-              {footer}
-            </div>
+            {slidePreview ? (
+              <div
+                key={`${tree?.id}:${n.id}:${descriptionFace}`}
+                className="slide-card-scroll ui-scroll-region"
+                role="region"
+                aria-label={name}
+                tabIndex={0}
+              >
+                {metadata}
+                {faceContent}
+              </div>
+            ) : faceContent}
+            {slidePreview && footer}
           </div>
-          <div className="card-size-face" aria-hidden="true" inert>
-            <div className="card-preview-header">
-              <div className="card-preview-controls">
-                <span className="card-face-indicator">
-                  <RotateCw size={14} />
-                  <span>
-                    {$tr(otherBack ? "الوجه الخلفي" : "الوجه الأمامي")}
+          {!slidePreview && (
+            <div className="card-size-face" aria-hidden="true" inert>
+              <div className="card-preview-header">
+                <div className="card-preview-controls">
+                  {scoreBadge(otherBack)}
+                  <span className="card-face-indicator">
+                    <RotateCw size={14} />
+                    <span>
+                      {$tr(otherBack ? messages.backFace : messages.frontFace)}
+                    </span>
                   </span>
-                </span>
-              </div>
-              {(!otherBack || (faces.showBackTitle ?? true)) && (
-                <div className="card-title">
-                  <h3>
-                    <bdi>{n.name}</bdi>
-                  </h3>
                 </div>
-              )}
-            </div>
-            {imageFor(otherFields)}
-            <div className="card-body">
-              <div className="card-face-content">{contentFor(otherFields)}</div>
-              <div className="card-footer">
-                <span className="muted">
-                  <CountLabel
-                    count={children(tree!.nodes, n.id).length}
-                    label={$tr("فرع")}
-                  />
-                </span>
-                <span className="card-actions-size" />
+                {(!otherBack || (faces.showBackTitle ?? true)) && (
+                  <div className="card-title">
+                    <h3>
+                      <StyledNodeName node={n} />
+                    </h3>
+                  </div>
+                )}
+              </div>
+              {metadata}
+              {imageFor(otherFields, true)}
+              <div className="card-body">
+                <div className="card-face-content">{contentFor(otherFields)}</div>
+                <QuizFace node={n} back={otherBack} measure />
+                <div className="card-footer">
+                  <span className="muted">
+                    <CountLabel
+                      count={children(tree!.nodes, n.id).length}
+                      label={$tr(messages.branches)}
+                    />
+                  </span>
+                  <span className="card-actions-size" />
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       ) : (
         <>
           {selection}
           {imageFor([{ key: "image", showName: false, expression: "" }])}
           <div className="card-body">
-            {title}
-            {n.description && (
+            {title}{metadata}
+            {description && (
               <p className="description">
-                <bdi>{n.description}</bdi>
+                <bdi>{description}</bdi>
               </p>
             )}
             {n.props.length > 0 && (
@@ -319,10 +347,10 @@ export default function NodeCard({
                 }
               >
                 <summary>
-                  {$tr("الخصائص الخاصة")}
+                  {$tr(messages.customProperties)}
                   <span>{n.props.length}</span>
                 </summary>
-                <PropertyList value={n.props} />
+                <PropertyList node={n} types={propertyTypes} />
               </details>
             )}
             {footer}

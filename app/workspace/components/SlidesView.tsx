@@ -1,17 +1,29 @@
 "use client";
+import { messages } from "../../translations";
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronUp, GitBranch, Maximize, Minimize, Plus, Star } from "lucide-react";
 import { useWorkspace } from "../context";
 import NodeCard from "./NodeCard";
+import NodeActions from "./NodeActions";
+import CountLabel from "./ui/CountLabel";
 import { useSlideSwipe } from "../hooks/useSlideSwipe";
+import { useSlideFullscreen } from "../hooks/useSlideFullscreen";
 import { usePreferences } from "../../preferences";
+import { nodeIndex } from "../../lib/model";
 import { getLocale } from "../../lib/locales";
 export default function SlidesView() {
-  const { view, $tr, levelNodes, slide, setSlide, drag, setNodeDropTarget } =
+  const { view, $tr, levelNodes, slide, setSlide, drag, setNodeDropTarget, tree, scope, setScope, setSelected, owned, addNode, favoritesOnly } =
     useWorkspace();
   const { language } = usePreferences();
   const frame = useRef<HTMLDivElement>(null);
-  const suppressSwipeClick = useSlideSwipe(frame, view === "slides", getLocale(language).direction === "rtl", levelNodes.length, setSlide, drag);
+  const slides = useRef<HTMLDivElement>(null);
+  const parentBranch = scope && tree ? nodeIndex(tree.nodes).byId.get(scope) : null;
+  const presentationActive = view === "slides";
+  const { fullscreen, toggleFullscreen, exitFullscreen } = useSlideFullscreen(slides, presentationActive);
+  const currentSlide = levelNodes[Math.max(0, Math.min(slide, levelNodes.length - 1))];
+  const fullscreenLabel = $tr(fullscreen ? messages.exitSlideFullscreen : messages.enterSlideFullscreen);
+
+  const suppressSwipeClick = useSlideSwipe(frame, presentationActive && !!currentSlide, getLocale(language).direction === "rtl", levelNodes.length, setSlide, drag);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null),
     direction = useRef(0),
     navigate = useRef(setSlide);
@@ -22,7 +34,7 @@ export default function SlidesView() {
     direction.current = 0;
   }
   function hover(value: number) {
-    if (!drag.current || !value) {
+    if (!currentSlide || !drag.current || !value) {
       stop();
       return;
     }
@@ -66,7 +78,7 @@ export default function SlidesView() {
   const dragProps = (value: number) => ({
     "data-slide-direction": value,
     onDragOver: (e: React.DragEvent) => {
-      if (!drag.current) return;
+      if (!currentSlide || !drag.current) return;
       e.preventDefault();
       e.stopPropagation();
       hover(value);
@@ -80,13 +92,35 @@ export default function SlidesView() {
       setNodeDropTarget(null);
     },
   });
+  const previousLevel = parentBranch && (
+    <button
+      type="button"
+      className="icon-button"
+      aria-label={$tr(messages.previousLevel)}
+      title={$tr(messages.previousLevel)}
+      onClick={() => {
+        setScope(parentBranch.parentId);
+        setSelected(parentBranch.id);
+      }}
+    >
+      <ChevronUp aria-hidden="true" />
+    </button>
+  );
   return (
     view === "slides" && (
       <div
         className="slides"
+        ref={slides}
+        data-slide-fullscreen={fullscreen || undefined}
         onKeyDown={(e) => {
+          if (e.key === "Escape" && fullscreen === "viewport") {
+            e.preventDefault();
+            e.stopPropagation();
+            exitFullscreen();
+            return;
+          }
           if (
-            drag.current &&
+            currentSlide && drag.current &&
             (e.key === "ArrowLeft" || e.key === "ArrowRight")
           ) {
             e.preventDefault();
@@ -102,49 +136,73 @@ export default function SlidesView() {
           }
         }}
       >
-        {levelNodes.length > 0 && (
-          <>
-            <div
-              className="slide-frame"
-              ref={frame}
-              onClickCapture={suppressSwipeClick}
+        <div className="slide-frame" ref={frame} onClickCapture={currentSlide ? suppressSwipeClick : undefined}>
+          {currentSlide ? <NodeCard node={currentSlide} inspector={false} /> : (
+            <div className="node-card slide-empty-card">
+              <div className="empty-canvas slide-empty-content ui-scroll-region" role="status">
+                {favoritesOnly ? (
+                  <><Star size={27} aria-hidden="true" /><p>{$tr(messages.noFavoriteNodes)}</p></>
+                ) : (
+                  <>
+                    <GitBranch size={32} aria-hidden="true" />
+                    <h3>{$tr(messages.roomForANewBranch)}</h3>
+                    <p>{$tr(messages.noNodesAtThisLevel)}</p>
+                  </>
+                )}
+              </div>
+              <div className="card-footer ui-fixed-region">
+                <span className="muted"><CountLabel count={0} label={$tr(messages.branches)} /></span>
+                {owned && !favoritesOnly && (
+                  <button type="button" className="button" onClick={() => addNode(scope)}>
+                    <Plus size={16} aria-hidden="true" />
+                    {$tr(messages.addNode)}
+                  </button>
+                )}
+                <NodeActions node={null} />
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="slide-controls ui-fixed-region">
+          {previousLevel}
+          <span {...dragProps(-1)}>
+            <button
+              type="button"
+              className="icon-button"
+              title={$tr(messages.whileDraggingHoverOverTheArrowTo)}
+              aria-label={$tr(messages.previousItem)}
+              disabled={!currentSlide || slide === 0}
+              onClick={() => setSlide((s) => s - 1)}
             >
-              <NodeCard
-                node={levelNodes[Math.min(slide, levelNodes.length - 1)]}
-                inspector={false}
-              />
-            </div>
-            <div className="slide-controls">
-              <span {...dragProps(-1)}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  title={$tr("أثناء السحب، ابق فوق السهم للتنقل")}
-                  aria-label={$tr("العنصر السابق")}
-                  disabled={slide === 0}
-                  onClick={() => setSlide((s) => s - 1)}
-                >
-                  <ChevronRight />
-                </button>
-              </span>
-              <span>
-                {Math.min(slide + 1, levelNodes.length)} / {levelNodes.length}
-              </span>
-              <span {...dragProps(1)}>
-                <button
-                  type="button"
-                  className="icon-button"
-                  title={$tr("أثناء السحب، ابق فوق السهم للتنقل")}
-                  aria-label={$tr("العنصر التالي")}
-                  disabled={slide >= levelNodes.length - 1}
-                  onClick={() => setSlide((s) => s + 1)}
-                >
-                  <ChevronLeft />
-                </button>
-              </span>
-            </div>
-          </>
-        )}
+              <ChevronRight />
+            </button>
+          </span>
+          <span>
+            {Math.min(slide + 1, levelNodes.length)} / {levelNodes.length}
+          </span>
+          <span {...dragProps(1)}>
+            <button
+              type="button"
+              className="icon-button"
+              title={$tr(messages.whileDraggingHoverOverTheArrowTo)}
+              aria-label={$tr(messages.nextItem)}
+              disabled={!currentSlide || slide >= levelNodes.length - 1}
+              onClick={() => setSlide((s) => s + 1)}
+            >
+              <ChevronLeft />
+            </button>
+          </span>
+          <button
+            type="button"
+            className="icon-button slide-fullscreen-toggle"
+            aria-label={fullscreenLabel}
+            title={fullscreenLabel}
+            onClick={toggleFullscreen}
+            disabled={!currentSlide && !fullscreen}
+          >
+            {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+          </button>
+        </div>
       </div>
     )
   );

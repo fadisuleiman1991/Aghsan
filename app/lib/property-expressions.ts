@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 // A small bounded expression language. No JavaScript, eval, function calls or object access.
 type Expr =
   | { kind: "value"; value: string | number }
@@ -6,7 +7,7 @@ type Expr =
   | { kind: "unary"; op: string; value: Expr };
 export function parsePropertyExpression(source: string) {
   if (!source.trim() || source.length > 2000)
-    throw Error("تعبير القيمة الافتراضية غير صالح.");
+    throw Error(messages.invalidDefaultValueExpression);
   const tokens: string[] = [];
   const re =
     /\s*(\{\{[^{}]{1,250}\}\}|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|"(?:[^"\\]|\\.)*"|[()+\-*/%])/gy;
@@ -15,20 +16,20 @@ export function parsePropertyExpression(source: string) {
     re.lastIndex = position;
     const match = re.exec(source);
     if (!match || tokens.length >= 500)
-      throw Error("تعبير القيمة الافتراضية غير صالح.");
+      throw Error(messages.invalidDefaultValueExpression);
     tokens.push(match[1]);
     position = re.lastIndex;
   }
   let index = 0;
   const references = new Set<string>();
   function read(min = 0, depth = 0): Expr {
-    if (depth > 40) throw Error("تعبير القيمة الافتراضية غير صالح.");
+    if (depth > 40) throw Error(messages.invalidDefaultValueExpression);
     const token = tokens[index++];
     let left: Expr;
     if (token === "(") {
       left = read(0, depth + 1);
       if (tokens[index++] !== ")")
-        throw Error("تعبير القيمة الافتراضية غير صالح.");
+        throw Error(messages.invalidDefaultValueExpression);
     } else if (token === "+" || token === "-")
       left = { kind: "unary", op: token, value: read(3, depth + 1) };
     else if (token?.startsWith("{{")) {
@@ -39,7 +40,7 @@ export function parsePropertyExpression(source: string) {
       left = { kind: "value", value: JSON.parse(token) };
     else if (token !== undefined && Number.isFinite(Number(token)))
       left = { kind: "value", value: Number(token) };
-    else throw Error("تعبير القيمة الافتراضية غير صالح.");
+    else throw Error(messages.invalidDefaultValueExpression);
     while (index < tokens.length) {
       const op = tokens[index],
         priority =
@@ -51,12 +52,12 @@ export function parsePropertyExpression(source: string) {
     return left;
   }
   const expression = read();
-  if (index !== tokens.length) throw Error("تعبير القيمة الافتراضية غير صالح.");
+  if (index !== tokens.length) throw Error(messages.invalidDefaultValueExpression);
   function evaluate(resolve: (key: string) => string | number) {
     const number = (v: string | number) => {
       const n = Number(v);
       if (!Number.isFinite(n))
-        throw Error("نتيجة التعبير غير صالحة لنوع الخاصية.");
+        throw Error(messages.theExpressionResultDoesNotMatchThe);
       return n;
     };
     const visit = (e: Expr): string | number => {
@@ -82,7 +83,7 @@ export function parsePropertyExpression(source: string) {
         (typeof result === "number" && !Number.isFinite(result)) ||
         String(result).length > 10000
       )
-        throw Error("نتيجة التعبير غير صالحة لنوع الخاصية.");
+        throw Error(messages.theExpressionResultDoesNotMatchThe);
       return result;
     };
     return String(visit(expression));

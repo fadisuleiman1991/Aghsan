@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { useState } from "react";
 import { ArrowLeftRight, IndentIncrease, IndentDecrease } from "lucide-react";
 import { useWorkspace } from "../context";
@@ -64,8 +65,8 @@ export default function BranchMovement({
       )?.name
     : tree?.nodes.find((n) => n.id === id)?.name;
   const choices: [BranchMove, string, typeof IndentIncrease][] = [
-    [adapt ? "indent" : "indentOnly", "إدخال", IndentIncrease],
-    [adapt ? "outdentMerge" : "outdent", "إخراج", IndentDecrease],
+    [adapt ? "indent" : "indentOnly", messages.indent, IndentIncrease],
+    [adapt ? "outdentMerge" : "outdent", messages.outdent, IndentDecrease],
   ];
   return (
     <>
@@ -75,8 +76,8 @@ export default function BranchMovement({
         disabled={
           library ? !user || !!user.must_change || busy : !owned || busy
         }
-        aria-label={$tr("إدخال وإخراج")}
-        title={$tr("إدخال وإخراج")}
+        aria-label={$tr(messages.indentAndOutdent)}
+        title={$tr(messages.indentAndOutdent)}
         onClick={(e) => {
           e.stopPropagation();
           setActive(id);
@@ -88,7 +89,7 @@ export default function BranchMovement({
         <Dialog
           open
           busy={busy}
-          title={$tr("إدخال وإخراج") + " — " + name}
+          title={$tr(messages.indentAndOutdent) + " — " + name}
           onCloseRequest={() => setActive(null)}
           dismissOnBackdrop
         >
@@ -103,7 +104,7 @@ export default function BranchMovement({
                 disabled={busy}
                 onChange={(e) => setAdapt(e.target.checked)}
               />
-              {$tr("ملاءمة العقد الفرعية أو الشقيقة")}
+              {$tr(messages.adaptChildOrSiblingNodes)}
             </label>
             {choices.map(([mode, label, Icon]) => (
               <ActionButton

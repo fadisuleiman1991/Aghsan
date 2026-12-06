@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { useWorkspace } from "../context";
 
 export default function ForgotDialog() {
@@ -12,9 +13,9 @@ export default function ForgotDialog() {
           accountAction("forgotPassword");
         }}
       >
-        <p>{$tr("أدخل بريد حسابك لإرسال رابط آمن صالح لمدة 30 دقيقة.")}</p>
+        <p>{$tr(messages.enterYourAccountEmailToReceiveA)}</p>
         <label>
-          {$tr("البريد الإلكتروني")}
+          {$tr(messages.emailAddress)}
           <input
             type="email"
             value={auth.email}
@@ -24,11 +25,11 @@ export default function ForgotDialog() {
         </label>
         {!capabilities.emailEnabled && (
           <p className="service-note">
-            {$tr("إرسال البريد ينتظر ربط مزوّد الخدمة.")}
+            {$tr(messages.emailDeliveryIsWaitingForAProvider)}
           </p>
         )}
         <button className="button primary full" disabled={busy}>
-          {$tr("إرسال رابط الاستعادة")}
+          {$tr(messages.sendRecoveryLink)}
         </button>
       </form>
     )

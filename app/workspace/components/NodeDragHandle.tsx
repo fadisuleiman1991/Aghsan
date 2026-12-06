@@ -24,6 +24,7 @@ export default function NodeDragHandle({
 }) {
   const {
     owned,
+    favoritesOnly,
     view,
     drag,
     drop,
@@ -33,6 +34,7 @@ export default function NodeDragHandle({
     trackNodeDrag,
     finishNodeDrag,
   } = useWorkspace();
+  const movable = owned && !favoritesOnly;
   const gesture = useRef<{
       x: number;
       y: number;
@@ -71,7 +73,7 @@ export default function NodeDragHandle({
       });
     } else setNodeDropTarget(null);
   }
-  const pickup = useTouchPickup(pickupSurface || surface, owned && touchPickup && activation === "hold", id, {
+  const pickup = useTouchPickup(pickupSurface || surface, movable && touchPickup && activation === "hold", id, {
     start(source) {
       setTouchPointer(true);
       drag.current = source;
@@ -112,10 +114,10 @@ export default function NodeDragHandle({
   return (
     <div
       ref={surface}
-      draggable={owned && activation === "hold" && !touchPointer}
+      draggable={movable && activation === "hold" && !touchPointer}
       className={
         className +
-        (owned ? " touch-node-drag" : "") +
+        (movable ? " touch-node-drag" : "") +
         (activation === "hold" ? " hold-node-drag" : "") +
         (pickup.active ? " touch-pickup-active" : "")
       }
@@ -130,7 +132,7 @@ export default function NodeDragHandle({
       onPointerDown={(e) => {
         setTouchPointer(e.pointerType !== "mouse");
         if (
-          !owned ||
+          !movable ||
           activation === "hold" ||
           e.pointerType === "mouse" ||
           (e.target as HTMLElement).closest(

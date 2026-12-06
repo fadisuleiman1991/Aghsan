@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import ActionButton from "./ui/ActionButton";
 import TemplateFields from "./TemplateFields";
 import { FileDown } from "lucide-react";
@@ -34,11 +35,15 @@ export default function ExportDialog() {
     </label>
   );
   const names: Record<string, string> = {
-    id: $tr("المعرّف"),
-    parentId: $tr("الأصل"),
-    props: $tr("الخصائص الخاصة"),
-    order: $tr("الترتيب"),
-    done: $tr("الإنجاز"),
+    id: $tr(messages.id),
+    parentId: $tr(messages.parent),
+    props: $tr(messages.customProperties),
+    order: $tr(messages.order),
+    done: $tr(messages.done),
+    status: $tr(messages.taskStatusLabel),
+    quiz: $tr(messages.quizType),
+    quizPassMinimum: $tr(messages.quizPassMinimum),
+    dataTranslations: $tr(messages.treeDataTranslations),
   };
   if (modal !== "export") return null;
   return (
@@ -47,7 +52,7 @@ export default function ExportDialog() {
       <TemplateFields />
       <div className="form-grid three">
         <label>
-          {$tr("أعمدة الصفحة")}
+          {$tr(messages.pageColumns)}
           <select
             value={o.pageColumns}
             onChange={(e) => set({ ...o, pageColumns: Number(e.target.value) })}
@@ -58,7 +63,7 @@ export default function ExportDialog() {
           </select>
         </label>
         <label>
-          {$tr("الخط")}
+          {$tr(messages.font)}
           <select
             value={o.font}
             onChange={(e) => set({ ...o, font: e.target.value })}
@@ -69,7 +74,7 @@ export default function ExportDialog() {
           </select>
         </label>
         <label>
-          {$tr("الحجم")}
+          {$tr(messages.size)}
           <input
             type="number"
             min="8"
@@ -84,7 +89,7 @@ export default function ExportDialog() {
           />
         </label>
         <label>
-          {$tr("لون النص")}
+          {$tr(messages.textColor)}
           <input
             type="color"
             value={o.color}
@@ -92,21 +97,21 @@ export default function ExportDialog() {
           />
         </label>
         <label>
-          {$tr("الصور في الملفات")}
+          {$tr(messages.imagesInFiles)}
           <select
             value={o.imageMode}
             onChange={(e) =>
               set({ ...o, imageMode: e.target.value as "link" | "icon" })
             }
           >
-            <option value="link">{$tr("رابط (افتراضي)")}</option>
-            <option value="icon">{$tr("أيقونة مضمنة")}</option>
+            <option value="link">{$tr(messages.linkDefault)}</option>
+            <option value="icon">{$tr(messages.embeddedIcon)}</option>
           </select>
         </label>
       </div>
       <div className="form-grid">
         <label>
-          {$tr("لون العناوين")}
+          {$tr(messages.headingColor)}
           <select
             value={o.headingColor ? "custom" : "default"}
             onChange={(e) =>
@@ -116,13 +121,13 @@ export default function ExportDialog() {
               })
             }
           >
-            <option value="default">{$tr("لون Word الافتراضي")}</option>
-            <option value="custom">{$tr("لون مخصص")}</option>
+            <option value="default">{$tr(messages.wordDefaultColor)}</option>
+            <option value="custom">{$tr(messages.customColor)}</option>
           </select>
         </label>
         {o.headingColor && (
           <label>
-            {$tr("اللون المخصص للعناوين")}
+            {$tr(messages.customHeadingColor)}
             <input
               type="color"
               value={o.headingColor}
@@ -132,10 +137,10 @@ export default function ExportDialog() {
         )}
       </div>
       <div className="check-grid">
-        {check("compact", $tr("هوامش ضيقة (العادي افتراضياً)"))}
-        {check("pageNumbers", $tr("ترقيم الصفحات"))}
-        {check("toc", $tr("فهرس"))}
-        {check("rtl", $tr("من اليمين لليسار"))}
+        {check("compact", $tr(messages.narrowMarginsNormalByDefault))}
+        {check("pageNumbers", $tr(messages.pageNumbers))}
+        {check("toc", $tr(messages.tableOfContents))}
+        {check("rtl", $tr(messages.rightToLeft))}
       </div>
       <h3>Excel</h3>
       <div className="check-grid">
@@ -159,9 +164,9 @@ export default function ExportDialog() {
       <div className="check-grid">
         {check(
           "excelStyled",
-          $tr("ستايل بألوان الموقع الفاتح (ألغِه لملف سادة)"),
+          $tr(messages.lightThemeStylingUncheckForPlain),
         )}
-        {check("sum", $tr("مجموع الأعمدة الرقمية"))}
+        {check("sum", $tr(messages.sumNumericColumns))}
       </div>
       <h3>JSON / YAML</h3>
       <div className="check-grid">
@@ -202,10 +207,10 @@ export default function ExportDialog() {
         disabled={!preferences.ready}
         onClick={() => {
           preferences.set("account:export", o);
-          setNotice($tr("تم حفظ إعدادات التصدير الافتراضية."));
+          setNotice(messages.defaultExportSettingsSaved);
         }}
       >
-        {$tr("اعتماد هذه الإعدادات كافتراضية للأشجار")}
+        {$tr(messages.useTheseSettingsAsDefaultsForTrees)}
       </button>
       <div className="export-actions">
         {[

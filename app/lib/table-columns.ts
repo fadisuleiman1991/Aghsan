@@ -4,6 +4,7 @@ export type TableColumns = {
   hidden: string[];
   pinnedOrder: string[];
   freeOrder: string[];
+  quizVisibilityVersion?: 1;
 };
 const unique = (values: string[]) => [...new Set(values)];
 export function normalizeColumns(value: unknown, keys: string[]): TableColumns {
@@ -21,6 +22,7 @@ export function normalizeColumns(value: unknown, keys: string[]): TableColumns {
   return {
     pinned: Array.isArray(record.pinned) ? strings(record.pinned) : null,
     hidden: strings(record.hidden),
+    ...(record.quizVisibilityVersion === 1 ? { quizVisibilityVersion: 1 as const } : {}),
     // Keep absent definitions too, so restoring a property restores its position.
     pinnedOrder: unique([...strings(record.pinnedOrder), ...keys]),
     freeOrder: unique([...strings(record.freeOrder), ...keys]),

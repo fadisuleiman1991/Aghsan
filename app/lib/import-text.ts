@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { dataColors } from "./colors";
 import type { Node, Property } from "./model";
 import { validateNodes } from "./model";
@@ -90,6 +91,6 @@ export function textToNodes(
     }
     stack.push({ id, indent: line.indent });
   }
-  if (!nodes.length) throw Error("لم يتم العثور على نص قابل للاستيراد.");
+  if (!nodes.length) throw Error(messages.noImportableText);
   return validateNodes(nodes);
 }

@@ -122,6 +122,26 @@
   width: 17px;
 }
 
+.language-pack-list {
+  display: grid;
+  gap: var(--ui-space-12);
+}
+.language-pack-entry {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--ui-space-12);
+}
+.language-pack-entry h3 {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+.language-pack-entry .export-actions {
+  margin-block: var(--ui-space-8);
+}
+.language-pack-confirmation {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: var(--ui-space-12);
+}
+
 .type-list {
   display: flex;
   flex-direction: column;
@@ -274,4 +294,27 @@
 }
 .operation-group:empty {
   display: none;
+}
+
+
+.quiz-category-outcomes > .quiz-category-result {
+  --ui-quiz-category-depth: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--ui-space-12);
+  row-gap: var(--ui-space-2);
+  margin-inline-start: min(38%, calc(var(--ui-quiz-category-depth, 0) * var(--ui-space-12)));
+  padding-block: var(--ui-space-6);
+  border-block-end: 1px solid var(--border);
+}
+.quiz-category-result > dt {
+  flex: 1 1 5rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.quiz-category-result > dd {
+  white-space: nowrap;
+}
+.quiz-category-depth {
+  margin-inline-start: var(--ui-space-6);
 }

@@ -25,6 +25,7 @@ type Entry = {
   sha256: string;
 };
 type MediaEntry = {
+  filename?: string;
   id: string;
   mime: string;
   owner: string;
@@ -175,7 +176,7 @@ async function createUnlocked(token: string) {
     const copy = await bucket().get(file);
     if (!copy || (await checksum(await copy.arrayBuffer())) !== sha256)
       throw Error("Image backup verification failed");
-    manifest.media.push({ ...m, file, sha256 });
+    manifest.media.push({ ...m, file, sha256, filename: source.customMetadata?.filename });
   }
   await renew(token);
   // Manifest is the commit marker. Incomplete runs never appear in the restore list.
@@ -269,7 +270,10 @@ export async function restoreTree(
       if ((await checksum(bytes)) !== m.sha256)
         throw Error("Image checksum mismatch");
       const id = crypto.randomUUID();
-      await bucket().put(id, bytes, { httpMetadata: { contentType: m.mime } });
+      await bucket().put(id, bytes, {
+        httpMetadata: { contentType: m.mime },
+        ...(m.filename ? { customMetadata: { filename: m.filename } } : {}),
+      });
       await db()
         .prepare("INSERT INTO media(id,owner,mime) VALUES (?,?,?)")
         .bind(id, owner, m.mime)
@@ -290,7 +294,7 @@ export async function restoreTree(
       .bind(tree.type, owner)
       .first();
     const type =
-      ["tasks", "content", "properties", "knowledge"].includes(tree.type) ||
+      ["tasks", "content", "properties", "knowledge", "quiz"].includes(tree.type) ||
       custom
         ? tree.type
         : "content";

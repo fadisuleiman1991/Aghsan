@@ -75,12 +75,20 @@
 
 .card-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   margin-top: var(--ui-space-18);
   padding-top: var(--ui-space-12);
   border-top: 1px solid var(--border);
   gap: var(--ui-space-8);
+}
+
+.card-footer .node-buttons {
+  flex-shrink: 1;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  justify-content: flex-end;
 }
 
 .card-footer > .muted {
@@ -155,3 +163,114 @@
 .card-faces-editor summary { cursor: pointer; }
 .card-field-editor { padding-block: var(--ui-space-8); border-block-end: 1px solid var(--border); }
 .card-field-editor textarea { inline-size: 100%; }
+
+.media-attachment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  gap: var(--ui-space-8);
+}
+.media-attachment-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+.media-attachment-link bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.media-attachment :is(audio, .media-pdf) { inline-size: 100%; }
+.media-attachment :is(.media-pdf, .media-video) { flex: 1 1 0; min-block-size: 0; inline-size: 100%; border: 0; }
+.draft-image .draft-media-preview {
+  inline-size: min(45%, 18rem);
+  block-size: clamp(7rem, 22vw, 12rem);
+  object-fit: contain;
+}
+
+/* Task states and result badges use text as well as color. */
+[data-task-effect="done"] { text-decoration: line-through; }
+[data-task-effect="blocked"], [data-answer-outcome="incorrect"] { color: var(--danger); }
+[data-answer-outcome="correct"] { color: var(--success-text); }
+.node-status, .node-score { font-size: .875rem; max-inline-size: 100%; }
+.node-score { display: inline-flex; gap: .35em; align-items: baseline; white-space: nowrap; }
+.card-preview-controls > .node-score-card {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.card-preview-controls > .node-score-card + .card-face-indicator {
+  margin-inline-start: 0;
+}
+.node-score-card > bdi {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.node-score-reading {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card-title { flex-wrap: wrap; }
+.quiz-editor, .quiz-face, .quiz-editor fieldset {
+  min-inline-size: 0;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  padding: .65rem;
+}
+.quiz-editor legend, .quiz-face legend { max-inline-size: 100%; overflow-wrap: anywhere; font-weight: 650; }
+.quiz-editor-hint { margin-block: 0 var(--ui-space-8); }
+.quiz-choice-editor-list {
+  display: grid;
+  gap: var(--ui-space-8);
+  margin-block-end: var(--ui-space-12);
+}
+.quiz-choice-editor {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) var(--ui-control-height);
+  align-items: center;
+  gap: var(--ui-space-8);
+  min-inline-size: 0;
+}
+.quiz-choice-editor .icon-button { inline-size: 100%; }
+.quiz-choice-editor input:is([type="checkbox"], [type="radio"]),
+.quiz-face .quiz-option input:is([type="checkbox"], [type="radio"]) {
+  margin-inline: 0;
+  padding: 0;
+}
+.quiz-face { margin-block: .6rem; }
+.quiz-face > label, .quiz-face > label > input[type="text"] {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.quiz-options {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+.quiz-face .quiz-option {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--ui-space-8);
+  row-gap: 0;
+  align-items: start;
+  min-block-size: var(--ui-space-28);
+  margin: 0;
+  padding-block: var(--ui-space-3);
+  overflow-wrap: anywhere;
+}
+.quiz-face .quiz-option input:is([type="checkbox"], [type="radio"]) {
+  margin-block: .2em 0;
+}
+.quiz-option .quiz-feedback-label { grid-column: 2; }
+.quiz-face p { margin-block: .4rem; overflow-wrap: anywhere; }
+.quiz-feedback-label { font-weight: 650; }
+.quiz-answer-actions { margin-block-start: .45rem; flex-wrap: wrap; }
+.progress-stats > div { display: flex; justify-content: space-between; gap: 1rem; }
+.progress-stats dd { margin-inline: 0; }

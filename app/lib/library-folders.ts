@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import {dataColors} from './colors';
 export type LibraryFolder = {
   id: string;
@@ -60,26 +61,26 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
     });
   const validateParent = (parent: string | null, id?: string) => {
     if (parent && !folders.some((f) => f.id === parent))
-      throw Error("المجلد الأصل غير موجود.");
+      throw Error(messages.parentFolderNotFound);
     if (id && parent && folderDescendants(folders, id).has(parent))
-      throw Error("لا يمكن نقل المجلد إلى نفسه أو أحد فروعه.");
+      throw Error(messages.aFolderCannotBeMovedIntoItself);
   };
   if (
     action === "folder" ||
     action === "updateFolder" ||
     action === "renameFolder"
   ) {
-    if (action !== "folder" && !item) throw Error("المجلد غير موجود.");
+    if (action !== "folder" && !item) throw Error(messages.folderNotFound);
     if (
       typeof command.name !== "string" ||
       !command.name.trim() ||
       command.name.trim().length > 200
     )
-      throw Error("اسم المجلد مطلوب.");
+      throw Error(messages.aFolderNameIsRequired);
     const color =
       command.color === undefined ? item?.color || folderColor : command.color;
     if (typeof color !== "string" || !/^#[a-f0-9]{6}$/i.test(color))
-      throw Error("لون المجلد غير صالح.");
+      throw Error(messages.invalidFolderColor);
     const parent =
       action === "renameFolder" ? item!.parent : command.parent || null;
     validateParent(parent, item?.id);
@@ -110,14 +111,14 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
       position < 0 ||
       position > siblings.length
     )
-      throw Error("ترتيب المجلد غير صالح.");
+      throw Error(messages.invalidFolderPosition);
     siblings.splice(position, 0, item!);
     normalize(parent, siblings);
     if (oldParent !== parent) normalize(oldParent);
   } else if (action === "reorderFolder") {
-    if (!item) throw Error("المجلد غير موجود.");
+    if (!item) throw Error(messages.folderNotFound);
     if (command.direction !== -1 && command.direction !== 1)
-      throw Error("اتجاه الترتيب غير صالح.");
+      throw Error(messages.invalidReorderDirection);
     const siblings = folderSiblings(folders, item.parent),
       index = siblings.findIndex((f) => f.id === item!.id),
       next = index + command.direction;
@@ -125,7 +126,7 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
       [siblings[index], siblings[next]] = [siblings[next], siblings[index]];
     normalize(item.parent, siblings);
   } else if (action === "deleteFolder") {
-    if (!item) throw Error("المجلد غير موجود.");
+    if (!item) throw Error(messages.folderNotFound);
     deleted = { ...item };
     const lifted = folderSiblings(folders, item.id),
       siblings = folderSiblings(folders, item.parent).flatMap((f) =>
@@ -136,6 +137,6 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
       1,
     );
     normalize(item.parent, siblings);
-  } else throw Error("عملية غير صالحة.");
+  } else throw Error(messages.invalidOperation);
   return { folders, deleted, id: item!.id };
 }

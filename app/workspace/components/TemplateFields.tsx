@@ -1,7 +1,9 @@
 "use client";
+import { messages } from "../../translations";
 import { useRef, useState } from "react";
 import { useWorkspace } from "../context";
-import { insertTemplateText, propertyTokens } from "../../lib/template-fields";
+import { propertyTokens } from "../../lib/template-fields";
+import ExpressionInput, { type ExpressionInputControls } from "./ExpressionInput";
 export default function TemplateFields() {
   const {
     $tr,
@@ -15,71 +17,26 @@ export default function TemplateFields() {
     [separator, setSeparator] = useState(" | "),
     [customSeparator, setCustomSeparator] = useState(" / "),
     [withLabels, setWithLabels] = useState(false);
-  const area = useRef<HTMLTextAreaElement>(null),
-    selection = useRef<{ start: number; end: number } | null>(null);
+  const expression = useRef<ExpressionInputControls>(null);
   const customKeys = keys.filter((k) => k.startsWith("p:")),
     selected = chosen.filter((k) => customKeys.includes(k));
   const delimiter = separator === "custom" ? customSeparator : separator;
-  const insert = (text: string, joiner = " ") => {
-    const range = selection.current || {
-      start: o.template.length,
-      end: o.template.length,
-    };
-    const prefix =
-      range.start === range.end &&
-      range.start > 0 &&
-      !/\s/.test(o.template[range.start - 1])
-        ? joiner
-        : "";
-    const result = insertTemplateText(
-      o.template,
-      prefix + text,
-      range.start,
-      range.end,
-    );
-    selection.current = { start: result.caret, end: result.caret };
-    set({ ...o, template: result.value });
-    requestAnimationFrame(() =>
-      area.current?.setSelectionRange(result.caret, result.caret),
-    );
-  };
   return (
     <>
-      <label>
-        {$tr("تعبير عرض العقدة")}
-        <textarea
-          ref={area}
-          className="export-template"
-          value={o.template}
-          onSelect={(e) => {
-            selection.current = {
-              start: e.currentTarget.selectionStart,
-              end: e.currentTarget.selectionEnd,
-            };
-          }}
-          onChange={(e) => {
-            selection.current = {
-              start: e.target.selectionStart,
-              end: e.target.selectionEnd,
-            };
-            set({ ...o, template: e.target.value });
-          }}
-        />
-      </label>
-      <div className="export-actions">
-        {[...keys.filter((k) => !k.startsWith("p:")), "depth"].map((k) => (
-          <button
-            type="button"
-            className="button"
-            key={k}
-            onClick={() => insert("{{" + k + "}}")}
-          >
-            {k === "depth" ? $tr("العمق") : label(k)}
-          </button>
-        ))}
-      </div>
+      <ExpressionInput
+        ref={expression}
+        label={$tr(messages.nodeTemplate)}
+        className="export-template"
+        value={o.template}
+        onChange={(template) => set({ ...o, template })}
+        referenceJoiner=" "
+        references={[...keys, "depth"].map((key) => ({
+          key,
+          label: key === "depth" ? $tr(messages.depth) : label(key),
+        }))}
+      />
       <fieldset className="template-property-picker">
-        <legend>{$tr("الخصائص الخاصة المحددة")}</legend>
+        <legend>{$tr(messages.selectedCustomProperties)}</legend>
         {customKeys.length ? (
           <>
             <div className="export-actions">
@@ -88,7 +45,7 @@ export default function TemplateFields() {
                 className="button"
                 onClick={() => setChosen([...customKeys])}
               >
-                {$tr("تحديد الكل")}
+                {$tr(messages.selectAll)}
               </button>
               <button
                 type="button"
@@ -96,7 +53,7 @@ export default function TemplateFields() {
                 disabled={!selected.length}
                 onClick={() => setChosen([])}
               >
-                {$tr("إلغاء التحديد")}
+                {$tr(messages.clearSelection)}
               </button>
             </div>
             <div className="check-grid">
@@ -119,7 +76,7 @@ export default function TemplateFields() {
             </div>
             <div className="form-grid">
               <label>
-                {$tr("الفاصل بين الخصائص")}
+                {$tr(messages.propertySeparator)}
                 <select
                   value={separator}
                   onChange={(e) => setSeparator(e.target.value)}
@@ -127,14 +84,14 @@ export default function TemplateFields() {
                   <option value=" | "> | </option>
                   <option value="، ">،</option>
                   <option value="; ">;</option>
-                  <option value=" ">{$tr("مسافة")}</option>
-                  <option value={"\n"}>{$tr("سطر جديد (Word / PDF)")}</option>
-                  <option value="custom">{$tr("فاصل مخصص")}</option>
+                  <option value=" ">{$tr(messages.space)}</option>
+                  <option value={"\n"}>{$tr(messages.newLineWordPdf)}</option>
+                  <option value="custom">{$tr(messages.customSeparator)}</option>
                 </select>
               </label>
               {separator === "custom" && (
                 <label>
-                  {$tr("الفاصل المخصص")}
+                  {$tr(messages.customSeparatorText)}
                   <input
                     value={customSeparator}
                     onChange={(e) => setCustomSeparator(e.target.value)}
@@ -148,14 +105,14 @@ export default function TemplateFields() {
                 checked={withLabels}
                 onChange={(e) => setWithLabels(e.target.checked)}
               />
-              {$tr("إظهار اسم الخاصية قبل قيمتها")}
+              {$tr(messages.showPropertyNamesBeforeValues)}
             </label>
             <button
               className="button"
               type="button"
               disabled={!selected.length}
               onClick={() =>
-                insert(
+                expression.current?.insert(
                   propertyTokens(
                     selected,
                     delimiter,
@@ -167,11 +124,11 @@ export default function TemplateFields() {
                 )
               }
             >
-              {$tr("إدراج الخصائص المختارة")}
+              {$tr(messages.insertSelectedProperties)}
             </button>
           </>
         ) : (
-          <p className="muted">{$tr("لا توجد خصائص خاصة")}</p>
+          <p className="muted">{$tr(messages.noCustomProperties)}</p>
         )}
       </fieldset>
     </>

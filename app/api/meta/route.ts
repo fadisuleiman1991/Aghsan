@@ -1,0 +1,21 @@
+import { messages } from "../../translations";
+import { user, canWrite, safe, reply, fail } from "../../lib/server";
+import { readMetaTree, saveMetaTree, metaConflictMessage } from "../../lib/meta-tree-service";
+export async function GET(request: Request) {
+  const account = await user(request);
+  if (!account) return fail(messages.pleaseLogIn, 401);
+  // No owner parameter: even an administrator can only read their own meta tree.
+  return reply(await readMetaTree(account.id));
+}
+export async function PUT(request: Request) {
+  try {
+    safe(request);
+    const account = await user(request);
+    if (!canWrite(account)) return fail(messages.logInAndChangeAnyTemporaryPassword,401);
+    const result = await saveMetaTree(account!.id, await request.json(), account!.role);
+    return result.conflict ? fail(metaConflictMessage,409) : reply(result.tree);
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : messages.saveFailed);
+  }
+}
+// There is deliberately no create/delete/share operation for this virtual root.

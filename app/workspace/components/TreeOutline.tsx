@@ -1,15 +1,20 @@
 "use client";
+import { messages } from "../../translations";
+import { translatedTreeText } from "../../lib/translated-tree-text";
 import BranchMovement from "./BranchMovement";
 import NodeDragHandle from "./NodeDragHandle";
 import NodeSelection from "./NodeSelection";
 import { Box, ChevronLeft, Folder } from "lucide-react";
 import { children } from "../../lib/model";
 import { useWorkspace } from "../context";
+import { usePreferences } from "../../preferences";
+import NodeIndicators, { StyledNodeName } from "./NodeIndicators";
 import NodeActions from "./NodeActions";
 
 export default function TreeOutline() {
   const {
     outlineRows,
+    favoritesOnly,
     displayLimit,
     multiIds,
     toggleMulti,
@@ -28,6 +33,7 @@ export default function TreeOutline() {
     expanded,
     setSelected,
   } = useWorkspace();
+  const { language, dataDictionary } = usePreferences();
   return outlineRows.slice(0, displayLimit).map(({ node: n, depth: level }) => (
     <div
       key={n.id}
@@ -53,9 +59,10 @@ export default function TreeOutline() {
         undefined
       }
       data-motion-content={n.name + ":" + n.color + ":" + !!n.done}
-      draggable={owned}
+      draggable={owned && !favoritesOnly}
       onDragStart={(e) => {
         e.stopPropagation();
+        if (!owned || favoritesOnly) { e.preventDefault(); return; }
         drag.current = n.id;
         e.dataTransfer.setData("application/x-aghsan-node", n.id);
         e.dataTransfer.effectAllowed = "move";
@@ -70,11 +77,11 @@ export default function TreeOutline() {
       }
       onDrop={(e) => drop(e, n)}
     >
-      {owned && <NodeSelection id={n.id} name={n.name} />}
-      <button
+      {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, language, dataDictionary)} />}
+      {!favoritesOnly && <button
         className="disclosure"
         aria-expanded={expanded.has(n.id)}
-        aria-label={$tr("فتح أو إغلاق ") + n.name}
+        aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, language, dataDictionary)}
         onClick={() => toggle(n.id)}
       >
         {children(tree!.nodes, n.id).length ? (
@@ -87,17 +94,18 @@ export default function TreeOutline() {
         ) : (
           <span />
         )}
-      </button>
+      </button>}
       <NodeDragHandle id={n.id}>
         <span className="kind-icon" style={{ color: n.color }}>
           {n.kind === "category" ? <Folder size={18} /> : <Box size={17} />}
         </span>
       </NodeDragHandle>
-      <BranchMovement id={n.id} />
+      {!favoritesOnly && <BranchMovement id={n.id} />}
       <button className="node-name" onClick={() => setSelected(n.id)}>
-        <bdi>{n.name}</bdi>
+        <StyledNodeName node={n} />
       </button>
-      {<NodeActions node={n} />}
+      <NodeIndicators node={n} />
+      <NodeActions node={n} />
     </div>
   ));
 }

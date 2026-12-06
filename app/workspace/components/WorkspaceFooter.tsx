@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { useWorkspace } from "../context";
 
 export default function WorkspaceFooter() {
@@ -8,13 +9,13 @@ export default function WorkspaceFooter() {
     <div className="workspace-footer">
       <span>
         {owned
-          ? $tr("التغييرات تُحفظ بزر الحفظ")
-          : $tr("يمكنك حفظ نسخة خاصة من الأشجار المشتركة")}
+          ? $tr(messages.useSaveToPersistChanges)
+          : $tr(messages.youCanSaveAPrivateCopyOf)}
       </span>
       <span>
         {dirty
-          ? $tr("لديك تغييرات غير محفوظة")
-          : $tr("النسخة المحفوظة ") + tree.version}
+          ? $tr(messages.youHaveUnsavedChanges)
+          : $tr(messages.savedVersion) + tree.version}
       </span>
     </div>
   );

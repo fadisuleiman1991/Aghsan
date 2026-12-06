@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { RE2JS } from "re2js";
 export type FilterOperator =
   | "contains"
@@ -59,7 +60,7 @@ export function compileFilter(
   }
   if (!filterActive(rule)) return { test: () => true, error: null };
   if (!allowedOperators(type).includes(rule.operator))
-    return { test: () => false, error: "عامل الفلترة غير مناسب لنوع الخاصية." };
+    return { test: () => false, error: messages.thisComparisonIsNotSupportedForThe };
   let match: (v: string) => boolean;
   const query = rule.caseSensitive
     ? rule.value
@@ -69,7 +70,7 @@ export function compileFilter(
   else if (type === "number") {
     const target = Number(rule.value);
     if (!rule.value.trim() || !Number.isFinite(target))
-      return { test: () => false, error: "أدخل قيمة رقمية صالحة للفلتر." };
+      return { test: () => false, error: messages.enterAValidNumberForTheFilter };
     match = (v) => {
       if (!v.trim() || !Number.isFinite(Number(v))) return false;
       const n = Number(v);
@@ -92,7 +93,7 @@ export function compileFilter(
     if (rule.value.length > 500)
       return {
         test: () => false,
-        error: "التعبير النمطي طويل جدًا (500 حرف كحد أقصى).",
+        error: messages.thePatternIsTooLongMaximum500,
       };
     try {
       const regex = RE2JS.compile(
@@ -103,7 +104,7 @@ export function compileFilter(
     } catch {
       return {
         test: () => false,
-        error: "التعبير النمطي غير صالح أو يستخدم صيغة غير مدعومة.",
+        error: messages.thePatternIsInvalidOrUsesUnsupported,
       };
     }
   } else {

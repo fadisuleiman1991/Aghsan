@@ -1,19 +1,29 @@
 "use client";
-import { useSavedState } from "../../settings-store";
+import { taskLabels, taskStates, taskStatus } from "../../lib/tasks";
+import { messages } from "../../translations";
+import { isMetaTree } from "../../lib/meta-tree";
+import { useSavedState, useSettings } from "../../settings-store";
+import { quizKinds, quizResults } from "../../lib/quiz";
+import { isQuizColumn, quizColumns, quizColumnLabels, quizColumnValue, quizKindLabel } from "../../lib/quiz-columns";
 import { useMemo, useState } from "react";
 import type { FilterRule, FilterType } from "../../lib/filtering";
 import { compileFilter, defaultRule, filterActive } from "../../lib/filtering";
 import type { Node, Property, Tree } from "../../lib/model";
-import { children, flatten, nodeIndex, visibleOutline } from "../../lib/model";
+import { baseTypes, children, flatten, nodeIndex, nodePath, visibleOutline } from "../../lib/model";
 import {
   definitionColumns,
   inferDefinitions,
   propertyValue,
 } from "../../lib/tree-properties";
 import { usePreferences } from "../../preferences";
+import { useNodeFavorites } from "./useNodeFavorites";
+import { translatedTreeText } from "../../lib/translated-tree-text";
+import { localizedPropertyValue } from "../../lib/localized-tree-properties";
+import { cardValue } from "../../lib/card-faces";
+const noQuizAnswers: Record<string, string> = {};
 type Kind = "tree" | "grid" | "table" | "slides";
-export function useTreePresentation(tree: Tree | null) {
-  const { language, t: $tr } = usePreferences();
+export function useTreePresentation(tree: Tree | null, types: {id:string;name:string;semantics?:string}[] = baseTypes, viewerId: string | null = null) {
+  const { language, dataDictionary, answerDictionaries, t: $tr } = usePreferences();
   const [presentation, setPresentation] = useSavedState<any>(
     "tree:" + (tree?.id || "none") + ":view",
     {},
@@ -26,7 +36,14 @@ export function useTreePresentation(tree: Tree | null) {
       cardFace: p.cardFace === "description" ? "image" : "description",
     }));
   const [displayLimit, setDisplayLimit] = useState(200);
-  const selected: string | null =
+  const [favoriteFilterKey, setFavoriteFilterKey] = useState<string | null>(null);
+  const favoriteViewKey = tree ? JSON.stringify([viewerId, tree.id]) : null;
+  const favorites = useNodeFavorites(tree, viewerId);
+  const favoritesOnly = favorites.ready && favoriteFilterKey === favoriteViewKey;
+  function setFavoritesOnly(enabled: boolean) {
+    setFavoriteFilterKey(enabled ? favoriteViewKey : null);
+  }
+  const savedSelected: string | null =
     presentation.selected ?? tree?.nodes[0]?.id ?? null;
   const scope: string | null = presentation.scope ?? null;
   const view: Kind = ["tree", "grid", "table", "slides"].includes(
@@ -34,6 +51,7 @@ export function useTreePresentation(tree: Tree | null) {
   )
     ? presentation.view
     : "tree";
+  const displayScope = view === "tree" || view === "table" ? null : scope;
   const expanded = new Set<string>(
     presentation.expanded ??
       tree?.nodes.filter((n) => !n.parentId).map((n) => n.id) ??
@@ -47,12 +65,36 @@ export function useTreePresentation(tree: Tree | null) {
   }
   const setSelectedValue: React.Dispatch<
     React.SetStateAction<string | null>
-  > = (next) => updateField("selected", next, selected);
-  const setScope: React.Dispatch<React.SetStateAction<string | null>> = (
-    next,
-  ) => updateField("scope", next, scope);
+  > = (next) => updateField("selected", next, savedSelected);
+  function revealPath(state: typeof presentation, id: string | null, includeTarget: boolean) {
+    if (!tree || !id) return state.expanded;
+    const path = nodePath(tree.nodes, id);
+    if (!includeTarget || !children(tree.nodes, id).length) path.pop();
+    return [...new Set<string>([
+      ...(state.expanded ?? expanded),
+      ...path.map((node) => node.id),
+    ])];
+  }
+  const setScope: React.Dispatch<React.SetStateAction<string | null>> = (next) =>
+    setPresentation((p: any) => {
+      const target = typeof next === "function" ? next(p.scope ?? null) : next;
+      return { ...p, scope: target, slide: 0, expanded: revealPath(p, target, true) };
+    });
   const setView: React.Dispatch<React.SetStateAction<Kind>> = (next) =>
-    updateField("view", next, view);
+    setPresentation((p: any) => {
+      const target = typeof next === "function" ? next(p.view ?? view) : next;
+      if (target === "tree" || target === "table")
+        return { ...p, view: target, expanded: revealPath(p, p.selected ?? savedSelected, false) };
+      if (favoritesOnly) return { ...p, view: target, slide: 0 };
+      const id = p.selected ?? savedSelected;
+      const currentScope = p.scope ?? null;
+      const node = id !== currentScope ? tree?.nodes.find((n) => n.id === id) : undefined;
+      const parent = node?.parentId ?? null;
+      // Grid and slides show siblings. Keep a deeply selected node by entering its level.
+      return node && parent !== currentScope
+        ? { ...p, view: target, scope: parent, slide: 0 }
+        : { ...p, view: target };
+    });
   const setExpanded: React.Dispatch<React.SetStateAction<Set<string>>> = (
     next,
   ) =>
@@ -69,18 +111,15 @@ export function useTreePresentation(tree: Tree | null) {
     next,
   ) => updateField("inspectorCollapsed", next, inspectorCollapsed);
   const [search, setSearch] = useState("");
-  const slide: number = presentation.slide ?? 0;
-  const setSlide: React.Dispatch<React.SetStateAction<number>> = (next) =>
-    updateField("slide", next, slide);
-  function setSelected(value: React.SetStateAction<string | null>) {
+  function setSelected(value: React.SetStateAction<string | null>, revealInspector = true) {
     setSelectedValue(value);
-    setInspectorCollapsed(false);
+    if (revealInspector) setInspectorCollapsed(false);
   }
   const [searchOptions, setSearchOptions] = useState({
     ...defaultRule(),
     field: "all",
   });
-  const [sort, setSort] = useState<{ key: string; dir: number } | null>(null),
+  const [savedSort, setSort] = useState<{ key: string; dir: number } | null>(null),
     [filters, setFilters] = useState<Record<string, FilterRule>>({});
   const definitions = useMemo(
     () => tree?.propertyDefinitions || inferDefinitions(tree?.nodes || []),
@@ -91,22 +130,40 @@ export function useTreePresentation(tree: Tree | null) {
     [definitions],
   );
   const customKeys = propertyColumns.map((c) => c.key.slice(2));
+  const propertyTypes = useMemo(() => new Map(
+    propertyColumns.map(({ definition }) => [definition.id, definition.type]),
+  ), [propertyColumns]);
+  const hasTaskStatus = !!tree && !isMetaTree(tree) && (types.find((t) => t.id === tree.type)?.semantics ?? tree.type) === "tasks";
+  const quizTree = !!tree && !isMetaTree(tree) &&
+    (types.find((t) => t.id === tree.type)?.semantics ?? tree.type) === "quiz";
+  const hasQuizColumns = view === "table" && quizTree;
+  const { ready: settingsReady, owner: settingsOwner } = useSettings();
+  const [storedQuizAnswers] = useSavedState("tree:" + (tree?.id ?? "none") + ":quizAnswers", noQuizAnswers);
+  const quizAnswers = settingsReady && settingsOwner === viewerId ? storedQuizAnswers : noQuizAnswers;
+  const quizSummary = useMemo(() => hasQuizColumns && tree
+    ? quizResults(tree.nodes, quizAnswers, answerDictionaries) : undefined, [hasQuizColumns, tree?.nodes, quizAnswers, answerDictionaries]);
+  const quizScores = quizSummary?.scores;
   const keys = [
     "name",
+    ...(hasTaskStatus ? ["status"] : []),
+    ...(hasQuizColumns ? quizColumns : []),
     "kind",
-    "description",
+    ...(isMetaTree(tree) ? ["metaVisibility", "metaType"] : ["description"]),
     "color",
-    "image",
-    ...propertyColumns.map((c) => c.key),
+    ...(!isMetaTree(tree) ? ["image", ...propertyColumns.map((c) => c.key)] : []),
   ];
-  const label = (k: string) =>
+  const sort = savedSort && keys.includes(savedSort.key) ? savedSort : null;
+  const label = (k: string) => isQuizColumn(k) ? $tr(quizColumnLabels[k]) :
     (
       ({
-        name: $tr("الاسم"),
-        kind: $tr("التمثيل"),
-        description: $tr("الوصف"),
-        color: $tr("اللون"),
-        image: $tr("الصورة"),
+        name: $tr(messages.name),
+        status: $tr(messages.taskStatusLabel),
+        kind: $tr(messages.representation),
+        description: $tr(messages.description),
+        color: $tr(messages.color),
+        image: $tr(messages.nodeAttachment),
+        metaVisibility: $tr(messages.visibility),
+        metaType: $tr(messages.type),
       }) as Record<string, string>
     )[k] ||
     propertyColumns.find((c) => c.key === k)?.label ||
@@ -119,7 +176,14 @@ export function useTreePresentation(tree: Tree | null) {
     optionLabels?: Record<string, string>;
     swatches?: boolean;
   } =>
-    k === "color"
+    k === "quizPoints" || k === "quizGrade" || k === "quizPassMinimum" ? { type: "number", options: [] }
+      : k === "quizKind" ? {
+        type: "select", options: [...quizKinds],
+        optionLabels: Object.fromEntries(quizKinds.map((kind) => [kind, quizKindLabel(kind, $tr)])),
+      } : k === "status" ? {
+      type: "select", options: [...taskStates],
+      optionLabels: Object.fromEntries(taskStates.map((status) => [status, $tr(taskLabels[status])])),
+    } : k === "metaType" ? {type:"select",options:types.map(t=>t.id),optionLabels:Object.fromEntries(types.map(t=>[t.id,$tr(t.name)]))} : k === "metaVisibility" ? {type:"select", options:["private","public","requestPublic"],optionLabels:{private:$tr(messages.private),public:$tr(messages.public),requestPublic:$tr(messages.awaitingAdministratorApproval)}} : k === "color"
       ? {
           type: "select",
           options: [...new Set((tree?.nodes || []).map((n) => n.color))].sort(),
@@ -129,7 +193,7 @@ export function useTreePresentation(tree: Tree | null) {
         ? {
             type: "select",
             options: ["category", "item"],
-            optionLabels: { category: $tr("صنف"), item: $tr("عنصر") },
+            optionLabels: { category: $tr(messages.category), item: $tr(messages.item) },
           }
         : {
             type:
@@ -139,32 +203,37 @@ export function useTreePresentation(tree: Tree | null) {
               propertyColumns.find((c) => c.key === k)?.definition.options ||
               [],
           };
-  function propEntries(props: Property[], prefix = ""): [string, string][] {
+  function propEntries(props: Property[], prefix = "", node?: Node): [string, string][] {
     return props.flatMap((p) => {
       const key = prefix ? prefix + " / " + p.name : p.name;
       return [
-        [key, p.value] as [string, string],
-        ...propEntries(p.children, key),
+        [key, node ? localizedPropertyValue(node, p, language, propertyTypes.get(p.id), dataDictionary) : p.value] as [string, string],
+        ...propEntries(p.children, key, node),
       ];
     });
   }
   function cell(n: Node, k: string) {
-    return k === "kind"
+    if (isQuizColumn(k)) return hasQuizColumns
+      ? quizColumnValue(
+        n, k, quizScores?.get(n.id), Object.hasOwn(quizAnswers, n.id) ? quizAnswers[n.id] : undefined,
+        $tr, quizSummary?.minimums.get(n.id), (source) => translatedTreeText(n, source, language, dataDictionary),
+      ) : "";
+    if (k === "status") return $tr(taskLabels[taskStatus(n)]);
+    return k === "metaVisibility" ? (n.kind === "category" ? "" : $tr(n.metaVisibility === "public" ? messages.public : n.metaVisibility === "requestPublic" ? messages.awaitingAdministratorApproval : messages.private)) : k === "metaType" ? $tr(types.find(t=>t.id===n.metaType)?.name || n.metaType || "") : k === "kind"
       ? n.kind === "category"
-        ? $tr("صنف")
-        : $tr("عنصر")
-      : k.startsWith("p:")
-        ? propertyValue(n.props, k.slice(2))
-        : String((n as any)[k] || "");
+        ? $tr(messages.category)
+        : $tr(messages.item)
+      : cardValue(n, k, language, propertyTypes, dataDictionary);
   }
   const filterRule = (key: string) =>
     filters[key] || defaultRule(fieldInfo(key).type);
   const setFilterRule = (key: string, rule: FilterRule) =>
     setFilters((f) => ({ ...f, [key]: rule }));
-  const activeColumnFilters = Object.entries(filters).filter(([, r]) =>
-    filterActive(r),
+  const activeColumnFilters = Object.entries(filters).filter(([key, r]) =>
+    keys.includes(key) && filterActive(r),
   );
   const sortActive = !!sort || activeColumnFilters.length > 0;
+  const searchField = searchOptions.field === "all" || keys.includes(searchOptions.field) ? searchOptions.field : "all";
   const searchActive = filterActive({ ...searchOptions, value: search });
   const compiled = useMemo(() => {
     const columns = activeColumnFilters.map(([key, rule]) => ({
@@ -173,9 +242,9 @@ export function useTreePresentation(tree: Tree | null) {
     }));
     const searchFilter = compileFilter(
       { ...searchOptions, value: search, exclude: false },
-      searchOptions.field === "all"
+      searchField === "all"
         ? "text"
-        : fieldInfo(searchOptions.field).type,
+        : fieldInfo(searchField).type,
     );
     return {
       columns,
@@ -187,53 +256,104 @@ export function useTreePresentation(tree: Tree | null) {
         searchFilter.error ? $tr(searchFilter.error) : "",
       ].filter(Boolean),
     };
-  }, [filters, search, searchOptions, definitions, language]);
+  }, [filters, search, searchOptions, searchField, hasTaskStatus, hasQuizColumns, definitions, language, dataDictionary]);
+  function filterValue(n: Node, key: string) {
+    switch (key) {
+      case "status": return taskStatus(n);
+      case "quizKind": return n.kind === "item" ? n.quiz?.kind ?? "" : "";
+      case "kind": return n.kind;
+      case "metaVisibility": return n.metaVisibility || "";
+      case "metaType": return n.metaType || "";
+      default: {
+        const id = key.startsWith("p:") ? key.slice(2) : "";
+        const type = propertyTypes.get(id);
+        return type === "number" || type === "select" ? propertyValue(n.props, id) : cell(n, key);
+      }
+    }
+  }
   const matching = (n: Node) => {
+    if (compiled.errors.length || (favoritesOnly && !favorites.ids.has(n.id))) return false;
+    if (!compiled.columns.every((column) => column.test(filterValue(n, column.key)))) return false;
+    if (!searchActive) return true;
+    const quiz = quizTree && n.kind === "item" ? n.quiz : undefined;
+    const quizText = quiz ? [quiz.prompt, ...quiz.choices, quiz.correctExplanation, quiz.wrongExplanation] : [];
     const values =
-      searchOptions.field === "all"
+      searchField === "all"
         ? [
             n.name,
             n.description,
+            cell(n, "name"),
+            cell(n, "description"),
             cell(n, "kind"),
+            ...(hasTaskStatus ? [cell(n, "status")] : []),
+            ...(isMetaTree(tree) ? [cell(n,"metaVisibility"),cell(n,"metaType")] : []),
             ...propEntries(n.props).flatMap(([k, v]) => [k, v]),
+            ...propEntries(n.props, "", n).map(([, value]) => value),
+            ...quizText.flatMap((source) => [source, translatedTreeText(n, source, language, dataDictionary)]),
           ]
-        : [
-            searchOptions.field === "kind"
-              ? n.kind
-              : cell(n, searchOptions.field),
-          ];
+        : [filterValue(n, searchField)];
     const hit =
       searchOptions.operator === "empty"
         ? values.every((v) => compiled.searchFilter.test(v))
         : values.some((v) => compiled.searchFilter.test(v));
-    const searchMatch = searchOptions.exclude ? !hit : hit;
-    return (
-      compiled.errors.length === 0 &&
-      (!searchActive || searchMatch) &&
-      compiled.columns.every((c) =>
-        c.test(c.key === "kind" ? n.kind : cell(n, c.key)),
-      )
-    );
+    return searchOptions.exclude ? !hit : hit;
   };
   const allFlat = useMemo(
-    () => (tree ? flatten(tree.nodes, scope) : []),
-    [tree?.nodes, scope],
+    () => (tree ? flatten(tree.nodes, displayScope) : []),
+    [tree?.nodes, displayScope],
   );
-  const levelNodes = tree ? children(tree.nodes, scope).filter(matching) : [];
+  // Only matched favorites are shown. Project their depth onto the closest
+  // visible favorite ancestor, retaining hierarchy without showing other nodes.
+  const favoriteRows = useMemo(() => {
+    if (!favoritesOnly) return [];
+    const nearest = new Map<string, { id: string; depth: number } | undefined>();
+    return allFlat.flatMap(({ node }) => {
+      const parent = node.parentId ? nearest.get(node.parentId) : undefined;
+      if (!matching(node)) {
+        nearest.set(node.id, parent);
+        return [];
+      }
+      const depth = parent ? parent.depth + 1 : 0;
+      nearest.set(node.id, { id: node.id, depth });
+      return [{ node, depth, parentId: parent?.id ?? null }];
+    });
+  }, [allFlat, favoritesOnly, favorites.ids, compiled, language, dataDictionary, definitions, quizTree, quizScores, quizAnswers]);
+  const levelNodes = favoritesOnly
+    ? favoriteRows.map(({ node }) => node)
+    : tree ? children(tree.nodes, scope).filter(matching) : [];
+  const selected = favoritesOnly
+    ? favorites.ids.has(savedSelected ?? "") && favoriteRows.some(({ node }) => node.id === savedSelected)
+      ? savedSelected
+      : favoriteRows[0]?.node.id ?? null
+    : savedSelected;
+  function slideIndex(state: typeof presentation) {
+    const byId = levelNodes.findIndex((n) => n.id === (state.selected ?? selected));
+    return byId >= 0 ? byId : favoritesOnly ? 0 : Math.max(0, Math.min(levelNodes.length - 1, state.slide ?? 0));
+  }
+  const slide = slideIndex(presentation);
+  const setSlide: React.Dispatch<React.SetStateAction<number>> = (next) => {
+    if (!levelNodes.length) return;
+    setPresentation((p: any) => {
+      const requested = typeof next === "function" ? next(slideIndex(p)) : next;
+      const index = Math.max(0, Math.min(levelNodes.length - 1, requested));
+      return { ...p, slide: index, selected: levelNodes[index].id };
+    });
+  };
   const visibleRows = useMemo(() => {
     if (!tree) return [];
-    let rows = allFlat.filter(({ node }) => matching(node));
-    if (!sortActive && !searchActive) {
+    let rows = favoritesOnly ? favoriteRows : allFlat.filter(({ node }) => matching(node));
+    if (!favoritesOnly && !sortActive && !searchActive) {
       const visible = new Set(
-        visibleOutline(tree.nodes, scope, expanded).map((r) => r.node.id),
+        visibleOutline(tree.nodes, displayScope, expanded).map((r) => r.node.id),
       );
       rows = rows.filter((r) => visible.has(r.node.id));
     }
     if (sort)
       rows = [...rows].sort((a, b) => {
-        const x = cell(a.node, sort.key),
-          y = cell(b.node, sort.key);
-        if (fieldInfo(sort.key).type === "number") {
+        const numeric = fieldInfo(sort.key).type === "number";
+        const value = numeric ? filterValue : cell;
+        const x = value(a.node, sort.key), y = value(b.node, sort.key);
+        if (numeric) {
           if (x.trim() === "" || y.trim() === "")
             return x.trim() === "" ? (y.trim() === "" ? 0 : 1) : -1;
           return sort.dir * (Number(x) - Number(y));
@@ -241,11 +361,12 @@ export function useTreePresentation(tree: Tree | null) {
         return sort.dir * x.localeCompare(y, language, { numeric: true });
       });
     return rows;
-  }, [tree?.nodes, scope, expanded, sort, compiled, language, definitions]);
+  }, [tree?.nodes, displayScope, expanded, sort, compiled, language, dataDictionary, definitions, favoritesOnly, favoriteRows, quizTree, quizScores, quizAnswers]);
   const outlineRows = useMemo(() => {
     if (!tree) return [];
+    if (favoritesOnly) return favoriteRows;
     if (!sortActive && !searchActive)
-      return visibleOutline(tree.nodes, scope, expanded);
+      return visibleOutline(tree.nodes, displayScope, expanded);
     // Retain ancestor paths for context while displaying only matches in table/grid/slides.
     const index = nodeIndex(tree.nodes),
       keep = new Set<string>();
@@ -260,14 +381,22 @@ export function useTreePresentation(tree: Tree | null) {
     return allFlat.filter((r) => keep.has(r.node.id));
   }, [
     tree?.nodes,
-    scope,
+    displayScope,
     expanded,
     compiled,
     sortActive,
     searchActive,
     language,
+    dataDictionary,
+    favoritesOnly,
+    favoriteRows,
+    quizTree,
+    quizScores,
+    quizAnswers,
   ]);
   const filteredTreeNodes = () => {
+    if (favoritesOnly)
+      return favoriteRows.map(({ node, parentId }) => ({ ...node, parentId }));
     const keep = new Set<string>(),
       index = tree ? nodeIndex(tree.nodes) : null;
     for (const { node } of allFlat)
@@ -301,10 +430,14 @@ export function useTreePresentation(tree: Tree | null) {
   function depth(n: Node) {
     setScope(n.id);
     setSelected(n.id);
-    setSlide(0);
-    clearFilters();
+    if (!favoritesOnly) clearFilters();
   }
   return {
+    favoritesOnly,
+    setFavoritesOnly,
+    favoriteIds: favorites.ids,
+    favoritesReady: favorites.ready,
+    toggleFavorite: favorites.toggle,
     cardFace,
     toggleCardFace,
     displayLimit,

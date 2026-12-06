@@ -1,47 +1,30 @@
 "use client";
+import { messages } from "../../translations";
 import { useWorkspace } from "../context";
 
 export default function HelpDialog() {
   const { modal, $tr } = useWorkspace();
-  return (
-    modal === "help" && (
-      <div className="help">
-        <p>
-          {$tr(
-            "ابدأ بشجرة من نوع مهام أو محتوى أو خصائص أو معرفة. كل شجرة خاصة بحسابك إلى أن يوافق الأدمن على نشرها.",
-          )}
-        </p>
-        <h3>{$tr("الصنف والعنصر")}</h3>
-        <p>
-          {$tr(
-            "الصنف هو مجلد يمكن أن يحتوي أصنافًا وعناصر. العنصر يمكن أن يحتوي عناصر فقط. تُرتّب الأصناف قبل العناصر دائمًا.",
-          )}
-        </p>
-        <h3>{$tr("الأزرار الثلاثة")}</h3>
-        <p>
-          {$tr(
-            "الطبقات تدخل إلى العمق التالي، والإعدادات تعرض خصائص الغرض، والنقاط تفتح العمليات. اسحب عقدة فوق أخرى لنقلها إلى داخلها، واستخدم \u00ABنقل أو إعادة ترتيب\u00BB للتحكم الدقيق أو العودة إلى الجذر.",
-          )}
-        </p>
-        <h3>{$tr("الحفظ والتحرير")}</h3>
-        <p>
-          {$tr(
-            "التعديلات محلية إلى أن تضغط حفظ. التراجع والتقدم يعملان داخل جلسة التحرير، مع تقليل سجل الخطوات للأشجار الكبيرة. حفظ باسم ينشئ شجرة خاصة مستقلة؛ وحفظ بفلتر يحفظ العقد المطابقة وأسلافها.",
-          )}
-        </p>
-        <h3>{$tr("الاستيراد والتصدير")}</h3>
-        <p>
-          {$tr(
-            "يستورد Word عناوينه كأصناف وفقراته وقوائمه كعناصر. ملفات Excel المصدّرة تحمل معرّف كل عقدة وأصلها؛ ولملفاتك الأخرى يمكن استخدام أعمدة \u00ABالاسم\u00BB، \u00ABالأصل\u00BB، \u00ABالتمثيل\u00BB. راجع الشجرة المستوردة قبل اعتمادها.",
-          )}
-        </p>
-        <h3>PDF</h3>
-        <p>
-          {$tr(
-            "اختر طباعة / PDF ثم \u00ABحفظ كملف PDF\u00BB في نافذة المتصفح. ستظهر الأصناف كعناوين والعناصر كقوائم متداخلة.",
-          )}
-        </p>
-      </div>
-    )
+  return modal === "help" && (
+    <div className="help">
+      <p>{$tr(messages.aghsanIsASpaceForOrganizingIdeas)}</p>
+      <h3>{$tr(messages.startWithTheLibrary)}</h3>
+      <p>{$tr(messages.createATaskContentPropertiesOrKnowledge)}</p>
+      <h3>{$tr(messages.nodesAndLevels)}</h3>
+      <p>{$tr(messages.categoriesContainCategoriesAndItemsItemsCan)}</p>
+      <h3>{$tr(messages.fourWaysToViewATree)}</h3>
+      <p>{$tr(messages.theOutlineShowsHierarchyAndExpandableBranches)}</p>
+      <h3>{$tr(messages.searchFilteringAndSelection)}</h3>
+      <p>{$tr(messages.searchAllContentOrASpecificField)}</p>
+      <h3>{$tr(messages.editingAndMoving)}</h3>
+      <p>{$tr(messages.addAndEditNodesOrCopyCut)}</p>
+      <h3>{$tr(messages.savingAndDrafts)}</h3>
+      <p>{$tr(messages.editorChangesRemainUnsavedUntilYouChoose)}</p>
+      <h3>{$tr(messages.advancedLibraryManagement)}</h3>
+      <p>{$tr(messages.advancedManagementOpensATreePrivateTo)}</p>
+      <h3>{$tr(messages.privacyAndSharing)}</h3>
+      <p>{$tr(messages.newTreesArePrivateToYourAccount)}</p>
+      <h3>{$tr(messages.filesAssistantAndPreferences)}</h3>
+      <p>{$tr(messages.importTextDocumentsSpreadsheetsPdfsAndImages)}</p>
+    </div>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
+import { messages } from "../../translations";
 import { GitBranch, LogIn, Plus } from "lucide-react";
 import { baseTypes } from "../../lib/model";
 import { useWorkspace } from "../context";
+import { NodeTypeProvider } from "./NodeTypeProvider";
 import Breadcrumb from "./Breadcrumb";
 import TreeCanvas from "./TreeCanvas";
 import TreeHeading from "./TreeHeading";
@@ -14,23 +16,23 @@ export default function WorkspaceContent() {
   return loading ? (
     <div className="welcome">
       <GitBranch size={40} />
-      <h1>{$tr("جارٍ تجهيز مساحة العمل\u2026")}</h1>
+      <h1>{$tr(messages.preparingYourWorkspace)}</h1>
     </div>
   ) : !tree ? (
     <div className="welcome">
       <div className="welcome-symbol">
         <GitBranch size={62} />
       </div>
-      <span className="eyebrow">{$tr("كل فكرة تبدأ بغصن")}</span>
+      <span className="eyebrow">{$tr(messages.everyIdeaStartsWithABranch)}</span>
       <h1>
-        {$tr("امنح أفكارك")}
+        {$tr(messages.giveYourIdeas)}
         <br />
-        <em>{$tr("مساحة لتنمو.")}</em>
+        <em>{$tr(messages.roomToGrow)}</em>
       </h1>
       <p>
-        {$tr("نظّم المهام والمحتوى والخصائص والمعرفة في أشجار مترابطة.")}
+        {$tr(messages.homeTreeSummary)}
         <br />
-        {$tr("انتقل من الصورة الكبيرة إلى أدق التفاصيل.")}
+        {$tr(messages.moveFromTheBigPictureToThe)}
       </p>
       <div className="inline welcome-actions">
         <button
@@ -40,17 +42,17 @@ export default function WorkspaceContent() {
           }}
         >
           <Plus size={18} />
-          {$tr("أنشئ شجرتك الأولى")}
+          {$tr(messages.createYourFirstTree)}
         </button>
         {!user && (
           <button className="button" onClick={() => setModal("auth")}>
             <LogIn size={18} />
-            {$tr("تسجيل الدخول")}
+            {$tr(messages.logIn)}
           </button>
         )}
       </div>
       <div className="type-showcase">
-        {baseTypes.map((t) => (
+        {baseTypes.filter((t) => t.id !== "properties").map((t) => (
           <div key={t.id}>
             <span style={{ color: t.color, background: t.color + "15" }}>
               {t.icon}
@@ -60,10 +62,10 @@ export default function WorkspaceContent() {
               {
                 (
                   {
-                    tasks: $tr("حوّل الأهداف إلى خطوات"),
-                    content: $tr("ضع كل عنصر في مكانه"),
-                    properties: $tr("اكتشف تفاصيل الأشياء"),
-                    knowledge: $tr("اربط فروع معرفتك"),
+                    tasks: $tr(messages.turnGoalsIntoSteps),
+                    content: $tr(messages.putEveryItemInItsPlace),
+                    quiz: $tr(messages.quizShowcase),
+                    knowledge: $tr(messages.connectYourKnowledge),
                   } as any
                 )[t.id]
               }
@@ -73,12 +75,14 @@ export default function WorkspaceContent() {
       </div>
     </div>
   ) : (
-    <div className="tree-workspace">
-      <TreeHeading />
-      <WorkspaceToolbar />
-      <Breadcrumb />
-      <TreeCanvas />
-      <WorkspaceFooter />
-    </div>
+    <NodeTypeProvider key={tree.id}>
+      <div className="tree-workspace">
+        <TreeHeading />
+        <WorkspaceToolbar />
+        <Breadcrumb />
+        <TreeCanvas />
+        <WorkspaceFooter />
+      </div>
+    </NodeTypeProvider>
   );
 }

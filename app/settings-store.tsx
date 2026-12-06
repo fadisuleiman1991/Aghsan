@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "./translations";
 import React, {
   createContext,
   useContext,
@@ -111,7 +112,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
           owner,
           ready: false,
           values: {},
-          error: "تعذّر تحميل التفضيلات. أعد المحاولة.",
+          error: messages.unableToLoadPreferencesTryAgain,
         });
     }
   }, []);
@@ -176,7 +177,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
                 setState((s) => ({
                   ...s,
                   error:
-                    "تعذّر مزامنة التفضيلات. التغييرات محفوظة على هذا الجهاز.",
+                    messages.unableToSyncPreferencesChangesAreSaved,
                 }));
             }
           });
@@ -200,7 +201,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "resetTree", owner, treeId }),
       });
-      if (!r.ok) throw Error("تعذّر حفظ التفضيلات.");
+      if (!r.ok) throw Error(messages.unableToSavePreferences);
     }
     if (current.current.owner !== owner) return;
     const withoutTree = (values: Values) => Object.fromEntries(
@@ -230,7 +231,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "reset", owner: current.current.owner }),
       });
-      if (!r.ok) throw Error("تعذّر حفظ التفضيلات.");
+      if (!r.ok) throw Error(messages.unableToSavePreferences);
     }
     const keys = [];
     for (let i = 0; i < localStorage.length; i++) {

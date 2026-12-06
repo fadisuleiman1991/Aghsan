@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 export type LibraryView = "folders" | "visibility" | "type";
 export type LibraryTree = {
   id: string;
@@ -26,9 +27,9 @@ export function libraryGroups(
   );
   if (view === "visibility")
     return [
-      { id: "public", name: "عامة" },
-      { id: "private", name: "خاصة" },
-      { id: "others", name: "مشتركة" },
+      { id: "public", name: messages.public },
+      { id: "private", name: messages.private },
+      { id: "others", name: messages.shared },
     ]
       .map((group) => ({
         ...group,

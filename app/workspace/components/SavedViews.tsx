@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import React, { useState } from "react";
 import { Bookmark, Trash2 } from "lucide-react";
 import { useSettings, useSavedState } from "../../settings-store";
@@ -26,8 +27,8 @@ export default function SavedViews() {
     <>
       <button
         className="icon-button"
-        title={w.$tr("طرق العرض المحفوظة")}
-        aria-label={w.$tr("طرق العرض المحفوظة")}
+        title={w.$tr(messages.savedViews)}
+        aria-label={w.$tr(messages.savedViews)}
         onClick={() => setOpen(true)}
       >
         <Bookmark size={17} />
@@ -35,7 +36,7 @@ export default function SavedViews() {
       {open && (
         <Dialog
           open
-          title={w.$tr("طرق العرض المحفوظة")}
+          title={w.$tr(messages.savedViews)}
           onCloseRequest={() => setOpen(false)}
         >
           <div className="multi-filter-options">
@@ -57,7 +58,7 @@ export default function SavedViews() {
                 </ActionButton>
                 <button
                   className="icon-button"
-                  aria-label={w.$tr("حذف طريقة العرض")}
+                  aria-label={w.$tr(messages.deleteSavedView)}
                   onClick={() =>
                     setViews((old) => old.filter((x) => x.id !== v.id))
                   }
@@ -88,7 +89,7 @@ export default function SavedViews() {
             }}
           >
             <label>
-              {w.$tr("اسم طريقة العرض")}
+              {w.$tr(messages.viewName)}
               <input
                 value={name}
                 maxLength={100}
@@ -100,7 +101,7 @@ export default function SavedViews() {
               type="submit"
               disabled={!name.trim() || !settings.ready}
             >
-              {w.$tr("حفظ طريقة العرض الحالية")}
+              {w.$tr(messages.saveCurrentView)}
             </button>
           </form>
         </Dialog>

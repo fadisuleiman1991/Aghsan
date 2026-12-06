@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { useRef } from "react";
 import { ChevronDown } from "lucide-react";
 import type { FilterRule } from "../../lib/filtering";
@@ -34,7 +35,7 @@ export default function MultiSelectFilter({
     ...new Set([...options, ...values, ...(swatches ? [] : [""])]),
   ];
   const text = (value: string) =>
-    value === "" ? t("بدون قيمة") : optionLabels?.[value] || value;
+    value === "" ? t(messages.noValue) : optionLabels?.[value] || value;
   const change = (next: string[]) =>
     onChange({
       ...rule,
@@ -51,11 +52,11 @@ export default function MultiSelectFilter({
         className="multi-filter-button"
         aria-label={label}
         aria-haspopup="dialog"
-        title={values.length ? values.map(text).join("، ") : t("كل القيم")}
+        title={values.length ? values.map(text).join("، ") : t(messages.allValues)}
         onClick={() => dialog.current?.showModal()}
       >
         <span>
-          {values.length ? values.map(text).join("، ") : t("كل القيم")}
+          {values.length ? values.map(text).join("، ") : t(messages.allValues)}
         </span>
         <ChevronDown size={13} />
       </button>
@@ -70,7 +71,7 @@ export default function MultiSelectFilter({
           className="text-button"
           onClick={() => change([])}
         >
-          {t("كل القيم")}
+          {t(messages.allValues)}
         </button>
         <div className="multi-filter-list">
           {choices.map((value) => (

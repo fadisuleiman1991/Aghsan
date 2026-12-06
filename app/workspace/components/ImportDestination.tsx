@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { children, flatten } from "../../lib/model";
 import { useWorkspace } from "../context";
 export default function ImportDestination() {
@@ -30,7 +31,7 @@ export default function ImportDestination() {
   return (
     <div className="mapping-grid import-destination">
       <label>
-        {$tr("الإدراج تحت العقدة")}
+        {$tr(messages.insertUnderNode)}
         <select
           value={importParent}
           onChange={(e) => {
@@ -40,7 +41,7 @@ export default function ImportDestination() {
             );
           }}
         >
-          <option value="">{$tr("جذر الشجرة")}</option>
+          <option value="">{$tr(messages.treeRoot)}</option>
           {flatten(tree.nodes).map(({ node, depth }) => (
             <option
               key={node.id}
@@ -54,7 +55,7 @@ export default function ImportDestination() {
         </select>
       </label>
       <label>
-        {$tr("موضع الإدراج")}
+        {$tr(messages.insertionPosition)}
         <select
           value={position}
           onChange={(e) => setImportPosition(Number(e.target.value))}
@@ -67,8 +68,8 @@ export default function ImportDestination() {
                 <option key={i} value={i}>
                   {i + 1} —{" "}
                   {i === siblings.length
-                    ? $tr("في النهاية")
-                    : $tr("قبل ") + siblings[i].name}
+                    ? $tr(messages.atTheEnd)
+                    : $tr(messages.before) + siblings[i].name}
                 </option>
               );
             },
@@ -79,7 +80,7 @@ export default function ImportDestination() {
         importParent &&
         tree.nodes.find((n) => n.id === importParent)?.kind === "item" && (
           <p role="alert" className="form-error">
-            {$tr("اختر صنفاً أو جذر الشجرة لإدراج الأصناف.")}
+            {$tr(messages.selectACategoryOrTheTreeRoot)}
           </p>
         )}
     </div>

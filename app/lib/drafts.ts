@@ -57,4 +57,5 @@ export const canRestoreDraft = (draft: Draft, fresh: Tree, owner: string) =>
   draft.owner === owner &&
   fresh.owner === owner &&
   fresh.id === draft.treeId &&
-  fresh.version === draft.baseVersion;
+  fresh.version === draft.baseVersion &&
+  fresh.metaSnapshot === draft.tree.metaSnapshot;

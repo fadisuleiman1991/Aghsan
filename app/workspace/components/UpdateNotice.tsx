@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import { useWorkspace } from "../context";
@@ -58,8 +59,8 @@ export default function UpdateNotice() {
     <aside className="update-notice" role="status">
       <span>
         {dirty
-          ? $tr("تحديث جاهز. ستُحفظ تغييراتك كمسودة قبل التحديث.")
-          : $tr("تحديث جديد متاح")}
+          ? $tr(messages.updateReadyYourChangesWillBeSaved)
+          : $tr(messages.anUpdateIsAvailable)}
       </span>
       <button
         className="button"
@@ -67,12 +68,12 @@ export default function UpdateNotice() {
         onClick={() => void updateApplication()}
       >
         <RefreshCw size={15} />
-        {$tr("تحديث")}
+        {$tr(messages.refresh)}
       </button>
       <button
         className="icon-button"
-        aria-label={$tr("لاحقاً (24 ساعة)")}
-        title={$tr("لاحقاً (24 ساعة)")}
+        aria-label={$tr(messages.later24Hours)}
+        title={$tr(messages.later24Hours)}
         onClick={() => {
           try {
             localStorage.setItem(

@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { validateNodes, flatten, treeColor } from "./model";
 import type { Node } from "./model";
 import {
@@ -72,7 +73,7 @@ export function checkDataGraph(data: unknown) {
     const value = stack.pop();
     if (value && typeof value === "object") {
       if (seen.has(value))
-        throw Error("مراجع YAML المتكررة أو الدائرية غير مدعومة.");
+        throw Error(messages.yamlReferencesUnsupported);
       seen.add(value);
       for (const child of Object.values(value)) stack.push(child);
     }
@@ -88,9 +89,9 @@ export async function readImportSource(
     progress?: (message: string) => void;
   } = {},
 ): Promise<ImportSource> {
-  if (file.size > 32 * 1024 * 1024) throw Error("الملف أكبر من 32 ميغابايت.");
+  if (file.size > 32 * 1024 * 1024) throw Error(messages.theFileExceeds32Mb);
   format = format === "auto" ? detectFormat(file.name, file.type) : format;
-  if (!format) throw Error("تعذر تحديد نوع الملف؛ اختر النوع يدوياً.");
+  if (!format) throw Error(messages.chooseFileTypeManually);
   const source: ImportSource = {
     format,
     columns: [],
@@ -120,7 +121,7 @@ export async function readImportSource(
       !rows.length ||
       rows.some((r: unknown) => !r || typeof r !== "object" || Array.isArray(r))
     )
-      throw Error("يجب أن يحتوي الملف على سجلات أو مصفوفة nodes.");
+      throw Error(messages.importRecordsRequired);
     source.records = rows;
     source.columns = columnsOf(rows);
     if (data?.format === "aghsan-v1") {
@@ -152,7 +153,7 @@ export async function readImportSource(
         source.metadata = false;
         source.images = {};
         source.warnings.push(
-          "بعض معلومات النسخة الأصلية ناقصة؛ راجع مطابقة الحقول.",
+          messages.someSourceMetadataIsMissingReviewThe,
         );
       }
     }
@@ -163,7 +164,7 @@ export async function readImportSource(
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(await file.arrayBuffer());
     const sheet = book.worksheets.find((s) => s.name !== "_aghsan_schema");
-    if (!sheet) throw Error("الملف لا يحتوي جدولاً.");
+    if (!sheet) throw Error(messages.noTableInFile);
     const headers: string[] = [];
     sheet
       .getRow(settings.headerRow)
@@ -192,7 +193,7 @@ export async function readImportSource(
         source.metadata = true;
       } catch {
         source.warnings.push(
-          "تعذر استخدام بنية Excel المخفية؛ راجع مطابقة الأعمدة.",
+          messages.theHiddenExcelStructureCouldNotBe,
         );
       }
     }
@@ -213,7 +214,7 @@ export async function readImportSource(
       )
       .join("\n");
     source.warnings.push(
-      "يُستنتج الهيكل من عناوين Word وقوائمه. الخصائص غير المصدرة لا يمكن استعادتها.",
+      messages.structureIsInferredFromWordHeadingsAnd,
     );
     return source;
   }
@@ -230,15 +231,20 @@ export async function readImportSource(
     onText: (text) => (source.text = text),
   });
   source.warnings.push(
-    "قراءة PDF والصور تقديرية؛ راجع ترتيب الأعمدة والأسماء والفروع قبل الإنشاء.",
+    messages.pdfAndImageImportIsApproximateReview,
   );
   return source;
 }
-export function previewImport(source: ImportSource, settings: ImportSettings) {
+export function previewImport(
+  source: ImportSource,
+  settings: ImportSettings,
+  destinationDefinitions?: PropertyDefinition[],
+) {
   const warnings = [...source.warnings],
     images: Record<string, string> = {};
   let nodes: Node[];
   let definitions: PropertyDefinition[] | undefined;
+  let parsedTextTemplate = false;
   if (source.metadata && settings.useMetadata && source.nodes) {
     nodes = structuredClone(source.nodes);
     definitions = source.definitions;
@@ -258,16 +264,37 @@ export function previewImport(source: ImportSource, settings: ImportSettings) {
   ) {
     nodes = structuredClone(source.nodes);
     Object.assign(images, source.images);
-  } else
+  } else {
     nodes = textToNodes(source.text || "", {
       template: settings.template,
       indent: settings.indent,
       origin: location.origin,
     });
+    parsedTextTemplate = true;
+  }
   if (!definitions) {
-    definitions = inferDefinitions(nodes);
+    // Text templates may name an existing field or paste its export ID. Use
+    // that field's real type when importing into a tree; structured input
+    // still owns its schema and plain text to a new tree still infers types.
+    const destination = parsedTextTemplate ? destinationDefinitions || [] : [];
+    const scalars = destination.filter(d => d.type !== "tree");
+    const byId = new Map(scalars.map(d => [d.id, d]));
+    const byName = new Map(scalars.map(d => [d.name, d]));
+    const existing = (name: string) => byId.get(name) || byName.get(name);
+    const matchDestination = !!scalars.length && nodes.some(n => n.props.some(p => existing(p.name)));
+    const inferred = inferDefinitions(matchDestination
+      ? nodes.map(n => ({ ...n, props: n.props.filter(p => !existing(p.name)) }))
+      : nodes);
+    if (matchDestination) {
+      for (const d of inferred) d.id = crypto.randomUUID();
+      nodes = nodes.map(n => ({ ...n, props: n.props.map(p => {
+        const d = existing(p.name);
+        return d ? { ...p, id: d.id, name: d.name } : p;
+      }) }));
+    }
+    definitions = matchDestination ? [...destination, ...inferred] : inferred;
     nodes = normalizeProperties(nodes, definitions);
-    const pending = [...definitions];
+    const pending = [...inferred];
     while (pending.length) {
       const d = pending.pop()!;
       pending.push(...d.children);

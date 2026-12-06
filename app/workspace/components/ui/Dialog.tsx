@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../../translations";
 import { useEffect, useId, useRef } from "react";
 import type {
   ComponentPropsWithoutRef,
@@ -8,6 +9,7 @@ import type {
 } from "react";
 import { X, LoaderCircle } from "lucide-react";
 import { usePreferences } from "../../../preferences";
+import { forgetDialogFilePicker, hasDialogFilePicker, trackDialogFilePickers } from "./dialog-file-picker";
 
 type Props = Omit<ComponentPropsWithoutRef<"dialog">, "title" | "open"> & {
   ref?: Ref<HTMLDialogElement>;
@@ -34,10 +36,19 @@ export default function Dialog({
   className = "",
   children,
   onCancel,
+  onClose,
   onClick,
   ...props
 }: Props) {
   const local = useRef<HTMLDialogElement>(null);
+  const componentCloseEvents = useRef(0);
+
+  function closeFromComponent(node: HTMLDialogElement) {
+    forgetDialogFilePicker(node);
+    // close events are queued. Count only closes that actually change the DOM.
+    if (node.open) componentCloseEvents.current++;
+    node.close();
+  }
   const titleId = useId();
   const { t } = usePreferences();
   const bind = (node: HTMLDialogElement | null) => {
@@ -47,9 +58,15 @@ export default function Dialog({
   };
   useEffect(() => {
     const node = local.current;
+    if (!node?.ownerDocument) return;
+    const stop = trackDialogFilePickers(node.ownerDocument);
+    return () => { forgetDialogFilePicker(node); stop(); };
+  }, []);
+  useEffect(() => {
+    const node = local.current;
     if (!node || open === undefined) return;
     if (open && !node.open) node.showModal();
-    if (!open && node.open) node.close();
+    if (!open && node.open) closeFromComponent(node);
   }, [open, typeof title === "string" ? title : null]);
   useEffect(() => {
     const node = local.current;
@@ -69,7 +86,7 @@ export default function Dialog({
   const close = () => {
     if (!dismissible || busy) return;
     // Explicit close restores browser focus before a controlled dialog unmounts.
-    local.current?.close();
+    if (local.current) closeFromComponent(local.current);
     onCloseRequest?.();
   };
   return (
@@ -84,11 +101,36 @@ export default function Dialog({
       aria-busy={busy || undefined}
       className={"app-dialog " + className}
       onCancel={(e) => {
+        // File inputs bubble their own cancel event; it is not a dialog cancel.
+        if (e.target !== e.currentTarget) return;
+        if (hasDialogFilePicker(e.currentTarget)) {
+          e.preventDefault();
+          return;
+        }
         onCancel?.(e);
         if (!e.defaultPrevented) {
           e.preventDefault();
           close();
         }
+      }}
+      onClose={(e) => {
+        if (e.target !== e.currentTarget) return;
+        const node = e.currentTarget;
+        if (componentCloseEvents.current > 0) {
+          componentCloseEvents.current--;
+          onClose?.(e);
+          return;
+        }
+        // Older Android builds call dialog.close() directly. Handle that the
+        // same as normal dismissal, or restore a dialog that must stay open.
+        if (open !== false && !node.open && node.isConnected) {
+          if (!dismissible || busy || hasDialogFilePicker(node)) {
+            node.showModal();
+            return;
+          }
+          onCloseRequest?.();
+        }
+        onClose?.(e);
       }}
       onClick={(e) => {
         onClick?.(e);
@@ -108,14 +150,14 @@ export default function Dialog({
         <div className="modal-heading">
           <h2 id={titleId}>{title}</h2>
           {headingActions}
-          {busy&&<span className="motion-inline-busy" role="status"><LoaderCircle size={15}/>{t("جارٍ تنفيذ العملية…")}</span>}
+          {busy&&<span className="motion-inline-busy" role="status"><LoaderCircle size={15}/>{t(messages.operationInProgress)}</span>}
         </div>
         {dismissible && (
           <button
             type="button"
             className="icon-button dialog-close"
-            aria-label={closeLabel || t("إغلاق")}
-            title={closeLabel || t("إغلاق")}
+            aria-label={closeLabel || t(messages.close)}
+            title={closeLabel || t(messages.close)}
             disabled={busy}
             onClick={close}
           >

@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import {
   folderDescendants,
   folderPath,
@@ -45,7 +46,7 @@ export default function FolderDialog() {
       }}
     >
       <label>
-        {$tr("اسم المجلد")}
+        {$tr(messages.folderName)}
         <input
           required
           maxLength={200}
@@ -57,7 +58,7 @@ export default function FolderDialog() {
       </label>
       <div className="form-grid">
         <label>
-          {$tr("لون المجلد")}
+          {$tr(messages.folderColor)}
           <input
             type="color"
             value={folderForm.color}
@@ -68,7 +69,7 @@ export default function FolderDialog() {
         </label>
       </div>
       <label>
-        {$tr("المجلد الأصل")}
+        {$tr(messages.parentFolder)}
         <select
           value={folderForm.parent}
           onChange={(e) =>
@@ -81,7 +82,7 @@ export default function FolderDialog() {
             })
           }
         >
-          <option value="">{$tr("المكتبة الرئيسية")}</option>
+          <option value="">{$tr(messages.mainLibrary)}</option>
           {folders
             .filter((f) => !excluded.has(f.id))
             .map((f) => (
@@ -92,10 +93,10 @@ export default function FolderDialog() {
         </select>
       </label>
       <p className="muted">
-        {$tr("تغيير المجلد الأصل ينقل المجلد مع جميع مجلداته الفرعية وأشجاره.")}
+        {$tr(messages.changingTheParentMovesThisFolderWith)}
       </p>
       <button className="button primary full" disabled={busy}>
-        {$tr(folderForm.id ? "حفظ المجلد" : "إنشاء المجلد")}
+        {$tr(folderForm.id ? messages.saveFolder : messages.createFolder)}
       </button>
     </form>
   );

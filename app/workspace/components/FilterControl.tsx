@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import MultiSelectFilter from "./MultiSelectFilter";
 import type { FilterRule, FilterType } from "../../lib/filtering";
 import { usePreferences } from "../../preferences";
@@ -37,7 +38,7 @@ export function FilterValueInput({
       disabled={disabled}
       type={type === "number" ? "number" : "text"}
       step={type === "number" ? "any" : undefined}
-      placeholder={$tr("فلترة…")}
+      placeholder={$tr(messages.filter2)}
       value={rule.value}
       onChange={(e) => onChange({ ...rule, value: e.target.value })}
     />

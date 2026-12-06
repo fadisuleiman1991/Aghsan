@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import PreferenceActions from "./PreferenceActions";
 import ActionButton from "./ui/ActionButton";
 import { Mail } from "lucide-react";
@@ -26,8 +27,8 @@ export default function AccountDialog() {
         </p>
         <p>
           {user.email_verified
-            ? $tr("البريد الإلكتروني مؤكّد")
-            : $tr("البريد الإلكتروني غير مؤكّد")}
+            ? $tr(messages.emailVerified)
+            : $tr(messages.emailNotVerified)}
         </p>
         <ActionButton
           className="button full"
@@ -35,18 +36,18 @@ export default function AccountDialog() {
           onClick={() => accountAction("sendVerification")}
         >
           <Mail size={17} />
-          {$tr("إرسال رابط تأكيد البريد")}
+          {$tr(messages.sendEmailVerificationLink)}
         </ActionButton>
         {!capabilities.emailEnabled && (
           <p className="service-note">
-            {$tr("إرسال البريد ينتظر ربط مزوّد الخدمة.")}
+            {$tr(messages.emailDeliveryIsWaitingForAProvider)}
           </p>
         )}
         <button
           className="button full"
           onClick={() => openChildModal("password")}
         >
-          {$tr("تغيير كلمة المرور")}
+          {$tr(messages.changePassword)}
         </button>
         <button
           className="text-button full"
@@ -55,21 +56,21 @@ export default function AccountDialog() {
             openChildModal("forgot");
           }}
         >
-          {$tr("طلب إعادة تعيين كلمة المرور")}
+          {$tr(messages.requestAPasswordReset)}
         </button>
         <a
           className="text-button full"
           style={{ display: "block", paddingBlock: 10 }}
           href="/privacy"
         >
-          {$tr("سياسة الخصوصية")}
+          {$tr(messages.privacyPolicy)}
         </a>
         <a
           className="text-button full"
           style={{ display: "block", paddingBlock: 10 }}
           href="/delete-account"
         >
-          {$tr("طلب حذف الحساب والبيانات")}
+          {$tr(messages.requestAccountDeletion)}
         </a>
       </div>
     )

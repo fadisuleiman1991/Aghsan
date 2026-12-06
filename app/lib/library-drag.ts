@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { folderDescendants, folderSiblings } from "./library-folders";
 import type { LibraryFolder } from "./library-folders";
 import type { LibraryTree } from "./library-view";
@@ -28,14 +29,14 @@ export function planLibraryDrop(
     target &&
     !folders.some((f) => f.id === target && (!f.owner || f.owner === userId))
   )
-    throw Error("مجلد غير صالح.");
+    throw Error(messages.invalidFolder);
   if (item.kind === "folder") {
     const source = folders.find(
       (f) => f.id === item.id && (!f.owner || f.owner === userId),
     );
-    if (!source) throw Error("المجلد غير موجود.");
+    if (!source) throw Error(messages.folderNotFound);
     if (target && folderDescendants(folders, source.id).has(target))
-      throw Error("لا يمكن نقل المجلد إلى نفسه أو أحد فروعه.");
+      throw Error(messages.aFolderCannotBeMovedIntoItself);
     if (source.parent === target) return null;
     return {
       action: "updateFolder" as const,
@@ -52,7 +53,7 @@ export function planLibraryDrop(
     (t) =>
       t.id === item.id && (t.owner === userId || t.visibility === "public"),
   );
-  if (!source) throw Error("التعديل متاح للمالك فقط.");
+  if (!source) throw Error(messages.onlyTheOwnerCanEditThisTree);
   if (source.folder === target) return null;
   return {
     action:

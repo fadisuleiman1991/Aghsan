@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { Check, X } from "lucide-react";
 import { useWorkspace } from "../context";
 
@@ -9,7 +10,7 @@ export default function ApprovalsDialog() {
     modal === "approvals" && (
       <div>
         {trees.filter((t) => t.pending).length === 0 ? (
-          <p className="muted">{$tr("لا توجد طلبات معلقة.")}</p>
+          <p className="muted">{$tr(messages.noPendingRequests)}</p>
         ) : (
           trees
             .filter((t) => t.pending)
@@ -23,18 +24,18 @@ export default function ApprovalsDialog() {
                     openTree(t.id);
                   }}
                 >
-                  {$tr("مراجعة")}
+                  {$tr(messages.review)}
                 </button>
                 <button
                   className="icon-button"
-                  title={$tr("قبول النشر")}
+                  title={$tr(messages.approvePublication)}
                   onClick={() => visibility("approve", t.id)}
                 >
                   <Check />
                 </button>
                 <button
                   className="icon-button danger"
-                  title={$tr("رفض النشر")}
+                  title={$tr(messages.rejectPublication)}
                   onClick={() => visibility("reject", t.id)}
                 >
                   <X />
@@ -42,7 +43,7 @@ export default function ApprovalsDialog() {
               </div>
             ))
         )}
-        <h3>{$tr("الأشجار العامة")}</h3>
+        <h3>{$tr(messages.publicTrees)}</h3>
         {trees
           .filter((t) => t.visibility === "public")
           .map((t) => (
@@ -54,7 +55,7 @@ export default function ApprovalsDialog() {
                 className="text-button"
                 onClick={() => visibility("unpublish", t.id)}
               >
-                {$tr("إلغاء النشر")}
+                {$tr(messages.unpublish)}
               </button>
             </div>
           ))}

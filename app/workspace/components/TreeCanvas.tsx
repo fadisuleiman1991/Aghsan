@@ -1,7 +1,8 @@
 "use client";
+import { messages } from "../../translations";
 import CountLabel from "./ui/CountLabel";
 import Dialog from "./ui/Dialog";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import CanvasActions from "./CanvasActions";
 import BulkActions from "./BulkActions";
 import {
@@ -12,6 +13,7 @@ import {
   Maximize2,
   Pencil,
   Plus,
+  Star,
 } from "lucide-react";
 import { children } from "../../lib/model";
 import { useWorkspace } from "../context";
@@ -28,8 +30,8 @@ export default function TreeCanvas() {
     inspectorSize,
     inspectorCollapsed,
     setInspectorCollapsed,
-    clearFilters,
     filterErrors,
+    favoritesOnly,
     view,
     $tr,
     levelNodes,
@@ -42,8 +44,24 @@ export default function TreeCanvas() {
     outlineRows,
     setDisplayLimit,
     current,
+    selected,
     editNode,
   } = useWorkspace();
+  const selectedIndex = !selected || view === "slides" ? -1 : view === "grid"
+    ? levelNodes.findIndex((node) => node.id === selected)
+    : (view === "tree" ? outlineRows : visibleRows).findIndex(({ node }) => node.id === selected);
+  useEffect(() => {
+    if (selectedIndex < 0 || !selected || !canvasRef.current) return;
+    if (selectedIndex >= displayLimit) {
+      // Let the view's pagination reset settle before revealing a distant row.
+      const frame = requestAnimationFrame(() => {
+        setDisplayLimit((limit) => Math.max(limit, Math.ceil((selectedIndex + 1) / 200) * 200));
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    const element = canvasRef.current.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(selected)}"]`);
+    element?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [canvasRef, displayLimit, scope, selected, selectedIndex, setDisplayLimit, tree?.id, view]);
   if (!tree) return null;
   return (
     <div
@@ -65,10 +83,10 @@ export default function TreeCanvas() {
           <CanvasActions />
           {view !== "grid" && <span>
             {view === "tree"
-              ? $tr("بنية الشجرة")
+              ? $tr(messages.treeStructure)
               : view === "table"
-                  ? $tr("جدول البيانات")
-                  : $tr("شرائح المستوى الحالي")}
+                  ? $tr(messages.dataTable)
+                  : $tr(messages.currentLevelSlides)}
           </span>}
           <span>
             <CountLabel
@@ -77,22 +95,11 @@ export default function TreeCanvas() {
                   ? levelNodes.length
                   : visibleRows.length
               }
-              label={$tr("عقدة ظاهرة")}
+              label={$tr(messages.visibleNodes)}
             />
           </span>
           {owned && <BulkActions />}
         </div>
-        {view === "table" && (
-          <div className="table-tools">
-            <button
-              type="button"
-              className="text-button"
-              onClick={clearFilters}
-            >
-              {$tr("مسح الفلاتر والفرز")}
-            </button>
-          </div>
-        )}
         <div
           ref={canvasRef}
           data-motion-key="canvas-stage"
@@ -101,7 +108,7 @@ export default function TreeCanvas() {
             (view === "slides" ? " slides-viewport" : "")
           }
           tabIndex={0}
-          aria-label={$tr("محتوى الشجرة")}
+          aria-label={$tr(messages.treeContent)}
         >
           {filterErrors.map((message, i) => (
             <p key={i} className="form-error filter-error" role="alert">
@@ -112,17 +119,23 @@ export default function TreeCanvas() {
           <GridView />
           <TableView />
           <SlidesView />
-          {((view === "tree" && !children(tree.nodes, scope).length) ||
-            (view === "grid" && !levelNodes.length) ||
-            (view === "slides" && !levelNodes.length)) && (
+          {view !== "slides" && favoritesOnly &&
+            !(view === "tree" ? outlineRows.length : view === "table" ? visibleRows.length : levelNodes.length) && (
+              <div className="empty-canvas" role="status">
+                <Star size={27} />
+                <p>{$tr(messages.noFavoriteNodes)}</p>
+              </div>
+            )}
+          {!favoritesOnly && ((view === "tree" && !tree.nodes.length) ||
+            (view === "grid" && !levelNodes.length)) && (
             <div className="empty-canvas">
               <GitBranch size={32} />
-              <h3>{$tr("مساحة لغصن جديد")}</h3>
-              <p>{$tr("لا توجد عقد في هذا المستوى.")}</p>
+              <h3>{$tr(messages.roomForANewBranch)}</h3>
+              <p>{$tr(messages.noNodesAtThisLevel)}</p>
               {owned && (
                 <button className="button" onClick={() => addNode(scope)}>
                   <Plus size={16} />
-                  {$tr("أضف عقدة")}
+                  {$tr(messages.addNode)}
                 </button>
               )}
             </div>
@@ -138,7 +151,7 @@ export default function TreeCanvas() {
               className="button load-more"
               onClick={() => setDisplayLimit((n) => n + 200)}
             >
-              {$tr("عرض المزيد")}
+              {$tr(messages.showMore)}
             </button>
           )}
         </div>
@@ -151,10 +164,10 @@ export default function TreeCanvas() {
             aria-expanded={!inspectorCollapsed}
             aria-controls="current-object-panel"
             aria-label={
-              inspectorCollapsed ? $tr("فتح عرض العنصر") : $tr("طي عرض العنصر")
+              inspectorCollapsed ? $tr(messages.expandObjectPanel) : $tr(messages.collapseObjectPanel)
             }
             title={
-              inspectorCollapsed ? $tr("فتح عرض العنصر") : $tr("طي عرض العنصر")
+              inspectorCollapsed ? $tr(messages.expandObjectPanel) : $tr(messages.collapseObjectPanel)
             }
             onClick={() => setInspectorCollapsed((value) => !value)}
           >
@@ -163,13 +176,13 @@ export default function TreeCanvas() {
             ) : (
               <ChevronDown size={17} />
             )}
-            <span>{$tr("الغرض الحالي")}</span>
+            <span>{$tr(messages.currentObject)}</span>
           </button>
           {current && (
             <button
               className="icon-button"
-              aria-label={$tr("التفاصيل كاملة")}
-              title={$tr("التفاصيل كاملة")}
+              aria-label={$tr(messages.fullDetails)}
+              title={$tr(messages.fullDetails)}
               onClick={() => {
                 setInspectorCollapsed(false);
                 detailDialog.current?.showModal();
@@ -181,7 +194,7 @@ export default function TreeCanvas() {
           {current && owned && (
             <button
               className="icon-button"
-              title={$tr("تعديل الغرض")}
+              title={$tr(messages.editObject)}
               onClick={() => editNode(current)}
             >
               <Pencil size={16} />
@@ -192,31 +205,31 @@ export default function TreeCanvas() {
           id="current-object-panel"
           className="inspector-body"
           hidden={inspectorCollapsed}
-          aria-label={$tr("تفاصيل الغرض الحالي")}
+          aria-label={$tr(messages.currentObjectDetails)}
         >
           {current ? (
             <NodeCard node={current} inspector={true} />
           ) : (
             <div className="inspector-empty">
               <Box size={28} />
-              <h3>{$tr("التفاصيل تبدأ هنا")}</h3>
-              <p>{$tr("اختر عقدة لعرض صورتها ووصفها وخصائصها.")}</p>
+              <h3>{$tr(messages.detailsStartHere)}</h3>
+              <p>{$tr(messages.selectANodeToSeeItsImage)}</p>
             </div>
           )}
           {current && (
             <div className="inspector-meta">
               <span>
-                {$tr("التمثيل")}
+                {$tr(messages.representation)}
                 <strong>
-                  {current.kind === "category" ? $tr("صنف") : $tr("عنصر")}
+                  {current.kind === "category" ? $tr(messages.category) : $tr(messages.item)}
                 </strong>
               </span>
               <span>
-                {$tr("الفروع المباشرة")}
+                {$tr(messages.directDescendants)}
                 <strong>{children(tree.nodes, current.id).length}</strong>
               </span>
               <span>
-                {$tr("خصائص مخصصة")}
+                {$tr(messages.customProperties2)}
                 <strong>{current.props.length}</strong>
               </span>
             </div>
@@ -226,8 +239,8 @@ export default function TreeCanvas() {
       <Dialog
         ref={detailDialog}
         className="bulk-dialog full-node-dialog"
-        aria-label={$tr("التفاصيل كاملة")}
-        title={$tr("التفاصيل كاملة")}
+        aria-label={$tr(messages.fullDetails)}
+        title={$tr(messages.fullDetails)}
       >
         {current && <NodeCard node={current} inspector={true} />}
       </Dialog>

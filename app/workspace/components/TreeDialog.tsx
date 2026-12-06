@@ -1,4 +1,7 @@
 "use client";
+import { useId, useState } from "react";
+import { supportsQuizExample } from "../../lib/quiz-example";
+import { messages } from "../../translations";
 import { useWorkspace } from "../context";
 
 export default function TreeDialog() {
@@ -13,11 +16,14 @@ export default function TreeDialog() {
     folders,
     busy,
   } = useWorkspace();
+  const [includeExample, setIncludeExample] = useState(false);
+  const exampleDescriptionId = useId();
+  const offerExample = supportsQuizExample(newTree.type, types);
   return (
     modal === "tree" && (
-      <form onSubmit={createTree}>
+      <form onSubmit={(event) => createTree(event, offerExample && includeExample)}>
         <label>
-          {$tr("اسم الشجرة")}
+          {$tr(messages.treeName)}
           <input
             required
             maxLength={200}
@@ -26,10 +32,13 @@ export default function TreeDialog() {
           />
         </label>
         <label>
-          {$tr("النوع")}
+          {$tr(messages.type)}
           <select
             value={newTree.type}
-            onChange={(e) => setNewTree({ ...newTree, type: e.target.value })}
+            onChange={(e) => {
+              setIncludeExample(false);
+              setNewTree({ ...newTree, type: e.target.value });
+            }}
           >
             {types.map((t) => (
               <option key={t.id} value={t.id}>
@@ -39,12 +48,12 @@ export default function TreeDialog() {
           </select>
         </label>
         <label>
-          {$tr("المجلد")}
+          {$tr(messages.folder2)}
           <select
             value={newTree.folder}
             onChange={(e) => setNewTree({ ...newTree, folder: e.target.value })}
           >
-            <option value="">{$tr("المكتبة الرئيسية")}</option>
+            <option value="">{$tr(messages.mainLibrary)}</option>
             {folders.map((f) => (
               <option key={f.id} value={f.id}>
                 <bdi>{f.name}</bdi>
@@ -52,11 +61,20 @@ export default function TreeDialog() {
             ))}
           </select>
         </label>
+        {offerExample && <>
+          <label className="check-label">
+            <input type="checkbox" checked={includeExample}
+              aria-describedby={exampleDescriptionId}
+              onChange={(event) => setIncludeExample(event.target.checked)} />
+            {$tr(messages.quizExampleAdd)}
+          </label>
+          <p id={exampleDescriptionId} className="muted">{$tr(messages.quizExampleHint)}</p>
+        </>}
         <p className="muted">
-          {$tr("تُنشأ الشجرة خاصة بك. النشر للعامة يتطلب موافقة الأدمن.")}
+          {$tr(messages.newTreesArePrivatePublicAccessRequires)}
         </p>
         <button className="button primary full" disabled={busy}>
-          {$tr("إنشاء الشجرة")}
+          {$tr(messages.createTree)}
         </button>
       </form>
     )

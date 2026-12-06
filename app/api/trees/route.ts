@@ -1,3 +1,4 @@
+import { messages } from "../../translations";
 import {
   validateDefinitions,
   inferDefinitions,
@@ -24,22 +25,31 @@ import {
   descendants,
   treeColor,
 } from "../../lib/model";
+async function availableTreeType(type: unknown, owner: string) {
+  if (typeof type !== "string" || !type) return false;
+  return baseTypes.some((t) => t.id === type) || !!(await db()
+    .prepare(
+      "SELECT id FROM tree_types WHERE id=? AND (owner=? OR id IN (SELECT type FROM trees WHERE visibility='public'))",
+    )
+    .bind(type, owner)
+    .first());
+}
 export async function GET(r: Request) {
   const id = new URL(r.url).searchParams.get("id");
   const t = await readTree(id || "", await user(r));
   return t
     ? reply(await treeJson(t))
-    : fail("الشجرة غير موجودة أو غير مسموحة.", 404);
+    : fail(messages.treeUnavailable, 404);
 }
 export async function POST(r: Request) {
   try {
     safe(r);
     const u = await user(r);
     if (!canWrite(u))
-      return fail("تسجيل الدخول وتغيير كلمة المرور المؤقتة مطلوبان.", 401);
+      return fail(messages.signInAndChangeTemporaryPassword, 401);
     const b: any = await r.json();
     if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
-      return fail("اسم الشجرة مطلوب.");
+      return fail(messages.treeNameRequired);
     if (
       b.folder &&
       !(await db()
@@ -47,17 +57,9 @@ export async function POST(r: Request) {
         .bind(b.folder, u!.id)
         .first())
     )
-      return fail("المجلد غير موجود.");
-    if (
-      !baseTypes.some((t) => t.id === b.type) &&
-      !(await db()
-        .prepare(
-          "SELECT id FROM tree_types WHERE id=? AND (owner=? OR id IN (SELECT type FROM trees WHERE visibility='public'))",
-        )
-        .bind(b.type, u!.id)
-        .first())
-    )
-      return fail("نوع الشجرة غير موجود.");
+      return fail(messages.folderNotFound);
+    if (!(await availableTreeType(b.type, u!.id)))
+      return fail(messages.treeTypeNotFound);
     const color = treeColor(b.color);
     const rawNodes = validateNodes(b.nodes || []);
     const propertyDefinitions =
@@ -86,22 +88,22 @@ export async function POST(r: Request) {
       .run();
     return reply({ id }, 201);
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "تعذّر الإنشاء.");
+    return fail(e instanceof Error ? e.message : messages.createFailed);
   }
 }
 export async function PUT(r: Request) {
   try {
     safe(r);
     const u = await user(r);
-    if (!canWrite(u)) return fail("سجّل الدخول.", 401);
+    if (!canWrite(u)) return fail(messages.pleaseLogIn, 401);
     const b: any = await r.json();
     if (["approve", "reject", "unpublish"].includes(b.action)) {
-      if (u!.role !== "admin") return fail("للأدمن فقط.", 403);
+      if (u!.role !== "admin") return fail(messages.administratorsOnly, 403);
       const t = await db()
         .prepare("SELECT * FROM trees WHERE id=?")
         .bind(b.id)
         .first<any>();
-      if (!t) return fail("غير موجود.", 404);
+      if (!t) return fail(messages.notFound, 404);
       await db()
         .prepare(
           "UPDATE trees SET visibility=?,pending=0,version=version+1,updated=? WHERE id=?",
@@ -111,12 +113,12 @@ export async function PUT(r: Request) {
       return reply({ ok: true });
     }
     const t = await ownerTree(b.id, u);
-    if (!t) return fail("التعديل متاح للمالك فقط.", 403);
+    if (!t) return fail(messages.onlyTheOwnerCanEditThisTree, 403);
     if (b.action === "moveFolder") {
       if (b.folder !== null && typeof b.folder !== "string")
-        return fail("مجلد غير صالح.");
+        return fail(messages.invalidFolder);
       if (t.version !== b.version)
-        return fail("الشجرة تغيّرت. أعد تحميلها قبل النقل.", 409);
+        return fail(messages.treeChangedBeforeMove, 409);
       if (
         b.folder &&
         !(await db()
@@ -124,7 +126,7 @@ export async function PUT(r: Request) {
           .bind(b.folder, u!.id)
           .first())
       )
-        return fail("مجلد غير صالح.");
+        return fail(messages.invalidFolder);
       const result = await db()
         .prepare(
           "UPDATE trees SET folder=?,version=version+1,updated=? WHERE id=? AND owner=? AND version=? AND (? IS NULL OR EXISTS (SELECT 1 FROM folders WHERE id=? AND owner=?))",
@@ -142,13 +144,13 @@ export async function PUT(r: Request) {
         .run();
       return result.meta.changes
         ? reply({ version: t.version + 1 })
-        : fail("تعارض حفظ.", 409);
+        : fail(messages.saveConflict, 409);
     }
     if (b.action === "transfer") {
       const source = await ownerTree(b.sourceId, u);
-      if (!source || source.id === t.id) return fail("مصدر غير صالح.", 403);
+      if (!source || source.id === t.id) return fail(messages.invalidSource, 403);
       if (t.version !== b.version || source.version !== b.sourceVersion)
-        return fail("احفظ وأعد تحميل الشجرتين قبل النقل.", 409);
+        return fail(messages.saveAndReloadBothTrees, 409);
       const sourceState = resolveProperties(
           source,
           validateNodes(await readNodes(source)),
@@ -157,7 +159,7 @@ export async function PUT(r: Request) {
       const sourceNodes = sourceState.nodes,
         destNodes = destState.nodes;
       const root = sourceNodes.find((n) => n.id === b.nodeId);
-      if (!root) return fail("الفرع غير موجود.");
+      if (!root) return fail(messages.branchNotFound);
       const branchIds = descendants(sourceNodes, root.id);
       const ids = new Map(
         sourceNodes
@@ -218,7 +220,7 @@ export async function PUT(r: Request) {
             marker,
           ),
       ]);
-      if (!result[0].meta.changes) return fail("تعارض حفظ.", 409);
+      if (!result[0].meta.changes) return fail(messages.saveConflict, 409);
       return reply({ id: ids.get(root.id) });
     }
     if (b.action === "requestPublic") {
@@ -241,11 +243,11 @@ export async function PUT(r: Request) {
     }
     if (b.action === "detach") {
       if (t.version !== b.version)
-        return fail("الشجرة تغيّرت. أعد تحميلها قبل النقل.", 409);
+        return fail(messages.treeChangedBeforeMove, 409);
       const resolved = resolveProperties(t, validateNodes(await readNodes(t)));
       const nodes = resolved.nodes;
       const root = nodes.find((n) => n.id === b.nodeId);
-      if (!root) return fail("العقدة غير موجودة.");
+      if (!root) return fail(messages.nodeNotFound);
       const set = descendants(nodes, root.id);
       const branch = nodes
         .filter((n) => set.has(n.id))
@@ -286,13 +288,16 @@ export async function PUT(r: Request) {
             b.version,
           ),
       ]);
-      if (!result[0].meta.changes) return fail("تعارض حفظ.", 409);
+      if (!result[0].meta.changes) return fail(messages.saveConflict, 409);
       return reply({ id });
     }
     if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
-      return fail("اسم غير صالح.");
+      return fail(messages.invalidName);
     if (t.version !== b.version)
-      return fail("تعارض حفظ. أعد تحميل الشجرة.", 409);
+      return fail(messages.saveConflictReloadTree, 409);
+    if (b.type !== undefined && b.type !== t.type && !(await availableTreeType(b.type, u!.id)))
+      return fail(messages.treeTypeNotFound);
+    const type = b.type ?? t.type;
     const propertyDefinitions =
       b.propertyDefinitions === undefined
         ? resolveProperties(t, validateNodes(await readNodes(t)))
@@ -309,33 +314,32 @@ export async function PUT(r: Request) {
         .bind(b.folder, u!.id)
         .first())
     )
-      return fail("مجلد غير صالح.");
+      return fail(messages.invalidFolder);
     const color = b.color === undefined ? t.color : treeColor(b.color);
     const stored = await storeNodes(t.id, nodes);
     const result = await db()
       .prepare(
-        "UPDATE trees SET name=?,folder=?,color=?,data=?,media_refs=?,property_schema=?,version=version+1,updated=? WHERE id=? AND version=?",
+        "UPDATE trees SET name=?,folder=?,type=?,color=?,data=?,media_refs=?,property_schema=?,version=version+1,updated=? WHERE id=? AND owner=? AND version=?",
       )
       .bind(
         b.name.trim(),
         b.folder || null,
+        type,
         color,
         stored.data,
         stored.mediaRefs,
         JSON.stringify(propertyDefinitions),
         Date.now(),
         t.id,
+        u!.id,
         b.version,
       )
       .run();
     return result.meta.changes
-      ? reply({ version: t.version + 1 })
-      : fail(
-          "تم تعديل الشجرة من نافذة أخرى. احفظ نسخة باسم جديد أو أعد تحميلها.",
-          409,
-        );
+      ? reply({ version: t.version + 1, typeChanged: type !== t.type })
+      : fail(messages.treeEditedInAnotherWindow, 409);
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "تعذّر التعديل.");
+    return fail(e instanceof Error ? e.message : messages.editFailed);
   }
 }
 export async function DELETE(r: Request) {
@@ -344,7 +348,7 @@ export async function DELETE(r: Request) {
     const u = await user(r);
     const b: any = await r.json();
     const t = await ownerTree(b.id, u);
-    if (!t) return fail("الحذف متاح للمالك فقط.", 403);
+    if (!t) return fail(messages.onlyOwnerCanDelete, 403);
     await db().batch([
       db()
         .prepare("DELETE FROM trees WHERE id=? AND owner=?")

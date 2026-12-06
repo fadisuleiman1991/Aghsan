@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { Save, FileClock, Trash2, X } from "lucide-react";
 import { useWorkspace } from "../context";
 import Dialog from "./ui/Dialog";
@@ -11,11 +12,11 @@ export default function LeaveTreeDialog() {
   return (
     <Dialog
       open
-      title={$tr("تغييرات غير محفوظة")}
+      title={$tr(messages.unsavedChanges)}
       busy={disabled}
       onCloseRequest={cancelLeave}
     >
-      <p>{$tr("كيف تريد التعامل مع تغييرات الشجرة قبل المغادرة؟")}</p>
+      <p>{$tr(messages.whatWouldYouLikeToDoWith)}</p>
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -24,22 +25,22 @@ export default function LeaveTreeDialog() {
       <div className="operation-menu">
         <ActionButton disabled={disabled} onClick={() => resolveLeave("save")}>
           <Save size={17} />
-          {$tr("حفظ")}
+          {$tr(messages.save)}
         </ActionButton>
         <ActionButton disabled={disabled} onClick={() => resolveLeave("draft")}>
           <FileClock size={17} />
-          {$tr("حفظ كمسودة")}
+          {$tr(messages.saveAsDraft)}
         </ActionButton>
         <ActionButton disabled={disabled} onClick={cancelLeave}>
           <X size={17} />
-          {$tr("إلغاء")}
+          {$tr(messages.cancel)}
         </ActionButton>
         <ActionButton
           disabled={disabled}
           onClick={() => resolveLeave("discard")}
         >
           <Trash2 size={17} />
-          {$tr("تجاهل التغييرات")}
+          {$tr(messages.discardChanges)}
         </ActionButton>
       </div>
     </Dialog>

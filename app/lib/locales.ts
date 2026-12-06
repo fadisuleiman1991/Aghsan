@@ -1,3 +1,4 @@
+import { catalog, documentContentsTitles, languageNames } from "../translations";
 export const defaultLanguage = "ar" as const;
 export const supportedLanguages = ["ar", "en", "de"] as const;
 export type Language = (typeof supportedLanguages)[number];
@@ -21,30 +22,30 @@ export const locales: Record<
   }
 > = {
   ar: {
-    name: "العربية",
+    name: languageNames.ar,
     direction: "rtl",
-    title: "أغصان | التمثيل الشجري للبيانات",
-    contentsTitle: "فهرس",
+    title: catalog.siteTitle.ar,
+    contentsTitle: documentContentsTitles.ar,
     fontStack: fontStacks.arabic,
     documentFont: "Tahoma",
     chevronPosition: "0.75rem center",
     sidebarShadow: "-10px",
   },
   en: {
-    name: "English",
+    name: languageNames.en,
     direction: "ltr",
-    title: "Aghsan | Tree Data Representation",
-    contentsTitle: "Contents",
+    title: catalog.siteTitle.en,
+    contentsTitle: documentContentsTitles.en,
     fontStack: fontStacks.latin,
     documentFont: "Arial",
     chevronPosition: "calc(100% - 0.75rem) center",
     sidebarShadow: "10px",
   },
   de: {
-    name: "Deutsch",
+    name: languageNames.de,
     direction: "ltr",
-    title: "Aghsan | Baumdarstellung von Daten",
-    contentsTitle: "Inhaltsverzeichnis",
+    title: catalog.siteTitle.de,
+    contentsTitle: documentContentsTitles.de,
     fontStack: fontStacks.latin,
     documentFont: "Arial",
     chevronPosition: "calc(100% - 0.75rem) center",
@@ -68,6 +69,6 @@ export const localeCss =
   supportedLanguages
     .map(
       (lang) =>
-        `html:lang(${lang}){--app-font-stack:${locales[lang].fontStack};--app-code-font-stack:${fontStacks.code};--select-chevron-position:${locales[lang].chevronPosition};--sidebar-shadow-offset:${locales[lang].sidebarShadow};}`,
+        `html:lang(${lang}),html[data-locale-base="${lang}"]{--app-font-stack:${locales[lang].fontStack};--app-code-font-stack:${fontStacks.code};--select-chevron-position:${locales[lang].chevronPosition};--sidebar-shadow-offset:${locales[lang].sidebarShadow};}`,
     )
     .join("");

@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { children, descendants, validateNodes } from "./model";
 import type { Node } from "./model";
 export type BranchMove =
@@ -14,9 +15,9 @@ export function relocate(
   alone = false,
 ): Node[] {
   const node = nodes.find((n) => n.id === id);
-  if (!node) throw Error("العقدة غير موجودة.");
+  if (!node) throw Error(messages.nodeNotFound);
   if (parentId && descendants(nodes, id).has(parentId))
-    throw Error("لا يمكن نقل العقدة إلى نفسها أو أحد فروعها.");
+    throw Error(messages.aNodeCannotBeMovedIntoItself);
   let next = nodes.map((n) =>
     alone && n.parentId === id
       ? { ...n, parentId: node.parentId }
@@ -34,7 +35,7 @@ export function relocate(
   const index = before
     ? target.findIndex((n) => n.id === before)
     : target.length;
-  if (index < 0) throw Error("موضع النقل غير صالح.");
+  if (index < 0) throw Error(messages.invalidDropPosition);
   target.splice(index, 0, next.find((n) => n.id === id)!);
   const orders = new Map([
     ...old.map((n, i) => [n.id, i] as const),
@@ -51,12 +52,12 @@ export function branchMove(
   mode: BranchMove,
 ): Node[] {
   const node = nodes.find((n) => n.id === id);
-  if (!node) throw Error("العقدة غير موجودة.");
+  if (!node) throw Error(messages.nodeNotFound);
   const siblings = children(nodes, node.parentId),
     index = siblings.findIndex((n) => n.id === id);
   if (mode === "indent" || mode === "indentOnly") {
     const previous = siblings[index - 1];
-    if (!previous) throw Error("لا يوجد شقيق سابق للإدخال إليه.");
+    if (!previous) throw Error(messages.thereIsNoPrecedingSiblingToIndent);
     const next = relocate(nodes, id, previous.id);
     if (mode === "indentOnly") {
       const direct = children(nodes, id),
@@ -73,7 +74,7 @@ export function branchMove(
     return next;
   }
   const parent = nodes.find((n) => n.id === node.parentId);
-  if (!parent) throw Error("العقدة في المستوى الأعلى.");
+  if (!parent) throw Error(messages.theNodeIsAlreadyAtTheTop);
   let next = nodes;
   if (mode === "outdentMerge") {
     const following = new Set(siblings.slice(index + 1).map((n) => n.id)),

@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { children, validateNodes } from "./model";
 import type { Node, Tree } from "./model";
 import { inferDefinitions, mergePropertySchemas } from "./tree-properties";
@@ -10,12 +11,12 @@ export function importIntoTree(
   position: number,
 ) {
   const clean = validateNodes(incoming);
-  if (!clean.length) throw Error("لا توجد عقد للاستيراد.");
+  if (!clean.length) throw Error(messages.noNodesToImport);
   const parent = parentId ? tree.nodes.find((n) => n.id === parentId) : null;
-  if (parentId && !parent) throw Error("الأصل غير موجود.");
+  if (parentId && !parent) throw Error(messages.parentNotFound);
   const roots = clean.filter((n) => !n.parentId);
   if (parent?.kind === "item" && roots.some((n) => n.kind === "category"))
-    throw Error("لا يمكن وضع صنف تحت عنصر.");
+    throw Error(messages.aCategoryCannotBePlacedUnderAn);
   const ids = new Map(clean.map((n) => [n.id, crypto.randomUUID()]));
   const copied = clean.map((n) => ({
     ...structuredClone(n),

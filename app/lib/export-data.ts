@@ -12,6 +12,10 @@ export const exportFields = [
   "props",
   "order",
   "done",
+  "status",
+  "quiz",
+  "quizPassMinimum",
+  "dataTranslations",
 ];
 export type ExportSettings = {
   headingColor?: string;

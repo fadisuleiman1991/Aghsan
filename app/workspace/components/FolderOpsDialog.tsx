@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import ActionButton from "./ui/ActionButton";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { useWorkspace } from "../context";
@@ -39,11 +40,11 @@ export default function FolderOpsDialog() {
       </h3>
       <ActionButton disabled={busy} onClick={() => newFolder(folder.id)}>
         <FolderPlus />
-        {$tr("إضافة مجلد فرعي")}
+        {$tr(messages.addSubfolder)}
       </ActionButton>
       <ActionButton disabled={busy} onClick={edit}>
         <Pencil />
-        {$tr("تعديل الاسم واللون")}
+        {$tr(messages.editNameAndColor)}
       </ActionButton>
       <ActionButton
         disabled={busy}
@@ -52,7 +53,7 @@ export default function FolderOpsDialog() {
           if (
             confirm(
               $tr(
-                "حذف المجلد ونقل محتوياته إلى المجلد الأصل؟ لن تُحذف الأشجار.",
+                messages.deleteTheFolderAndMoveItsContents,
               ),
             )
           )
@@ -63,7 +64,7 @@ export default function FolderOpsDialog() {
         }}
       >
         <Trash2 />
-        {$tr("حذف المجلد مع الاحتفاظ بالمحتوى")}
+        {$tr(messages.deleteFolderKeepContents)}
       </ActionButton>
     </div>
   );

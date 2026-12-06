@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { Search } from "lucide-react";
 import type { FilterRule } from "../../lib/filtering";
 import { defaultRule } from "../../lib/filtering";
@@ -32,20 +33,20 @@ export default function SearchControl() {
         <FilterValueInput
           rule={rule}
           {...info}
-          label={$tr("بحث في العقد")}
+          label={$tr(messages.searchNodes)}
           onChange={change}
         />
       </div>
       <ColumnFilterOptions
         rule={rule}
         {...info}
-        label={$tr("البحث")}
+        label={$tr(messages.search)}
         onChange={change}
       >
         <label>
-          {$tr("البحث ضمن")}
+          {$tr(messages.searchIn)}
           <select
-            aria-label={$tr("البحث ضمن")}
+            aria-label={$tr(messages.searchIn)}
             value={searchOptions.field}
             onChange={(e) => {
               const field = e.target.value;
@@ -58,7 +59,7 @@ export default function SearchControl() {
               });
             }}
           >
-            <option value="all">{$tr("جميع الحقول")}</option>
+            <option value="all">{$tr(messages.allFields)}</option>
             {keys.map((k) => (
               <option key={k} value={k}>
                 {label(k)}

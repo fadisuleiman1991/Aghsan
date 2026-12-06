@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { RotateCcw, FileClock } from "lucide-react";
 import { useSavedState } from "../../settings-store";
 import type { MotionMode } from "../../lib/motion";
@@ -31,20 +32,20 @@ export default function PreferenceActions() {
         }}
       >
         <FileClock size={17} />
-        {$tr("المسودات على هذا الجهاز")}
+        {$tr(messages.draftsOnThisDevice)}
       </ActionButton>
       <label>
-        {$tr("حركة الواجهة")}
+        {$tr(messages.interfaceAnimations)}
         <select
           value={motion}
           onChange={(e) => setMotion(e.target.value as MotionMode)}
         >
-          <option value="auto">{$tr("تلقائية حسب إعدادات الجهاز")}</option>
-          <option value="off">{$tr("إيقاف الحركات")}</option>
+          <option value="auto">{$tr(messages.automaticFollowingDeviceSettings)}</option>
+          <option value="off">{$tr(messages.turnAnimationsOff)}</option>
         </select>
       </label>
       <label>
-        {$tr("حجم لوحة العنصر على هذا الجهاز")}
+        {$tr(messages.itemPanelSizeOnThisDevice)}
         <input
           type="range"
           min="15"
@@ -60,7 +61,7 @@ export default function PreferenceActions() {
         onClick={resetPreferences}
       >
         <RotateCcw size={17} />
-        {$tr("استعادة التفضيلات الافتراضية")}
+        {$tr(messages.resetPreferencesToDefaults)}
       </ActionButton>
       {preferences.error && (
         <div role="alert">
@@ -69,7 +70,7 @@ export default function PreferenceActions() {
             className="button"
             onClick={() => preferences.load(user?.id || null)}
           >
-            {$tr("إعادة محاولة المزامنة")}
+            {$tr(messages.retrySynchronization)}
           </button>
         </div>
       )}

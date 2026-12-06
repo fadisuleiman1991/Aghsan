@@ -1,10 +1,59 @@
-import assert from 'node:assert/strict';
-import ts from 'typescript';
-import {readFileSync,readdirSync} from 'node:fs';
-import {join} from 'node:path';
-const {dictionary}=await import('../app/translations.ts');
-let count=0;
-function paths(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?paths(join(dir,e.name)):e.name.endsWith('.tsx')?[join(dir,e.name)]:[]);}
-for(const path of paths('app')){const source=ts.createSourceFile(path,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-function visit(node){if(ts.isCallExpression(node)&&node.expression.getText(source)==='$tr'&&node.arguments[0]&&ts.isStringLiteral(node.arguments[0])){const key=node.arguments[0].text;if(/[\u0600-\u06ff]/.test(key)){assert.ok(dictionary[key]?.en,'Missing English: '+key);assert.ok(dictionary[key]?.de,'Missing German: '+key);count++}}ts.forEachChild(node,visit)}visit(source);}
-console.log('PASS translations: '+count+' static UI labels covered in English and German; Arabic remains the source language');
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import ts from "typescript";
+import { catalog, dictionary, messages, legalCopy } from "../app/translations.ts";
+
+const languages = ["ar", "en", "de"];
+for (const [key, copy] of Object.entries(catalog)) {
+  for (const language of languages) {
+    assert.ok(copy[language].trim(), `${key}: missing ${language}`);
+    const args = (value) => [...value.matchAll(/\{(\d+)\}/g)].map((match) => match[1]).sort();
+    assert.deepEqual(args(copy[language]), args(copy.ar), `${key}: ${language} has different parameters`);
+  }
+  assert.equal(messages[key], copy.ar, `${key}: legacy value changed`);
+  assert.equal(dictionary[copy.ar], copy, `${key}: duplicate Arabic source message`);
+}
+assert.deepEqual(legalCopy.privacySections.map((section) => section.lang), languages);
+
+function paths(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const file = join(dir, entry.name);
+    return entry.isDirectory() ? paths(file) : /\.tsx?$/.test(file) ? [file] : [];
+  });
+}
+const nonCopy = new Set([
+  // Input aliases and punctuation are part of the import format, not UI copy.
+  "الاسم", "اسم", "المعرف", "المعرّف", "الأصل", "الاصل", "التمثيل",
+  "نوع", "الوصف", "اللون", "الصورة", "العمق", "المستوى", "، ",
+]);
+function technicalImportToken(file, text, node) {
+  return (file === "app/lib/import-mapping.ts" && ts.isArrayLiteralExpression(node.parent) && nonCopy.has(text)) ||
+    (file === "app/lib/office.ts" && text === "المعرف") ||
+    (file === "app/lib/export-data.ts" && text === "، ");
+}
+
+let references = 0;
+for (const file of paths("app").filter((file) => file !== "app/translations.ts")) {
+  const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+  function visit(node) {
+    const line = () => `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;
+    if (ts.isStringLiteral(node) || ts.isJsxText(node) || ts.isTemplateLiteralToken(node)) {
+      if (/\p{Script=Arabic}/u.test(node.text)) {
+        assert.ok(technicalImportToken(file, node.text, node), `${line()}: move authored copy to app/translations.ts`);
+      }
+    }
+    if (ts.isPropertyAccessExpression(node) && node.expression.getText(source) === "messages") {
+      // Only count references to the imported catalog; other code can use a
+      // variable named messages for actual user content.
+      if (source.statements.some((s) => ts.isImportDeclaration(s) && /translations["']$/.test(s.moduleSpecifier.getText(source)))) {
+        assert.ok(Object.hasOwn(catalog, node.name.text), `${line()}: unknown catalog key ${node.name.text}`);
+        references++;
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+}
+assert.ok(references > 0);
+console.log(`PASS translations: ${references} central references; ${Object.keys(catalog).length} complete AR/EN/DE entries`);

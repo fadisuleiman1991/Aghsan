@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import PasswordInput from "../../password-input";
 import { useWorkspace } from "../context";
 
@@ -23,14 +24,14 @@ export default function AuthenticationDialog() {
             {user?.must_change ? (
               <p>
                 {$tr(
-                  "كلمة المرور الحالية مؤقتة. اختر كلمة جديدة لتفعيل إدارة أشجارك.",
+                  messages.yourPasswordIsTemporaryChooseANew,
                 )}
               </p>
             ) : (
-              <p>{$tr("استخدم كلمة مرور مختلفة عن بقية حساباتك.")}</p>
+              <p>{$tr(messages.useAPasswordYouDoNotUse)}</p>
             )}
             <label>
-              {$tr("كلمة المرور الحالية")}
+              {$tr(messages.currentPassword)}
               <PasswordInput
                 autoComplete="current-password"
                 required
@@ -41,7 +42,7 @@ export default function AuthenticationDialog() {
               />
             </label>
             <label>
-              {$tr("كلمة المرور الجديدة")}
+              {$tr(messages.newPassword)}
               <PasswordInput
                 autoComplete="new-password"
                 minLength={12}
@@ -57,7 +58,7 @@ export default function AuthenticationDialog() {
         ) : (
           <>
             <label>
-              {$tr("البريد الإلكتروني")}
+              {$tr(messages.emailAddress)}
               <input
                 type="email"
                 autoComplete="username"
@@ -67,7 +68,7 @@ export default function AuthenticationDialog() {
               />
             </label>
             <label>
-              {$tr("كلمة المرور")}
+              {$tr(messages.password)}
               <PasswordInput
                 autoComplete={
                   authMode === "login" ? "current-password" : "new-password"
@@ -79,17 +80,17 @@ export default function AuthenticationDialog() {
                 onChange={(e) => setAuth({ ...auth, password: e.target.value })}
               />
             </label>
-            <small>{$tr("12 حرفًا على الأقل.")}</small>
+            <small>{$tr(messages.atLeast12Characters)}</small>
           </>
         )}
         <button className="button primary full" disabled={busy}>
           {busy
-            ? $tr("جارٍ التنفيذ\u2026")
+            ? $tr(messages.working)
             : modal === "password"
-              ? $tr("حفظ كلمة المرور")
+              ? $tr(messages.savePassword)
               : authMode === "login"
-                ? $tr("دخول")
-                : $tr("إنشاء حساب")}
+                ? $tr(messages.logIn2)
+                : $tr(messages.createAccount)}
         </button>
         {modal === "auth" && authMode === "login" && (
           <button
@@ -97,7 +98,7 @@ export default function AuthenticationDialog() {
             className="text-button full"
             onClick={() => openChildModal("forgot")}
           >
-            {$tr("نسيت كلمة المرور؟")}
+            {$tr(messages.forgotPassword)}
           </button>
         )}
         {modal === "auth" && (
@@ -109,8 +110,8 @@ export default function AuthenticationDialog() {
             }
           >
             {authMode === "login"
-              ? $tr("ليس لديك حساب؟ أنشئ حسابًا")
-              : $tr("لديك حساب؟ تسجيل الدخول")}
+              ? $tr(messages.noAccountCreateOne)
+              : $tr(messages.alreadyHaveAnAccountLogIn)}
           </button>
         )}
       </form>

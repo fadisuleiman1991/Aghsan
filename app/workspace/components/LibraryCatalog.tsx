@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { Globe, Lock, Users } from "lucide-react";
 import { libraryGroups } from "../../lib/library-view";
 import type { LibraryView } from "../../lib/library-view";
@@ -16,7 +17,7 @@ export default function LibraryCatalog({ view }: { view: LibraryView }) {
         <LibraryFolders parent={null} level={0} />
         <LibraryTrees folder={null} level={0} movable />
         {!matching.length && (
-          <p className="sidebar-empty">{$tr("أشجارك ستظهر هنا.")}</p>
+          <p className="sidebar-empty">{$tr(messages.yourTreesWillAppearHere)}</p>
         )}
       </>
     );

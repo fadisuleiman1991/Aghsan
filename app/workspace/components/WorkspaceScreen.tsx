@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import CardFacesEditor from "./CardFacesEditor";
 import LeaveTreeDialog from "./LeaveTreeDialog";
 import DraftsDialog from "./DraftsDialog";
@@ -76,7 +77,7 @@ export default function WorkspaceScreen() {
           data-motion-key="busy"
         >
           <LoaderCircle size={16} />
-          {$tr("جارٍ تنفيذ العملية…")}
+          {$tr(messages.operationInProgress)}
         </div>
       )}
       <LibrarySidebar />
@@ -93,7 +94,7 @@ export default function WorkspaceScreen() {
             <span>{error || notice}</span>
             <button
               className="icon-button"
-              aria-label={$tr("إغلاق الرسالة")}
+              aria-label={$tr(messages.dismissMessage)}
               onClick={() => {
                 setError("");
                 setNotice("");
@@ -113,28 +114,28 @@ export default function WorkspaceScreen() {
           title={
             (
               {
-                properties: $tr("خصائص الشجرة"),
-                backups: $tr("النسخ الاحتياطي والاستعادة"),
+                properties: $tr(messages.treeProperties),
+                backups: $tr(messages.backupAndRestore),
                 auth:
-                  authMode === "login" ? $tr("أهلًا بعودتك") : $tr("حساب جديد"),
-                password: $tr("تغيير كلمة المرور"),
-                tree: $tr("شجرة جديدة"),
-                node: editId ? $tr("تعديل العقدة") : $tr("عقدة جديدة"),
-                cardFaces: $tr("إعدادات وجهي الشرائح والشبكات"),
-                treeOps: $tr("عمليات الشجرة"),
-                export: $tr("تصدير"),
-                types: $tr("أنواع الأشجار"),
-                folder: folderForm.id ? $tr("تعديل المجلد") : $tr("مجلد جديد"),
-                folderOps: $tr("عمليات المجلد"),
-                approvals: $tr("طلبات نشر الأشجار"),
-                drafts: $tr("المسودات على هذا الجهاز"),
-                account: $tr("إعدادات الحساب"),
-                chat: $tr("مساعد إدارة البيانات"),
-                importPreview: $tr("معاينة البيانات المستوردة"),
-                reset: $tr("تعيين كلمة مرور جديدة"),
-                forgot: $tr("استعادة كلمة المرور"),
-                import: $tr("استيراد"),
-                help: $tr("كيف تستخدم أغصان؟"),
+                  authMode === "login" ? $tr(messages.welcomeBack) : $tr(messages.newAccount),
+                password: $tr(messages.changePassword),
+                tree: $tr(messages.newTree),
+                node: editId ? $tr(messages.editNode) : $tr(messages.newNode),
+                cardFaces: $tr(messages.slideAndGridCardFaces),
+                treeOps: $tr(messages.treeOperations),
+                export: $tr(messages.export),
+                types: $tr(messages.treeTypes),
+                folder: folderForm.id ? $tr(messages.editFolder) : $tr(messages.newFolder),
+                folderOps: $tr(messages.folderOperations),
+                approvals: $tr(messages.treePublicationRequests),
+                drafts: $tr(messages.draftsOnThisDevice),
+                account: $tr(messages.accountSettings),
+                chat: $tr(messages.dataManagementAssistant),
+                importPreview: $tr(messages.previewImportedData),
+                reset: $tr(messages.setANewPassword),
+                forgot: $tr(messages.passwordRecovery),
+                import: $tr(messages.import),
+                help: $tr(messages.howToUseAghsan),
               } as any
             )[modal]
           }
@@ -168,7 +169,7 @@ export default function WorkspaceScreen() {
           {modal === "properties" && <PropertySchemaDialog key={tree?.id} />}
           {modal === "backups" && user?.role === "admin" && <BackupsDialog />}
           {<AuthenticationDialog />}
-          {<TreeDialog />}
+          {modal === "tree" && <TreeDialog />}
           {<NodeDialog />}
           {<TreeOpsDialog />}
           {<ExportDialog />}

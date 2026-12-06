@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type {
@@ -13,6 +14,15 @@ import {
 } from "../../lib/tree-properties";
 import { usePreferences } from "../../preferences";
 import { useWorkspace } from "../context";
+import ExpressionInput from "./ExpressionInput";
+
+const standardReferences = {
+  name: messages.name,
+  description: messages.description,
+  color: messages.color,
+  image: messages.image,
+  kind: messages.representation,
+};
 function SchemaFields({
   value,
   onChange,
@@ -33,7 +43,7 @@ function SchemaFields({
         <fieldset className="schema-definition" key={d.id}>
           <div className="schema-definition-header">
             <label>
-              {$tr("اسم الخاصية")}
+              {$tr(messages.propertyName)}
               <input
                 required
                 maxLength={200}
@@ -42,32 +52,38 @@ function SchemaFields({
               />
             </label>
             <label>
-              {$tr("نوع الخاصية")}
+              {$tr(messages.propertyType)}
               <select
                 value={d.type}
                 onChange={(e) =>
-                  update(i, { type: e.target.value as PropertyType })
+                  update(i, {
+                    type: e.target.value as PropertyType,
+                    ...(d.defaultMode === "childrenSum" && e.target.value !== "number"
+                      ? { defaultMode: undefined } : {}),
+                  })
                 }
               >
-                <option value="text">{$tr("نص")}</option>
-                <option value="number">{$tr("رقم")}</option>
-                <option value="select">{$tr("قيم محددة")}</option>
-                <option value="tree">{$tr("خاصية شجرية")}</option>
+                <option value="text">{$tr(messages.text)}</option>
+                <option value="number">{$tr(messages.number)}</option>
+                <option value="select">{$tr(messages.allowedValues)}</option>
+                <option value="tree">{$tr(messages.nestedProperty)}</option>
               </select>
             </label>
             <button
               type="button"
               className="icon-button danger schema-remove"
-              aria-label={$tr("حذف تعريف الخاصية") + " " + d.name}
+              aria-label={$tr(messages.deletePropertyDefinition) + " " + d.name}
               onClick={() => onChange(value.filter((_, j) => i !== j))}
             >
               <Trash2 size={17} />
             </button>
           </div>
-          <label className="check-label"><input type="checkbox" checked={!!d.translatable} onChange={e=>update(i,{translatable:e.target.checked})}/>{$tr("تقبل تخزين ترجمتها للغات الأخرى")}</label>
+          {d.defaultMode !== "childrenSum" && (
+            <label className="check-label"><input type="checkbox" checked={!!d.translatable} onChange={e=>update(i,{translatable:e.target.checked})}/>{$tr(messages.storeValueTranslationsForOtherLanguages)}</label>
+          )}
           {d.type === "select" && (
             <label>
-              {$tr("القيم المسموحة — قيمة في كل سطر")}
+              {$tr(messages.allowedValuesOnePerLine)}
               <textarea
                 required
                 rows={3}
@@ -80,7 +96,7 @@ function SchemaFields({
           )}
           <div className="form-grid">
             <label>
-              {$tr("التعبئة الافتراضية")}
+              {$tr(messages.defaultFill)}
               <select
                 value={d.defaultMode || "none"}
                 onChange={(e) =>
@@ -88,50 +104,30 @@ function SchemaFields({
                     defaultMode:
                       e.target.value === "none"
                         ? undefined
-                        : (e.target.value as "constant" | "expression"),
+                        : (e.target.value as PropertyDefinition["defaultMode"]),
                     defaultValue: "",
                     readOnly: false,
+                    ...(e.target.value === "childrenSum" ? { translatable: false } : {}),
                   })
                 }
               >
-                <option value="none">{$tr("بدون تعبئة افتراضية")}</option>
-                <option value="constant">{$tr("قيمة ثابتة")}</option>
-                <option value="expression">{$tr("تعبير من خصائص أخرى")}</option>
+                <option value="none">{$tr(messages.noDefaultFill)}</option>
+                <option value="constant">{$tr(messages.constantValue)}</option>
+                <option value="expression">{$tr(messages.expressionFromOtherProperties)}</option>
+                {d.type === "number" && <option value="childrenSum">{$tr(messages.sumOfChildValues)}</option>}
               </select>
             </label>
-            {d.defaultMode && (
-              <label
-                className={
-                  d.defaultMode === "expression"
-                    ? "property-expression-field"
-                    : undefined
-                }
-              >
-                {$tr(
-                  d.defaultMode === "expression"
-                    ? "تعبير القيمة الافتراضية"
-                    : "القيمة الافتراضية",
-                )}
-                {d.defaultMode === "expression" ? (
-                  <textarea
-                    aria-label={$tr("تعبير القيمة الافتراضية")}
-                    rows={5}
-                    className="property-expression-input"
-                    dir="ltr"
-                    maxLength={2000}
-                    value={d.defaultValue || ""}
-                    onChange={(e) =>
-                      update(i, { defaultValue: e.target.value })
-                    }
-                  />
-                ) : d.type === "select" ? (
+            {d.defaultMode === "constant" && (
+              <label>
+                {$tr(messages.defaultValue)}
+                {d.type === "select" ? (
                   <select
                     value={d.defaultValue || ""}
                     onChange={(e) =>
                       update(i, { defaultValue: e.target.value })
                     }
                   >
-                    <option value="">{$tr("بدون قيمة")}</option>
+                    <option value="">{$tr(messages.noValue)}</option>
                     {d.options.filter(Boolean).map((option) => (
                       <option key={option}>{option}</option>
                     ))}
@@ -156,66 +152,40 @@ function SchemaFields({
           </div>
           {d.defaultMode === "expression" && (
             <>
-              <label>
-                {$tr("إدراج مرجع في التعبير")}
-                <select
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value)
-                      update(i, {
-                        defaultValue:
-                          (d.defaultValue || "") + "{{" + e.target.value + "}}",
-                      });
-                  }}
-                >
-                  <option value="">{$tr("اختر الخاصية")}</option>
-                  {["name", "description", "color", "image", "kind"].map(
-                    (key) => (
-                      <option key={key} value={key}>
-                        {$tr(
-                          (
-                            {
-                              name: "الاسم",
-                              description: "الوصف",
-                              color: "اللون",
-                              image: "الصورة",
-                              kind: "التمثيل",
-                            } as Record<string, string>
-                          )[key],
-                        )}
-                      </option>
-                    ),
-                  )}
-                  {definitionColumns(allDefinitions)
-                    .filter((c) => c.definition.id !== d.id)
-                    .map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <ExpressionInput
+                label={$tr(messages.defaultValueExpression)}
+                value={d.defaultValue || ""}
+                onChange={(defaultValue) => update(i, { defaultValue })}
+                maxLength={2000}
+                references={[
+                  ...Object.entries(standardReferences).map(([key, token]) => ({ key, label: $tr(token) })),
+                  ...definitionColumns(allDefinitions).filter((c) => c.definition.id !== d.id),
+                ]}
+              />
               <p className="muted">
                 {$tr(
-                  "استخدم + و - و * و / والأقواس للحساب، و + مع نص بين علامتي اقتباس لدمج النصوص. أدرج المراجع من القائمة.",
+                  messages.useAndParenthesesForCalculationsAndWith,
                 )}
               </p>
             </>
           )}
-          {d.defaultMode && (
+          {d.defaultMode === "childrenSum" && (
+            <p className="muted">{$tr(messages.childSumExplanation)}</p>
+          )}
+          {(d.defaultMode === "constant" || d.defaultMode === "expression") && (
             <label className="check-label">
               <input
                 type="checkbox"
                 checked={!!d.readOnly}
                 onChange={(e) => update(i, { readOnly: e.target.checked })}
               />
-              {$tr("للقراءة فقط — تتحدث القيمة تلقائياً")}
+              {$tr(messages.readOnlyValueUpdatesAutomatically)}
             </label>
           )}
-          {d.defaultMode && (
+          {(d.defaultMode === "constant" || d.defaultMode === "expression") && (
             <p className="muted">
               {$tr(
-                "القيمة القابلة للتعديل تعبئة أولية فقط؛ تُحفظ تعديلات المستخدم. تُملأ القيم الغائبة عند اعتماد التعريف، ولا تستبدل القيم الموجودة.",
+                messages.editableValuesAreFilledInitiallyAndKeep,
               )}
             </p>
           )}
@@ -246,7 +216,7 @@ function SchemaFields({
         }
       >
         <Plus size={16} />
-        {$tr(level ? "إضافة خاصية فرعية مشتركة" : "إضافة خاصية للشجرة")}
+        {$tr(level ? messages.addSharedSubproperty : messages.addTreeProperty)}
       </button>
     </div>
   );
@@ -283,7 +253,7 @@ export default function PropertySchemaDialog() {
             count(projected) < count(tree.nodes) &&
             !confirm(
               $tr(
-                "سيؤدي حذف تعريف أو تغيير نوعه إلى إزالة قيم غير متوافقة. يمكنك التراجع قبل الحفظ. متابعة؟",
+                messages.deletingADefinitionOrChangingItsType,
               ),
             )
           )
@@ -299,12 +269,12 @@ export default function PropertySchemaDialog() {
     >
       <p>
         {$tr(
-          "عرّف الخصائص هنا مرة واحدة لكل الشجرة. تدخل كل عقدة قيمها فقط حسب النوع والقيم المسموحة.",
+          messages.definePropertiesOnceForTheWholeTree,
         )}
       </p>
       <p className="muted">
         {$tr(
-          "تغييرات التعريفات وقيم العقد تُحفظ معًا بزر حفظ التغييرات، ويمكن التراجع عنها.",
+          messages.definitionsAndNodeValuesAreSavedTogether,
         )}
       </p>
       {error && (
@@ -317,7 +287,7 @@ export default function PropertySchemaDialog() {
       </fieldset>
       {owned && (
         <button className="button primary full" disabled={busy}>
-          {$tr("اعتماد خصائص الشجرة")}
+          {$tr(messages.applyTreeProperties)}
         </button>
       )}
     </form>

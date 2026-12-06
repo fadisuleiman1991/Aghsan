@@ -1,4 +1,6 @@
 "use client";
+import { messages } from "../../translations";
+import { isMetaTree } from "../../lib/meta-tree";
 import { Trash2 } from "lucide-react";
 import { useWorkspace } from "../context";
 import ActionButton from "./ui/ActionButton";
@@ -21,11 +23,11 @@ export default function DraftsDialog() {
     <div className="multi-filter-options">
       <p>
         {$tr(
-          "المسودات شخصية ومحفوظة على هذا الجهاز. استعادتها لا تحفظ الشجرة تلقائياً.",
+          messages.draftsArePrivateAndStoredOnThis,
         )}
       </p>
       {draftError && <p role="alert">{draftError}</p>}
-      {!draftItems.length && <p>{$tr("لا توجد مسودات محفوظة.")}</p>}
+      {!draftItems.length && <p>{$tr(messages.noSavedDrafts)}</p>}
       {draftItems.map((d) => (
         <section key={d.key}>
           <strong>{d.tree.name}</strong>
@@ -36,20 +38,20 @@ export default function DraftsDialog() {
               disabled={busy}
               onClick={() => restoreDraft(d)}
             >
-              {$tr("استعادة المسودة")}
+              {$tr(messages.restoreDraft)}
             </ActionButton>
             <ActionButton
               className="button"
-              disabled={busy}
+              disabled={busy || isMetaTree(d.tree)}
               onClick={() => restoreDraft(d, true)}
             >
-              {$tr("استعادة كنسخة خاصة")}
+              {$tr(messages.restoreAsAPrivateCopy)}
             </ActionButton>
             <button
               type="button"
               className="icon-button danger"
-              aria-label={$tr("حذف المسودة")}
-              title={$tr("حذف المسودة")}
+              aria-label={$tr(messages.deleteDraft)}
+              title={$tr(messages.deleteDraft)}
               disabled={busy}
               onClick={() => deleteSavedDraft(d)}
             >

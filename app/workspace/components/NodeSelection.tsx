@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { descendants } from "../../lib/model";
 import { useWorkspace } from "../context";
 export default function NodeSelection({
@@ -20,9 +21,9 @@ export default function NodeSelection({
       ref={(el) => {
         if (el) el.indeterminate = selected && !all;
       }}
-      aria-label={$tr("تحديد ") + name}
+      aria-label={$tr(messages.select) + name}
       title={$tr(
-        all ? "محدد مع الأبناء" : selected ? "محدد لوحده" : "غير محدد",
+        all ? messages.selectedWithChildren : selected ? messages.selectedAlone : messages.notSelected,
       )}
       onClick={(e) => e.stopPropagation()}
       onChange={() => toggleMulti(id)}

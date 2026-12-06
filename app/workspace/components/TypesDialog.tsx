@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import { baseTypes } from "../../lib/model";
 import { api } from "../api";
 import { useWorkspace } from "../context";
@@ -40,13 +41,13 @@ export default function TypesDialog() {
               await api("/api/workspace", { action: "type", ...typeForm });
               await workspace();
               setTypeForm({ ...typeForm, name: "" });
-              setNotice($tr("تمت إضافة النوع."));
+              setNotice(messages.typeAdded);
             });
           }}
         >
-          <h3>{$tr("نوع جديد")}</h3>
+          <h3>{$tr(messages.newType)}</h3>
           <label>
-            {$tr("الاسم")}
+            {$tr(messages.name)}
             <input
               required
               value={typeForm.name}
@@ -57,7 +58,7 @@ export default function TypesDialog() {
           </label>
           <div className="form-grid">
             <label>
-              {$tr("الأيقونة")}
+              {$tr(messages.icon)}
               <input
                 maxLength={6}
                 value={typeForm.icon}
@@ -67,7 +68,7 @@ export default function TypesDialog() {
               />
             </label>
             <label>
-              {$tr("اللون")}
+              {$tr(messages.color)}
               <input
                 type="color"
                 value={typeForm.color}
@@ -78,7 +79,7 @@ export default function TypesDialog() {
             </label>
           </div>
           <label>
-            {$tr("السلوك الأساسي")}
+            {$tr(messages.baseBehavior)}
             <select
               value={typeForm.semantics}
               onChange={(e) =>
@@ -93,7 +94,7 @@ export default function TypesDialog() {
             </select>
           </label>
           <button className="button primary full" disabled={busy}>
-            {$tr("إضافة النوع")}
+            {$tr(messages.addType)}
           </button>
         </form>
       </>

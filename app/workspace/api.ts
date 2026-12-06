@@ -1,12 +1,18 @@
 "use client";
-import { translate as $tr } from "../preferences";
+import { messages } from "../translations";
 export async function api(path: string, body?: unknown, method = "POST") {
   const r = await fetch(path, {
     method: body === undefined ? "GET" : method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch(() => { throw Error(messages.couldNotCompleteTheOperation); });
+  const result: any = await r.json().catch(() => {
+    throw Error(messages.couldNotCompleteTheOperation);
   });
-  const result: any = await r.json();
-  if (!r.ok) throw Error(result.error || $tr("تعذّر تنفيذ العملية."));
+  if (!r.ok) {
+    throw Error(typeof result?.error === "string" && result.error
+      ? result.error
+      : messages.couldNotCompleteTheOperation);
+  }
   return result;
 }

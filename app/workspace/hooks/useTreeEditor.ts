@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { Node, Tree } from "../../lib/model";
+import { isMetaTree, validateMetaNodes } from "../../lib/meta-tree";
 import { validateNodes } from "../../lib/model";
 import type { User } from "../../lib/server";
 import type { PropertyDefinition } from "../../lib/tree-properties";
@@ -34,7 +35,7 @@ export function useTreeEditor(
     if (!owned || !tree) return false;
     try {
       const propertyDefinitions = validateDefinitions(definitions),
-        clean = normalizeProperties(validateNodes(nodes), propertyDefinitions);
+        clean = normalizeProperties(isMetaTree(tree) ? validateMetaNodes(nodes) : validateNodes(nodes), isMetaTree(tree) ? [] : propertyDefinitions);
       setPast((p) => [
         ...p.slice(
           -Math.max(

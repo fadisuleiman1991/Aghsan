@@ -1,10 +1,18 @@
 "use client";
+import { messages } from "../../translations";
+import { relocate } from "../../lib/node-movement";
+import { validateLibraryMovement } from "../../lib/library-movement";
 import { children as nodeChildren } from "../../lib/model";
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import type { LibraryDrag } from "../../lib/library-drag";
 import { useWorkspace } from "../context";
-/** A small touch handle avoids disabling scrolling on the entire library row. */
+import { useTouchPickup } from "../hooks/useTouchPickup";
+
+type Point = { clientX: number; clientY: number };
+const activationDistance = 12;
+
+/** Scrolling is native until a stationary hold on the icon arms a pickup. */
 export default function LibraryDragHandle({
   item,
   disabled,
@@ -16,120 +24,85 @@ export default function LibraryDragHandle({
 }) {
   const {
     $tr,
-    folders,
-    trees,
-    user,
     setLibraryDrag,
     finishLibraryDrag,
     performLibraryMove,
     setLibraryZone,
     libraryNodeList,
   } = useWorkspace();
-  const suppressClick = useRef(false);
-  const gesture = useRef<{
-    x: number;
-    y: number;
-    dragging: boolean;
-    target: string | null | undefined;
-    before?: string;
-    parent?: string | null;
-  } | null>(null);
+  const surface = useRef<HTMLSpanElement>(null);
+  const origin = useRef<Point | null>(null);
+  const source = item.kind + ":" + item.id;
+
+  function findDrop(point: Point) {
+    if (!origin.current || Math.hypot(
+      point.clientX - origin.current.clientX,
+      point.clientY - origin.current.clientY,
+    ) < activationDistance) return null;
+    const element = document
+      .elementFromPoint(point.clientX, point.clientY)
+      ?.closest("[data-library-item], [data-library-folder]");
+    const id = element?.getAttribute("data-library-item");
+    const target = id && libraryNodeList.find((node) => node.id === id);
+    if (!element || id === source || (id && !target)) return null;
+
+    let parent: string | null = null;
+    let before: string | undefined;
+    let marker: Parameters<typeof setLibraryZone>[0] = null;
+    if (target) {
+      const rect = element.getBoundingClientRect();
+      if (!rect.height) return null;
+      const fraction = (point.clientY - rect.top) / rect.height;
+      const zone = fraction < .25 ? "before" : fraction > .75 ? "after" : "inside";
+      parent = zone === "inside" ? target.id : target.parentId;
+      if (zone === "before") before = target.id;
+      if (zone === "after") {
+        const siblings = nodeChildren(libraryNodeList, parent).filter((node) => node.id !== source);
+        before = siblings[siblings.findIndex((node) => node.id === target.id) + 1]?.id;
+      }
+      marker = { id: target.id, zone };
+    } else if (element.getAttribute("data-library-folder") !== "root") {
+      return null;
+    }
+    try {
+      validateLibraryMovement(relocate(libraryNodeList, source, parent, before));
+      return { parent, before, marker };
+    } catch {
+      return null;
+    }
+  }
+
+  const { active, suppressClick } = useTouchPickup(surface, !disabled, source, {
+    start: (_, point) => {
+      origin.current = point;
+      setLibraryDrag(item);
+    },
+    move: (point) => setLibraryZone(findDrop(point)?.marker ?? null),
+    end: (point) => {
+      // The release point can differ from the last move (or leave the target).
+      const drop = findDrop(point);
+      origin.current = null;
+      finishLibraryDrag();
+      if (drop) void performLibraryMove(source, undefined, drop.parent, drop.before);
+    },
+    cancel: () => {
+      origin.current = null;
+      finishLibraryDrag();
+    },
+  }, undefined, { allowButtonAncestor: true, holdMs: 450 });
+
   return (
     <span
+      ref={surface}
       className={"library-drag-surface" + (disabled ? " disabled" : "")}
-      aria-label={$tr("سحب للنقل في المكتبة")}
-      title={$tr("سحب للنقل في المكتبة")}
-      onClick={(e) => {
-        if (suppressClick.current) {
-          e.preventDefault();
-          e.stopPropagation();
-          suppressClick.current = false;
-        }
-      }}
-      onPointerDown={(e) => {
-        if (e.pointerType === "mouse" || disabled) return;
-        e.preventDefault();
-        e.stopPropagation();
-        gesture.current = {
-          x: e.clientX,
-          y: e.clientY,
-          dragging: false,
-          target: undefined,
-        };
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        const state = gesture.current;
-        if (!state) return;
-        e.stopPropagation();
-        if (
-          !state.dragging &&
-          Math.hypot(e.clientX - state.x, e.clientY - state.y) < 6
-        )
-          return;
-        if (!state.dragging)
-          e.currentTarget.dispatchEvent(
-            new CustomEvent("aghsan-node-drag-start", { bubbles: true }),
-          );
-        state.dragging = true;
-        setLibraryDrag(item);
-        const element = document
-          .elementFromPoint(e.clientX, e.clientY)
-          ?.closest("[data-library-item], [data-library-folder]");
-        const targetId = element?.getAttribute("data-library-item");
-        if (targetId && element) {
-          const rect = element.getBoundingClientRect(),
-            fraction = (e.clientY - rect.top) / rect.height;
-          const zone =
-            fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
-          setLibraryZone({ id: targetId, zone });
-          state.target = targetId;
-          const target = targetId.startsWith("folder:")
-            ? folders.find((f) => "folder:" + f.id === targetId)
-            : trees.find((t) => "tree:" + t.id === targetId);
-          const parent =
-            target && ("parent" in target ? target.parent : target.folder);
-          state.parent =
-            zone === "inside" ? targetId : parent ? "folder:" + parent : null;
-          if (zone === "before") state.before = targetId;
-          else if (zone === "after") {
-            const siblings = nodeChildren(
-              libraryNodeList,
-              parent ? "folder:" + parent : null,
-            )
-              .filter((n) => n.id !== item.kind + ":" + item.id)
-              .map((n) => n.id);
-            state.before = siblings[siblings.indexOf(targetId) + 1];
-          } else state.before = undefined;
-        } else {
-          setLibraryZone(null);
-          state.target =
-            element?.getAttribute("data-library-folder") === "root"
-              ? null
-              : undefined;
-          state.parent = null;
-          state.before = undefined;
-        }
-      }}
-      onPointerUp={(e) => {
-        const state = gesture.current;
-        gesture.current = null;
-        suppressClick.current = !!state?.dragging;
-        e.stopPropagation();
-        if (state?.dragging && state.target !== undefined)
-          void performLibraryMove(
-            item.kind + ":" + item.id,
-            undefined,
-            state.parent,
-            state.before,
-          );
-        else finishLibraryDrag();
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          e.currentTarget.releasePointerCapture(e.pointerId);
-      }}
-      onPointerCancel={() => {
-        gesture.current = null;
-        finishLibraryDrag();
+      data-library-pickup={active || undefined}
+      aria-label={disabled ? undefined : $tr(messages.dragToMoveInTheLibrary)}
+      title={disabled ? undefined : $tr(messages.dragToMoveInTheLibrary)}
+      onClick={(event) => {
+        if (!suppressClick.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClick.current = false;
       }}
     >
       {children}

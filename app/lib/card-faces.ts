@@ -1,6 +1,9 @@
-import type { Node, Property } from "./model";
-import type { PropertyDefinition } from "./tree-properties";
+import { messages } from "../translations";
+import type { Node } from "./model";
+import type { PropertyDefinition, PropertyType } from "./tree-properties";
 import { definitionColumns } from "./tree-properties";
+import { translatedTreeText } from "./translated-tree-text";
+import { findNodeProperty, localizedPropertyValue } from "./localized-tree-properties";
 export type CardField = { key: string; showName: boolean; expression: string };
 export type CardFaces = {
   front: CardField[];
@@ -14,31 +17,32 @@ export const defaultCardFaces: CardFaces = {
 };
 export function cardFields(definitions: PropertyDefinition[]) {
   return [
-    { key: "name", name: "الاسم" },
-    { key: "description", name: "الوصف" },
-    { key: "image", name: "الصورة" },
-    { key: "color", name: "اللون" },
-    { key: "kind", name: "النوع" },
+    { key: "name", name: messages.name },
+    { key: "description", name: messages.description },
+    { key: "image", name: messages.nodeAttachment },
+    { key: "color", name: messages.color },
+    { key: "kind", name: messages.type },
     ...definitionColumns(definitions).map((c) => ({
       key: c.key,
       name: c.label,
     })),
   ];
 }
-export function cardValue(node: Node, key: string, language: string) {
+export function cardValue(
+  node: Node, key: string, language: string, propertyTypes?: ReadonlyMap<string, PropertyType>,
+  dataDictionary?: Readonly<Record<string, string>>,
+) {
+  if (key === "name" || key === "description") return translatedTreeText(node, node[key], language, dataDictionary);
   if (!key.startsWith("p:")) return String((node as any)[key] ?? "");
-  const find = (props: Property[]): Property | undefined => {
-    for (const p of props) {
-      if (p.id === key.slice(2)) return p;
-      const child = find(p.children);
-      if (child) return child;
-    }
-  };
-  const p = find(node.props);
-  return p?.translations?.[language] || p?.value || "";
+  const id = key.slice(2);
+  const p = findNodeProperty(node.props, id);
+  return p ? localizedPropertyValue(node, p, language, propertyTypes?.get(id), dataDictionary) : "";
 }
-export function cardExpression(source: string, node: Node, language: string) {
+export function cardExpression(
+  source: string, node: Node, language: string, propertyTypes?: ReadonlyMap<string, PropertyType>,
+  dataDictionary?: Readonly<Record<string, string>>,
+) {
   return source.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, key: string) =>
-    cardValue(node, key, language),
+    cardValue(node, key, language, propertyTypes, dataDictionary),
   );
 }

@@ -168,6 +168,16 @@ const excel = await readImportSource(
 );
 assert(excel.metadata);
 assert.deepEqual(previewImport(excel, settings).nodes, tree.nodes);
+const thresholdTree = {
+  ...tree, type: "quiz",
+  nodes: tree.nodes.map((n) => n.id === "root" ? { ...n, quizPassMinimum: 2.5,
+    dataTranslations: [{source: n.name, values: {ar: "جذر", de: "Wurzel" + "🌿".repeat(16000)}}],
+  }
+    : n.id === "sub" ? { ...n, quizPassMinimum: 0 } : n),
+};
+await exportExcel(thresholdTree, ["name"], false, "en");
+const thresholdExcel = await readImportSource(new File([blob], "quiz.xlsx"), "auto", settings);
+assert.deepEqual(previewImport(thresholdExcel, settings).nodes, thresholdTree.nodes);
 const ExcelJS = (await import("exceljs")).default;
 const workbook = new ExcelJS.Workbook();
 const sheet = workbook.addWorksheet("Custom");

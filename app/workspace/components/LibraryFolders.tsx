@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import BranchMovement from "./BranchMovement";
 import LibraryDragHandle from "./LibraryDragHandle";
 import { Ellipsis, Folder, FolderOpen } from "lucide-react";
@@ -37,6 +38,10 @@ export default function LibraryFolders({
         data-motion-parent={f.parent || ""}
         data-motion-item
         draggable={!!user && !user.must_change && !busy}
+        onPointerDownCapture={(e) => {
+          // Native HTML dragging belongs to the mouse; touch uses the icon hold.
+          e.currentTarget.draggable = e.pointerType === "mouse" && (!!user && !user.must_change && !busy);
+        }}
         onDragStart={(e) => startLibraryDrag(e, { kind: "folder", id: f.id })}
         onDragEnd={finishLibraryDrag}
         {...libraryItemDropProps("folder:" + f.id)}
@@ -73,8 +78,8 @@ export default function LibraryFolders({
         <button
           className="icon-button"
           disabled={busy}
-          aria-label={$tr("عمليات المجلد") + " " + f.name}
-          title={$tr("عمليات المجلد")}
+          aria-label={$tr(messages.folderOperations) + " " + f.name}
+          title={$tr(messages.folderOperations)}
           onClick={() => manageFolder(f.id)}
         >
           <Ellipsis size={15} />

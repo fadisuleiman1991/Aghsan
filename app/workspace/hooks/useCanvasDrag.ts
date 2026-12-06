@@ -59,7 +59,10 @@ export function useCanvasDrag(
   }
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener) return;
-    const move = (e: DragEvent) => trackNodeDrag(e);
+    const move = (e: DragEvent) => {
+      trackNodeDrag(e);
+      if (!(e.target as Element | null)?.closest?.("[data-node-id]")) outside.current();
+    };
     document.addEventListener("dragover", move, true);
     document.addEventListener("dragend", stopDragScroll, true);
     document.addEventListener("drop", stopDragScroll, true);

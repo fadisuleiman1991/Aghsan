@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 type Point = { clientX: number; clientY: number };
 type Callbacks = {
-  start: (id: string) => void;
+  start: (id: string, point: Point) => void;
   move: (point: Point) => void;
   end: (point: Point, event: TouchEvent) => void;
   cancel: () => void;
@@ -16,6 +16,7 @@ export function useTouchPickup(
   source: string,
   callbacks: Callbacks,
   externalSuppress?: RefObject<boolean>,
+  { allowButtonAncestor = false, holdMs = 350 } = {},
 ) {
   const latest = useRef({ source, callbacks });
   latest.current = { source, callbacks };
@@ -56,7 +57,8 @@ export function useTouchPickup(
       if (
         e.touches.length !== 1 ||
         (e.target as Element).closest?.(
-          "input,textarea,select,a,.task-check,.card-selection,button:not(.card-face-toggle):not(.card-face-indicator)",
+          "input,textarea,select,a,.task-check,.card-selection" +
+          (allowButtonAncestor ? "" : ",button:not(.card-face-toggle):not(.card-face-indicator)"),
         )
       )
         return;
@@ -73,12 +75,12 @@ export function useTouchPickup(
         if (!state) return;
         state.active = true;
         suppressClick.current = true;
-        latest.current.callbacks.start(state.source);
+        latest.current.callbacks.start(state.source, { clientX: state.x, clientY: state.y });
         setActive(true);
         el.dispatchEvent(
           new CustomEvent("aghsan-node-drag-start", { bubbles: true }),
         );
-      }, 350);
+      }, holdMs);
     };
     const move = (e: TouchEvent) => {
       if (!state) return;
@@ -137,6 +139,6 @@ export function useTouchPickup(
       document.removeEventListener("touchend", end, true);
       document.removeEventListener("touchcancel", cancel, true);
     };
-  }, [enabled, surface]);
+  }, [enabled, surface, allowButtonAncestor, holdMs, suppressClick]);
   return { active, suppressClick };
 }

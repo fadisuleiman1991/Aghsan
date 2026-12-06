@@ -78,7 +78,8 @@ select {
   background-position: var(--select-chevron-position);
 }
 
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   width: 17px;
   height: 17px;
   accent-color: var(--accent);

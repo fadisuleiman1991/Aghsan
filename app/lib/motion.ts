@@ -45,6 +45,15 @@ export function navigationMotion(
   return null;
 }
 type Rect = { left: number; top: number; width: number; height: number };
+/** Transform a card toward the centre of its branch, or reverse to reveal it. */
+export function branchFrames(card: Rect, branch: Rect, inward: boolean): Keyframe[] {
+  const x = branch.left + branch.width / 2 - (card.left + card.width / 2);
+  const y = branch.top + branch.height / 2 - (card.top + card.height / 2);
+  const scale = Math.min(0.58, branch.width / card.width, branch.height / card.height);
+  const atBranch = { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${scale})` };
+  const atLevel = { opacity: 1, transform: "translate(0px, 0px) scale(1)" };
+  return inward ? [atBranch, atLevel] : [atLevel, atBranch];
+}
 type Item = {
   element: HTMLElement;
   rect: Rect;
@@ -94,6 +103,7 @@ function cloneSmall(el: HTMLElement) {
   clone.setAttribute("inert", "");
   for (const item of [clone, ...clone.querySelectorAll<HTMLElement>("*")]) {
     item.removeAttribute("id");
+    item.removeAttribute("name");
     item.removeAttribute("autofocus");
     item.removeAttribute("data-motion-key");
     item.removeAttribute("data-drop-zone");
@@ -147,14 +157,15 @@ export function installMotion(root: HTMLElement) {
       ...priority,
       ...root.querySelectorAll<HTMLElement>(selector),
     ]) {
-      if (result.size >= 160) break;
+      const canvasRow = ["tree", "table"].includes(context().view) && !!element.dataset.motionKey?.startsWith("node:");
+      if (!canvasRow && result.size >= 160) continue;
       if (element.closest("[data-motion-ghost]")) continue;
       const r = element.getBoundingClientRect();
       if (
         !r.width ||
         !r.height ||
-        r.bottom < 0 ||
-        r.top > innerHeight ||
+        (!canvasRow && r.bottom < 0) ||
+        (!canvasRow && r.top > innerHeight) ||
         r.right < 0 ||
         r.left > innerWidth
       )
@@ -165,8 +176,8 @@ export function installMotion(root: HTMLElement) {
       if (clip && clip !== element) {
         const c = clip.getBoundingClientRect();
         if (
-          r.bottom < c.top ||
-          r.top > c.bottom ||
+          (!canvasRow && r.bottom < c.top) ||
+          (!canvasRow && r.top > c.bottom) ||
           r.right < c.left ||
           r.left > c.right
         )
@@ -178,11 +189,13 @@ export function installMotion(root: HTMLElement) {
         keys.set(element, key);
       }
       if (result.has(key)) continue;
+      if (!canvasRow) {
       if (element.closest(".library")) {
         if (libraryCount++ >= 48) continue;
       } else if (element.closest(".canvas-scroll")) {
-        if (canvasCount++ >= 80) continue;
+        if (!canvasRow && canvasCount++ >= 80) continue;
       } else if (otherCount++ >= 48) continue;
+      }
       result.set(key, {
         element,
         rect: { left: r.left, top: r.top, width: r.width, height: r.height },
@@ -208,12 +221,15 @@ export function installMotion(root: HTMLElement) {
     el: HTMLElement,
     frames: Keyframe[],
     duration = motionDuration,
+    delay = 0,
   ) {
     if (!el.animate || motionDisabled() || el.closest("[data-motion-ghost]"))
       return;
     running.get(el)?.cancel();
     const animation = el.animate(frames, {
       duration,
+      delay,
+      fill: delay ? "backwards" : "none",
       easing: "cubic-bezier(.2,.7,.2,1)",
     });
     running.set(el, animation);
@@ -373,6 +389,88 @@ export function installMotion(root: HTMLElement) {
     animate(live, frames.incoming, 260);
     return true;
   }
+  function branchTransition(
+    stage: HTMLElement,
+    current: ReturnType<typeof context>,
+    next: Map<string, Item>,
+    inward: boolean,
+  ) {
+    const cardKey = "node:" + current.tree + ":";
+    const entering = [...next].filter(([key, { element }]) =>
+      key.startsWith(cardKey) && element.classList.contains("compact-node-card") && stage.contains(element),
+    ).map(([, item]) => item);
+    const leaving = [...old].filter(([key, { element }]) =>
+      key.startsWith(cardKey) && element.classList.contains("compact-node-card"),
+    ).map(([, item]) => item);
+    if (!entering.length && !leaving.length) return false;
+
+    const frame = stage.querySelector<HTMLElement>(".slide-frame") || stage;
+    const viewport = frame.getBoundingClientRect();
+    const center = {
+      left: viewport.left + viewport.width * .4,
+      top: viewport.top + viewport.height * .4,
+      width: viewport.width * .2,
+      height: viewport.height * .2,
+    };
+    const branch = inward ? old.get(cardKey + current.scope) : next.get(cardKey + previous.scope);
+    const raw = branch?.rect;
+    // Keep an off-screen anchor from sending the animation beyond the viewport.
+    const anchor = raw && raw.left + raw.width > viewport.left &&
+      raw.left < viewport.right && raw.top + raw.height > viewport.top &&
+      raw.top < viewport.bottom ? raw : center;
+    const duration = 310;
+    if (inward) {
+      entering.slice(0, 20).forEach(({element, rect}, i) =>
+        animate(element, branchFrames(rect, anchor, true), duration, Math.min(i * 13, 70)),
+      );
+    } else {
+      for (const {element} of entering.slice(0, 20))
+        animate(element, [
+          { opacity: .25, transform: "scale(1.05)" },
+          { opacity: 1, transform: "scale(1)" },
+        ], duration);
+    }
+
+    // Keep the outgoing cards visible only while they converge into the parent.
+    // The local fullscreen container keeps the inert visual copies visible there too.
+    if (!inward && leaving.length) {
+      const holder = document.createElement("div");
+      holder.setAttribute("data-motion-ghost", "");
+      holder.setAttribute("aria-hidden", "true");
+      holder.setAttribute("inert", "");
+      holder.className = "motion-collapse-exit-clip";
+      Object.assign(holder.style, {
+        position: "fixed", left: viewport.left + "px", top: viewport.top + "px",
+        width: viewport.width + "px", height: viewport.height + "px",
+        overflow: "hidden", pointerEvents: "none",
+      });
+      const host = stage.querySelector<HTMLElement>("[data-slide-fullscreen]") || document.body;
+      host.appendChild(holder);
+      ghosts.add(holder);
+      const exits: Promise<unknown>[] = [];
+      for (const {clone, rect} of leaving.slice(0, 16)) {
+        if (!clone?.animate) continue;
+        clone.setAttribute("data-motion-ghost", "");
+        Object.assign(clone.style, {
+          position: "absolute", inset: "auto",
+          left: rect.left - viewport.left + "px", top: rect.top - viewport.top + "px",
+          width: rect.width + "px", height: rect.height + "px",
+          margin: "0", pointerEvents: "none", overflow: "hidden",
+        });
+        holder.appendChild(clone);
+        const animation = clone.animate(branchFrames(rect, anchor, false), {
+          duration, easing: "cubic-bezier(.2,.7,.2,1)", fill: "forwards",
+        });
+        running.set(clone, animation);
+        exits.push(animation.finished.then(() => {}, () => {}));
+      }
+      void Promise.all(exits).then(() => {
+        holder.remove();
+        ghosts.delete(holder);
+      });
+    }
+    return true;
+  }
   function refresh() {
     pending = 0;
     if (stopped) return;
@@ -399,21 +497,23 @@ export function installMotion(root: HTMLElement) {
     if (nav) {
       const stage = root.querySelector<HTMLElement>(".canvas-scroll");
       if (stage) {
-        if (nav.kind === "slide" && current.view === "slides")
-          slideTransition(stage, nav);
-        else if (!dragging)
-          animate(
-            stage,
-            [
-              {
-                opacity: 0.7,
-                transform: `translateX(${nav.x}px) scale(${nav.scale})`,
-              },
+        const scopeChanged = current.view === previous.view &&
+          (nav.kind === "enter" || nav.kind === "leave");
+        const hierarchicalView = current.view === "tree" || current.view === "table";
+        if (scopeChanged && hierarchicalView) {
+          // The full hierarchy stays put; animate individual rows, not the canvas.
+        } else {
+          if (nav.kind === "slide" && current.view === "slides")
+            slideTransition(stage, nav);
+          else if (!dragging && !(
+            scopeChanged && branchTransition(stage, current, next, nav.kind === "enter")
+          ))
+            animate(stage, [
+              { opacity: 0.7, transform: `translateX(${nav.x}px) scale(${nav.scale})` },
               { opacity: 1, transform: "translateX(0) scale(1)" },
-            ],
-            220,
-          );
-        animated.add(stage);
+            ]);
+          animated.add(stage);
+        }
       }
     }
     for (const [key, item] of next) {
@@ -541,8 +641,7 @@ export function installMotion(root: HTMLElement) {
     if (!scrollFrame)
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = 0;
-        if (!pending) {
-          cancel();
+        if (!pending && !running.size) {
           old = snapshot();
           previous = context();
         }
@@ -552,6 +651,7 @@ export function installMotion(root: HTMLElement) {
   const startDrag = (event: Event) => {
     capture();
     dragging = true;
+    root.dataset.dragging = "true";
     const el = (event.target as Element).closest<HTMLElement>(
       "[data-motion-item]",
     );
@@ -560,6 +660,7 @@ export function installMotion(root: HTMLElement) {
   const endDrag = () => {
     if (!dragging) return;
     dragging = false;
+    delete root.dataset.dragging;
     for (const el of root.querySelectorAll(".motion-dragging"))
       el.classList.remove("motion-dragging");
     schedule();

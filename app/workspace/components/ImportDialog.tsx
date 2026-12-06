@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import ActionButton from "./ui/ActionButton";
 import ImportDestination from "./ImportDestination";
 import ImportOptions from "./ImportOptions";
@@ -31,12 +32,12 @@ export default function ImportDialog() {
     modal === "import" && (
       <div>
         <label>
-          {$tr("نوع الملف")}
+          {$tr(messages.fileType)}
           <select
             value={importFormat}
             onChange={(e) => setImportFormat(e.target.value)}
           >
-            <option value="auto">{$tr("تلقائي")}</option>
+            <option value="auto">{$tr(messages.automatic)}</option>
             <option value="yaml">YAML / YML</option>
             <option value="json">JSON</option>
             <option value="txt">TXT</option>
@@ -49,7 +50,7 @@ export default function ImportDialog() {
         <ImportDestination />
         {importTarget !== "current" && (
           <label>
-            {$tr("نوع الشجرة")}
+            {$tr(messages.treeType)}
             <select
               value={newTree.type}
               onChange={(e) => setNewTree({ ...newTree, type: e.target.value })}
@@ -64,14 +65,14 @@ export default function ImportDialog() {
         )}
         {["image", "pdf"].includes(importFormat) && (
           <label>
-            {$tr("لغة قراءة الصور")}
+            {$tr(messages.ocrLanguage)}
             <select
               value={ocrLanguage}
               onChange={(e) => setOcrLanguage(e.target.value)}
             >
-              <option value="ara+eng">{$tr("العربية + English")}</option>
-              <option value="eng">English</option>
-              <option value="deu+eng">Deutsch + English</option>
+              <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
+              <option value="eng">{$tr(messages.english)}</option>
+              <option value="deu+eng">{$tr(messages.germanEnglish)}</option>
             </select>
           </label>
         )}
@@ -82,7 +83,7 @@ export default function ImportDialog() {
               checked={forceOcr}
               onChange={(e) => setForceOcr(e.target.checked)}
             />
-            {$tr("قراءة PDF بصريًا بالكامل (OCR)")}
+            {$tr(messages.readEveryPdfPageVisuallyOcr)}
           </label>
         )}
         <ImportOptions />
@@ -92,29 +93,29 @@ export default function ImportDialog() {
           onClick={() => fileRef.current?.click()}
         >
           <Upload size={17} />
-          {$tr("اختيار الملف")}
+          {$tr(messages.chooseFile)}
         </ActionButton>
         {importProgress && <p role="status">{importProgress}</p>}
-        <h3 className="section-gap">{$tr("إدخال نص يدوي")}</h3>
+        <h3 className="section-gap">{$tr(messages.manualTextEntry)}</h3>
         <textarea
           rows={6}
           value={importText}
           onChange={(e) => setImportText(e.target.value)}
-          placeholder={$tr("عنوان الشجرة:\\n  قسم:\\n    عنصر")}
+          placeholder={$tr(messages.treeTitleNSectionNItem)}
         />
         <button
           className="button full"
           disabled={busy || !importText.trim()}
           onClick={() =>
             importFile(
-              new File([importText], $tr("شجرة من نص") + ".txt", {
+              new File([importText], $tr(messages.treeFromText) + ".txt", {
                 type: "text/plain",
               }),
               true,
             )
           }
         >
-          {$tr("معاينة النص كشجرة")}
+          {$tr(messages.previewTextAsATree)}
         </button>
       </div>
     )

@@ -1,4 +1,6 @@
 "use client";
+import { messages } from "../../translations";
+import { isMetaTree } from "../../lib/meta-tree";
 import ActionButton from "./ui/ActionButton";
 import {
   PanelsTopLeft,
@@ -21,6 +23,8 @@ import { useWorkspace } from "../context";
 export default function TreeOpsDialog() {
   const {
     activeType,
+    types,
+    typeName,
     resetTreePreferences,
     trees,
     moveLibraryItem,
@@ -45,6 +49,7 @@ export default function TreeOpsDialog() {
     run,
     workspace,
   } = useWorkspace();
+  const meta = isMetaTree(tree);
   return (
     modal === "treeOps" &&
     tree && (
@@ -52,16 +57,16 @@ export default function TreeOpsDialog() {
         <div
           className="operation-group"
           role="group"
-          aria-label={$tr("تعديل البيانات")}
+          aria-label={$tr(messages.editData)}
         >
-          <ActionButton onClick={() => openChildModal("properties")}>
+          <ActionButton disabled={meta} onClick={() => openChildModal("properties")}>
             <ListTree size={18} />
-            {$tr("خصائص الشجرة")}
+            {$tr(messages.treeProperties)}
           </ActionButton>
-          {owned && (
+          {owned && !meta && (
             <ActionButton
               onClick={() => {
-                const name = prompt($tr("اسم الشجرة"), tree.name);
+                const name = prompt($tr(messages.treeName), tree.name);
                 if (name?.trim()) {
                   setTree({ ...tree, name: name.trim() });
                   setDirty(true);
@@ -70,10 +75,35 @@ export default function TreeOpsDialog() {
               }}
             >
               <Pencil />
-              {$tr("إعادة تسمية")}
+              {$tr(messages.rename)}
             </ActionButton>
           )}
-          {owned && (
+          {owned && !meta && (
+            <label>
+              {$tr(messages.treeType)}
+              <select
+                aria-label={$tr(messages.treeType)}
+                disabled={busy}
+                value={tree.type}
+                onChange={(e) => {
+                  const type = e.target.value;
+                  if (type !== tree.type && types.some((t) => t.id === type)) {
+                    setTree({ ...tree, type });
+                    setDirty(true);
+                  }
+                }}
+              >
+                {!types.some((t) => t.id === tree.type) && (
+                  <option value={tree.type} disabled>{$tr(messages.treeTypeNotFound)}</option>
+                )}
+                {types.map((t) => (
+                  <option key={t.id} value={t.id}>{t.icon} {typeName(t)}</option>
+                ))}
+              </select>
+              <small>{$tr(messages.theTypeIsSavedWithSaveChanges)}</small>
+            </label>
+          )}
+          {owned && !meta && (
             <ActionButton
               onClick={() => {
                 setChatPlan(null);
@@ -81,14 +111,14 @@ export default function TreeOpsDialog() {
               }}
             >
               <MessageSquare size={18} />
-              {$tr("مساعد البيانات")}
+              {$tr(messages.dataAssistant)}
             </ActionButton>
           )}
         </div>
         <div
           className="operation-group"
           role="group"
-          aria-label={$tr("نسخ ونقل")}
+          aria-label={$tr(messages.copyAndMove)}
         >
           {owned && clipboard && (
             <ActionButton
@@ -98,49 +128,49 @@ export default function TreeOpsDialog() {
               }}
             >
               <ClipboardPaste />
-              {$tr("لصق في المستوى الحالي")}
+              {$tr(messages.pasteAtCurrentLevel)}
             </ActionButton>
           )}
-          <ActionButton
+          <ActionButton disabled={meta}
             onClick={() => {
               saveAs();
             }}
           >
             <Copy />
-            {$tr("حفظ باسم / نسخة خاصة")}
+            {$tr(messages.saveAsPrivateCopy)}
           </ActionButton>
-          <ActionButton
+          <ActionButton disabled={meta}
             onClick={() => {
               saveAs(true);
             }}
           >
             <Save />
-            {$tr("حفظ نسخة بفلتر العرض الحالي")}
+            {$tr(messages.saveACopyUsingCurrentFilters)}
           </ActionButton>
           <ActionButton onClick={() => openChildModal("export")}>
             <FileDown />
-            {$tr("تصدير")}
+            {$tr(messages.export)}
           </ActionButton>
-          <ActionButton disabled={!owned} onClick={() => startImport(true)}>
+          <ActionButton disabled={!owned || meta} onClick={() => startImport(true)}>
             <Upload />
-            {$tr("استيراد")}
+            {$tr(messages.import)}
           </ActionButton>
         </div>
         <div
           className="operation-group"
           role="group"
-          aria-label={$tr("إعدادات العرض")}
+          aria-label={$tr(messages.displaySettings)}
         >
           <ActionButton onClick={() => openChildModal("cardFaces")}>
             <PanelsTopLeft />
-            {$tr("إعدادات وجهي الشرائح والشبكات")}
+            {$tr(messages.slideAndGridCardFaces)}
           </ActionButton>
           {owned && (
             <label>
-              {$tr("لون الشجرة")}
+              {$tr(messages.treeColor)}
               <input
                 type="color"
-                aria-label={$tr("لون الشجرة")}
+                aria-label={$tr(messages.treeColor)}
                 disabled={busy}
                 value={tree.color || activeType.color}
                 onChange={(e) => {
@@ -148,12 +178,12 @@ export default function TreeOpsDialog() {
                   setDirty(true);
                 }}
               />
-              <small>{$tr("يُحفظ اللون مع حفظ التغييرات.")}</small>
+              <small>{$tr(messages.theColorIsSavedWithSaveChanges)}</small>
             </label>
           )}
-          {owned && (
+          {owned && !meta && (
             <label>
-              {$tr("مجلد الشجرة")}
+              {$tr(messages.treeFolder)}
               <select
                 value={tree.folder || ""}
                 onChange={(e) => {
@@ -161,7 +191,7 @@ export default function TreeOpsDialog() {
                   setDirty(true);
                 }}
               >
-                <option value="">{$tr("المكتبة الرئيسية")}</option>
+                <option value="">{$tr(messages.mainLibrary)}</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
                     <bdi>{f.name}</bdi>
@@ -175,7 +205,7 @@ export default function TreeOpsDialog() {
             user &&
             !user.must_change && (
               <label>
-                {$tr("مجلد الشجرة")}
+                {$tr(messages.treeFolder)}
                 <select
                   disabled={busy}
                   value={trees.find((t) => t.id === tree.id)?.folder || ""}
@@ -186,7 +216,7 @@ export default function TreeOpsDialog() {
                     )
                   }
                 >
-                  <option value="">{$tr("المكتبة الرئيسية")}</option>
+                  <option value="">{$tr(messages.mainLibrary)}</option>
                   {folders.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
@@ -199,14 +229,14 @@ export default function TreeOpsDialog() {
         <div
           className="operation-group"
           role="group"
-          aria-label={$tr("الرؤية")}
+          aria-label={$tr(messages.visibility)}
         >
-          {owned &&
+          {owned && !meta &&
             (tree.visibility === "private" ? (
               user?.role === "admin" ? (
                 <ActionButton onClick={() => visibility("approve")}>
                   <Globe />
-                  {$tr("نشر للعامة")}
+                  {$tr(messages.publishPublicly)}
                 </ActionButton>
               ) : (
                 <ActionButton
@@ -215,33 +245,33 @@ export default function TreeOpsDialog() {
                 >
                   <Globe />{" "}
                   {tree.pending
-                    ? $tr("بانتظار موافقة الأدمن")
-                    : $tr("طلب النشر للعامة")}
+                    ? $tr(messages.awaitingAdministratorApproval)
+                    : $tr(messages.requestPublication)}
                 </ActionButton>
               )
             ) : (
               <ActionButton onClick={() => visibility("private")}>
                 <Lock />
-                {$tr("تحويل إلى خاصة")}
+                {$tr(messages.makePrivate)}
               </ActionButton>
             ))}
         </div>
         <div
           className="operation-group"
           role="group"
-          aria-label={$tr("إجراءات متقدمة")}
+          aria-label={$tr(messages.advancedActions)}
         >
           <ActionButton disabled={busy} onClick={resetTreePreferences}>
             <RotateCcw />
-            {$tr("استعادة إعدادات هذه الشجرة الافتراضية")}
+            {$tr(messages.restoreThisTreeSDefaultSettings)}
           </ActionButton>
-          {owned && (
+          {owned && !meta && (
             <ActionButton
               className="danger"
               onClick={() => {
                 if (
                   confirm(
-                    $tr("حذف الشجرة وكل عقدها نهائيًا من قاعدة البيانات؟"),
+                    $tr(messages.permanentlyDeleteThisTreeAndAllIts),
                   )
                 )
                   run(async () => {
@@ -254,7 +284,7 @@ export default function TreeOpsDialog() {
               }}
             >
               <Trash2 />
-              {$tr("حذف الشجرة")}
+              {$tr(messages.deleteTree)}
             </ActionButton>
           )}
         </div>

@@ -1,4 +1,6 @@
 "use client";
+import { messages } from "../../translations";
+import { isMetaTree } from "../../lib/meta-tree";
 import CountLabel from "./ui/CountLabel";
 import ActionButton from "./ui/ActionButton";
 import { Ellipsis, Save, Plus, Undo2, Redo2 } from "lucide-react";
@@ -29,42 +31,42 @@ export default function TreeHeading() {
           <span style={{ color: tree.color || activeType.color }}>
             {activeType.icon}
           </span>{" "}
-          {$tr(activeType.name)} <span className="separator">·</span>{" "}
-          <CountLabel count={tree.nodes.length} label={$tr("عقدة")} />
+          {$tr(isMetaTree(tree) ? messages.advancedManagement : activeType.name)} <span className="separator">·</span>{" "}
+          <CountLabel count={tree.nodes.length} label={$tr(messages.nodes)} />
         </div>
         <h1 title={tree.name}>
-          <bdi>{tree.name}</bdi>
+          <bdi>{isMetaTree(tree) ? $tr(messages.advancedManagement) : tree.name}</bdi>
         </h1>
       </div>
       <div className="inline tree-heading-actions">
         {owned && (
           <ActionButton
             className="button accent add-node-action"
-            aria-label={$tr("إضافة فرع")}
-            title={$tr("إضافة فرع")}
+            aria-label={$tr(messages.addBranch)}
+            title={$tr(messages.addBranch)}
             disabled={busy}
             onClick={() => addNode(scope)}
           >
             <Plus size={17} />
-            <span>{$tr("عقدة")}</span>
+            <span>{$tr(messages.nodes)}</span>
           </ActionButton>
         )}
         {owned && (
           <ActionButton
             className="button primary tree-save-action"
-            aria-label={busy ? $tr("جارٍ الحفظ…") : $tr("حفظ التغييرات")}
-            title={$tr("حفظ التغييرات")}
+            aria-label={busy ? $tr(messages.saving) : $tr(messages.saveChanges)}
+            title={$tr(messages.saveChanges)}
             disabled={busy || !dirty}
             onClick={save}
           >
             <Save size={17} />{" "}
-            <span>{busy ? $tr("جارٍ الحفظ\u2026") : $tr("حفظ التغييرات")}</span>
+            <span>{busy ? $tr(messages.saving) : $tr(messages.saveChanges)}</span>
           </ActionButton>
         )}
         <button
           className="icon-button"
-          aria-label={$tr("تراجع")}
-          title={$tr("تراجع")}
+          aria-label={$tr(messages.undo)}
+          title={$tr(messages.undo)}
           disabled={busy || !owned || !past.length}
           onClick={undo}
         >
@@ -72,8 +74,8 @@ export default function TreeHeading() {
         </button>
         <button
           className="icon-button"
-          aria-label={$tr("تقدم")}
-          title={$tr("تقدم")}
+          aria-label={$tr(messages.redo)}
+          title={$tr(messages.redo)}
           disabled={busy || !owned || !future.length}
           onClick={redo}
         >
@@ -81,13 +83,13 @@ export default function TreeHeading() {
         </button>
         <button
           className="button tree-operations-action"
-          aria-label={$tr("عمليات الشجرة")}
-          title={$tr("عمليات الشجرة")}
+          aria-label={$tr(messages.treeOperations)}
+          title={$tr(messages.treeOperations)}
           disabled={busy}
           onClick={() => setModal("treeOps")}
         >
           <Ellipsis size={18} />
-          <span>{$tr("عمليات الشجرة")}</span>
+          <span>{$tr(messages.treeOperations)}</span>
         </button>
       </div>
     </div>

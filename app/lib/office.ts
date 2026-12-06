@@ -1,5 +1,7 @@
+import { messages } from "../translations";
 import { translateText } from "./i18n";
 import { getLocale, isLanguage } from "./locales";
+import { isTaskStatus } from "./tasks";
 import type { Language } from "./locales";
 import { dataColors } from "./colors";
 import {
@@ -61,15 +63,15 @@ function entries(props: Property[], prefix = ""): [string, string][] {
   });
 }
 const labels: Record<string, string> = {
-  name: "الاسم",
-  kind: "التمثيل",
-  description: "الوصف",
-  color: "اللون",
-  image: "الصورة",
+  name: messages.name,
+  kind: messages.representation,
+  description: messages.description,
+  color: messages.color,
+  image: messages.image,
 };
 function value(n: Node, k: string, language: Language = "ar") {
   return k === "kind"
-    ? translateText(n.kind === "category" ? "صنف" : "عنصر", language)
+    ? translateText(n.kind === "category" ? messages.category : messages.item, language)
     : k.startsWith("p:")
       ? propertyValue(n.props, k.slice(2)) ||
         entries(n.props).find(([name]) => name === k.slice(2))?.[1] ||
@@ -85,7 +87,8 @@ export async function exportExcel(
 ) {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("الشجرة", {
+  const lang = isLanguage(language) ? language : "ar";
+  const sheet = workbook.addWorksheet(translateText(messages.exportSheetName, lang), {
     views: [
       {
         rightToLeft: getLocale(language).direction === "rtl",
@@ -95,7 +98,6 @@ export async function exportExcel(
       },
     ],
   });
-  const lang = isLanguage(language) ? language : "ar";
   const columnLabels = Object.fromEntries(
     Object.entries(labels).map(([key, title]) => [
       key,
@@ -114,6 +116,15 @@ export async function exportExcel(
   );
   for (let start = 0, row = 2; start < schemaJson.length; start += 30000, row++)
     metadata.getCell(row, 1).value = schemaJson.slice(start, start + 30000);
+  const glossaryPrefix = "__dataTranslations";
+  const glossaryChunkLength = 30000;
+  const glossaries = new Map(tree.nodes.flatMap((node) =>
+    node.dataTranslations?.length ? [[node.id, JSON.stringify(node.dataTranslations)] as const] : [],
+  ));
+  const glossaryCount = Array.from(glossaries.values()).reduce(
+    (count, value) => Math.max(count, Math.ceil(value.length / glossaryChunkLength)), 0,
+  );
+  const glossaryColumns = Array.from({ length: glossaryCount }, (_, index) => glossaryPrefix + index);
   const internal = [
     "__id",
     "__parent",
@@ -125,6 +136,10 @@ export async function exportExcel(
     "__props",
     "__order",
     "__done",
+    "__status",
+    "__quiz",
+    "__quizPassMinimum",
+    ...glossaryColumns,
   ];
   sheet.columns = [
     ...columns.map((k) => ({
@@ -150,7 +165,21 @@ export async function exportExcel(
       __props: JSON.stringify(n.props),
       __order: n.order,
       __done: !!n.done,
+      __status: n.status ?? "",
+      __quiz: n.quiz ? JSON.stringify(n.quiz) : "",
+      __quizPassMinimum: n.quizPassMinimum ?? "",
     };
+    const glossary = glossaries.get(n.id);
+    // Avoid splitting UTF-16 surrogate pairs across cells in the XLSX archive.
+    if (glossary) {
+      let start = 0;
+      glossaryColumns.forEach((key, index) => {
+        let end = Math.min(glossary.length, (index + 1) * glossaryChunkLength);
+        if (/^[\uDC00-\uDFFF]$/.test(glossary[end] ?? "")) end--;
+        row[key] = glossary.slice(start, end);
+        start = end;
+      });
+    }
     columns.forEach((k) => {
       const raw =
         k === "image"
@@ -226,7 +255,7 @@ export async function exportExcel(
       }
     });
     total.font = { bold: true };
-    if (!total.getCell(1).value) total.getCell(1).value = "المجموع";
+    if (!total.getCell(1).value) total.getCell(1).value = translateText(messages.exportTotal, lang);
   }
   const data = await workbook.xlsx.writeBuffer();
   download(
@@ -238,7 +267,7 @@ export async function exportExcel(
 }
 async function iconData(url: string) {
   const response = await fetch(url);
-  if (!response.ok) throw Error("تعذر تحميل صورة للتصدير.");
+  if (!response.ok) throw Error(messages.exportImageLoadFailed);
   const bitmap = await createImageBitmap(await response.blob());
   const scale = Math.min(64 / bitmap.width, 64 / bitmap.height);
   const width = Math.max(1, Math.round(bitmap.width * scale)),
@@ -251,7 +280,7 @@ async function iconData(url: string) {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/png"),
   );
-  if (!blob) throw Error("تعذر تجهيز الصورة.");
+  if (!blob) throw Error(messages.imagePreparationFailed);
   return {
     data: new Uint8Array(await blob.arrayBuffer()),
     url: canvas.toDataURL("image/png"),
@@ -447,7 +476,7 @@ export async function createWord(tree: Tree, o: Options) {
     children: blocks,
   });
   const doc = new d.Document({
-    creator: "أغصان",
+    creator: messages.aghsan,
     title: tree.name,
     features: { updateFields: true },
     styles: {
@@ -504,7 +533,7 @@ export function printTree(
   o: Options,
   popup = window.open("", "_blank"),
 ) {
-  if (!popup) throw Error("اسمح بفتح نافذة الطباعة من المتصفح ثم حاول مجددًا.");
+  if (!popup) throw Error(messages.allowPrintWindow);
   const nodeText = (n: Node, depth: number) => {
     const link = imageUrl(n.image, window.location.origin);
     let html = esc(
@@ -610,7 +639,7 @@ export async function importTree(
     onImage?: (nodeId: string, data: string) => void;
   } = {},
 ): Promise<Node[]> {
-  if (file.size > 32 * 1024 * 1024) throw Error("الملف أكبر من 32 ميغابايت.");
+  if (file.size > 32 * 1024 * 1024) throw Error(messages.theFileExceeds32Mb);
   if (["txt", "pdf", "image"].includes(format)) {
     const { readDocument } = await import("./import-documents");
     return readDocument(file, format, options);
@@ -648,22 +677,26 @@ export async function importTree(
       options.onDefinitions?.(schema);
     }
     const sheet = book.worksheets.find((s) => s.name !== "_aghsan_schema");
-    if (!sheet) throw Error("الملف لا يحتوي جدولًا.");
+    if (!sheet) throw Error(messages.spreadsheetHasNoTable);
     const headers = sheet.getRow(1).values as any[];
     const index = (...names: string[]) =>
       headers.findIndex((h) => names.includes(String(h)));
     const idCol = index("__id", "المعرف", "id"),
-      parentCol = index("__parent", "الأصل", "parent"),
-      nameCol = index("__name", "الاسم", "name"),
-      kindCol = index("__kind", "التمثيل", "kind");
-    if (nameCol < 0) throw Error("يجب وجود عمود «الاسم».");
+      parentCol = index("__parent", messages.parent, "parent"),
+      nameCol = index("__name", messages.name, "name"),
+      kindCol = index("__kind", messages.representation, "kind");
+    if (nameCol < 0) throw Error(messages.spreadsheetNameColumnRequired);
+    const glossaryColumns = headers.flatMap((header, column) => {
+      const match = /^__dataTranslations(\d+)$/.exec(String(header));
+      return match ? [{ column, part: Number(match[1]) }] : [];
+    }).sort((a, b) => a.part - b.part);
     const text = (row: any, col: number) =>
       col > 0 ? row.getCell(col).text : "";
     const nodes: Node[] = [];
     sheet.eachRow((row, i) => {
       if (
         i === 1 ||
-        text(row, nameCol) === "المجموع" ||
+        text(row, nameCol) === messages.exportTotal ||
         !text(row, nameCol).trim()
       )
         return;
@@ -684,9 +717,9 @@ export async function importTree(
               parentCol,
               nameCol,
               kindCol,
-              index("الوصف", "description"),
-              index("اللون", "color"),
-              index("الصورة", "image"),
+              index(messages.description, "description"),
+              index(messages.color, "color"),
+              index(messages.image, "image"),
             ].includes(k) &&
             !String(h).startsWith("__")
           )
@@ -697,14 +730,18 @@ export async function importTree(
               children: [],
             });
         });
+      const status = text(row, index("__status"));
+      const quiz = text(row, index("__quiz"));
+      const minimum = text(row, index("__quizPassMinimum"));
+      const glossary = glossaryColumns.map(({ column }) => text(row, column)).join("");
       nodes.push({
         id: text(row, idCol) || crypto.randomUUID(),
         parentId: text(row, parentCol) || null,
         name: text(row, nameCol),
-        kind: ["category", "صنف"].includes(kind) ? "category" : "item",
-        description: text(row, index("__description", "الوصف", "description")),
-        color: text(row, index("__color", "اللون", "color")) || dataColors.node,
-        image: text(row, index("__image", "الصورة", "image")),
+        kind: ["category", messages.category].includes(kind) ? "category" : "item",
+        description: text(row, index("__description", messages.description, "description")),
+        color: text(row, index("__color", messages.color, "color")) || dataColors.node,
+        image: text(row, index("__image", messages.image, "image")),
         props,
         order:
           text(row, index("__order")) !== "" &&
@@ -712,13 +749,17 @@ export async function importTree(
             ? Number(text(row, index("__order")))
             : i,
         done: text(row, index("__done")) === "true",
+        ...(isTaskStatus(status) ? { status } : {}),
+        ...(quiz ? { quiz: JSON.parse(quiz) } : {}),
+        ...(minimum !== "" ? { quizPassMinimum: Number(minimum) } : {}),
+        ...(glossary ? { dataTranslations: JSON.parse(glossary) } : {}),
       });
     });
     const ids = new Set(nodes.map((n) => n.id));
     for (const n of nodes) {
       if (n.parentId && !ids.has(n.parentId)) {
         const parent = nodes.find((x) => x.name === n.parentId);
-        if (!parent) throw Error("أصل غير موجود: " + n.parentId);
+        if (!parent) throw Error(messages.spreadsheetParentMissing + n.parentId);
         n.parentId = parent.id;
       }
     }

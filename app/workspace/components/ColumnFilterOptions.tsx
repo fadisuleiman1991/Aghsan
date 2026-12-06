@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import Dialog from "./ui/Dialog";
 import { useRef } from "react";
 import { Ban, Check } from "lucide-react";
@@ -12,18 +13,18 @@ import { usePreferences } from "../../preferences";
 import { FilterValueInput } from "./FilterControl";
 
 const operators: Record<FilterOperator, [string, string]> = {
-  contains: ["∋", "يحتوي على"],
-  equals: ["=", "يساوي"],
-  startsWith: ["^…", "يبدأ بـ"],
-  endsWith: ["…$", "ينتهي بـ"],
-  wholeWord: ["[w]", "كلمة كاملة"],
-  regex: [".*", "تعبير نمطي"],
-  gt: [">", "أكبر من"],
-  gte: ["≥", "أكبر من أو يساوي"],
-  lt: ["<", "أصغر من"],
-  lte: ["≤", "أصغر من أو يساوي"],
-  empty: ["∅", "بدون قيمة"],
-  notEmpty: ["≠∅", "له قيمة"],
+  contains: ["∋", messages.contains],
+  equals: ["=", messages.equals],
+  startsWith: ["^…", messages.startsWith],
+  endsWith: ["…$", messages.endsWith],
+  wholeWord: ["[w]", messages.wholeWord],
+  regex: [".*", messages.regularExpression],
+  gt: [">", messages.greaterThan],
+  gte: ["≥", messages.greaterThanOrEqualTo],
+  lt: ["<", messages.lessThan],
+  lte: ["≤", messages.lessThanOrEqualTo],
+  empty: ["∅", messages.noValue],
+  notEmpty: ["≠∅", messages.hasAValue],
 };
 
 export default function ColumnFilterOptions({
@@ -47,15 +48,15 @@ export default function ColumnFilterOptions({
   const dialog = useRef<HTMLDialogElement>(null);
   const textType = type !== "number" && type !== "select";
   const modeName = $tr(
-    rule.exclude ? "استثناء القيم المطابقة" : "عرض القيم المطابقة",
+    rule.exclude ? messages.excludeMatchingValues : messages.includeMatchingValues,
   );
-  const caseName = $tr("تحسس الأحرف الكبيرة والصغيرة");
+  const caseName = $tr(messages.caseSensitive);
   const summary = [
-    $tr("خيارات الفلترة") + " " + label,
+    $tr(messages.filterOptions) + " " + label,
     $tr(operators[rule.operator][1]),
     modeName,
     ...(textType
-      ? [rule.caseSensitive ? caseName : $tr("بدون تحسس الأحرف")]
+      ? [rule.caseSensitive ? caseName : $tr(messages.caseInsensitive)]
       : []),
   ].join(" · ");
   const ModeIcon = rule.exclude ? Ban : Check;
@@ -78,8 +79,8 @@ export default function ColumnFilterOptions({
       <Dialog
         ref={dialog}
         className="bulk-dialog column-filter-dialog"
-        aria-label={$tr("خيارات الفلترة") + " " + label}
-        title={$tr("خيارات الفلترة") + " · " + label}
+        aria-label={$tr(messages.filterOptions) + " " + label}
+        title={$tr(messages.filterOptions) + " · " + label}
       >
         {children}
         <label>
@@ -89,13 +90,13 @@ export default function ColumnFilterOptions({
             type={type}
             options={options}
             optionLabels={optionLabels}
-            label={$tr("فلترة ") + label}
+            label={$tr(messages.filter) + label}
             onChange={onChange}
           />
         </label>
         {type !== "select" && (
           <fieldset className="filter-symbol-group">
-            <legend>{$tr("المقارنة")}</legend>
+            <legend>{$tr(messages.comparison)}</legend>
             <div className="filter-symbols">
               {allowedOperators(type).map((operator) => (
                 <button
@@ -115,12 +116,12 @@ export default function ColumnFilterOptions({
         )}
         {type !== "select" && (
           <fieldset className="filter-symbol-group">
-            <legend>{$tr("طريقة المطابقة")}</legend>
+            <legend>{$tr(messages.matchMode)}</legend>
             <div className="filter-symbols">
               <button
                 type="button"
-                aria-label={$tr("عرض القيم المطابقة")}
-                title={$tr("عرض القيم المطابقة")}
+                aria-label={$tr(messages.includeMatchingValues)}
+                title={$tr(messages.includeMatchingValues)}
                 aria-pressed={!rule.exclude}
                 onClick={() => onChange({ ...rule, exclude: false })}
               >
@@ -128,8 +129,8 @@ export default function ColumnFilterOptions({
               </button>
               <button
                 type="button"
-                aria-label={$tr("استثناء القيم المطابقة")}
-                title={$tr("استثناء القيم المطابقة")}
+                aria-label={$tr(messages.excludeMatchingValues)}
+                title={$tr(messages.excludeMatchingValues)}
                 aria-pressed={rule.exclude}
                 onClick={() => onChange({ ...rule, exclude: true })}
               >
@@ -145,8 +146,8 @@ export default function ColumnFilterOptions({
               <button
                 type="button"
                 dir="ltr"
-                aria-label={$tr("بدون تحسس الأحرف")}
-                title={$tr("بدون تحسس الأحرف")}
+                aria-label={$tr(messages.caseInsensitive)}
+                title={$tr(messages.caseInsensitive)}
                 aria-pressed={!rule.caseSensitive}
                 onClick={() => onChange({ ...rule, caseSensitive: false })}
               >
@@ -172,7 +173,7 @@ export default function ColumnFilterOptions({
           </p>
         )}
         {rule.operator === "regex" && (
-          <p className="muted">{$tr("مثال للتعبير النمطي: ^(Java|Python)$")}</p>
+          <p className="muted">{$tr(messages.patternExampleJavaPython)}</p>
         )}
       </Dialog>
     </>

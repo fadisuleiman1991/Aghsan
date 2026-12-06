@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import {
   createDefaultResolver,
   validatePropertyDefaults,
@@ -10,7 +11,7 @@ export type PropertyDefinition = {
   type: PropertyType;
   options: string[];
   children: PropertyDefinition[];
-  defaultMode?: "constant" | "expression";
+  defaultMode?: "constant" | "expression" | "childrenSum";
   defaultValue?: string;
   readOnly?: boolean;
   translatable?: boolean;
@@ -19,7 +20,7 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
   const ids = new Set<string>();
   function level(value: unknown, depth = 0): PropertyDefinition[] {
     if (!Array.isArray(value) || value.length > 100 || depth > 12)
-      throw Error("تعريف الخصائص غير صالح.");
+      throw Error(messages.invalidPropertyDefinitions);
     const names = new Set<string>();
     return value.map((v: any) => {
       if (
@@ -34,7 +35,7 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
         names.has(v.name.trim()) ||
         !["text", "number", "select", "tree"].includes(v.type)
       )
-        throw Error("اسم الخاصية ومعرّفها يجب أن يكونا فريدين.");
+        throw Error(messages.propertyNamesAndIdsMustBeUnique);
       ids.add(v.id);
       names.add(v.name.trim());
       let options: string[] = [];
@@ -48,27 +49,30 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
               typeof s !== "string" || !s.trim() || s.trim().length > 200,
           )
         )
-          throw Error("حدّد القيم المسموحة للخاصية.");
+          throw Error(messages.specifyThePropertySAllowedValues);
         options = v.options.map((s: string) => s.trim());
         if (new Set(options).size !== options.length)
-          throw Error("القيم المحددة يجب ألا تتكرر.");
+          throw Error(messages.allowedValuesMustBeUnique);
       }
-      if (v.translatable != null && typeof v.translatable !== "boolean") throw Error("ترجمات غير صالحة.");
+      if (v.translatable != null && typeof v.translatable !== "boolean") throw Error(messages.invalidTranslations);
       if (
         (v.defaultMode != null &&
-          !["none", "constant", "expression"].includes(v.defaultMode)) ||
+          !["none", "constant", "expression", "childrenSum"].includes(v.defaultMode)) ||
         (v.readOnly != null && typeof v.readOnly !== "boolean")
       )
-        throw Error("تعبير القيمة الافتراضية غير صالح.");
+        throw Error(messages.invalidDefaultValueExpression);
       const configured =
         v.defaultMode === "constant" || v.defaultMode === "expression";
       if (
         configured &&
         (typeof v.defaultValue !== "string" || v.defaultValue.length > 10000)
       )
-        throw Error("تعبير القيمة الافتراضية غير صالح.");
-      if (v.readOnly && !configured)
-        throw Error("حدد قيمة افتراضية للخاصية المقروءة فقط.");
+        throw Error(messages.invalidDefaultValueExpression);
+      const sum = v.defaultMode === "childrenSum";
+      if (sum && v.type !== "number")
+        throw Error(messages.invalidNumericPropertyValue);
+      if (v.readOnly && !configured && !sum)
+        throw Error(messages.setADefaultForTheReadOnly);
       return {
         ...(configured
           ? {
@@ -76,8 +80,8 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
               defaultValue: v.defaultValue,
               readOnly: !!v.readOnly,
             }
-          : {}),
-        ...(v.translatable ? {translatable:true}:{}),
+          : sum ? { defaultMode: "childrenSum" as const } : {}),
+        ...(v.translatable && !sum ? {translatable:true}:{}),
         id: v.id,
         name: v.name.trim(),
         type: v.type,
@@ -89,15 +93,15 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
   const result = level(input);
   validatePropertyDefaults(result);
   if (new TextEncoder().encode(JSON.stringify(result)).byteLength > 350000)
-    throw Error("تعريف الخصائص أكبر من الحد المسموح.");
+    throw Error(messages.thePropertySchemaExceedsTheSizeLimit);
   return result;
 }
 function named(props: Property[]) {
   const counts = new Map<string, number>(),
     used = new Set<string>(),
-    reserved = new Set(props.map((p) => p.name.trim() || "خاصية"));
+    reserved = new Set(props.map((p) => p.name.trim() || messages.property2));
   return props.map((p) => {
-    const base = p.name.trim() || "خاصية";
+    const base = p.name.trim() || messages.property2;
     let i = (counts.get(base) || 0) + 1;
     let name = i === 1 ? base : `${base} (${i})`;
     while (used.has(name) || (i > 1 && reserved.has(name))) {
@@ -136,6 +140,8 @@ export function inferDefinitions(nodes: Node[]): PropertyDefinition[] {
 export function normalizeProperties(
   nodes: Node[],
   definitions: PropertyDefinition[],
+  // A single node draft can use its already-normalized children from the current tree.
+  draftChildren?: Node[],
 ): Node[] {
   function level(props: Property[], defs: PropertyDefinition[]): Property[] {
     const used = new Set<string>();
@@ -143,7 +149,7 @@ export function normalizeProperties(
       const d =
         defs.find((d) => d.id === p.id) || defs.find((d) => d.name === name);
       if (!d || used.has(d.id))
-        throw Error("أضف تعريف الخاصية من إعدادات الشجرة أولًا.");
+        throw Error(messages.firstDefineThisPropertyInTreeSettings);
       used.add(d.id);
       const value = p.value;
       if (
@@ -151,25 +157,54 @@ export function normalizeProperties(
         value.trim() !== "" &&
         !Number.isFinite(Number(value))
       )
-        throw Error("قيمة الخاصية الرقمية غير صالحة.");
+        throw Error(messages.invalidNumericPropertyValue);
       if (d.type === "select" && value !== "" && !d.options.includes(value))
-        throw Error("القيمة ليست ضمن القيم المسموحة للخاصية.");
+        throw Error(messages.thisValueIsNotOneOfThe);
       if (d.type !== "tree" && p.children.length)
-        throw Error("الخصائص الفرعية تتطلب النوع الشجري.");
+        throw Error(messages.subpropertiesRequireTheNestedPropertyType);
       return {
         id: d.id,
         name: d.name,
         value,
+        ...(d.defaultMode === "childrenSum" && p.manualValue !== undefined ? {manualValue:p.manualValue}:{}),
         ...(d.translatable && p.translations ? {translations:p.translations}:{}),
         children: d.type === "tree" ? level(p.children, d.children) : [],
       };
     });
   }
   const fill = createDefaultResolver(definitions);
-  return nodes.map((n) => {
-    const node = fill(n);
+  function normalize(n: Node, children?: Node[]) {
+    const node = fill(n, children);
     return { ...node, props: level(node.props, definitions) };
-  });
+  }
+  if (draftChildren) return nodes.map((n) => normalize(n, draftChildren));
+  if (!definitionColumns(definitions).some(({ definition }) => definition.defaultMode === "childrenSum"))
+    return nodes.map((n) => normalize(n));
+
+  // Work from leaves up so a child's effective total is available to its parent.
+  // An iterative queue is safe for deep trees and supports imported subtrees.
+  const raw = new Map(nodes.map((n) => [n.id, n]));
+  const childCounts = new Map<string, number>();
+  for (const n of nodes)
+    if (n.parentId && raw.has(n.parentId))
+      childCounts.set(n.parentId, (childCounts.get(n.parentId) || 0) + 1);
+  const queue = nodes.filter((n) => !childCounts.has(n.id));
+  const childNodes = new Map<string, Node[]>();
+  const result = new Map<string, Node>();
+  for (let i = 0; i < queue.length; i++) {
+    const n = queue[i], effective = normalize(n, childNodes.get(n.id));
+    result.set(n.id, effective);
+    const parent = n.parentId ? raw.get(n.parentId) : undefined;
+    if (!parent) continue;
+    const siblings = childNodes.get(parent.id) || [];
+    siblings.push(effective);
+    childNodes.set(parent.id, siblings);
+    const remaining = childCounts.get(parent.id)! - 1;
+    childCounts.set(parent.id, remaining);
+    if (!remaining) queue.push(parent);
+  }
+  if (result.size !== nodes.length) throw Error(messages.aTreeCannotContainACycle);
+  return nodes.map((n) => result.get(n.id)!);
 }
 export function resolveProperties(record: any, nodes: Node[]) {
   const definitions =
@@ -222,6 +257,8 @@ export function projectProperties(
             {
               ...p,
               name: d.name,
+              ...(d.defaultMode !== "childrenSum" && p.manualValue !== undefined
+                ? { value: p.manualValue, manualValue: undefined } : {}),
               children: d.type === "tree" ? project(p.children) : [],
             },
           ]
@@ -252,7 +289,7 @@ export function mergePropertySchemas(
           (s.type === "select" &&
             s.options.some((o) => !d!.options.includes(o)))
         )
-          throw Error("تعريفات الخصائص بين الشجرتين غير متوافقة.");
+          throw Error(messages.theTwoTreesHaveIncompatiblePropertyDefinitions);
       } else {
         d = { ...structuredClone(s), id: crypto.randomUUID(), children: [] };
         dest.push(d);
@@ -278,7 +315,7 @@ export function mergePropertySchemas(
         !!d.readOnly !== !!s.readOnly ||
         (d.defaultValue || "") !== (expression || ""))
     )
-      throw Error("تعريفات الخصائص بين الشجرتين غير متوافقة.");
+      throw Error(messages.theTwoTreesHaveIncompatiblePropertyDefinitions);
   }
   const remap = (props: Property[]): Property[] =>
     props.map((p) => ({

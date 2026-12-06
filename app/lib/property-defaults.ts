@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import type { Node, Property } from "./model";
 import type { PropertyDefinition } from "./tree-properties";
 import { parsePropertyExpression } from "./property-expressions";
@@ -23,7 +24,7 @@ function indexDefinitions(definitions: PropertyDefinition[]) {
       ? [byId.get(key.slice(2))].filter(Boolean)
       : byName.get(key) || [];
     if (matches.length !== 1)
-      throw Error("مرجع الخاصية في التعبير غير موجود أو غير واضح.");
+      throw Error(messages.aPropertyReferenceIsMissingOrAmbiguous);
     return matches[0]!;
   };
   return { byId, resolve };
@@ -45,7 +46,7 @@ export function validatePropertyDefaults(definitions: PropertyDefinition[]) {
     done = new Set<string>();
   function visit(id: string) {
     if (done.has(id)) return;
-    if (active.has(id)) throw Error("توجد حلقة اعتماد بين تعابير الخصائص.");
+    if (active.has(id)) throw Error(messages.propertyExpressionsContainADependencyCycle);
     active.add(id);
     for (const next of edges.get(id) || []) visit(next);
     active.delete(id);
@@ -59,7 +60,7 @@ function validateValue(d: PropertyDefinition, value: string) {
     (d.type === "number" && value !== "" && !Number.isFinite(Number(value))) ||
     (d.type === "select" && value !== "" && !d.options.includes(value))
   )
-    throw Error("نتيجة التعبير غير صالحة لنوع الخاصية.");
+    throw Error(messages.theExpressionResultDoesNotMatchThe);
 }
 export function createDefaultResolver(definitions: PropertyDefinition[]) {
   const { byId, resolve } = indexDefinitions(definitions);
@@ -68,7 +69,18 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       .filter((d) => d.defaultMode === "expression")
       .map((d) => [d.id, parsePropertyExpression(d.defaultValue || "")]),
   );
-  return (node: Node): Node => {
+  function childValue(props: Property[], id: string): string | undefined {
+    for (const p of props) {
+      if (p.id === id) return p.value;
+      const nested = childValue(p.children, id);
+      if (nested !== undefined) return nested;
+    }
+  }
+  function manualNumber(p: Property) {
+    const raw = p.manualValue ?? p.value;
+    return Number.isFinite(Number(raw)) ? raw : "";
+  }
+  return (node: Node, childNodes: Node[] = []): Node => {
     const existing = new Map<string, Property>();
     function collect(props: Property[], defs: PropertyDefinition[]) {
       for (const p of props) {
@@ -86,11 +98,15 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       active = new Set<string>();
     function value(d: PropertyDefinition): string {
       if (cache.has(d.id)) return cache.get(d.id)!;
-      if (active.has(d.id)) throw Error("توجد حلقة اعتماد بين تعابير الخصائص.");
+      if (active.has(d.id)) throw Error(messages.propertyExpressionsContainADependencyCycle);
       active.add(d.id);
       const stored = existing.get(d.id);
       let result = stored?.value || "";
-      if (d.defaultMode && (d.readOnly || !stored))
+      if (d.defaultMode === "childrenSum")
+        result = childNodes.length
+          ? String(childNodes.reduce((sum, child) => sum + Number(childValue(child.props, d.id) || 0), 0))
+          : stored?.manualValue ?? result;
+      else if (d.defaultMode && (d.readOnly || !stored))
         result =
           d.defaultMode === "constant"
             ? d.defaultValue || ""
@@ -113,14 +129,27 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
           defs.find((d) => d.id === p.id) ||
           defs.find((d) => d.name === p.name);
         return d
-          ? { ...p, value: value(d), children: fill(d.children, p.children) }
+          ? {
+              ...p,
+              value: value(d),
+              manualValue: d.defaultMode === "childrenSum" && childNodes.length
+                ? manualNumber(p)
+                : undefined,
+              children: fill(d.children, p.children),
+            }
           : p;
       });
       for (const d of defs)
         if (!existing.has(d.id)) {
           const children = fill(d.children, []);
           if (d.defaultMode || children.length)
-            result.push({ id: d.id, name: d.name, value: value(d), children });
+            result.push({
+              id: d.id,
+              name: d.name,
+              value: value(d),
+              ...(d.defaultMode === "childrenSum" && childNodes.length ? { manualValue: "" } : {}),
+              children,
+            });
         }
       return result;
     }

@@ -1,4 +1,7 @@
 "use client";
+import { messages } from "../../translations";
+import { translatedTreeText } from "../../lib/translated-tree-text";
+import { isMetaTree } from "../../lib/meta-tree";
 import ActionButton from "./ui/ActionButton";
 import {
   ClipboardPaste,
@@ -14,12 +17,14 @@ import {
 } from "lucide-react";
 import Dialog from "./ui/Dialog";
 import { useWorkspace } from "../context";
+import { usePreferences } from "../../preferences";
 
 export default function NodeOperations() {
   const {
     $tr,
     tree,
     setSelected,
+    openTree,
     ops,
     setOps,
     clipboard,
@@ -32,6 +37,7 @@ export default function NodeOperations() {
     detach,
     depth,
   } = useWorkspace();
+  const { language, dataDictionary } = usePreferences();
   return (
     ops &&
     tree &&
@@ -41,7 +47,7 @@ export default function NodeOperations() {
         n && (
           <Dialog
             open
-            title={<bdi>{n.name}</bdi>}
+            title={<bdi>{translatedTreeText(n, n.name, language, dataDictionary)}</bdi>}
             className="node-operations-dialog"
             dismissOnBackdrop
             onCloseRequest={() => setOps(null)}
@@ -50,8 +56,14 @@ export default function NodeOperations() {
               <div
                 className="operation-group"
                 role="group"
-                aria-label={$tr("عرض وتنقل")}
+                aria-label={$tr(messages.viewAndNavigate)}
               >
+                {isMetaTree(tree) && n.id.startsWith("tree:") && (
+                  <ActionButton onClick={() => { setOps(null); void openTree(n.id.slice(5)); }}>
+                    <GitBranch />
+                    {$tr(messages.openTree)}
+                  </ActionButton>
+                )}
                 <ActionButton
                   onClick={() => {
                     depth(n);
@@ -59,7 +71,7 @@ export default function NodeOperations() {
                   }}
                 >
                   <Layers />
-                  {$tr("دخول إلى الفروع")}
+                  {$tr(messages.openDescendants)}
                 </ActionButton>
                 <ActionButton
                   onClick={() => {
@@ -68,49 +80,49 @@ export default function NodeOperations() {
                   }}
                 >
                   <SlidersHorizontal />
-                  {$tr("عرض الخصائص")}
+                  {$tr(messages.showProperties)}
                 </ActionButton>
               </div>
               <div
                 className="operation-group"
                 role="group"
-                aria-label={$tr("تعديل البيانات")}
+                aria-label={$tr(messages.editData)}
               >
                 {owned && (
                   <ActionButton onClick={() => editNode(n)}>
                     <Pencil />
-                    {$tr("تعديل البيانات")}
+                    {$tr(messages.editData)}
                   </ActionButton>
                 )}
-                {owned && (
+                {owned && (!isMetaTree(tree) || n.kind === "category") && (
                   <ActionButton onClick={() => addNode(n.id)}>
                     <Plus />
-                    {$tr("إضافة فرع")}
+                    {$tr(messages.addBranch)}
                   </ActionButton>
                 )}
                 {owned && n.kind === "category" && (
                   <ActionButton onClick={() => addNode(n.id, "category")}>
                     <Folder />
-                    {$tr("إضافة صنف فرعي")}
+                    {$tr(messages.addSubcategory)}
                   </ActionButton>
                 )}
               </div>
               <div
                 className="operation-group"
                 role="group"
-                aria-label={$tr("نسخ ونقل")}
+                aria-label={$tr(messages.copyAndMove)}
               >
                 <ActionButton onClick={() => copyNode(n)}>
                   <Copy />
-                  {$tr("نسخ الفرع")}
+                  {$tr(messages.copyBranch)}
                 </ActionButton>
                 {owned && (
                   <ActionButton onClick={() => copyNode(n, true)}>
                     <Scissors />
-                    {$tr("قص الفرع")}
+                    {$tr(messages.cutBranch)}
                   </ActionButton>
                 )}
-                {owned && clipboard && (
+                {owned && clipboard && (!isMetaTree(tree) || n.kind === "category") && (
                   <ActionButton
                     onClick={() => {
                       paste(n.id);
@@ -118,19 +130,19 @@ export default function NodeOperations() {
                     }}
                   >
                     <ClipboardPaste />
-                    {$tr("لصق كفرع")}
+                    {$tr(messages.pasteAsAChild)}
                   </ActionButton>
                 )}
               </div>
               <div
                 className="operation-group"
                 role="group"
-                aria-label={$tr("إجراءات متقدمة")}
+                aria-label={$tr(messages.advancedActions)}
               >
-                {owned && (
+                {owned && !isMetaTree(tree) && (
                   <ActionButton onClick={() => detach(n)}>
                     <GitBranch />
-                    {$tr("تحويل إلى شجرة مستقلة")}
+                    {$tr(messages.detachAsASeparateTree)}
                   </ActionButton>
                 )}
                 {owned && (
@@ -139,7 +151,7 @@ export default function NodeOperations() {
                     onClick={() => deleteNode(n)}
                   >
                     <Trash2 />
-                    {$tr("حذف مع كل الفروع")}
+                    {$tr(messages.deleteWithAllDescendants)}
                   </ActionButton>
                 )}
               </div>

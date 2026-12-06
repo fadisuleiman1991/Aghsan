@@ -1,21 +1,24 @@
 "use client";
+import { messages } from "../../translations";
 import { GalleryHorizontal, LayoutGrid, Network, Table2 } from "lucide-react";
 import { useWorkspace } from "../context";
+import FavoriteNodes from "./FavoriteNodes";
 import SavedViews from "./SavedViews";
 import SearchControl from "./SearchControl";
+import TreeProgress from "./TreeProgress";
 
 export default function WorkspaceToolbar() {
-  const { $tr, view, setView, setSlide, toggleCardFace } = useWorkspace();
+  const { $tr, tree, view, setView, toggleCardFace } = useWorkspace();
   return (
     <div className="workspace-toolbar">
       <div className="view-tools">
         <div className="view-tabs">
           {(
             [
-              { id: "tree", name: $tr("شجري"), icon: Network },
-              { id: "grid", name: $tr("شبكي"), icon: LayoutGrid },
-              { id: "table", name: $tr("جدول"), icon: Table2 },
-              { id: "slides", name: $tr("شرائح"), icon: GalleryHorizontal },
+              { id: "tree", name: $tr(messages.tree), icon: Network },
+              { id: "grid", name: $tr(messages.grid), icon: LayoutGrid },
+              { id: "table", name: $tr(messages.table), icon: Table2 },
+              { id: "slides", name: $tr(messages.slides), icon: GalleryHorizontal },
             ] as const
           ).map((v) => (
             <button
@@ -30,7 +33,6 @@ export default function WorkspaceToolbar() {
                   return;
                 }
                 setView(v.id);
-                setSlide(0);
               }}
             >
               <v.icon size={16} />
@@ -38,11 +40,14 @@ export default function WorkspaceToolbar() {
             </button>
           ))}
         </div>
+        <span className="workspace-tools-separator view-tools-separator" aria-hidden="true" />
         <SavedViews />
+        {tree && <FavoriteNodes key={tree.id} />}
       </div>
       <span className="workspace-tools-separator" aria-hidden="true" />
       <div className="inline toolbar-actions">
         <SearchControl />
+        {tree && <TreeProgress />}
       </div>
     </div>
   );

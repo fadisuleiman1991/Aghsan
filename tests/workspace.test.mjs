@@ -10,7 +10,7 @@ const {Preferences}=await import('../app/preferences.tsx');
 const {default:App}=await import('../app/page.tsx');
 const {WorkspaceContext}=await import('../app/workspace/context.tsx');
 const {useWorkspaceController}=await import('../app/workspace/controller.tsx');
-const {children,flatten,visibleOutline}=await import('../app/lib/model.ts');
+const {baseTypes,children,flatten,visibleOutline}=await import('../app/lib/model.ts');
 const {default:TreeCanvas}=await import('../app/workspace/components/TreeCanvas.tsx');
 const {default:LibrarySidebar}=await import('../app/workspace/components/LibrarySidebar.tsx');
 const {default:WorkspaceScreen}=await import('../app/workspace/components/WorkspaceScreen.tsx');
@@ -50,6 +50,7 @@ assert.equal((account.match(/>تغيير كلمة المرور<\/button>/g)||[])
 const toolbar=render({component:WorkspaceToolbar,extra});
 for(const name of ['شجري','شبكي','جدول','شرائح'])assert.ok(toolbar.includes('aria-label="'+name+'"'));
 assert.ok(toolbar.includes('aria-pressed="true"'));
+assert.match(toolbar, /class="view-tabs"[\s\S]*class="workspace-tools-separator view-tools-separator"[\s\S]*aria-label="طرق العرض المحفوظة"/);
 assert.ok(!toolbar.includes('aria-label="إضافة فرع"'));
 assert.ok(heading.includes('aria-label="إضافة فرع"'));
 assert.ok(heading.includes('aria-label="تراجع"'));
@@ -72,7 +73,11 @@ console.log('PASS tree color editor ownership and account settings ordering');
 
 const tableMarkup=render({view:'table'});
 assert.ok(!tableMarkup.includes('افتح الأصناف لإظهار فروعها في الجدول.'));
-assert.ok(tableMarkup.indexOf('table-tools')<tableMarkup.indexOf('class="canvas-scroll ui-scroll-region"'));
+assert.ok(!tableMarkup.includes('class="table-tools"'));
+assert.equal((tableMarkup.match(/aria-label="خيارات الجدول"/g)||[]).length,1);
+assert.match(tableMarkup, /<thead><tr><th class="table-pinned table-actions"[^>]*><div class="table-settings-anchor"><button[^>]+aria-label="خيارات الجدول"/);
+assert.doesNotMatch(render({view:'grid'}), /table-settings-button/);
+assert.ok(!tableMarkup.includes('class="icon-button column-pin"'));
 assert.ok(tableMarkup.includes('column-filter-dialog'));
 assert.ok(tableMarkup.includes('aria-haspopup="dialog"'));
 assert.ok(!tableMarkup.includes('class="column-filter"><details'));
@@ -96,7 +101,64 @@ await act(async()=>presentation.depth(leaf));assert.equal(presentation.inspector
 await act(async()=>{presentation.setSearch('root');presentation.setSort({key:'name',dir:1});presentation.setFilterRule('name',{operator:'equals',value:'root',exclude:false,caseSensitive:false});});
 await act(async()=>presentation.clearFilters());assert.equal(presentation.search,'');assert.equal(presentation.sort,null);assert.deepEqual(presentation.filters,{});
 await act(async()=>instance.unmount());
-console.log('PASS table controls: fixed reset tools, separate column dialogs, collapsed inspector markup, reselect/depth reopen, reset clears search/column filters/sorting');
+console.log('PASS table controls: corner settings, collapsed inspector, reset clears search/column filters/sorting');
+const taskTree={...tree,type:'tasks',nodes:[{...root,done:true},{...leaf,status:'blocked'}]};
+const taskViews = {
+  tree: taskTree,
+  activeType: baseTypes.find((type) => type.id === 'tasks'),
+  keys: ['name', 'status'],
+  label: (key) => key,
+  current: taskTree.nodes[0],
+  levelNodes: taskTree.nodes,
+  outlineRows: visibleOutline(taskTree.nodes,null,new Set(['root'])),
+  visibleRows: flatten(taskTree.nodes),
+};
+for (const view of ['tree','grid','slides','table']) {
+  const markup = render({component: WorkspaceScreen, view, extra: taskViews});
+  if (view === 'table') assert.equal((markup.match(/class="node-status"/g) || []).length, 2);
+  else assert.doesNotMatch(markup, /class="node-status"/, view);
+  assert.match(markup, /data-task-effect="done"/, view);
+}
+console.log('PASS the task status appears only in its table column; completion styling remains across views');
+const {quizColumnValue, quizColumns}=await import('../app/lib/quiz-columns.ts');
+const quizLeaf={...leaf,quiz:{points:5,kind:'choice',prompt:'Pick both',choices:['Alpha','Beta','Gamma'],correct:'0,2',correctExplanation:'Because',wrongExplanation:'Try again'}};
+const quizTree={...tree,type:'quiz',nodes:[root,quizLeaf]};
+assert.equal(quizColumnValue(quizLeaf,'quizCorrect',undefined,undefined,(text)=>text),'Alpha · Gamma');
+assert.equal(quizColumnValue(quizLeaf,'quizYourAnswer',undefined,'1,2',(text)=>text),'Beta · Gamma');
+function QuizTableProbe(){presentation=useTreePresentation(quizTree);return null;}
+await act(async()=>{instance=create(React.createElement(QuizTableProbe));});
+assert.ok(!presentation.keys.includes('quizPrompt'));
+await act(async()=>presentation.setView('table'));
+assert.ok(quizColumns.every((column)=>presentation.keys.includes(column)));
+assert.equal(presentation.cell(root,'quizPoints'),'5');
+assert.equal(presentation.cell(quizLeaf,'quizPrompt'),'Pick both');
+assert.equal(presentation.cell(quizLeaf,'quizGrade'),'0');
+assert.equal(presentation.fieldInfo('quizPoints').type,'number');
+await act(async()=>presentation.setFilterRule('quizKind',{operator:'equals',value:'',values:['choice'],exclude:false,caseSensitive:false}));
+assert.deepEqual(presentation.visibleRows.map(({node})=>node.id),['leaf']);
+await act(async()=>instance.unmount());
+const quizDirectionMarkup=render({view:'table',extra:{
+  tree:quizTree,current:quizLeaf,visibleRows:flatten(quizTree.nodes),
+  keys:['name','quizOptions','quizCorrect'],label:key=>key,
+  cell:(n,key)=>key==='name'?n.name:key==='quizOptions'&&n.kind==='item'?'Berlin! · برلين!':key==='quizCorrect'&&n.kind==='item'?'Berlin!':'',
+}});
+assert.match(quizDirectionMarkup,/<bdi dir="rtl">Berlin! · برلين!<\/bdi>/);
+assert.match(quizDirectionMarkup,/<bdi dir="rtl">Berlin!<\/bdi>/);
+console.log('PASS quiz table columns: all question fields, text names for choices, category totals and question-type filter');
+function TaskPresentationProbe({type}){presentation=useTreePresentation({...taskTree,type});return null;}
+await act(async()=>{instance=create(React.createElement(TaskPresentationProbe,{type:'tasks'}));});
+assert.ok(presentation.keys.includes('status'));
+assert.equal(presentation.fieldInfo('status').type,'select');
+assert.equal(presentation.cell(taskTree.nodes[0],'status'),'مكتملة');
+await act(async()=>presentation.setFilterRule('status',{operator:'equals',value:'',values:['blocked'],exclude:false,caseSensitive:false}));
+assert.deepEqual(presentation.visibleRows.map(r=>r.node.id),['leaf']);
+await act(async()=>presentation.setSort({key:'status',dir:1}));
+await act(async()=>instance.update(React.createElement(TaskPresentationProbe,{type:'content'})));
+assert.ok(!presentation.keys.includes('status'));
+assert.equal(presentation.sort,null);
+assert.equal(presentation.sortActive,false);
+assert.ok(presentation.matching(taskTree.nodes[0]),'stale task filter cannot hide nodes after type changes');
+await act(async()=>instance.unmount());
 const {default:ColumnFilterOptions}=await import('../app/workspace/components/ColumnFilterOptions.tsx');
 let chosen;
 function ColumnFilterProbe(){const [rule,setRule]=React.useState({operator:'equals',value:'5',exclude:false,caseSensitive:false});chosen=rule;return React.createElement(ColumnFilterOptions,{rule,type:'number',label:'Cost',options:[],onChange:setRule});}
@@ -114,6 +176,28 @@ const {useTableColumns}=await import('../app/workspace/hooks/useTableColumns.ts'
 const preferencesMemory=new Map();
 globalThis.localStorage={getItem:key=>preferencesMemory.get(key)||null,setItem:(key,value)=>preferencesMemory.set(key,value)};
 globalThis.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+let quizColumnsState;
+function QuizColumnsProbe(){
+  quizColumnsState=useTableColumns(['name','image',...quizColumns],'guest:quiz-column-test');
+  return null;
+}
+preferencesMemory.set('aghsan-columns-v1:guest:quiz-column-test',JSON.stringify({
+  hidden:['image','quizCorrect','quizCorrectExplanation'], pinned:['name','quizPoints'],
+  pinnedOrder:['name','quizPoints'],freeOrder:['name','image',...quizColumns],
+}));
+await act(async()=>{instance=create(React.createElement(QuizColumnsProbe));});
+assert.ok(quizColumns.every((column)=>quizColumnsState.ordered.includes(column)));
+assert.deepEqual(quizColumnsState.hidden,['image']);
+assert.deepEqual(quizColumnsState.pinned,['name','quizPoints']);
+await act(async()=>quizColumnsState.toggleVisibility('quizCorrect'));
+assert.ok(!quizColumnsState.ordered.includes('quizCorrect'));
+await act(async()=>instance.unmount());
+await act(async()=>{instance=create(React.createElement(QuizColumnsProbe));});
+assert.ok(!quizColumnsState.ordered.includes('quizCorrect'));
+assert.ok(quizColumnsState.ordered.includes('quizCorrectExplanation'));
+await act(async()=>quizColumnsState.showAll());
+assert.ok(quizColumns.every((column)=>quizColumnsState.ordered.includes(column)));
+await act(async()=>instance.unmount());
 let columnsState;
 function ColumnsProbe({identity}){columnsState=useTableColumns(['name','kind','description'],identity);return null;}
 await act(async()=>{instance=create(React.createElement(ColumnsProbe,{identity:'u:tree-a'}));});
@@ -137,6 +221,15 @@ assert.deepEqual(columnsState.pinned,['description','name']);
 await act(async()=>instance.update(React.createElement(ColumnsProbe,{identity:'other:tree-a'})));
 assert.deepEqual(columnsState.pinned,['name']);
 await act(async()=>instance.unmount());
+function RequiredColumnsProbe(){columnsState=useTableColumns(['name','status'],'u:required',['status']);return null;}
+preferencesMemory.set('aghsan-columns-v1:u:required', JSON.stringify({hidden:['status']}));
+await act(async()=>{instance=create(React.createElement(RequiredColumnsProbe));});
+assert.ok(columnsState.ordered.includes('status'));
+await act(async()=>columnsState.toggleVisibility('status'));
+assert.ok(columnsState.ordered.includes('status'));
+await act(async()=>columnsState.togglePin('status'));
+assert.ok(columnsState.pinned.includes('status'));
+await act(async()=>instance.unmount());
 delete globalThis.localStorage;delete globalThis.matchMedia;
 console.log('PASS unified search dialog and browser preference persistence, per-tree/user separation, saved column order restoration');
 const {nodePath}=await import('../app/lib/model.ts');
@@ -149,10 +242,10 @@ assert.equal(nodePath([{...root,parentId:'leaf'},leaf],'leaf').length,2,'corrupt
 const deepBreadcrumb=render({component:Breadcrumb,extra:{current:leaf,selected:'leaf',scope:'root'}});
 assert.ok(deepBreadcrumb.indexOf('Root category')<deepBreadcrumb.indexOf('Leaf item'));
 assert.ok(deepBreadcrumb.includes('aria-current="location"'));
-let nextScope='leaf',nextSelected='leaf',nextSlide=4;
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{tree,current:leaf,scope:'root',owned:false,$tr:v=>v,setScope:v=>nextScope=v,setSelected:v=>nextSelected=v,setSlide:v=>nextSlide=v}},React.createElement(Breadcrumb)));});
+let nextScope='leaf',nextSelected='leaf';
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{tree,current:leaf,scope:'root',owned:false,$tr:v=>v,setScope:v=>nextScope=v,setSelected:v=>nextSelected=v}},React.createElement(Breadcrumb)));});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.props.title==='Root category').props.onClick());
-assert.equal(nextScope,'root');assert.equal(nextSelected,'root');assert.equal(nextSlide,0);
+assert.equal(nextScope,'root');assert.equal(nextSelected,'root');
 await act(async()=>instance.root.findAllByType('button')[0].props.onClick());
 assert.equal(nextScope,null);assert.equal(nextSelected,null);
 await act(async()=>instance.unmount());
@@ -207,12 +300,36 @@ console.log('PASS contextual import destination and undo/redo without renaming o
 const emptyCells=render({view:'table',extra:{keys:['name','description','image','p:zero'],cell:(_n,k)=>k==='p:zero'?0:''}});assert.equal((emptyCells.match(/class="[^"]*table-empty"/g)||[]).length,4);assert.equal((emptyCells.match(/class="table-empty-value"/g)||[]).length,4);assert.equal((emptyCells.match(/<bdi>0<\/bdi>/g)||[]).length,2);assert(!emptyCells.includes('dir="auto"'));assert(emptyCells.includes('<bdi>Root category</bdi>'));
 console.log('PASS table missing values: centered markers for empty/image fields, zero stays visible and content keeps inherited application alignment');
 
-assert(tableMarkup.includes('aria-label="إظهار وإخفاء الأعمدة"'));
-assert(tableMarkup.includes('column-visibility-dialog'));
+assert(tableMarkup.includes('aria-label="خيارات الجدول"'));
+assert(!tableMarkup.includes('column-visibility-dialog'));
 assert(library.includes('aria-label="الصفحة الرئيسية"'));
 globalThis.location={hash:''};
 globalThis.document={documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''};
 globalThis.window={addEventListener(){},removeEventListener(){}};
+globalThis.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+let rowSelected = null;
+let controlOwnClick = 0;
+let rowFixture;
+await act(async()=>{rowFixture=create(React.createElement(Preferences,null,React.createElement(Harness,{view:'table',extra:{setSelected:id=>{rowSelected=id;},toggle:()=>{controlOwnClick++;}}})));});
+const selectableRow = rowFixture.root.findAllByType('tr').find(row=>row.props['data-node-id']===root.id);
+const pointer = (insideControl) => ({defaultPrevented:false,target:{closest:()=>insideControl ? {} : null}});
+await act(async()=>selectableRow.props.onClick(pointer(false)));
+assert.equal(rowSelected,root.id,'clicks in a normal table cell select its row');
+rowSelected=null;
+await act(async()=>{selectableRow.findByProps({className:'disclosure'}).props.onClick();selectableRow.props.onClick(pointer(true));});
+assert.equal(controlOwnClick,1);
+assert.equal(rowSelected,null,'a disclosure click does not also select the row');
+await act(async()=>selectableRow.findByProps({className:'node-name'}).props.onClick());
+assert.equal(rowSelected,root.id,'name button keeps accessible keyboard selection');
+await act(async()=>rowFixture.root.findByProps({'aria-label':'خيارات الجدول','aria-haspopup':'dialog'}).props.onClick());
+const menu89=rowFixture.root.findAllByType('dialog').find(node=>node.props.className.includes('column-order-dialog'));
+assert.ok(menu89);
+assert.ok(menu89.findAllByType('button').some(node=>node.props['aria-label']?.includes('تثبيت العمود')));
+assert.ok(menu89.findAllByType('input').some(node=>node.props.type==='checkbox'));
+assert.ok(menu89.findAllByType('button').some(node=>node.children.includes('مسح الفلاتر والفرز')));
+await act(async()=>rowFixture.unmount());
+console.log('PASS table row selection from cells preserves button and keyboard actions');
+delete globalThis.matchMedia;
 globalThis.fetch=async()=>({ok:true,json:async()=>({user:null,trees:[],folders:[],types:[]})});
 let homeController;
 function HomeProbe(){homeController=useWorkspaceController();return null;}
@@ -295,6 +412,32 @@ await act(async()=>instance.root.findByType('article').props.onClick());await fi
 await act(async()=>instance.root.findByType('article').props.onClick());await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,1);
 await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}}))));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);
 await act(async()=>instance.unmount());
+const renderPreviewCard = (view, cardFace = 'image') =>
+  React.createElement(WorkspaceContext.Provider, {value: {...cardContext, view, cardFace}},
+    React.createElement(NodeCard, {node: {...root, image: '/picture.jpg'}}));
+await act(async()=>{instance=create(renderPreviewCard('slides'));});
+const slide = liveRoot(instance);
+const slideHeader = slide.findByProps({className: 'card-preview-controls'});
+const slideScroller = slide.findByProps({role: 'region', 'aria-label': root.name});
+const slideHeaderElements = slideHeader.children.filter(child=>typeof child !== 'string');
+assert.deepEqual(slideHeaderElements.map(child=>child.props.className), ['card-selection', 'card-title', 'card-face-indicator'], 'slide title sits between selection and flip controls');
+assert.equal(slideHeader.findByType('h3').findByType('bdi').children[0], root.name);
+assert.equal(slideScroller.props.tabIndex, 0, 'keyboard users can scroll the slide content');
+assert.equal(slideScroller.findByType('img').props.src, '/picture.jpg');
+assert.equal(slideScroller.findAllByProps({className: 'card-footer'}).length, 0, 'slide actions do not scroll');
+assert.equal(slide.findAllByProps({className: 'card-footer'}).length, 1);
+assert.equal(slideScroller.findAllByType('h3').length, 0);
+await act(async()=>instance.root.findByType('article').props.onClick());
+await finishCardFlip(instance);
+assert.equal(slideHeader.findByType('h3').findByType('bdi').children[0], root.name);
+assert.equal(liveRoot(instance).findByProps({role: 'region', 'aria-label': root.name}).findByProps({className: 'card-face-content'}).findByType('bdi').children[0], root.description);
+await act(async()=>instance.unmount());
+await act(async()=>{instance=create(renderPreviewCard('grid'));});
+assert.equal(liveRoot(instance).findByProps({className: 'card-preview-controls'}).findAllByType('h3').length, 0, 'grid keeps its title below its controls');
+assert.equal(instance.root.findAllByProps({role: 'region', 'aria-label': root.name}).length, 0);
+assert.equal(instance.root.findAllByProps({className: 'card-size-face'}).length, 1);
+await act(async()=>instance.unmount());
+console.log('PASS slides use one keyboard-scrollable content region under a fixed selection and title row; grid stays unchanged');
 const {default:DraftsDialog}=await import('../app/workspace/components/DraftsDialog.tsx');
 const drafts=[{key:'a',owner:'u',treeId:'a',updated:1,tree:{name:'Draft alpha'}},{key:'b',owner:'u',treeId:'b',updated:1,tree:{name:'Draft beta'}},{key:'v',owner:'v',treeId:'a',updated:1,tree:{name:'Hidden draft'}}];
 const scopedDrafts=render({component:DraftsDialog,extra:{...extra,draftItems:drafts,draftTreeId:'a'}});assert(scopedDrafts.includes('Draft alpha'));assert(!scopedDrafts.includes('Draft beta'));assert(!scopedDrafts.includes('Hidden draft'));assert(scopedDrafts.includes('حذف المسودة'));
@@ -302,6 +445,54 @@ const allDrafts=render({component:DraftsDialog,extra:{...extra,draftItems:drafts
 console.log('PASS card faces and drafts: individual image/description flip, global face reset, no accidental depth navigation, tree-scoped archive, all-account archive and private owner filtering');
 await act(async()=>{instance=create(React.createElement(PresentationProbe));});assert.equal(presentation.cardFace,'image');await act(async()=>presentation.toggleCardFace());assert.equal(presentation.cardFace,'description');await act(async()=>presentation.toggleCardFace());assert.equal(presentation.cardFace,'image');await act(async()=>instance.unmount());
 console.log('PASS tree-wide face toggle: image to description and back without changing node content');
+
+// A single selected node survives view switches, even inside a deeper branch.
+const otherRoot = {...root,id:'other-root',order:1};
+const secondLeaf = {...leaf,id:'second-leaf',order:1};
+const navigationTree = {...tree,id:'selection-fixture',nodes:[root,leaf,secondLeaf,otherRoot]};
+function SharedSelectionProbe(){presentation=useTreePresentation(navigationTree);return null;}
+await act(async()=>{instance=create(React.createElement(SharedSelectionProbe));});
+await act(async()=>presentation.setSelected(otherRoot.id));
+await act(async()=>presentation.setView('slides'));
+assert.equal(presentation.levelNodes[presentation.slide].id,otherRoot.id);
+await act(async()=>presentation.setInspectorCollapsed(true));
+await act(async()=>presentation.setSlide(index=>index-1));
+assert.equal(presentation.selected,root.id);
+assert.equal(presentation.inspectorCollapsed,true,'slide navigation does not reopen the inspector');
+await act(async()=>presentation.setView('table'));
+assert.equal(presentation.selected,root.id);
+await act(async()=>presentation.setSelected(secondLeaf.id));
+await act(async()=>presentation.setView('grid'));
+assert.equal(presentation.scope,root.id);
+assert.equal(presentation.selected,secondLeaf.id);
+await act(async()=>presentation.setView('slides'));
+assert.equal(presentation.levelNodes[presentation.slide].id,secondLeaf.id);
+await act(async()=>presentation.setSlide(index=>index-1));
+assert.equal(presentation.selected,leaf.id);
+await act(async()=>presentation.setView('tree'));
+assert.equal(presentation.selected,leaf.id);
+assert(presentation.outlineRows.some(({node})=>node.id===leaf.id));
+await act(async()=>presentation.depth(root));
+assert.equal(presentation.selected,root.id,'entering a branch preserves the branch context');
+assert.equal(presentation.slide,0);
+assert(presentation.outlineRows.some(({node})=>node.id===otherRoot.id),'entering a branch in tree view keeps other branches');
+await act(async()=>presentation.setExpanded(new Set()));
+await act(async()=>presentation.depth(leaf));
+assert.equal(presentation.selected,leaf.id);
+assert(presentation.outlineRows.some(({node})=>node.id===leaf.id),'a nested target is revealed even if its parent was collapsed');
+assert(presentation.outlineRows.some(({node})=>node.id===otherRoot.id),'entering a leaf does not hide the rest of the tree');
+await act(async()=>presentation.setView('table'));
+assert(presentation.visibleRows.some(({node})=>node.id===otherRoot.id),'table retains unrelated branches');
+await act(async()=>presentation.depth(root));
+assert(presentation.visibleRows.some(({node})=>node.id===secondLeaf.id),'table opens the entered branch');
+assert(presentation.visibleRows.some(({node})=>node.id===otherRoot.id),'table retains full tree after entering branch');
+await act(async()=>presentation.setView('grid'));
+assert.deepEqual(new Set(presentation.levelNodes.map(node=>node.id)),new Set([leaf.id,secondLeaf.id]),'grid still shows only the entered level');
+await act(async()=>presentation.setView('slides'));
+assert(presentation.levelNodes.every(node=>node.parentId===root.id),'slides still show only the entered level');
+await act(async()=>instance.unmount());
+console.log('PASS shared selection and full tree/table context, while grid and slides retain branch depth');
+
 
 async function finishCardFlip(instance){for(let i=0;i<2;i++){const element={};await act(async()=>flipSurface(instance).props.onAnimationEnd({target:element,currentTarget:element}));}}
 
@@ -321,3 +512,18 @@ for(const owned of [false,true]){
 const draftIcons=render({component:DraftsDialog,extra:{...extra,draftItems:drafts,draftTreeId:null}});
 assert.equal((draftIcons.match(/aria-label="حذف المسودة"/g)||[]).length,2);assert(!draftIcons.includes('>حذف المسودة</button>'),'draft deletion is an accessible icon without a text button');
 console.log('PASS grouped operations: public copy/view retained, editing/paste/delete limited to owners, draft delete icons stay labelled');
+
+// A virtual meta root shares the editor but never offers root deletion or publication.
+const metaTree={...tree,id:'meta_u',name:'إدارة متقدمة',visibility:'private',nodes:[{...root,id:'folder:f'}, {...leaf,id:'tree:t',parentId:'folder:f'}]};
+assert.ok(!render({component:LibrarySidebar,extra:{user:null}}).includes('aria-label="إدارة متقدمة"'));
+assert.ok(render({component:LibrarySidebar,extra}).includes('aria-label="إدارة متقدمة"'));
+const {default:TreeOpsDialog}=await import('../app/workspace/components/TreeOpsDialog.tsx');
+const metaMenu=render({component:TreeOpsDialog,modal:'treeOps',extra:{...extra,tree:metaTree}});
+assert.ok(!metaMenu.includes('حذف الشجرة'));
+assert.ok(!metaMenu.includes('نشر للعامة'));
+assert.ok(!metaMenu.includes('إعادة تسمية'));
+assert.ok(metaMenu.includes('خصائص الشجرة'));
+assert.ok(metaMenu.includes('تصدير'));
+for(const view of ['tree','grid','table','slides'])
+  assert.ok(render({component:TreeCanvas,view,extra:{...extra,tree:metaTree,levelNodes:metaTree.nodes,outlineRows:metaTree.nodes.map(node=>({node,depth:0})),visibleRows:metaTree.nodes.map(node=>({node,depth:0}))}}).includes('folder:f'),view);
+console.log('PASS meta UI: signed-in sidebar entry, protected root operations and four ordinary editor views');

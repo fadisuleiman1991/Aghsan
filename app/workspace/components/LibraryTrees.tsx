@@ -1,4 +1,5 @@
 "use client";
+import { messages } from "../../translations";
 import BranchMovement from "./BranchMovement";
 import { Globe, Lock, Users } from "lucide-react";
 import LibraryDragHandle from "./LibraryDragHandle";
@@ -56,6 +57,10 @@ export default function LibraryTrees({
         className="library-entry"
         style={{ paddingInlineStart: movable ? 32 + level * 16 : 0 }}
         draggable={movable && !!user && !user.must_change && !busy}
+        onPointerDownCapture={(e) => {
+          // Native HTML dragging belongs to the mouse; touch uses the icon hold.
+          e.currentTarget.draggable = e.pointerType === "mouse" && (movable && !!user && !user.must_change && !busy);
+        }}
         onDragStart={(e) => startLibraryDrag(e, { kind: "tree", id: t.id })}
         onDragEnd={finishLibraryDrag}
       >
@@ -86,10 +91,10 @@ export default function LibraryTrees({
             className="tree-audience"
             title={$tr(
               treeAudience(t, user?.id) === "others"
-                ? "مشتركة"
+                ? messages.shared
                 : t.visibility === "public"
-                  ? "عامة"
-                  : "خاصة",
+                  ? messages.public
+                  : messages.private,
             )}
           >
             {treeAudience(t, user?.id) === "others" ? (

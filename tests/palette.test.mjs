@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import postcss from 'postcss';
 import {readFileSync,readdirSync} from 'node:fs';
-import {localeVariableNames} from '../app/lib/locales.ts';
+import {registerHooks} from 'node:module';
 import {themePalettes,paletteCss} from '../app/lib/colors.ts';
+registerHooks({resolve(specifier, context, next) {
+  return next(specifier === '../translations' ? '../translations.ts' : specifier, context);
+}});
+const {localeVariableNames} = await import('../app/lib/locales.ts');
 const styles=readdirSync('app/styles').filter(f=>f.endsWith('.css')).map(f=>[f,readFileSync('app/styles/'+f,'utf8')]);
 for(const [file,text]of styles)postcss.parse(text).walkDecls(d=>assert.ok(!/#[0-9a-f]{3,8}\b|\brgba?\(|\bwhite\b|\bblack\b/i.test(d.value),'Raw color outside central palette: '+file+'/'+d.prop));
 const required=new Set(styles.flatMap(([,s])=>[...s.matchAll(/var\(--([\w-]+)/g)].map(m=>m[1])).filter(k=>!k.startsWith('ui-')&&!['node-color','workspace-gutter',...localeVariableNames].includes(k)));

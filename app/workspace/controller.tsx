@@ -1,4 +1,6 @@
 "use client";
+import { messages } from "../translations";
+import { isMetaTree, metaTreeId, validateMetaNodes } from "../lib/meta-tree";
 import { dropZone } from "../lib/drop-zone";
 import { libraryNodes, validateLibraryMovement } from "../lib/library-movement";
 import { relocate, branchMove } from "../lib/node-movement";
@@ -6,6 +8,7 @@ import type { BranchMove } from "../lib/node-movement";
 import { defaultImportSettings, detectMapping } from "../lib/import-mapping";
 import type { ImportSettings } from "../lib/import-mapping";
 import type { ImportSource } from "../lib/import-source";
+import { initialQuizNodes } from "../lib/quiz-example";
 import { exportFields } from "../lib/export-data";
 import type { ExportSettings } from "../lib/export-data";
 import { getLocale } from "../lib/locales";
@@ -42,6 +45,7 @@ import type { PropertyDefinition } from "../lib/tree-properties";
 import { inferDefinitions, mergePropertySchemas } from "../lib/tree-properties";
 import { usePreferences } from "../preferences";
 import { api } from "./api";
+import { translateTreeData } from "./translate-tree-data";
 import { useDialogNavigation } from "./hooks/useDialogNavigation";
 import { useTreeEditor } from "./hooks/useTreeEditor";
 import { useCanvasDrag } from "./hooks/useCanvasDrag";
@@ -163,6 +167,11 @@ export function useWorkspaceController() {
   const {
     cardFace,
     toggleCardFace,
+    favoritesOnly,
+    setFavoritesOnly,
+    favoriteIds,
+    favoritesReady,
+    toggleFavorite,
     displayLimit,
     setDisplayLimit,
     selected,
@@ -206,7 +215,7 @@ export function useWorkspaceController() {
     clearFilters,
     filterErrors,
     definitions,
-  } = useTreePresentation(tree);
+  } = useTreePresentation(tree, types, user?.id ?? null);
   const {
     modal,
     setModal,
@@ -289,7 +298,7 @@ export function useWorkspaceController() {
     null;
   const typeName = (value: any) =>
     baseTypes.some((x) => x.id === value.id) ? $tr(value.name) : value.name;
-  const activeType = types.find((t) => t.id === tree?.type) || baseTypes[1];
+  const activeType = types.find((t) => t.id === tree?.type) || baseTypes[0];
   function newFolder(parent = "") {
     if (!protect()) return;
     setFolderForm({
@@ -370,17 +379,18 @@ export function useWorkspaceController() {
               ? { ...current, folder: update.folder, version: update.version }
               : current,
           );
-        setNotice($tr("تم النقل في المكتبة."));
+        setNotice(messages.movedInTheLibrary);
       });
       return success;
     } catch (e) {
-      if (!dryRun) setError((e as Error).message);
+      if (!dryRun) setError(e instanceof Error ? e.message : messages.anErrorOccurred);
       return false;
     }
   }
   function libraryItemDropProps(id: string) {
     return {
       "data-library-item": id,
+      onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setLibraryZone(null); },
       "data-drop-zone": libraryZone?.id === id ? libraryZone.zone : undefined,
       onDragOver: (e: React.DragEvent) => {
         if (!libraryDrag || busy) return;
@@ -388,11 +398,18 @@ export function useWorkspaceController() {
         e.stopPropagation();
         const rect = e.currentTarget.getBoundingClientRect(),
           fraction = (e.clientY - rect.top) / rect.height;
-        setLibraryZone({
-          id,
-          zone:
-            fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside",
-        });
+        const zone = fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
+        const source = libraryDrag.kind + ":" + libraryDrag.id;
+        try {
+          const target = libraryNodeList.find(n=>n.id===id);
+          if (!target || source === id) throw Error();
+          const parent = zone === "inside" ? id : target.parentId;
+          const siblings = children(libraryNodeList,parent).filter(n=>n.id!==source);
+          const before = zone === "before" ? id : zone === "after" ? siblings[siblings.findIndex(n=>n.id===id)+1]?.id : undefined;
+          validateLibraryMovement(relocate(libraryNodeList,source,parent,before));
+          setLibraryDropTarget(undefined);
+          setLibraryZone({id,zone});
+        } catch { setLibraryZone(null); setLibraryDropTarget(undefined); }
       },
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
@@ -501,7 +518,7 @@ export function useWorkspaceController() {
       setDraftItems(await listDrafts(user.id));
       setDraftError("");
     } catch {
-      setDraftError($tr("تعذّر حفظ المسودة على هذا الجهاز."));
+      setDraftError(messages.unableToSaveTheDraftOnThis);
     }
   };
   useEffect(() => {
@@ -518,13 +535,13 @@ export function useWorkspaceController() {
           await saveDraft(owner, snapshot);
           setDraftError("");
         } catch {
-          setDraftError($tr("تعذّر حفظ المسودة على هذا الجهاز."));
+          setDraftError(messages.unableToSaveTheDraftOnThis);
         }
       });
   }, [tree, dirty, owned, user?.id]);
   async function deleteSavedDraft(item: Draft) {
     if (!user || item.owner !== user.id) return;
-    if (!draftTreeId && !confirm($tr("حذف هذه المسودة من الجهاز؟"))) return;
+    if (!draftTreeId && !confirm($tr(messages.deleteThisDraftFromTheDevice))) return;
     await run(async () => {
       await draftQueue.current;
       await removeDraft(user.id, item.treeId);
@@ -539,9 +556,10 @@ export function useWorkspaceController() {
       return;
     }
     await run(async () => {
+      if (asCopy && isMetaTree(item.tree)) throw Error(messages.theAdvancedManagementTreeCannotBeCopied);
       if (asCopy) {
         const result = await api("/api/trees", {
-          name: item.tree.name + " — " + $tr("مسودة"),
+          name: item.tree.name + " — " + $tr(messages.draft),
           type: item.tree.type,
           color: item.tree.color,
           nodes: item.tree.nodes,
@@ -553,16 +571,17 @@ export function useWorkspaceController() {
         return;
       }
       const fresh = await api(
-        "/api/trees?id=" + encodeURIComponent(item.treeId),
+        isMetaTree(item.tree) ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(item.treeId),
       );
       if (!canRestoreDraft(item, fresh, user.id))
-        throw Error($tr("تغيّرت الشجرة الأصلية. استعد المسودة كنسخة خاصة."));
+        throw Error(isMetaTree(fresh) ? messages.theLibraryChangedInAnotherWindowReopen : messages.theOriginalTreeHasChangedRestoreThe);
       setTree({
         ...fresh,
         nodes: item.tree.nodes,
         propertyDefinitions: item.tree.propertyDefinitions,
         name: item.tree.name,
         color: item.tree.color,
+        type: item.tree.type,
       });
       setDirty(true);
       setPast([]);
@@ -578,14 +597,14 @@ export function useWorkspaceController() {
       setMultiIds(new Set());
       setDisplayLimit(200);
       setModal(null);
-      setNotice($tr("تمت استعادة إعدادات الشجرة الافتراضية."));
+      setNotice(messages.theTreeSDefaultSettingsHaveBeen);
     });
   }
   async function resetPreferences() {
     if (
       !confirm(
         $tr(
-          "استعادة التفضيلات الافتراضية؟ ستبقى الأشجار والمجلدات والمسودات محفوظة.",
+          messages.resetPreferencesToDefaultsTreesFoldersAnd,
         ),
       )
     )
@@ -593,7 +612,7 @@ export function useWorkspaceController() {
     await run(async () => {
       await preferences.reset();
       clearFilters();
-      setNotice($tr("تمت استعادة التفضيلات الافتراضية."));
+      setNotice(messages.defaultPreferencesRestored);
     });
   }
   async function workspace() {
@@ -624,7 +643,7 @@ export function useWorkspaceController() {
         run(async () => {
           await api("/api/account", { action: "verify", token });
           await workspace();
-          setNotice($tr("تم تأكيد بريدك الإلكتروني."));
+          setNotice(messages.yourEmailHasBeenVerified);
           setCapabilities((c) => ({ ...c, emailEnabled: true }));
         });
     }
@@ -634,7 +653,7 @@ export function useWorkspaceController() {
   }, [scope, view, search, searchOptions, sort, filters]);
   useEffect(() => {
     workspace()
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(e instanceof Error ? e.message : messages.anErrorOccurred))
       .finally(() => setLoading(false));
   }, []);
   useEffect(() => {
@@ -679,7 +698,7 @@ export function useWorkspaceController() {
       await fn();
       return true;
     } catch (e) {
-      setError($tr(e instanceof Error ? e.message : $tr("حدث خطأ.")));
+      setError(e instanceof Error ? e.message : messages.anErrorOccurred);
       return false;
     } finally {
       setBusy(false);
@@ -694,7 +713,7 @@ export function useWorkspaceController() {
     setError("");
     try {
       if (dirty) {
-        if (!tree || !user || !owned) throw new Error($tr("تعذّر حفظ المسودة على هذا الجهاز."));
+        if (!tree || !user || !owned) throw new Error(messages.unableToSaveTheDraftOnThis);
         const snapshot = clone(tree);
         await draftQueue.current;
         await saveDraft(user.id, snapshot);
@@ -703,7 +722,7 @@ export function useWorkspaceController() {
       window.location.reload();
     } catch {
       updateReload.current = false;
-      setError($tr("تعذّر حفظ المسودة على هذا الجهاز."));
+      setError(messages.unableToSaveTheDraftOnThis);
     } finally {
       setLeaving(false);
     }
@@ -739,7 +758,7 @@ export function useWorkspaceController() {
       setLeaveOpen(false);
       await action?.();
     } catch (e) {
-      setError($tr(e instanceof Error ? e.message : "حدث خطأ."));
+      setError(e instanceof Error ? e.message : messages.anErrorOccurred);
     } finally {
       setLeaving(false);
     }
@@ -770,11 +789,12 @@ export function useWorkspaceController() {
       return;
     }
     await run(async () => {
-      const t = await api("/api/trees?id=" + encodeURIComponent(id));
+      const t = await api(id === (user && metaTreeId(user.id)) ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(id));
       setTree(t);
       setPast([]);
       setFuture([]);
       setDirty(false);
+      setMultiIds(new Set());
       clearFilters();
       setSidebar(false);
       if (user && t.owner === user.id) {
@@ -787,28 +807,45 @@ export function useWorkspaceController() {
             setModal("drafts");
           }
         } catch {
-          setDraftError($tr("تعذّر حفظ المسودة على هذا الجهاز."));
+          setDraftError(messages.unableToSaveTheDraftOnThis);
         }
       }
     });
+  }
+  function openMetaTree() {
+    if (protect() && user) void openTree(metaTreeId(user.id));
   }
   async function save() {
     if (!tree || !owned) return false;
     return await run(async () => {
       const result = await api(
-        "/api/trees",
+        isMetaTree(tree) ? "/api/meta" : "/api/trees",
         {
           id: tree.id,
+          metaSnapshot: tree.metaSnapshot,
           name: tree.name,
           color: tree.color,
           folder: tree.folder,
+          type: tree.type,
           nodes: tree.nodes,
           propertyDefinitions: tree.propertyDefinitions,
           version: tree.version,
         },
         "PUT",
       );
-      setTree({ ...tree, version: result.version });
+      setTree(isMetaTree(tree) ? result : { ...tree, version: result.version });
+      if (isMetaTree(tree)) {
+        setPast([]);
+        setFuture([]);
+        setMultiIds(new Set());
+        setClipboard(null);
+      } else if (result.typeChanged) {
+        // Keep ordinary filters, but retire rules specific to the old type.
+        setFilters(({ status: _status, ...remaining }) => remaining);
+        setSort((previous) => previous?.key === "status" ? null : previous);
+        setSearchOptions((previous) => previous.field === "status"
+          ? { ...previous, field: "all" } : previous);
+      }
       setDirty(false);
       if (user) {
         await draftQueue.current;
@@ -816,16 +853,20 @@ export function useWorkspaceController() {
           await removeDraft(user.id, tree.id);
           await refreshDrafts();
         } catch {
-          setDraftError($tr("تعذّر حفظ المسودة على هذا الجهاز."));
+          setDraftError(messages.unableToSaveTheDraftOnThis);
         }
       }
-      setNotice($tr("تم حفظ الشجرة."));
+      setNotice(messages.treeSaved);
       await workspace();
     });
   }
   function addNode(parent: string | null, kind: "category" | "item" = "item") {
     if (!owned) return;
     const p = tree?.nodes.find((n) => n.id === parent);
+    if (isMetaTree(tree) && p?.kind === "item") {
+      setError(messages.foldersAndTreesCanOnlyBePlaced);
+      return;
+    }
     if (p?.kind === "item") kind = "item";
     setEditId(null);
     setDraft({
@@ -849,39 +890,70 @@ export function useWorkspaceController() {
     if (ops) openChildModal("node");
     else setModal("node");
   }
-  function submitNode(e: React.FormEvent) {
+  function submitNode(e: React.FormEvent, autoTranslate = false) {
     e.preventDefault();
-    if (!draft || !tree) return;
+    if (!draft || !tree || !owned || busy) return;
+    const apply = (next: Node[]) => {
+      if (!commit(next)) return;
+      setSelected(draft.id);
+      if (draft.parentId) setExpanded((x) => new Set([...x, draft.parentId!]));
+      setModal(null);
+    };
     try {
       const next = validateNodes(
         editId
           ? tree.nodes.map((n) => (n.id === editId ? draft : n))
           : [...tree.nodes, draft],
       );
-      if (!commit(next)) return;
-      setSelected(draft.id);
-      if (draft.parentId) setExpanded((x) => new Set([...x, draft.parentId!]));
-      setModal(null);
+      if (!autoTranslate || isMetaTree(tree)) {
+        apply(next);
+        return;
+      }
+      void run(async () => {
+        const candidate = next.find((node) => node.id === draft.id);
+        if (!candidate) throw Error(messages.nodeNotFound);
+        const [translated] = await translateTreeData([candidate], definitions, tree.id);
+        if (latestTree.current !== tree)
+          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
+        apply(next.map((node) => node.id === draft.id ? translated : node));
+      });
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : messages.anErrorOccurred);
     }
   }
-  const [nodeDropTarget, setNodeDropTarget] = useState<{
+  const [nodeDropTarget, setNodeDropTargetState] = useState<{
     id: string;
     zone: "before" | "inside" | "after";
   } | null>(null);
+  function canDropNode(id: string, zone: "before" | "inside" | "after") {
+    if (!tree || !drag.current || id === drag.current) return false;
+    const target = tree.nodes.find(n => n.id === id);
+    if (!target) return false;
+    try {
+      const parent = zone === "inside" ? id : target.parentId;
+      const siblings = children(tree.nodes, parent).filter(n=>n.id!==drag.current);
+      const before = zone === "before" ? id : zone === "after" ? siblings[siblings.findIndex(n=>n.id===id)+1]?.id : undefined;
+      const next = relocate(tree.nodes, drag.current, parent, before);
+      if (isMetaTree(tree)) validateMetaNodes(next);
+      return true;
+    } catch { return false; }
+  }
+  function setNodeDropTarget(target: {id:string;zone:"before"|"inside"|"after"} | null) {
+    setNodeDropTargetState(target && canDropNode(target.id,target.zone) ? target : null);
+  }
   const [movementNode, setMovementNode] = useState<string | null>(null);
   function performBranchMove(id: string, mode: BranchMove, dryRun = false) {
     if (!tree || !owned) return false;
     try {
       const next = branchMove(tree.nodes, id, mode);
+      if (isMetaTree(tree)) validateMetaNodes(next);
       if (!dryRun) {
         commit(next);
         setMovementNode(null);
       }
       return true;
     } catch (e) {
-      if (!dryRun) setError((e as Error).message);
+      if (!dryRun) setError(e instanceof Error ? e.message : messages.anErrorOccurred);
       return false;
     }
   }
@@ -895,6 +967,7 @@ export function useWorkspaceController() {
   }
   function nodeDragOver(e: React.DragEvent, n: Node) {
     if (
+      favoritesOnly ||
       !owned ||
       !drag.current ||
       !canvasRef.current?.contains(e.currentTarget)
@@ -917,7 +990,7 @@ export function useWorkspaceController() {
       if (commit(relocate(tree.nodes, id, parentId, before)) && parentId)
         setExpanded((s) => new Set([...s, parentId]));
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : messages.anErrorOccurred);
     }
   }
   function deleteNode(n: Node) {
@@ -925,7 +998,7 @@ export function useWorkspaceController() {
       !tree ||
       !confirm(
         $tr(
-          "حذف \u00AB{0}\u00BB وجميع فروعها؟ يمكنك التراجع قبل الحفظ.",
+          isMetaTree(tree) ? messages.deleting0WillDeleteItsRepresentedFolders : messages.delete0AndAllDescendantsYouCan,
           n.name,
         ),
       )
@@ -939,8 +1012,8 @@ export function useWorkspaceController() {
   }
   function copyNode(n: Node, cut = false) {
     if (!tree) return;
-    if (cut && dirty) {
-      setError($tr("احفظ الشجرة قبل قص فرع منها."));
+    if (cut && dirty && !isMetaTree(tree)) {
+      setError(messages.saveTheTreeBeforeCuttingABranch);
       return;
     }
     const ids = descendants(tree.nodes, n.id);
@@ -956,14 +1029,22 @@ export function useWorkspaceController() {
     });
     setOps(null);
     setNotice(
-      cut ? $tr("تم قص الفرع. اختر وجهة اللصق.") : $tr("تم نسخ الفرع."),
+      cut ? messages.branchCutChooseADestination : messages.branchCopied,
     );
   }
   function paste(parent: string | null) {
     if (!tree || !owned || !clipboard) return;
+    if (isMetaTree(tree) !== clipboard.tree.startsWith("meta_")) {
+      setError(messages.copyingAndMovingBetweenAdvancedManagementAnd);
+      return;
+    }
+    if (isMetaTree(tree) && parent && tree.nodes.find(n => n.id === parent)?.kind !== "category") {
+      setError(messages.foldersAndTreesCanOnlyBePlaced);
+      return;
+    }
     if (clipboard.cut && clipboard.tree !== tree.id) {
       if (dirty) {
-        setError($tr("احفظ شجرة الوجهة قبل النقل."));
+        setError(messages.saveTheDestinationTreeBeforeMoving);
         return;
       }
       const captured = clipboard;
@@ -985,7 +1066,7 @@ export function useWorkspaceController() {
         await workspace();
         await openTree(tree.id, true);
         setSelected(result.id);
-        setNotice($tr("تم نقل الفرع بين الشجرتين وحفظ التغيير."));
+        setNotice(messages.theBranchWasMovedBetweenTreesAnd);
       });
       return;
     }
@@ -998,6 +1079,7 @@ export function useWorkspaceController() {
     const nodes = clipboard.nodes.map((n) => ({
       ...n,
       id: ids.get(n.id)!,
+      ...(isMetaTree(tree) ? {metaVisibility:"private",metaPending:false} : {}),
       parentId: n.id === clipboard.root ? parent : ids.get(n.parentId!)!,
       order:
         n.id === clipboard.root ? children(tree.nodes, parent).length : n.order,
@@ -1010,20 +1092,20 @@ export function useWorkspaceController() {
       );
       commit([...tree.nodes, ...merged.nodes], merged.propertyDefinitions);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof Error ? e.message : messages.anErrorOccurred);
     }
   }
-  async function createTree(e: React.FormEvent) {
+  async function createTree(e: React.FormEvent, includeExample = false) {
     e.preventDefault();
     if (!protect()) return;
-    requestLeave(performCreateTree);
+    requestLeave(() => performCreateTree(includeExample));
   }
-  async function performCreateTree() {
+  async function performCreateTree(includeExample: boolean) {
     await run(async () => {
       const t = await api("/api/trees", {
         ...newTree,
         folder: newTree.folder || null,
-        nodes: [],
+        nodes: initialQuizNodes(includeExample, newTree.type, types, $tr),
       });
       setModal(null);
       await workspace();
@@ -1031,10 +1113,10 @@ export function useWorkspaceController() {
     });
   }
   async function saveAs(filtered = false) {
-    if (!tree || !protect()) return;
+    if (!tree || !protect() || isMetaTree(tree)) return;
     const name = prompt(
-      $tr("اسم النسخة الجديدة"),
-      tree.name + (filtered ? $tr(" \u2014 مفلترة") : $tr(" \u2014 نسخة")),
+      $tr(messages.newCopyName),
+      tree.name + (filtered ? $tr(messages.filtered) : $tr(messages.copy)),
     );
     if (!name?.trim()) return;
     await run(async () => {
@@ -1053,15 +1135,15 @@ export function useWorkspaceController() {
     });
   }
   async function detach(n: Node) {
-    if (!tree || !owned) return;
+    if (!tree || !owned || isMetaTree(tree)) return;
     if (dirty) {
-      setError($tr("احفظ تغييرات الشجرة قبل فصل الفرع."));
+      setError(messages.saveTheTreeBeforeDetachingABranch);
       return;
     }
     if (
       !confirm(
         $tr(
-          "تحويل \u00AB{0}\u00BB وكل فروعها إلى شجرة مستقلة وإزالتها من الأصل؟",
+          messages.turn0AndItsDescendantsIntoA,
           n.name,
         ),
       )
@@ -1079,15 +1161,15 @@ export function useWorkspaceController() {
     });
   }
   async function visibility(action: string, id = tree?.id) {
-    if (!id) return;
+    if (!id || id.startsWith("meta_")) return;
     await run(async () => {
       await api("/api/trees", { id, action }, "PUT");
       await workspace();
       if (tree?.id === id) await openTree(id, true);
       setNotice(
         action === "requestPublic"
-          ? $tr("تم إرسال طلب النشر للأدمن.")
-          : $tr("تم تحديث الصلاحية."),
+          ? messages.publicationRequestSentToTheAdministrator
+          : messages.visibilityUpdated,
       );
     });
   }
@@ -1108,7 +1190,7 @@ export function useWorkspaceController() {
   ) {
     e.preventDefault();
     e.stopPropagation();
-    if (!canvasRef.current?.contains(e.currentTarget)) {
+    if (favoritesOnly || !canvasRef.current?.contains(e.currentTarget)) {
       finishNodeDrag();
       return;
     }
@@ -1138,12 +1220,13 @@ export function useWorkspaceController() {
         )
           setExpanded((s) => new Set([...s, parent]));
       } catch (error) {
-        setError((error as Error).message);
+        setError(error instanceof Error ? error.message : messages.anErrorOccurred);
       }
     }
     finishNodeDrag();
   }
   function startImport(intoCurrent = false) {
+    if (intoCurrent && isMetaTree(tree)) return;
     if (!protect()) return;
     if (intoCurrent && (!tree || !owned)) return;
     setImportTarget(intoCurrent ? "current" : "new");
@@ -1165,7 +1248,11 @@ export function useWorkspaceController() {
     settings: ImportSettings,
   ) {
     const { previewImport } = await import("../lib/import-source");
-    const result = previewImport(source, settings);
+    const result = previewImport(
+      source,
+      settings,
+      importTarget === "current" && tree?.id === importTreeId.current ? definitions : undefined,
+    );
     setImportNodes(result.nodes);
     setImportDefinitions(result.definitions);
     setImportColor(result.color || null);
@@ -1252,14 +1339,16 @@ export function useWorkspaceController() {
       await showImportPreview(source, settings);
     });
   }
-  async function acceptImport() {
+  async function acceptImport(e: React.MouseEvent<HTMLButtonElement>, automaticTranslation = false) {
+    e.preventDefault();
+    if (busy) return;
     if (dirty && importTarget === "new") {
-      requestLeave(performAcceptImport);
+      requestLeave(() => performAcceptImport(automaticTranslation));
       return;
     }
-    await performAcceptImport();
+    await performAcceptImport(automaticTranslation);
   }
-  async function performAcceptImport() {
+  async function performAcceptImport(automaticTranslation: boolean) {
     if (
       !importNodes ||
       (importTarget !== "current" && !importName.trim()) ||
@@ -1267,13 +1356,15 @@ export function useWorkspaceController() {
     )
       return;
     await run(async () => {
-      const nodes = clone(importNodes);
+      let nodes = clone(importNodes);
       let insertion: Awaited<
         ReturnType<typeof import("../lib/import-into-tree").importIntoTree>
       > | null = null;
       if (importTarget === "current") {
         if (!tree || !owned || tree.id !== importTreeId.current)
-          throw Error($tr("تعذّر تنفيذ العملية."));
+          throw Error(messages.couldNotCompleteTheOperation);
+        if (latestTree.current !== tree)
+          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
         const { importIntoTree } = await import("../lib/import-into-tree");
         insertion = importIntoTree(
           tree,
@@ -1282,6 +1373,15 @@ export function useWorkspaceController() {
           importParent || null,
           importPosition,
         );
+      }
+      if (automaticTranslation) {
+        nodes = await translateTreeData(
+          validateNodes(nodes),
+          importDefinitions,
+          insertion ? tree!.id : undefined,
+        );
+        if (insertion && latestTree.current !== tree)
+          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
       }
       for (const node of nodes) {
         const data = importImages.current[node.id];
@@ -1299,17 +1399,21 @@ export function useWorkspaceController() {
             body: form,
           });
           const result: any = await upload.json();
-          if (!upload.ok) throw Error(result.error || "تعذر رفع الصورة.");
+          if (!upload.ok) throw Error(result.error || messages.imageUploadFailed);
           importUploaded.current[node.id] = result.url;
         }
         node.image = importUploaded.current[node.id];
       }
       if (insertion) {
         if (latestTree.current !== tree)
-          throw Error($tr("تغيّرت الشجرة أثناء تجهيز الطلب. أعد المحاولة."));
+          throw Error(messages.theTreeChangedWhilePreparingTheRequest);
         const byId = new Map(insertion.nodes.map((n) => [n.id, n]));
-        for (const node of nodes)
-          byId.get(insertion.idMap.get(node.id)!)!.image = node.image;
+        for (const node of nodes) {
+          const mapped = byId.get(insertion.idMap.get(node.id)!);
+          if (!mapped) throw Error(messages.couldNotCompleteTheOperation);
+          mapped.image = node.image;
+          if (automaticTranslation) mapped.dataTranslations = node.dataTranslations;
+        }
         if (!commit(insertion.nodes, insertion.propertyDefinitions)) return;
         if (importParent)
           setExpanded((prev) => new Set([...prev, importParent]));
@@ -1317,7 +1421,7 @@ export function useWorkspaceController() {
         setSelected(insertion.roots[0] || null);
         setImportNodes(null);
         setModal(null);
-        setNotice($tr("تم إدراج العقد. اضغط حفظ لاعتماد التغييرات."));
+        setNotice(messages.nodesInsertedSaveToKeepTheChanges);
         return;
       }
       const result = await api("/api/trees", {
@@ -1332,7 +1436,7 @@ export function useWorkspaceController() {
       setImportNodes(null);
       setModal(null);
       await openTree(result.id, true);
-      setNotice($tr("تم استيراد الشجرة كنسخة خاصة."));
+      setNotice(messages.treeImportedAsAPrivateCopy);
     });
   }
   async function chat() {
@@ -1361,12 +1465,12 @@ export function useWorkspaceController() {
         latestTree.current?.id !== tree.id ||
         latestTree.current.nodes !== tree.nodes
       )
-        throw Error($tr("تغيّرت الشجرة أثناء تجهيز الطلب. أعد المحاولة."));
+        throw Error(messages.theTreeChangedWhilePreparingTheRequest);
       if (!commit(applyPlan(tree.nodes, result.plan.operations))) return;
       setChatPlan(result.plan);
       setChatRevision(tree.nodes);
       setChatMessage("");
-      setNotice($tr("تم تنفيذ الطلب على الشجرة. اضغط حفظ لاعتماد التغييرات."));
+      setNotice(messages.theRequestWasAppliedSaveToKeep);
     });
   }
   async function accountAction(action: string) {
@@ -1378,8 +1482,8 @@ export function useWorkspaceController() {
       });
       setNotice(
         result.message
-          ? $tr(result.message)
-          : $tr("تم إرسال رسالة التأكيد. افحص بريدك."),
+          ? result.message
+          : messages.verificationEmailSentCheckYourInbox,
       );
       if (action === "forgotPassword") setModal("auth");
     });
@@ -1407,8 +1511,8 @@ export function useWorkspaceController() {
         if (format.includes("pdf")) tools.printTree(tree, options, popup);
         setNotice(
           format.includes("pdf")
-            ? $tr("اختر «حفظ كـ PDF» من نافذة الطباعة.")
-            : $tr("تم تجهيز الملف."),
+            ? messages.chooseSaveAsPdfInThePrint
+            : messages.filePrepared,
         );
       } catch (error) {
         popup?.close?.();
@@ -1425,7 +1529,7 @@ export function useWorkspaceController() {
           currentPassword: auth.currentPassword,
           password: auth.newPassword,
         });
-        setNotice($tr("تم تغيير كلمة المرور."));
+        setNotice(messages.passwordChanged);
       } else
         await api("/api/auth", {
           action: authMode,
@@ -1489,11 +1593,16 @@ export function useWorkspaceController() {
     resetTreePreferences,
     cardFace,
     toggleCardFace,
+    favoritesOnly,
+    setFavoritesOnly,
+    favoriteIds,
+    favoritesReady,
+    toggleFavorite,
     draftTreeId,
     setDraftTreeId,
     deleteSavedDraft,
     draftItems,
-    draftError,
+    draftError: draftError ? $tr(draftError) : "",
     restoreDraft,
     importSettings,
     setImportSettings,
@@ -1565,9 +1674,10 @@ export function useWorkspaceController() {
     setBusy,
     loading,
     setLoading,
-    error,
+    // Store source messages; display them in the current locale even if it changed after the operation.
+    error: error ? $tr(error) : "",
     setError,
-    notice,
+    notice: notice ? $tr(notice) : "",
     setNotice,
     dirty,
     setDirty,
@@ -1649,6 +1759,7 @@ export function useWorkspaceController() {
     goHome,
     run,
     openTree,
+    openMetaTree,
     commit,
     commitSchema,
     undo,

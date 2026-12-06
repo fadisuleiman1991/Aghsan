@@ -43,7 +43,7 @@ registerHooks({
 const { getLocale, locales, localeCss, supportedLanguages, fontStacks } =
   await import("../app/lib/locales.ts");
 const { translateText } = await import("../app/lib/i18n.ts");
-const { dictionary } = await import("../app/translations.ts");
+const { dictionary, messages } = await import("../app/translations.ts");
 const { Preferences, usePreferences, translate } =
   await import("../app/preferences.tsx");
 for (const lang of supportedLanguages) {
@@ -66,6 +66,14 @@ assert.equal(
 );
 assert.equal(translateText("Value {0}", "en", [0]), "Value 0");
 assert.equal(translateText("Fallback", "de"), "Fallback");
+assert.equal(translateText(messages.invalidEmail, "en"), "Invalid email address.");
+assert.equal(translateText(messages.invalidEmail, "de"), "Ungültige E-Mail-Adresse.");
+assert.equal(translateText(messages.invalidEmail, "ar"), messages.invalidEmail);
+assert.equal(
+  translateText(messages.spreadsheetParentMissing + "Node {0}", "en"),
+  "Parent not found: Node {0}",
+);
+
 for (const file of readdirSync("app/styles").filter((f) =>
   f.endsWith(".css"),
 )) {
@@ -122,15 +130,15 @@ await act(async () => {
 assert.equal(document.documentElement.lang, "en");
 assert.equal(document.documentElement.dir, "ltr");
 assert.equal(document.title, locales.en.title);
-assert.equal(preferences.t("الاسم"), dictionary["الاسم"].en);
+assert.equal(preferences.t(messages.name), dictionary["الاسم"].en);
 await act(async () => preferences.setLanguage("de"));
 assert.equal(document.documentElement.dir, "ltr");
 assert.equal(document.title, locales.de.title);
 assert.equal(memory.get("aghsan-language"), "de");
-assert.equal(translate("الاسم"), dictionary["الاسم"].de);
+assert.equal(translate(messages.name), dictionary["الاسم"].de);
 await act(async () => preferences.setLanguage("ar"));
 assert.equal(document.documentElement.dir, "rtl");
-assert.equal(preferences.t("الاسم"), "الاسم");
+assert.equal(preferences.t(messages.name), "الاسم");
 assert.equal(document.title, locales.ar.title);
 await act(async () => instance.unmount());
 delete globalThis.document;

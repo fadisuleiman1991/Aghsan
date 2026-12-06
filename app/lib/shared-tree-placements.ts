@@ -1,3 +1,4 @@
+import { messages } from "../translations";
 import { db } from "./server";
 /** Personal organization only. Never writes the shared tree or its owner's folder. */
 export async function placeSharedTree(
@@ -8,14 +9,14 @@ export async function placeSharedTree(
     typeof command.id !== "string" ||
     (command.folder !== null && typeof command.folder !== "string")
   )
-    throw Error("مجلد غير صالح.");
+    throw Error(messages.invalidFolder);
   const tree = await db()
     .prepare(
       "SELECT id FROM trees WHERE id=? AND owner<>? AND visibility='public'",
     )
     .bind(command.id, owner)
     .first();
-  if (!tree) throw Error("الشجرة المشتركة غير متاحة.");
+  if (!tree) throw Error(messages.theSharedTreeIsUnavailable);
   if (
     command.folder &&
     !(await db()
@@ -23,7 +24,7 @@ export async function placeSharedTree(
       .bind(command.folder, owner)
       .first())
   )
-    throw Error("مجلد غير صالح.");
+    throw Error(messages.invalidFolder);
   await db()
     .prepare("INSERT OR IGNORE INTO library_state(owner,revision) VALUES (?,0)")
     .bind(owner)

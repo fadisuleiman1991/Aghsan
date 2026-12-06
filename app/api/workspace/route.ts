@@ -1,3 +1,4 @@
+import { messages } from "../../translations";
 import { changeLibrary } from "../../lib/library-movement-service";
 import { placeSharedTree } from "../../lib/shared-tree-placements";
 import { dataColors } from "../../lib/colors";
@@ -48,17 +49,17 @@ export async function POST(r: Request) {
     safe(r);
     const u = await user(r);
     if (!canWrite(u))
-      return fail("سجّل الدخول وغيّر كلمة المرور المؤقتة إن وجدت.", 401);
+      return fail(messages.logInAndChangeAnyTemporaryPassword, 401);
     const b: any = await r.json();
     if (b.action === "moveLibrary") {
       const result = await changeLibrary(u!.id,b);
-      return result.conflict ? fail("تغيّرت المكتبة. أعد المحاولة.",409) : reply(result);
+      return result.conflict ? fail(messages.theLibraryChangedPleaseTryAgain,409) : reply(result);
     }
     if (b.action === "placeSharedTree") {
       const result = await placeSharedTree(u!.id, b);
       return result.conflict
         ? fail(
-            "تغيّرت المجلدات من نافذة أخرى. أعد المحاولة بعد تحديث المكتبة.",
+            messages.foldersChangedInAnotherWindowRetryAfter,
             409,
           )
         : reply(result);
@@ -75,7 +76,7 @@ export async function POST(r: Request) {
       const result = await changeFolders(u!.id, b);
       return result.conflict
         ? fail(
-            "تغيّرت المجلدات من نافذة أخرى. أعد المحاولة بعد تحديث المكتبة.",
+            messages.foldersChangedInAnotherWindowRetryAfter,
             409,
           )
         : reply(result);
@@ -87,7 +88,7 @@ export async function POST(r: Request) {
         b.name.length > 100 ||
         !baseTypes.some((t) => t.semantics === b.semantics)
       )
-        return fail("نوع غير صالح.");
+        return fail(messages.invalidType);
       const id = crypto.randomUUID();
       await db()
         .prepare(
@@ -104,8 +105,8 @@ export async function POST(r: Request) {
         .run();
       return reply({ id });
     }
-    return fail("عملية غير صالحة.");
+    return fail(messages.invalidOperation);
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "عملية غير صالحة.");
+    return fail(e instanceof Error ? e.message : messages.invalidOperation);
   }
 }

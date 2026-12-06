@@ -1,6 +1,8 @@
 "use client";
+import { messages } from "../../translations";
 import { useWorkspace } from "../context";
 import { importFields } from "../../lib/import-mapping";
+import ExpressionInput from "./ExpressionInput";
 export default function ImportOptions() {
   const {
     $tr,
@@ -11,22 +13,34 @@ export default function ImportOptions() {
     setOcrLanguage,
     forceOcr,
     setForceOcr,
+    importTarget,
+    definitions,
   } = useWorkspace();
 
   const labels: Record<string, string> = {
-    name: $tr("الاسم"),
-    id: $tr("المعرّف"),
-    parentId: $tr("الأصل (معرّف أو اسم فريد)"),
-    kind: $tr("صنف أو عنصر"),
-    description: $tr("الوصف"),
-    color: $tr("اللون"),
-    image: $tr("الصورة"),
-    depth: $tr("العمق عند غياب الأصل"),
+    name: $tr(messages.name),
+    id: $tr(messages.id),
+    parentId: $tr(messages.parentIdOrUniqueName),
+    kind: $tr(messages.categoryOrItem),
+    description: $tr(messages.description),
+    color: $tr(messages.color),
+    image: $tr(messages.image),
+    depth: $tr(messages.depthWithoutParent),
   };
   const m = s.mapping;
+  const templateReferences = [
+    { key: "name", label: labels.name },
+    { key: "description", label: labels.description },
+    { key: "color", label: labels.color },
+    { key: "image", label: labels.image },
+    { key: "props", label: $tr(messages.customProperties) },
+    ...(importTarget === "current" ? definitions || [] : [])
+      .filter(field => field.type !== "tree" && !field.readOnly && !/[{}\r\n]/.test(field.name))
+      .map(field => ({ key: "p:" + field.name, label: field.name })),
+  ];
   return (
     <details className="import-options" open={!!source}>
-      <summary>{$tr("إعدادات الاستيراد ومطابقة الخصائص")}</summary>
+      <summary>{$tr(messages.importSettingsAndFieldMapping)}</summary>
       {source?.metadata && (
         <label className="check-label">
           <input
@@ -34,7 +48,7 @@ export default function ImportOptions() {
             checked={s.useMetadata}
             onChange={(e) => set({ ...s, useMetadata: e.target.checked })}
           />
-          {$tr("استعادة بنية أغصان والخصائص المحفوظة كاملة")}
+          {$tr(messages.restoreSavedAghsanStructureAndProperties)}
         </label>
       )}
       {!!source?.columns.length && m && (
@@ -53,7 +67,7 @@ export default function ImportOptions() {
                     })
                   }
                 >
-                  <option value="">{$tr("غير مُطابَق")}</option>
+                  <option value="">{$tr(messages.notMapped)}</option>
                   {source.columns.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -64,7 +78,7 @@ export default function ImportOptions() {
             ))}
           </div>
           <label>
-            {$tr("القيمة التي تمثل صنفاً")}
+            {$tr(messages.valueMeaningCategory)}
             <input
               value={m.categoryValue}
               onChange={(e) =>
@@ -76,7 +90,7 @@ export default function ImportOptions() {
               }
             />
           </label>
-          <h4>{$tr("حقول تُستورد كخصائص خاصة")}</h4>
+          <h4>{$tr(messages.fieldsImportedAsCustomProperties)}</h4>
           <div className="check-grid">
             {source.columns
               .filter((c) => !c.startsWith("__"))
@@ -107,14 +121,14 @@ export default function ImportOptions() {
       {source && ["pdf", "image"].includes(source.format) && (
         <div className="mapping-grid">
           <label>
-            {$tr("لغة قراءة الصور")}
+            {$tr(messages.ocrLanguage)}
             <select
               value={ocrLanguage}
               onChange={(e) => setOcrLanguage(e.target.value)}
             >
-              <option value="ara+eng">العربية + English</option>
-              <option value="eng">English</option>
-              <option value="deu+eng">Deutsch + English</option>
+              <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
+              <option value="eng">{$tr(messages.english)}</option>
+              <option value="deu+eng">{$tr(messages.germanEnglish)}</option>
             </select>
           </label>
           {source.format === "pdf" && (
@@ -124,7 +138,7 @@ export default function ImportOptions() {
                 checked={forceOcr}
                 onChange={(e) => setForceOcr(e.target.checked)}
               />
-              {$tr("قراءة PDF بصرياً بالكامل")}
+              {$tr(messages.forcePdfOcr)}
             </label>
           )}
         </div>
@@ -132,7 +146,7 @@ export default function ImportOptions() {
       <div className="mapping-grid">
         {(!source || source.format === "excel") && (
           <label>
-            {$tr("صف أسماء الأعمدة في Excel")}
+            {$tr(messages.excelHeaderRow)}
             <input
               type="number"
               min="1"
@@ -152,7 +166,7 @@ export default function ImportOptions() {
         )}
         {(!source || source.format === "pdf") && (
           <label>
-            {$tr("حجم خط العناوين في PDF (0 لتعطيله)")}
+            {$tr(messages.pdfHeadingFontSize0ToDisable)}
             <input
               type="number"
               min="0"
@@ -172,7 +186,7 @@ export default function ImportOptions() {
         )}
         {(!source || source.format === "pdf") && (
           <label>
-            {$tr("أعمدة صفحة PDF")}
+            {$tr(messages.pdfPageColumns)}
             <select
               value={s.documentColumns}
               onChange={(e) =>
@@ -187,17 +201,19 @@ export default function ImportOptions() {
         )}
         {(!source || !source.columns.length) && (
           <>
+            <ExpressionInput
+              label={$tr(messages.fieldTemplateMatchExport)}
+              className="property-expression-input import-field-template"
+              rows={2}
+              value={s.template}
+              onChange={(template) => set({ ...s, template })}
+              references={templateReferences}
+              referenceGroupLabel={$tr(messages.insertFieldIntoImportTemplate)}
+              adjacentTokenSeparator=" | "
+              placeholder="{{name}} | {{description}} | {{p:Property}}"
+            />
             <label>
-              {$tr("قالب الحقول (نفس قالب التصدير)")}
-              <input
-                dir="ltr"
-                value={s.template}
-                onChange={(e) => set({ ...s, template: e.target.value })}
-              />
-              <small>{"{{name}} | {{description}} | {{p:Property}}"}</small>
-            </label>
-            <label>
-              {$tr("مسافات مستوى التفرع / Tab")}
+              {$tr(messages.indentationSpacesTab)}
               <input
                 type="number"
                 min="1"

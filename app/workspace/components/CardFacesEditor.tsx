@@ -1,9 +1,11 @@
 "use client";
+import { messages } from "../../translations";
 import { useState } from "react";
 import { useSavedState } from "../../settings-store";
 import { cardFields, defaultCardFaces } from "../../lib/card-faces";
 import type { CardFaces, CardField } from "../../lib/card-faces";
 import { useWorkspace } from "../context";
+import ExpressionInput from "./ExpressionInput";
 export default function CardFacesEditor() {
   const { tree, $tr } = useWorkspace();
   const [faces, setFaces] = useSavedState<CardFaces>(
@@ -35,11 +37,11 @@ export default function CardFacesEditor() {
             setFaces((old) => ({ ...old, showBackTitle: e.target.checked }))
           }
         />
-        {$tr("إظهار العنوان على الوجه الخلفي أيضًا")}
+        {$tr(messages.alsoShowTheTitleOnTheBack)}
       </label>
       <p className="muted">
         {$tr(
-          "اضغط اسم الخاصية لإظهارها أو إخفائها. المربع داخلها يُظهر اسم الخاصية بجانب قيمتها.",
+          messages.clickAPropertyToShowOrHide,
         )}
       </p>
       {(["front", "back"] as const).map((face) => {
@@ -49,7 +51,7 @@ export default function CardFacesEditor() {
         return (
           <fieldset key={face}>
             <legend>
-              {$tr(face === "front" ? "الوجه الأمامي" : "الوجه الخلفي")}
+              {$tr(face === "front" ? messages.frontFace : messages.backFace)}
             </legend>
             <div className="check-grid card-face-fields">
               {fields.map((field) => {
@@ -87,8 +89,8 @@ export default function CardFacesEditor() {
                     {field.key !== "image" && (
                       <input
                         type="checkbox"
-                        aria-label={$tr("إظهار اسم الخاصية") + ": " + name}
-                        title={$tr("إظهار اسم الخاصية")}
+                        aria-label={$tr(messages.showPropertyName) + ": " + name}
+                        title={$tr(messages.showPropertyName)}
                         disabled={!current}
                         checked={!!current?.showName}
                         onChange={(e) =>
@@ -104,9 +106,9 @@ export default function CardFacesEditor() {
             </div>
             {!!enabled.length && (
               <details className="card-face-expressions">
-                <summary>{$tr("تعبير العرض (اختياري)")}</summary>
+                <summary>{$tr(messages.displayTemplateOptional)}</summary>
                 <label>
-                  {$tr("الخاصية")}
+                  {$tr(messages.property)}
                   <select
                     value={active?.key || ""}
                     onChange={(e) =>
@@ -129,23 +131,23 @@ export default function CardFacesEditor() {
                   </select>
                 </label>
                 {active && (
-                  <label>
-                    {$tr("تعبير العرض")}
-                    <textarea
-                      rows={3}
-                      data-field-key={active.key}
-                      maxLength={4000}
-                      value={active.expression}
-                      placeholder={"{{" + active.key + "}}"}
-                      onChange={(e) =>
-                        update(face, active.key, { expression: e.target.value })
-                      }
-                    />
-                  </label>
+                  <ExpressionInput
+                    key={active.key}
+                    label={$tr(messages.displayTemplate)}
+                    rows={3}
+                    fieldKey={active.key}
+                    maxLength={4000}
+                    value={active.expression}
+                    placeholder={"{{" + active.key + "}}"}
+                    onChange={(expression) => update(face, active.key, { expression })}
+                    references={fields.map(({ key, name }) => ({
+                      key, label: key.startsWith("p:") ? name : $tr(name),
+                    }))}
+                  />
                 )}
                 <small>
                   {$tr(
-                    "اترك التعبير فارغًا لعرض قيمة الخاصية. يمكنك كتابة نص ومراجع في عدة أسطر.",
+                    messages.leaveTheTemplateEmptyToShowThe,
                   )}
                 </small>
               </details>

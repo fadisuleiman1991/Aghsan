@@ -350,3 +350,4 @@ fieldset.typed-property {
   font-family: var(--app-code-font-stack);
   line-height: 1.6;
 }
+.property-expression-input.import-field-template { min-height: var(--ui-space-60); }
