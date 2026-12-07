@@ -1,22 +1,33 @@
 import { messages } from "../../shared/i18n/translations";
-import { db, user, safe, reply, fail } from "../../infrastructure/cloudflare/server";
+import { config, db, user, safe, reply, fail } from "../../infrastructure/cloudflare/server";
 import {
   validPreferenceKey,
   validatePreferenceValue,
 } from "../../features/preferences/preference-keys";
+import { displayProfileKey, normalizeDisplayProfile } from "../../features/accounts/display-profile";
+
 export async function GET(r: Request) {
   const u = await user(r);
   if (!u) return reply({ owner: null, values: {} });
   const rows = await db()
-    .prepare("SELECT key,value FROM user_preferences WHERE owner=? AND key<>'meta:library' AND key NOT GLOB 'language-pack:*'")
+    .prepare("SELECT key,value FROM user_preferences WHERE owner=? AND key<>'meta:library' AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*'")
     .bind(u.id)
     .all<any>();
-  return reply({
-    owner: u.id,
-    values: Object.fromEntries(
-      rows.results.map((v) => [v.key, JSON.parse(v.value)]),
-    ),
-  });
+  const values = Object.fromEntries(rows.results.map((v) => [v.key, JSON.parse(v.value)]));
+  // The optional site-owner default is a runtime secret, visible only to the
+  // signed-in administrator. A saved account profile always takes precedence.
+  if (u.id === "administrator" && u.role === "admin" && values[displayProfileKey] === undefined) {
+    const env = config();
+    if (u.email === String(env.ADMIN_EMAIL || "").toLowerCase() && env.AGS_SITE_OWNER_DISPLAY_PROFILE) {
+      try {
+        const profile = normalizeDisplayProfile(JSON.parse(env.AGS_SITE_OWNER_DISPLAY_PROFILE));
+        if (profile) values[displayProfileKey] = profile;
+      } catch {
+        // Ignore invalid optional site configuration; do not prevent sign-in.
+      }
+    }
+  }
+  return reply({ owner: u.id, values });
 }
 export async function POST(r: Request) {
   try {
@@ -37,7 +48,7 @@ export async function POST(r: Request) {
     }
     if (b.action === "reset") {
       await db()
-        .prepare("DELETE FROM user_preferences WHERE owner=? AND key<>'meta:library' AND key NOT GLOB 'language-pack:*'")
+        .prepare("DELETE FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library','account:displayProfile') AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*'")
         .bind(u.id)
         .run();
       return reply({ ok: true });

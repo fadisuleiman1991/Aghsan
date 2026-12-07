@@ -351,7 +351,7 @@
     width: 32px;
     height: 32px;
   }
-  .sidebar .brand span {
+  .sidebar .brand .brand-subtitle {
     display: none;
   }
   .sidebar .sidebar-close {
@@ -655,8 +655,13 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row-reverse; }
     z-index: 89;
     border: 0;
     border-radius: 0;
-    background: var(--color-clear);
+    background: var(--overlay);
+    opacity: .48;
     padding: 0;
+  }
+  .sidebar-backdrop:disabled {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 @include slides.title-margin;
@@ -727,6 +732,19 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
 .card-preview-header .card-selection { align-self: flex-start; padding-block-start: var(--ui-space-6); }
 .touch-node-drag { touch-action: none; }
 .node-drag-surface { display: inline-flex; flex: none; }
+[data-touch-drag-row]:not(tr) {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Let the same native canvas viewport scroll in both axes from all table cells. */
+tr[data-touch-drag-row] > td {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+tr[data-touch-row-pickup] > td { background: var(--selected-bg); }
+
 .library-folder > .library-folder-name { flex: 1; min-inline-size: 0; }
 .card-preview-header .card-selection { background: transparent; padding: 0; inline-size: 24px; block-size: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 0; }
 .card-preview-header .card-title { align-self: flex-start; }

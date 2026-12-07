@@ -1,30 +1,40 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
-import { useWorkspaceShellState } from "../context";
+import { useWorkspace } from "../context";
+
+const sections = [
+  [messages.aboutOrganize, [
+    messages.aboutTreeTypes, messages.aboutLibrary, messages.aboutTemplates,
+  ]],
+  [messages.aboutViews, [
+    messages.aboutFourViews, messages.aboutViewSync, messages.aboutSearchAndFavorites, messages.aboutColumnWidths,
+  ]],
+  [messages.aboutProgress, [
+    messages.aboutTaskTracking, messages.aboutQuestionTypes, messages.aboutQuizResults,
+  ]],
+  [messages.aboutDetails, [
+    messages.aboutCustomFields, messages.aboutMedia, messages.aboutCardFaces,
+  ]],
+  [messages.aboutSharing, [
+    messages.aboutImport, messages.aboutExport, messages.aboutLanguages,
+    messages.aboutDataTranslation, messages.aboutTranslationReview,
+  ]],
+] as const;
 
 export default function HelpDialog() {
-  const { modal, $tr } = useWorkspaceShellState();
-  return modal === "help" && (
+  const { modal, $tr } = useWorkspace();
+  if (modal !== "help") return null;
+  return (
     <div className="help">
-      <p>{$tr(messages.aghsanIsASpaceForOrganizingIdeas)}</p>
-      <h3>{$tr(messages.startWithTheLibrary)}</h3>
-      <p>{$tr(messages.createATaskContentPropertiesOrKnowledge)}</p>
-      <h3>{$tr(messages.nodesAndLevels)}</h3>
-      <p>{$tr(messages.categoriesContainCategoriesAndItemsItemsCan)}</p>
-      <h3>{$tr(messages.fourWaysToViewATree)}</h3>
-      <p>{$tr(messages.theOutlineShowsHierarchyAndExpandableBranches)}</p>
-      <h3>{$tr(messages.searchFilteringAndSelection)}</h3>
-      <p>{$tr(messages.searchAllContentOrASpecificField)}</p>
-      <h3>{$tr(messages.editingAndMoving)}</h3>
-      <p>{$tr(messages.addAndEditNodesOrCopyCut)}</p>
-      <h3>{$tr(messages.savingAndDrafts)}</h3>
-      <p>{$tr(messages.editorChangesRemainUnsavedUntilYouChoose)}</p>
-      <h3>{$tr(messages.advancedLibraryManagement)}</h3>
-      <p>{$tr(messages.advancedManagementOpensATreePrivateTo)}</p>
-      <h3>{$tr(messages.privacyAndSharing)}</h3>
-      <p>{$tr(messages.newTreesArePrivateToYourAccount)}</p>
-      <h3>{$tr(messages.filesAssistantAndPreferences)}</h3>
-      <p>{$tr(messages.importTextDocumentsSpreadsheetsPdfsAndImages)}</p>
+      <p className="help-intro">{$tr(messages.aboutAghsanIntro)}</p>
+      {sections.map(([heading, items]) => (
+        <section key={heading}>
+          <h3>{$tr(heading)}</h3>
+          <ul>
+            {items.map((item) => <li key={item}>{$tr(item)}</li>)}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

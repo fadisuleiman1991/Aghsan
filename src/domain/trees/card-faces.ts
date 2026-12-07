@@ -15,14 +15,14 @@ export const defaultCardFaces: CardFaces = {
   front: [{ key: "image", showName: false, expression: "" }],
   back: [{ key: "description", showName: false, expression: "" }],
 };
-export function cardFields(definitions: PropertyDefinition[]) {
+export function cardFields(definitions: PropertyDefinition[], language?: string) {
   return [
     { key: "name", name: messages.name },
     { key: "description", name: messages.description },
     { key: "image", name: messages.nodeAttachment },
     { key: "color", name: messages.color },
     { key: "kind", name: messages.type },
-    ...definitionColumns(definitions).map((c) => ({
+    ...definitionColumns(definitions, "", language).map((c) => ({
       key: c.key,
       name: c.label,
     })),
@@ -31,18 +31,20 @@ export function cardFields(definitions: PropertyDefinition[]) {
 export function cardValue(
   node: Node, key: string, language: string, propertyTypes?: ReadonlyMap<string, PropertyType>,
   dataDictionary?: Readonly<Record<string, string>>,
+  definitions?: ReadonlyMap<string, PropertyDefinition>,
 ) {
   if (key === "name" || key === "description") return translatedTreeText(node, node[key], language, dataDictionary);
   if (!key.startsWith("p:")) return String((node as any)[key] ?? "");
   const id = key.slice(2);
   const p = findNodeProperty(node.props, id);
-  return p ? localizedPropertyValue(node, p, language, propertyTypes?.get(id), dataDictionary) : "";
+  return p ? localizedPropertyValue(node, p, language, propertyTypes?.get(id), dataDictionary, definitions?.get(id)) : "";
 }
 export function cardExpression(
   source: string, node: Node, language: string, propertyTypes?: ReadonlyMap<string, PropertyType>,
   dataDictionary?: Readonly<Record<string, string>>,
+  definitions?: ReadonlyMap<string, PropertyDefinition>,
 ) {
   return source.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, key: string) =>
-    cardValue(node, key, language, propertyTypes, dataDictionary),
+    cardValue(node, key, language, propertyTypes, dataDictionary, definitions),
   );
 }

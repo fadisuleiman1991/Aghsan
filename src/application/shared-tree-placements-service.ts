@@ -1,5 +1,5 @@
-import { messages } from "../../shared/i18n/translations";
-import { db } from "../../infrastructure/cloudflare/server";
+import { messages } from "../shared/i18n/translations";
+import { db } from "../infrastructure/cloudflare/server";
 /** Personal organization only. Never writes the shared tree or its owner's folder. */
 export async function placeSharedTree(
   owner: string,

@@ -7,28 +7,12 @@ import type { Node, Tree } from "../../domain/trees/model";
 import type { Run, Setter } from "../../workspace/contracts";
 
 import { useSavedState } from "../preferences/settings-store";
-import {
-  folderColor,
-  folderSiblings,
-} from "../../domain/library/library-folders";
+import { folderColor, folderSiblings } from "../../domain/library/library-folders";
 import type { LibraryFolder } from "../../domain/library/library-folders";
+import type { LibraryNameItem } from "../../domain/library/localized-library-name";
 import { baseTypes } from "../../domain/trees/model";
 import type { useDialogNavigation } from "../../workspace/hooks/useDialogNavigation";
 import { useLibraryMovement } from "./useLibraryMovement";
-
-import type {
-  LibraryTreeSummary,
-  LibraryTreeType,
-} from "../../domain/library/library-types";
-
-type WorkspaceLibraryResponse = {
-  user: User | null;
-  trees: LibraryTreeSummary[];
-  folders: LibraryFolder[];
-  types: LibraryTreeType[];
-  folderRevision: number;
-  libraryOrder?: Record<string, number>;
-};
 
 type Dialogs = ReturnType<typeof useDialogNavigation>;
 
@@ -59,19 +43,13 @@ export function useWorkspaceLibrary({
   setNotice: (message: string) => void;
 }) {
   const [folderRevision, setFolderRevision] = useState(0);
-  const [trees, setTrees] = useState<LibraryTreeSummary[]>([]),
+  const [trees, setTrees] = useState<any[]>([]),
     [folders, setFolders] = useState<LibraryFolder[]>([]),
-    [types, setTypes] = useState<LibraryTreeType[]>(baseTypes);
-  const [folderExpandedValues, setFolderExpandedValues] = useSavedState<
-    string[]
-  >("account:folders", []);
+    [types, setTypes] = useState<any[]>(baseTypes);
+  const [folderExpandedValues, setFolderExpandedValues] = useSavedState<string[]>("account:folders", []);
   const folderExpanded = new Set(folderExpandedValues);
-  const setFolderExpanded: React.Dispatch<React.SetStateAction<Set<string>>> = (
-    next,
-  ) =>
-    setFolderExpandedValues((old) =>
-      Array.from(typeof next === "function" ? next(new Set(old)) : next),
-    );
+  const setFolderExpanded: React.Dispatch<React.SetStateAction<Set<string>>> = (next) =>
+    setFolderExpandedValues((old) => Array.from(typeof next === "function" ? next(new Set(old)) : next));
   const [librarySearch, setLibrarySearch] = useState("");
   const [folderForm, setFolderForm] = useState<{
     id: string | null;
@@ -79,11 +57,12 @@ export function useWorkspaceLibrary({
     parent: string;
     color: string;
     position: number;
+    nameTranslations?: LibraryNameItem["localizedName"];
   }>({ id: null, name: "", parent: "", color: folderColor, position: 0 });
   const [libraryOrder, setLibraryOrder] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   async function workspace() {
-    const data = await api<WorkspaceLibraryResponse>("/api/workspace");
+    const data = await api("/api/workspace");
     setUser(data.user);
     await loadPreferences(data.user?.id || null);
     setTrees(data.trees);
@@ -91,18 +70,15 @@ export function useWorkspaceLibrary({
     setLibraryOrder(data.libraryOrder || {});
     setFolderRevision(data.folderRevision);
     setTypes(data.types);
-    if (data.user?.must_change)
-      setModal((m) => (m === "reset" ? m : "password"));
+    if (data.user?.must_change) setModal((m) => (m === "reset" ? m : "password"));
     return data;
   }
   useEffect(() => {
     workspace()
-      .catch((e) =>
-        setError(e instanceof Error ? e.message : messages.anErrorOccurred),
-      )
+      .catch((e) => setError(e instanceof Error ? e.message : messages.anErrorOccurred))
       .finally(() => setLoading(false));
   }, []);
-  function newFolder(parent = "") {
+  function newFolder(parent = "", fromPicker = false) {
     if (!protect()) return;
     setFolderForm({
       id: null,
@@ -111,8 +87,13 @@ export function useWorkspaceLibrary({
       color: folderColor,
       position: folderSiblings(folders, parent || null).length,
     });
-    if (modal === "folderOps")
-      openChildModal("folder", () => setFolderForm(folderForm));
+    if (fromPicker && modal === "tree") openChildModal("folderFromTree");
+    else if (fromPicker && (modal === "folder" || modal === "folderFromTree" || modal === "folderParent") && !folderForm.id) {
+      openChildModal("folderParent", (id) => {
+        setFolderForm(id ? { ...folderForm, parent: id, position: 0 } : folderForm);
+      }, true);
+    }
+    else if (modal === "folderOps") openChildModal("folder", () => setFolderForm(folderForm));
     else setModal("folder");
   }
   function manageFolder(id: string) {

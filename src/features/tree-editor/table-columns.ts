@@ -5,7 +5,23 @@ export type TableColumns = {
   pinnedOrder: string[];
   freeOrder: string[];
   quizVisibilityVersion?: 1;
+  widths?: Record<string, number>;
 };
+export const minColumnWidth = 120;
+export const maxColumnWidth = 1000;
+const minStoredWidth = 48;
+export function clampColumnWidth(width: number, minimum = minColumnWidth) {
+  return Math.round(Math.max(minimum, Math.min(maxColumnWidth, width)));
+}
+export function columnResizeWidth(initial: number, deltaX: number, direction: "ltr" | "rtl") {
+  return clampColumnWidth(initial + (direction === "rtl" ? -deltaX : deltaX), Math.min(initial, minColumnWidth));
+}
+export function normalizeColumnWidths(value: unknown): Record<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([key, width]) =>
+    key.length <= 500 && typeof width === "number" && Number.isFinite(width)
+  ).map(([key, width]) => [key, clampColumnWidth(width, minStoredWidth)]));
+}
 const unique = (values: string[]) => [...new Set(values)];
 export function normalizeColumns(value: unknown, keys: string[]): TableColumns {
   const record =
@@ -19,7 +35,9 @@ export function normalizeColumns(value: unknown, keys: string[]): TableColumns {
           ),
         )
       : [];
+  const widths = normalizeColumnWidths(record.widths);
   return {
+    ...(Object.keys(widths).length ? { widths } : {}),
     pinned: Array.isArray(record.pinned) ? strings(record.pinned) : null,
     hidden: strings(record.hidden),
     ...(record.quizVisibilityVersion === 1 ? { quizVisibilityVersion: 1 as const } : {}),

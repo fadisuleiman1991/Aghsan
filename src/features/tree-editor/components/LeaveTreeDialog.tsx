@@ -1,12 +1,12 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { Save, FileClock, Trash2, X } from "lucide-react";
-import { useTreeControlsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 export default function LeaveTreeDialog() {
   const { $tr, leaveOpen, leaving, busy, cancelLeave, resolveLeave, error } =
-    useTreeControlsState();
+    useWorkspace();
   if (!leaveOpen) return null;
   const disabled = leaving || busy;
   return (

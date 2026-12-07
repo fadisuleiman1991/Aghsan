@@ -1,10 +1,12 @@
 "use client";
+import { libraryName } from "../../../domain/library/localized-library-name";
+import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
 import BranchMovement from "../../tree-editor/components/BranchMovement";
-import LibraryDragHandle from "./LibraryDragHandle";
+import LibraryDragRow from "./LibraryDragRow";
 import { Ellipsis, Folder, FolderOpen } from "lucide-react";
 import { folderSiblings } from "../../../domain/library/library-folders";
-import { useLibraryState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import LibraryTrees from "./LibraryTrees";
 export default function LibraryFolders({
   parent,
@@ -26,10 +28,13 @@ export default function LibraryFolders({
     finishLibraryDrag,
     libraryDropProps,
     libraryDropTarget,
-  } = useLibraryState();
+  } = useWorkspace();
+  const { activeLanguage } = usePreferences();
   return folderSiblings(folders, parent).map((f) => (
     <div key={f.id} className="library-folder-branch">
-      <div
+      <LibraryDragRow
+        item={{ kind: "folder", id: f.id }}
+        disabled={!user || !!user.must_change || busy}
         className={
           "library-folder" +
           (libraryDropTarget === f.id ? " library-drop-active" : "")
@@ -50,8 +55,9 @@ export default function LibraryFolders({
         <BranchMovement id={"folder:" + f.id} library />
         <button
           className="library-folder-name"
-          title={f.name}
-          aria-label={f.name}
+          data-drag-row-trigger
+          title={libraryName(f, activeLanguage)}
+          aria-label={libraryName(f, activeLanguage)}
           aria-expanded={folderExpanded.has(f.id)}
           onClick={() =>
             setFolderExpanded((s) => {
@@ -61,30 +67,27 @@ export default function LibraryFolders({
             })
           }
         >
-          <LibraryDragHandle
-            item={{ kind: "folder", id: f.id }}
-            disabled={!user || !!user.must_change || busy}
-          >
+          <span className="library-drag-surface">
             {folderExpanded.has(f.id) ? (
               <FolderOpen size={17} style={{ color: f.color }} />
             ) : (
               <Folder size={17} style={{ color: f.color }} />
             )}
-          </LibraryDragHandle>
+          </span>
           <span>
-            <bdi>{f.name}</bdi>
+            <bdi>{libraryName(f, activeLanguage)}</bdi>
           </span>
         </button>
         <button
           className="icon-button"
           disabled={busy}
-          aria-label={$tr(messages.folderOperations) + " " + f.name}
+          aria-label={$tr(messages.folderOperations) + " " + libraryName(f, activeLanguage)}
           title={$tr(messages.folderOperations)}
           onClick={() => manageFolder(f.id)}
         >
           <Ellipsis size={15} />
         </button>
-      </div>
+      </LibraryDragRow>
       {folderExpanded.has(f.id) && (
         <>
           <LibraryFolders parent={f.id} level={level + 1} />

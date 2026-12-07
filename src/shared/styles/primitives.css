@@ -39,14 +39,14 @@
   flex: 0 0 auto;
   min-width: 0;
   gap: var(--ui-dialog-gap);
-  padding: var(--ui-space-12) var(--ui-dialog-padding);
+  padding: var(--ui-space-6) var(--ui-dialog-padding);
   margin: 0;
   border-bottom: 1px solid var(--border);
 }
 .dialog-header h2 {
   margin: 0;
   font-size: 1.125rem;
-  line-height: 1.45;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 .dialog-header .modal-heading {
@@ -200,4 +200,31 @@ input[type="radio"] {
 
 .count-label {
   white-space: nowrap;
+}
+
+.folder-picker-field {
+  display: grid;
+  gap: var(--ui-space-6);
+  margin-block: var(--ui-space-12);
+}
+.dialog-body .folder-picker-field > label {
+  margin: 0;
+  min-inline-size: 0;
+}
+.folder-picker-controls {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ui-space-8);
+}
+.folder-picker-controls > select {
+  flex: 1 1 0;
+  min-block-size: var(--ui-control-height-touch);
+}
+.dialog-body .folder-picker-create.button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--ui-control-height-touch);
+  min-block-size: var(--ui-control-height-touch);
+  padding: 0;
 }

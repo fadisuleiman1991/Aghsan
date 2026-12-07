@@ -1,12 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
-import TreeTranslationOption from "./TreeTranslationOption";
+
+import RequiredMark from "../../../shared/ui/RequiredMark";
+import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
+import { findTranslation, nodeTranslationFields, updateNodeTranslation } from "../../../domain/trees/manual-data-translations";
+import { findNodeProperty } from "../../../domain/properties/localized-tree-properties";
 import NodeTypeFields from "./NodeTypeFields";
 import { messages } from "../../../shared/i18n/translations";
 import { children, descendants } from "../../../domain/trees/model";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { normalizeProperties } from "../../../domain/properties/tree-properties";
-import { useNodeEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { PropertyValueFields } from "./properties";
 import MediaPreview from "./MediaPreview";
 
@@ -23,9 +26,7 @@ export default function NodeDialog() {
     definitions,
     types,
     user,
-  } = useNodeEditingState();
-  const [autoTranslate, setAutoTranslate] = useState(false);
-  useEffect(() => setAutoTranslate(false), [modal, draft?.id]);
+  } = useWorkspace();
   const childNodes = tree && draft ? children(tree.nodes, draft.id) : [];
   let values = draft?.props || [],
     defaultError = "";
@@ -38,10 +39,18 @@ export default function NodeDialog() {
   return (
     modal === "node" &&
     draft && (
-      <form onSubmit={(event) => submitNode(event, autoTranslate && !isMetaTree(tree))}>
+      <form onSubmit={submitNode}>
+        <DataTranslationEditor disabled={busy}
+          fields={nodeTranslationFields({ ...draft, props: values }, definitions).filter((field, i, all) =>
+            all.findIndex((other) => other.source.trim() === field.source.trim()) === i)}
+          read={(field, code) => findTranslation(draft.dataTranslations, field.source, code) ||
+            (field.key.startsWith("property.") ? findNodeProperty(values, field.key.slice(9))?.translations?.[code] || "" : "")}
+          apply={(edits) => setDraft((prior) => prior && edits.reduce((node, { field, code, value }) =>
+            updateNodeTranslation(node, field.source, code, value,
+              field.key.startsWith("property.") ? field.key.slice(9) : undefined), prior))}>
         <div className="form-grid">
           <label>
-            {$tr(messages.name)}
+            <span>{$tr(messages.name)}<RequiredMark /></span>
             <input
               required
               maxLength={200}
@@ -143,7 +152,6 @@ export default function NodeDialog() {
           onChange={(props) => setDraft({ ...draft, props })}
         />
         </>}
-        {!isMetaTree(tree) && <TreeTranslationOption checked={autoTranslate} onChange={setAutoTranslate} disabled={busy} />}
         {defaultError && (
           <p role="alert" className="form-error">
             {$tr(defaultError)}
@@ -155,6 +163,7 @@ export default function NodeDialog() {
         >
           {$tr(messages.applyNode)}
         </button>
+        </DataTranslationEditor>
       </form>
     )
   );

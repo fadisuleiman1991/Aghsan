@@ -67,6 +67,23 @@ for(const row of lowerRows)row.rect.top-=500;
 refresh();
 assert(animations.some(x=>x.element===lowerRows[0]&&x.keyframes[0].transform==='translate(0px, 500px)'),'row entering viewport moves with the rows above');
 assert(animations.some(x=>x.element===lowerRows[200]&&x.keyframes[0].transform==='translate(0px, 500px)'),'offscreen row beyond old budget participates in the same movement');
+const folderDialog=new Element('dialog:workspace',20,30);
+folderDialog.tagName='DIALOG';
+folderDialog.dataset.motionContent='New tree';
+visible=[folderDialog];
+Object.assign(root.dataset,{motionModal:'tree',motionDialogDepth:'0'});
+refresh();
+Object.assign(root.dataset,{motionModal:'folderFromTree',motionDialogDepth:'1'});
+folderDialog.dataset.motionContent='New folder';
+refresh();
+assert.equal(animations.at(-1).element,folderDialog);
+assert.match(animations.at(-1).keyframes[0].transform,/scale\(0.94\)/);
+Object.assign(root.dataset,{motionModal:'folderParent',motionDialogDepth:'2'});
+refresh(); // An identically titled child still opens with the full-dialog transition.
+assert.match(animations.at(-1).keyframes[0].transform,/scale\(0.94\)/);
+Object.assign(root.dataset,{motionModal:'folderFromTree',motionDialogDepth:'1'});
+refresh();
+assert.match(animations.at(-1).keyframes[0].transform,/scale\(1.02\)/);
 cleanup();assert.equal(frames.size,0);assert.equal(root.listeners.get('click').size,0);assert.equal(docEvents.listeners.get('drop').size,0);
 console.log('PASS motion: RTL/LTR entry and return, tree/view/slide transitions, FLIP reorder, entry and inert exit presence, ghost cleanup, reduced-motion/off guards and listener cleanup');
 
@@ -121,11 +138,11 @@ assert.equal(body.children.length,0,"return animation removes its temporary over
 stopBranchMotion();
 
 const {default:NodeActions} = await import('../src/features/tree-editor/components/NodeActions.tsx');
-const {WorkspaceProviders} = await import('../src/workspace/context.tsx');
+const {WorkspaceContext} = await import('../src/workspace/context.tsx');
 const {messages} = await import('../src/shared/i18n/translations.ts');
 const {renderToStaticMarkup} = await import('react-dom/server');
 for (const view of ["tree", "table", "grid", "slides"]) {
-  const html = renderToStaticMarkup(React.createElement(WorkspaceProviders, {value: {view, $tr: value => value}},
+  const html = renderToStaticMarkup(React.createElement(WorkspaceContext.Provider, {value: {view, $tr: value => value}},
     React.createElement(NodeActions, {node: {id:"branch", name:"Branch"}})));
   const cardView = view === "grid" || view === "slides";
   assert.equal(html.includes(messages.enterTheNextLevel), cardView);

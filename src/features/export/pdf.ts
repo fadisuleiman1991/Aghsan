@@ -47,7 +47,7 @@ export function printTree(
   };
   const toc = o.toc
     ? '<nav class="toc-section"><h1 class="toc-title">' +
-      esc(getLocale(o.language).contentsTitle) +
+      esc(o.contentsTitle || getLocale(o.language).contentsTitle) +
       '</h1><div class="toc-entries">' +
       flatten(tree.nodes)
         .filter(({ node }) => node.kind === "category")
@@ -100,7 +100,7 @@ export function printTree(
     return html + (list ? "</ul>" : "");
   }
   popup.document.write(
-    `<!doctype html><html lang="${o.language || "ar"}" dir="${o.rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(tree.name)}</title><style>@page{size:A4;margin:${o.compact ? "12.7mm" : "25.4mm"};${o.pageNumbers ? "@bottom-center{content:counter(page)}" : ""}}body{font-family:"${esc(o.font)}",sans-serif;font-size:${o.size}pt;color:${esc(o.color)};line-height:1.4}main{column-count:${o.pageColumns};column-gap:6.35mm}h1,h2,h3,h4,h5,h6{break-after:avoid;margin:12px 0 6px;font-size:${o.size + 2}pt}li{margin:0}ul{padding-inline-start:18px;margin:0}img{width:48px;height:48px;object-fit:contain;vertical-align:middle}nav{break-after:page}a{color:inherit}main{white-space:pre-wrap}.toc-entries{column-count:${o.pageColumns};column-gap:6.35mm}.toc-section a{text-decoration:none}.toc-title,.first-content-heading{margin-top:0!important}h1{font-size:${o.size * 1.67}pt}h2{font-size:${o.size * 1.5}pt}h3{font-size:${o.size * 1.33}pt}h4{font-size:${o.size * 1.17}pt}h5{font-size:${o.size * 1.08}pt}h6{font-size:${o.size}pt}h1,h2,h3,h4,h5,h6{color:${esc(o.headingColor || dataColors.wordHeading)}}h3,h6{color:${esc(o.headingColor || dataColors.wordHeadingDeep)}}</style></head><body>${toc}<main>${render(null, 0)}</main></body></html>`,
+    `<!doctype html><html lang="${esc(o.documentLanguage || o.language || "ar")}" dir="${o.rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(tree.name)}</title><style>@page{size:A4;margin:${o.compact ? "12.7mm" : "25.4mm"};${o.pageNumbers ? "@bottom-center{content:counter(page)}" : ""}}body{font-family:"${esc(o.font)}",sans-serif;font-size:${o.size}pt;color:${esc(o.color)};line-height:1.4}main{column-count:${o.pageColumns};column-gap:6.35mm}h1,h2,h3,h4,h5,h6{break-after:avoid;margin:12px 0 6px;font-size:${o.size + 2}pt}li{margin:0}ul{padding-inline-start:18px;margin:0}img{width:48px;height:48px;object-fit:contain;vertical-align:middle}nav{break-after:page}a{color:inherit}main{white-space:pre-wrap}.toc-entries{column-count:${o.pageColumns};column-gap:6.35mm}.toc-section a{text-decoration:none}.toc-title,.first-content-heading{margin-top:0!important}h1{font-size:${o.size * 1.67}pt}h2{font-size:${o.size * 1.5}pt}h3{font-size:${o.size * 1.33}pt}h4{font-size:${o.size * 1.17}pt}h5{font-size:${o.size * 1.08}pt}h6{font-size:${o.size}pt}h1,h2,h3,h4,h5,h6{color:${esc(o.headingColor || dataColors.wordHeading)}}h3,h6{color:${esc(o.headingColor || dataColors.wordHeadingDeep)}}</style></head><body>${toc}<main>${render(null, 0)}</main></body></html>`,
   );
   printWhenImagesReady(popup);
 }

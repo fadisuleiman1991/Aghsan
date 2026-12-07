@@ -1,4 +1,5 @@
 "use client";
+import { displayProfileKey } from "../accounts/display-profile";
 import { messages } from "../../shared/i18n/translations";
 import React, {
   createContext,
@@ -221,15 +222,30 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     setState(current.current);
   }, []);
   const reset = useCallback(async () => {
+    const displayProfile = current.current.values[displayProfileKey];
     generation.current++;
     timers.current.forEach(clearTimeout);
     timers.current.clear();
     await queue.current.catch(() => {});
     if (current.current.owner) {
+      const owner = current.current.owner;
+      let profilePending = false;
+      try {
+        const outbox = JSON.parse(localStorage.getItem("aghsan-outbox:" + owner) || "{}");
+        profilePending = Object.hasOwn(outbox, displayProfileKey);
+      } catch {}
+      if (profilePending && displayProfile) {
+        const profileResponse = await fetch("/api/preferences", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ owner, key: displayProfileKey, value: displayProfile }),
+        });
+        if (!profileResponse.ok) throw Error(messages.unableToSavePreferences);
+      }
       const r = await fetch("/api/preferences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset", owner: current.current.owner }),
+        body: JSON.stringify({ action: "reset", owner }),
       });
       if (!r.ok) throw Error(messages.unableToSavePreferences);
     }
@@ -256,7 +272,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(
       "aghsan-outbox:" + (current.current.owner || "guest"),
     );
-    setState((s) => ({ ...s, values: {}, error: "" }));
+    setState((s) => ({ ...s, values: displayProfile ? { [displayProfileKey]: displayProfile } : {}, error: "" }));
     window.dispatchEvent(new Event("aghsan-settings-reset"));
   }, []);
   return (

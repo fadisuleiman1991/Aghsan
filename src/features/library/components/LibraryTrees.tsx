@@ -1,11 +1,13 @@
 "use client";
+import { libraryName, matchesLibraryName } from "../../../domain/library/localized-library-name";
+import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
 import BranchMovement from "../../tree-editor/components/BranchMovement";
 import { Globe, Lock, Users } from "lucide-react";
-import LibraryDragHandle from "./LibraryDragHandle";
+import LibraryDragRow from "./LibraryDragRow";
 import { treeAudience } from "../library-view";
-import type { LibraryTreeSummary } from "../../../domain/library/library-types";
-import { useLibraryState } from "../../../workspace/context";
+import type { LibraryTree } from "../library-view";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function LibraryTrees({
   folder,
@@ -15,7 +17,7 @@ export default function LibraryTrees({
 }: {
   folder: string | null;
   level?: number;
-  items?: LibraryTreeSummary[];
+  items?: LibraryTree[];
   movable?: boolean;
 }) {
   const {
@@ -31,14 +33,16 @@ export default function LibraryTrees({
     busy,
     startLibraryDrag,
     finishLibraryDrag,
-  } = useLibraryState();
+  } = useWorkspace();
+  const { activeLanguage } = usePreferences();
+  const displayName = (item: LibraryTree) => libraryName(item, activeLanguage);
   return (
     items ||
     trees.filter(
       (t) =>
         (t.owner === user?.id || t.visibility === "public") &&
         t.folder === folder &&
-        t.name.toLocaleLowerCase().includes(librarySearch.toLocaleLowerCase()),
+        matchesLibraryName(t, activeLanguage, librarySearch),
     )
   )
     .slice()
@@ -48,7 +52,9 @@ export default function LibraryTrees({
         (libraryOrder[b.id] ?? trees.indexOf(b)),
     )
     .map((t) => (
-      <div
+      <LibraryDragRow
+        item={{ kind: "tree", id: t.id }}
+        disabled={!movable || !user || !!user.must_change || busy}
         {...(movable ? libraryItemDropProps("tree:" + t.id) : {})}
         key={t.id}
         data-motion-key={"library-tree:" + t.id}
@@ -66,10 +72,11 @@ export default function LibraryTrees({
       >
         {movable && <BranchMovement id={"tree:" + t.id} library />}
         <button
+          data-drag-row-trigger
           className={"library-tree " + (tree?.id === t.id ? "active" : "")}
           style={{ paddingInlineStart: movable ? 0 : 32 + level * 16 }}
-          title={t.name}
-          aria-label={t.name}
+          title={displayName(t)}
+          aria-label={displayName(t)}
           onClick={() => openTree(t.id)}
         >
           <span
@@ -77,15 +84,12 @@ export default function LibraryTrees({
               color: t.color || types.find((x) => x.id === t.type)?.color,
             }}
           >
-            <LibraryDragHandle
-              item={{ kind: "tree", id: t.id }}
-              disabled={!movable || !user || !!user.must_change || busy}
-            >
+            <span className="library-drag-surface">
               {types.find((x) => x.id === t.type)?.icon || "◇"}
-            </LibraryDragHandle>
+            </span>
           </span>
           <span>
-            <bdi>{t.name}</bdi>
+            <bdi>{displayName(t)}</bdi>
           </span>
           <span
             className="tree-audience"
@@ -106,6 +110,6 @@ export default function LibraryTrees({
             )}
           </span>
         </button>
-      </div>
+      </LibraryDragRow>
     ));
 }

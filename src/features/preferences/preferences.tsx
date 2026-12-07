@@ -4,7 +4,6 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import { translateText } from "../../shared/i18n/i18n";
 import { catalog, messages } from "../../shared/i18n/translations";
 import type { LanguagePack } from "./language-packs";
-import type { Tree } from "../../domain/trees/model";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { getLocale, isLanguage } from "../../shared/i18n/locales";
 import type { Language } from "../../shared/i18n/locales";
@@ -51,7 +50,6 @@ const Context = createContext({
   setActiveLanguage: (_code: string) => {},
   installLanguagePack: async (_pack: unknown) => {},
   removeLanguagePack: async (_code: string) => {},
-  translateDataForLanguage: async (_code: string, _tree: Tree) => {},
   setLanguage: (_v: Language) => {},
   setTheme: (_v: Theme) => {},
   t: (v: string, ...args: unknown[]) => v,
@@ -127,19 +125,6 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
     updatePacks(owner, (old) => old.filter((pack) => pack.code !== code));
     if (extraCode === code) selectLanguage(language);
   }
-  async function translateDataForLanguage(code: string, tree: Tree) {
-    const owner = requireOwner();
-    const pack = languagePacks.find((entry) => entry.code === code);
-    if (!pack || tree.owner !== owner) throw Error(messages.onlyTheOwnerCanEditThisTree);
-    const { translatePrivateTreeDictionary } = await import("../tree-editor/translate-tree-data");
-    const data = await translatePrivateTreeDictionary(tree.nodes, tree.propertyDefinitions, code, tree.id, pack.data);
-    if (ownerRef.current !== owner) throw Error(messages.languagePackFailed);
-    const additions = Object.fromEntries(Object.entries(data).filter(([source]) => !Object.hasOwn(pack.data ?? {}, source)));
-    if (!Object.keys(additions).length) return;
-    const response = await api("/api/language-packs", { action: "data", code, data: additions });
-    if (!response?.pack) throw Error(messages.languagePackFailed);
-    savePack(owner, response.pack);
-  }
   useEffect(() => {
     try {
       const lang = localStorage.getItem("aghsan-language"),
@@ -195,7 +180,6 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
         setActiveLanguage: selectLanguage,
         installLanguagePack,
         removeLanguagePack,
-        translateDataForLanguage,
         setLanguage: selectLanguage,
         setTheme: (v) => {
           setTheme(v);

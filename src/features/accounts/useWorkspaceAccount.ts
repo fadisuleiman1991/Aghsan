@@ -29,6 +29,7 @@ export function useWorkspaceAccount({
   const [recoveryToken, setRecoveryToken] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [auth, setAuth] = useState({
+      displayName: "",
       email: "",
       password: "",
       currentPassword: "",
@@ -90,11 +91,13 @@ export function useWorkspaceAccount({
       } else
         await api("/api/auth", {
           action: authMode,
+          ...(authMode === "register" ? { displayName: auth.displayName } : {}),
           email: auth.email,
           password: auth.password,
           language,
         });
       setAuth({
+        displayName: "",
         email: "",
         password: "",
         currentPassword: "",

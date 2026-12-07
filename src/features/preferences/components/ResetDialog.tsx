@@ -1,8 +1,9 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import PasswordInput from "../../../shared/ui/PasswordInput";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { usePreferencesState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function ResetDialog() {
   const {
@@ -17,7 +18,7 @@ export default function ResetDialog() {
     setNotice,
     $tr,
     busy,
-  } = usePreferencesState();
+  } = useWorkspace();
   return (
     modal === "reset" && (
       <form
@@ -39,7 +40,7 @@ export default function ResetDialog() {
       >
         <p>{$tr(messages.allPreviousSessionsForThisAccountWill)}</p>
         <label>
-          {$tr(messages.newPassword)}
+          <span>{$tr(messages.newPassword)}<RequiredMark /></span>
           <PasswordInput
             value={auth.newPassword}
             onChange={(e) => setAuth({ ...auth, newPassword: e.target.value })}

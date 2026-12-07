@@ -68,3 +68,54 @@ await act(async()=>{multiPresentation.clearFilters();multiPresentation.setSearch
 await act(async()=>renderer.unmount());
 const palettePicker=renderToString(React.createElement(MultiSelectFilter,{rule:{...defaultRule('select'),values:['#abcdef']},options:['#123456','#abcdef'],swatches:true,label:'Colors',onChange(){}}));assert(palettePicker.includes('filter-color-swatch'));assert(!palettePicker.includes('بدون قيمة'));
 console.log('PASS multiple-value filters: checkbox selection, OR membership, clear-all, actual color palette, combined columns and field-specific search without comparison settings');
+
+const {messages}=await import('../src/shared/i18n/translations.ts');
+const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/PropertySchemaDialog.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
+const {definitionTranslationFields,nodeTranslationFields}=await import('../src/domain/trees/manual-data-translations.ts');
+const {localizeExport}=await import('../src/features/export/localize-export.ts');
+const {exportObject}=await import('../src/features/export/export-data.ts');
+const {readImportSource,previewImport}=await import('../src/features/import/import-source.ts');
+const {defaultImportSettings}=await import('../src/features/import/import-mapping.ts');
+const multiDefault='Default first\nDefault second', multiText='First line\nSecond line', multiTranslated='Erste Zeile\nZweite Zeile';
+const multiSchema=validateDefinitions([{id:'notes',name:'Notes',type:'multiline',options:[],children:[],
+  defaultMode:'constant',defaultValue:multiDefault,
+  dataTranslations:[{source:multiDefault,values:{de:'Standardtext\nNoch eine Zeile'}}]}]);
+const multiNode={...node('notes-node','Multi-line example',null,null),parentId:null};
+const defaulted=normalizeProperties([multiNode],multiSchema)[0];
+assert.equal(defaulted.props[0].value,multiDefault);
+const multilineTree={...tree,propertyDefinitions:multiSchema,nodes:[{
+  ...multiNode,props:[{id:'notes',name:'Notes',value:multiText,children:[]}],
+  dataTranslations:[{source:multiText,values:{de:multiTranslated}}]
+}]};
+const multiEditor=renderToString(React.createElement(WorkspaceContext.Provider,{value:{
+  tree:multilineTree,definitions:multiSchema,owned:true,busy:false,$tr:text=>text,
+}},React.createElement(PropertySchemaDialog)));
+assert.ok(multiEditor.includes('<option value="multiline" selected="">'+messages.multilineTextField+'</option>'));
+assert.ok(multiEditor.includes('<textarea'));
+let multiEdited;
+await act(async()=>{renderer=create(React.createElement(PropertyValueFields,{
+  definitions:multiSchema,value:multilineTree.nodes[0].props,onChange:props=>{multiEdited=props;},
+}));});
+const textarea=renderer.root.findByType('textarea');
+assert.equal(textarea.props.value,multiText);
+await act(async()=>textarea.props.onChange({target:{value:'More\nLines'}}));
+assert.equal(multiEdited[0].value,'More\nLines');
+await act(async()=>renderer.unmount());
+let multilinePresentation;
+function MultilineProbe(){multilinePresentation=useTreePresentation(multilineTree);return null;}
+await act(async()=>{renderer=create(React.createElement(MultilineProbe));});
+assert.equal(multilinePresentation.fieldInfo('p:notes').type,'text');
+assert.equal(multilinePresentation.cell(multilineTree.nodes[0],'p:notes'),multiText);
+await act(async()=>renderer.unmount());
+assert.equal(nodeTranslationFields(multilineTree.nodes[0], multiSchema).find(x=>x.key==='property.notes').source,multiText);
+assert.ok(definitionTranslationFields(multiSchema).some(x=>x.source===multiDefault));
+const germanTree=localizeExport(multilineTree,{code:'de',direction:'ltr',base:'de'},true);
+assert.equal(germanTree.nodes[0].props[0].value,multiTranslated);
+assert.equal(germanTree.propertyDefinitions[0].defaultValue,'Standardtext\nNoch eine Zeile');
+const packed=exportObject(multilineTree);
+const parsed=await readImportSource(new File([JSON.stringify(packed)],'multiline.json'),'json',defaultImportSettings);
+const preview=previewImport(parsed,{...defaultImportSettings,useMetadata:true});
+assert.equal(preview.definitions[0].type,'multiline');
+assert.equal(preview.nodes[0].props[0].value,multiText);
+console.log('PASS multiline property: schema chooser, text area, constant default, text filter, translation, and JSON import/export');

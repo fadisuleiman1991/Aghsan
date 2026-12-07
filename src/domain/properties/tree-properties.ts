@@ -1,10 +1,13 @@
+import { validateTreeTextTranslations, type TreeTextTranslation } from "../trees/translated-tree-text";
+import { findTranslation } from "../trees/manual-data-translations";
 import { messages } from "../../shared/i18n/translations";
 import {
   createDefaultResolver,
   validatePropertyDefaults,
 } from "./property-defaults";
 import type { Node, Property } from "../trees/model";
-export type PropertyType = "text" | "number" | "select" | "tree";
+import { propertyTypes, type PropertyType } from "./property-types";
+export type { PropertyType } from "./property-types";
 export type PropertyDefinition = {
   id: string;
   name: string;
@@ -15,6 +18,7 @@ export type PropertyDefinition = {
   defaultValue?: string;
   readOnly?: boolean;
   translatable?: boolean;
+  dataTranslations?: TreeTextTranslation[];
 };
 export function validateDefinitions(input: unknown): PropertyDefinition[] {
   const ids = new Set<string>();
@@ -33,7 +37,7 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
         !v.name.trim() ||
         v.name.trim().length > 200 ||
         names.has(v.name.trim()) ||
-        !["text", "number", "select", "tree"].includes(v.type)
+        !propertyTypes.includes(v.type)
       )
         throw Error(messages.propertyNamesAndIdsMustBeUnique);
       ids.add(v.id);
@@ -82,6 +86,7 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
             }
           : sum ? { defaultMode: "childrenSum" as const } : {}),
         ...(v.translatable && !sum ? {translatable:true}:{}),
+        ...(v.dataTranslations !== undefined ? { dataTranslations: validateTreeTextTranslations(v.dataTranslations) } : {}),
         id: v.id,
         name: v.name.trim(),
         type: v.type,
@@ -223,12 +228,14 @@ export function resolveProperties(record: any, nodes: Node[]) {
 export function definitionColumns(
   definitions: PropertyDefinition[],
   prefix = "",
+  language?: string,
 ): { definition: PropertyDefinition; label: string; key: string }[] {
   return definitions.flatMap((d) => {
-    const label = prefix ? prefix + " / " + d.name : d.name;
+    const name = language ? findTranslation(d.dataTranslations, d.name, language) || d.name : d.name;
+    const label = prefix ? prefix + " / " + name : name;
     return [
       { definition: d, label, key: "p:" + d.id },
-      ...definitionColumns(d.children, label),
+      ...definitionColumns(d.children, label, language),
     ];
   });
 }

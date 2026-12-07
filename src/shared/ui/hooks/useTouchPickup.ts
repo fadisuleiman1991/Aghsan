@@ -16,7 +16,9 @@ export function useTouchPickup(
   source: string,
   callbacks: Callbacks,
   externalSuppress?: RefObject<boolean>,
-  { allowButtonAncestor = false, holdMs = 350 } = {},
+  { allowButtonAncestor = false, holdMs = 350, allowStart }: {
+    allowButtonAncestor?: boolean; holdMs?: number; allowStart?: (target: EventTarget | null) => boolean;
+  } = {},
 ) {
   const latest = useRef({ source, callbacks });
   latest.current = { source, callbacks };
@@ -40,6 +42,7 @@ export function useTouchPickup(
     };
     const reset = (notify: boolean) => {
       clearTimer();
+      detachTouch();
       const wasActive = state?.active;
       state = null;
       if (wasActive) {
@@ -54,14 +57,11 @@ export function useTouchPickup(
     const begin = (e: TouchEvent) => {
       reset(true);
       suppressClick.current = false;
-      if (
-        e.touches.length !== 1 ||
-        (e.target as Element).closest?.(
-          "input,textarea,select,a,.task-check,.card-selection" +
-          (allowButtonAncestor ? "" : ",button:not(.card-face-toggle):not(.card-face-indicator)"),
-        )
-      )
-        return;
+      if (e.touches.length !== 1) return;
+      if (allowStart ? !allowStart(e.target) : (e.target as Element | null)?.closest?.(
+        "input,textarea,select,a,.task-check,.card-selection" +
+        (allowButtonAncestor ? "" : ",button:not(.card-face-toggle):not(.card-face-indicator)"),
+      )) return;
       const t = e.touches[0];
       state = {
         id: t.identifier,
@@ -70,6 +70,7 @@ export function useTouchPickup(
         y: t.clientY,
         active: false,
       };
+      attachTouch();
       timer = setTimeout(() => {
         timer = null;
         if (!state) return;
@@ -120,25 +121,25 @@ export function useTouchPickup(
     };
     el.addEventListener("touchstart", begin, { passive: true });
     el.addEventListener("contextmenu", contextMenu);
-    // Observe the complete touch even after its position leaves the heading.
-    document.addEventListener("touchmove", move, {
-      capture: true,
-      passive: false,
-    });
-    document.addEventListener("touchend", end, {
-      capture: true,
-      passive: false,
-    });
-    document.addEventListener("touchcancel", cancel, true);
+    // Listen only for a gesture that began on this surface. On a quick swipe,
+    // unregister on its first movement and leave scrolling to the browser.
+    function attachTouch() {
+      document.addEventListener("touchmove", move, { capture: true, passive: false });
+      document.addEventListener("touchend", end, { capture: true, passive: false });
+      document.addEventListener("touchcancel", cancel, true);
+    }
+    function detachTouch() {
+      document.removeEventListener("touchmove", move, true);
+      document.removeEventListener("touchend", end, true);
+      document.removeEventListener("touchcancel", cancel, true);
+    }
     return () => {
       clearTimer();
       if (state?.active) latest.current.callbacks.cancel();
       el.removeEventListener("touchstart", begin);
       el.removeEventListener("contextmenu", contextMenu);
-      document.removeEventListener("touchmove", move, true);
-      document.removeEventListener("touchend", end, true);
-      document.removeEventListener("touchcancel", cancel, true);
+      detachTouch();
     };
-  }, [enabled, surface, allowButtonAncestor, holdMs, suppressClick]);
+  }, [enabled, surface, allowButtonAncestor, holdMs, allowStart, suppressClick]);
   return { active, suppressClick };
 }

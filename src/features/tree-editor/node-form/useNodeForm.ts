@@ -1,12 +1,11 @@
 "use client";
 import { useState } from "react";
 import { messages } from "../../../shared/i18n/translations";
-import type { Node, Tree } from "../../../domain/trees/model";
+import type { Node } from "../../../domain/trees/model";
 import type { Run, Translate } from "../../../workspace/contracts";
 
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { children, descendants, validateNodes } from "../../../domain/trees/model";
-import { translateTreeData } from "../translate-tree-data";
 import type { useDialogNavigation } from "../../../workspace/hooks/useDialogNavigation";
 import type { useTreeEditor } from "../hooks/useTreeEditor";
 import type { useTreePresentation } from "../hooks/useTreePresentation";
@@ -21,9 +20,7 @@ export function useNodeForm({
   commit,
   busy,
   activeColor,
-  latestTree,
   run,
-  definitions,
   selected,
   scope,
   setSelected,
@@ -37,11 +34,10 @@ export function useNodeForm({
   $tr,
 }: Pick<Editor, "tree" | "owned" | "commit"> &
   Pick<Dialogs, "ops" | "setOps" | "setModal" | "openChildModal"> &
-  Pick<Presentation, "definitions" | "selected" | "scope" | "setSelected" | "setScope" | "setExpanded"> & {
+  Pick<Presentation, "selected" | "scope" | "setSelected" | "setScope" | "setExpanded"> & {
     busy: boolean;
     activeColor: string;
-    latestTree: { current: Tree | null };
-    run: Run;
+      run: Run;
     setError: (message: string) => void;
     $tr: Translate;
   }) {
@@ -77,7 +73,7 @@ export function useNodeForm({
     if (ops) openChildModal("node");
     else setModal("node");
   }
-  function submitNode(e: React.FormEvent, autoTranslate = false) {
+  function submitNode(e: React.FormEvent) {
     e.preventDefault();
     if (!draft || !tree || !owned || busy) return;
     const apply = (next: Node[]) => {
@@ -90,17 +86,7 @@ export function useNodeForm({
       const next = validateNodes(
         editId ? tree.nodes.map((n) => (n.id === editId ? draft : n)) : [...tree.nodes, draft],
       );
-      if (!autoTranslate || isMetaTree(tree)) {
-        apply(next);
-        return;
-      }
-      void run(async () => {
-        const candidate = next.find((node) => node.id === draft.id);
-        if (!candidate) throw Error(messages.nodeNotFound);
-        const [translated] = await translateTreeData([candidate], definitions, tree.id);
-        if (latestTree.current !== tree) throw Error(messages.theTreeChangedWhilePreparingTheRequest);
-        apply(next.map((node) => (node.id === draft.id ? translated : node)));
-      });
+      apply(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : messages.anErrorOccurred);
     }

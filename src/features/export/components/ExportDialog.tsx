@@ -1,9 +1,10 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import DataLanguagePicker from "../../../shared/ui/DataLanguagePicker";
 import ActionButton from "../../../shared/ui/ActionButton";
 import TemplateFields from "../../tree-editor/components/TemplateFields";
 import { FileDown } from "lucide-react";
-import { useExportState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { exportFields } from "../export-data";
 export default function ExportDialog() {
   const {
@@ -19,7 +20,7 @@ export default function ExportDialog() {
     label,
     busy,
     exportFile,
-  } = useExportState();
+  } = useWorkspace();
 
   const check = (
     key: "compact" | "pageNumbers" | "toc" | "rtl" | "excelStyled" | "sum",
@@ -48,6 +49,9 @@ export default function ExportDialog() {
   if (modal !== "export") return null;
   return (
     <div className="export-settings">
+      <DataLanguagePicker label={$tr(messages.exportLanguage)} placeholder={$tr(messages.exportOriginalLanguage)}
+        value={o.dataLanguage || ""} onChange={(dataLanguage) => set({ ...o, dataLanguage })} disabled={busy} />
+      {o.dataLanguage && <p className="muted">{$tr(messages.exportLanguageFallback)}</p>}
       <h3>Word / PDF / TXT</h3>
       <TemplateFields />
       <div className="form-grid three">

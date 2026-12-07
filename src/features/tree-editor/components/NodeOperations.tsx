@@ -16,7 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Dialog from "../../../shared/ui/Dialog";
-import { useBranchEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 
 export default function NodeOperations() {
@@ -36,7 +36,7 @@ export default function NodeOperations() {
     paste,
     detach,
     depth,
-  } = useBranchEditingState();
+  } = useWorkspace();
   const { language, dataDictionary } = usePreferences();
   return (
     ops &&

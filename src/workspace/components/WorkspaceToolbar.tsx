@@ -1,17 +1,19 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
 import { GalleryHorizontal, LayoutGrid, Network, Table2 } from "lucide-react";
-import { useWorkspaceShellState } from "../context";
+import { useWorkspace } from "../context";
 import FavoriteNodes from "../../features/tree-editor/components/FavoriteNodes";
 import SavedViews from "../../features/tree-editor/components/SavedViews";
 import SearchControl from "../../features/tree-editor/components/SearchControl";
+import TreeActions from "../../features/tree-editor/components/TreeActions";
+import { WorkspaceTranslationAuditButton } from "./WorkspaceTranslationAudit";
 import TreeProgress from "../../features/tree-editor/components/TreeProgress";
 
 export default function WorkspaceToolbar() {
-  const { $tr, tree, view, setView, toggleCardFace } = useWorkspaceShellState();
+  const { $tr, tree, view, setView, toggleCardFace } = useWorkspace();
   return (
-    <div className="workspace-toolbar">
-      <div className="view-tools">
+    <div className="workspace-toolbar workspace-command-bar">
+      <div className="workspace-view-row">
         <div className="view-tabs">
           {(
             [
@@ -40,14 +42,16 @@ export default function WorkspaceToolbar() {
             </button>
           ))}
         </div>
-        <span className="workspace-tools-separator view-tools-separator" aria-hidden="true" />
-        <SavedViews />
-        {tree && <FavoriteNodes key={tree.id} />}
+        <div className="workspace-view-shortcuts">
+          <WorkspaceTranslationAuditButton />
+          <SavedViews />
+          {tree && <FavoriteNodes key={tree.id} />}
+          {tree && <TreeProgress key={tree.id} />}
+        </div>
       </div>
-      <span className="workspace-tools-separator" aria-hidden="true" />
-      <div className="inline toolbar-actions">
+      <div className="workspace-actions-row">
         <SearchControl />
-        {tree && <TreeProgress />}
+        <TreeActions />
       </div>
     </div>
   );

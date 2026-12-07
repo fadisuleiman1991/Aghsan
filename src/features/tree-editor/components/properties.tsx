@@ -2,7 +2,6 @@
 import { messages } from "../../../shared/i18n/translations";
 import type { Property } from "../../../domain/trees/model";
 import type { PropertyDefinition } from "../../../domain/properties/tree-properties";
-import { supportedLanguages, locales } from "../../../shared/i18n/locales";
 import { usePreferences } from "../../preferences/preferences";
 export function PropertyValueFields({
   definitions,
@@ -50,7 +49,7 @@ export function PropertyValueFields({
                       ? messages.allowedValues
                       : d.type === "tree"
                         ? messages.nestedProperty
-                        : messages.text,
+                        : d.type === "multiline" ? messages.multilineTextField : messages.text,
                 )}
               </span>
               {d.type === "select" ? (
@@ -66,6 +65,10 @@ export function PropertyValueFields({
                     </option>
                   ))}
                 </select>
+              ) : d.type === "multiline" ? (
+                <textarea aria-label={d.name} rows={4} maxLength={10000}
+                  value={p?.value || ""}
+                  onChange={(e) => update(d, { value: e.target.value })} />
               ) : (
                 <input
                   aria-label={d.name}
@@ -77,7 +80,6 @@ export function PropertyValueFields({
                 />
               )}
             </label>
-            {d.translatable && <details><summary>{$tr(messages.valueTranslations)}</summary>{supportedLanguages.map(code=><label key={code}>{locales[code].name}<input maxLength={10000} value={p?.translations?.[code]||""} onChange={e=>update(d,{translations:{...p?.translations,[code]:e.target.value}})}/></label>)}</details>}
             {d.type === "tree" && (
               <PropertyValueFields
                 definitions={d.children}

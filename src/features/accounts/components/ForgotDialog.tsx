@@ -1,10 +1,11 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import { useAccountsState } from "../../../workspace/context";
+import RequiredMark from "../../../shared/ui/RequiredMark";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function ForgotDialog() {
   const { modal, accountAction, $tr, auth, setAuth, capabilities, busy } =
-    useAccountsState();
+    useWorkspace();
   return (
     modal === "forgot" && (
       <form
@@ -15,7 +16,7 @@ export default function ForgotDialog() {
       >
         <p>{$tr(messages.enterYourAccountEmailToReceiveA)}</p>
         <label>
-          {$tr(messages.emailAddress)}
+          <span>{$tr(messages.emailAddress)}<RequiredMark /></span>
           <input
             type="email"
             value={auth.email}

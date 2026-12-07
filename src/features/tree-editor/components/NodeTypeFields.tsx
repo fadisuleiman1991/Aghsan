@@ -6,16 +6,16 @@ import {
   choiceSelectionIndices, encodeChoiceSelection, emptyQuiz, hasQuizOptions, quizKinds,
   maxChoices, maxAnswerLength, maxQuizPassMinimum, configuredQuiz, type Quiz,
 } from "../../../domain/trees/quiz";
-import { quizKindLabel } from "../quiz-columns";
+import { quizKindLabel } from "../../../domain/trees/quiz-columns";
 import { taskLabels, taskStates, taskStatus, type TaskStatus } from "../../../domain/trees/tasks";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { getLocale } from "../../../shared/i18n/locales";
 import { usePreferences } from "../../preferences/preferences";
 import type { Node } from "../../../domain/trees/model";
-import { useNodeEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function NodeTypeFields({ draft, setDraft }: { draft: Node; setDraft: (draft: Node) => void }) {
-  const { $tr, tree, activeType } = useNodeEditingState();
+  const { $tr, tree, activeType } = useWorkspace();
   const correctGroup = useId();
   const { language } = usePreferences();
   const { direction } = getLocale(language);

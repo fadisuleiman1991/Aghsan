@@ -65,12 +65,12 @@ await act(async()=>instance.update(React.createElement(ViewProbe,{identity:'v'})
 await act(async()=>instance.update(React.createElement(ViewProbe,{identity:'u'})));assert.equal(preference.libraryView,'type');
 await act(async()=>instance.unmount());delete globalThis.localStorage;
 console.log('PASS editor/default integration: source edits recalculate results, undo/redo restore them; library grouping preference persists and is isolated by user');
-const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
 const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/PropertySchemaDialog.tsx');
 const {messages}=await import('../src/shared/i18n/translations.ts');
 let applied;
 const schemaContext={tree:{nodes:[node]},definitions:[],owned:true,busy:false,$tr:v=>v,clearFilters(){},setModal(){},commitSchema:v=>(applied=v,true)};
-await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.children.includes('إضافة خاصية للشجرة')).props.onClick());
 await act(async()=>instance.root.findAllByType('input')[0].props.onChange({target:{value:'Greeting'}}));
 await act(async()=>instance.root.findAllByType('select').find(s=>s.props.value==='none').props.onChange({target:{value:'constant'}}));
@@ -95,7 +95,7 @@ assert.equal(libraryGroups(trees.filter(t=>t.id==='other'),'visibility',[],'u')[
 assert.equal(libraryGroups(trees.filter(t=>t.id==='other'),'type',[{id:'empty',name:'Empty',icon:'',color:''}],'u').length,1);
 console.log('PASS library drag planner: tree/folder moves, no-op destinations, cycles, owner isolation, invalid payloads and empty group suppression');
 
-await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.children.includes('إضافة خاصية للشجرة')).props.onClick());
 await act(async()=>instance.root.findAllByType('select').find(s=>s.props.value==='none').props.onChange({target:{value:'expression'}}));
 const expressionArea=instance.root.findByProps({'aria-label':'تعبير القيمة الافتراضية'});assert.equal(expressionArea.type,'textarea');assert.equal(expressionArea.props.rows,5);

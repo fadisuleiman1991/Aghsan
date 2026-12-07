@@ -217,6 +217,8 @@ body {
   overscroll-behavior: contain;
 }
 .sidebar-bottom {
+  /* Keep the account at the bottom even when the library list is hidden. */
+  margin-block-start: auto;
   flex-shrink: 0;
   max-height: none;
   overflow: visible;
@@ -225,7 +227,7 @@ body {
   justify-content: flex-start;
   gap: var(--ui-space-8);
 }
-.main-library-label > span {
+.main-library-label > .library-root-name {
   flex: 1;
 }
 .library-label svg {
@@ -444,7 +446,7 @@ body {
   }
 }
 @media (max-width: 760px) {
-  .sidebar.mobile-open {
+  .sidebar {
     position: fixed;
     inset-block: 0;
     inset-inline-start: 0;
@@ -533,13 +535,14 @@ body {
   .sidebar .brand { padding-inline-end: var(--ui-space-40); }
   .sidebar-collapsed { width: var(--ui-sidebar-collapsed); }
   .sidebar-collapsed .brand { padding: var(--ui-space-40) var(--ui-space-8) var(--ui-space-12); justify-content: center; }
-  .sidebar-collapsed .brand > div,
+  .sidebar-collapsed .brand .brand-copy,
   .sidebar-collapsed .library-search,
   .sidebar-collapsed .library-view-select,
   .sidebar-collapsed .library-label,
   .sidebar-collapsed .sidebar-empty,
   .sidebar-collapsed .sidebar-action-label,
-  .sidebar-collapsed .account > div,
+  .sidebar-collapsed .account-placeholder,
+  .sidebar-collapsed .account-copy,
   .sidebar-collapsed .badge,
   .sidebar-collapsed .tree-audience,
   .sidebar-collapsed .library-entry > :not(.library-tree),

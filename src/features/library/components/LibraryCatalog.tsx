@@ -1,15 +1,18 @@
 "use client";
+import { matchesLibraryName } from "../../../domain/library/localized-library-name";
+import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
 import { Globe, Lock, Users } from "lucide-react";
 import { libraryGroups } from "../library-view";
 import type { LibraryView } from "../library-view";
-import { useLibraryState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import LibraryFolders from "./LibraryFolders";
 import LibraryTrees from "./LibraryTrees";
 export default function LibraryCatalog({ view }: { view: LibraryView }) {
-  const { trees, types, user, librarySearch, $tr, typeName } = useLibraryState();
+  const { trees, types, user, librarySearch, $tr, typeName } = useWorkspace();
+  const { activeLanguage } = usePreferences();
   const matching = trees.filter((t) =>
-    t.name.toLocaleLowerCase().includes(librarySearch.toLocaleLowerCase()),
+    matchesLibraryName(t, activeLanguage, librarySearch),
   );
   if (view === "folders")
     return (

@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import { useEffect, useRef } from "react";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { useTreePresentationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function CanvasActions() {
   const {
@@ -24,7 +24,7 @@ export default function CanvasActions() {
     expanded,
     setExpanded,
     $tr,
-  } = useTreePresentationState();
+  } = useWorkspace();
   const checkbox = useRef<HTMLInputElement>(null);
   const available = view === "tree"
     ? outlineRows.slice(0, displayLimit).map(({ node }) => node)

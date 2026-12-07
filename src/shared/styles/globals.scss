@@ -18,3 +18,63 @@
 
 @use "./primitives.css";
 @use "../motion/motion.css";
+
+@use "../../workspace/styles/workspace-header-rows.css";
+@use "../../features/tree-editor/styles/workspace-search.css";
+
+
+.dialog-heading-slot,
+.dialog-child-host {
+  display: contents;
+}
+.data-translation-picker {
+  position: relative;
+  flex: 0 0 30px;
+  inline-size: 30px;
+  block-size: 30px;
+  margin: 0;
+}
+.data-translation-picker:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+}
+.data-translation-picker[data-active] {
+  color: var(--accent);
+}
+.data-translation-form {
+  display: grid;
+  gap: 0.65rem;
+}
+.data-translation-form p {
+  margin: 0;
+}
+.data-translation-languages {
+  border: 1px solid var(--border);
+  border-radius: var(--ui-dialog-radius);
+}
+.data-translation-language + .data-translation-language {
+  border-block-start: 1px solid var(--border);
+}
+.data-translation-language-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+  inline-size: 100%;
+  min-block-size: var(--ui-control-height-touch);
+  padding: var(--ui-space-8) var(--ui-space-12);
+  text-align: start;
+}
+.data-translation-language-toggle > svg {
+  margin-inline-start: auto;
+  flex: none;
+}
+.data-translation-language-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.data-translation-language-fields {
+  padding: var(--ui-space-4) var(--ui-space-12) var(--ui-space-12);
+}
+.data-translation-source {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

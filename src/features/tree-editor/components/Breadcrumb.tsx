@@ -5,12 +5,12 @@ import { Fragment } from "react";
 import { nodePath } from "../../../domain/trees/model";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { usePreferences } from "../../preferences/preferences";
-import { useTreePresentationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function Breadcrumb() {
   const { setScope, setSelected, $tr, scope, current, tree, owned, view } =
-    useTreePresentationState();
-  const { language, dataDictionary } = usePreferences();
+    useWorkspace();
+  const { activeLanguage, dataDictionary } = usePreferences();
   if (!tree) return null;
   const nodes = tree.nodes;
   const path = nodePath(nodes, current?.id || scope);
@@ -43,11 +43,11 @@ export default function Breadcrumb() {
           />
           <button
             type="button"
-            title={translatedTreeText(node, node.name, language, dataDictionary)}
+            title={translatedTreeText(node, node.name, activeLanguage, dataDictionary)}
             aria-current={index === path.length - 1 ? "location" : undefined}
             onClick={() => goTo(node.id)}
           >
-            <bdi>{translatedTreeText(node, node.name, language, dataDictionary)}</bdi>
+            <bdi>{translatedTreeText(node, node.name, activeLanguage, dataDictionary)}</bdi>
           </button>
         </Fragment>
       ))}

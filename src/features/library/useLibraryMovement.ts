@@ -5,7 +5,7 @@ import type { User } from "../../infrastructure/cloudflare/server";
 import type { Run, Setter } from "../../workspace/contracts";
 import type { LibraryFolder } from "../../domain/library/library-folders";
 import { libraryNodes, validateLibraryMovement } from "../../domain/library/library-movement";
-import { children } from "../../domain/trees/model";
+import { libraryRowPlacement } from "./library-drop-placement";
 import type { Tree } from "../../domain/trees/model";
 import { branchMove, relocate } from "../../domain/trees/node-movement";
 import type { BranchMove } from "../../domain/trees/node-movement";
@@ -115,47 +115,23 @@ export function useLibraryMovement({
         if (!libraryDrag || busy) return;
         e.preventDefault();
         e.stopPropagation();
-        const rect = e.currentTarget.getBoundingClientRect(),
-          fraction = (e.clientY - rect.top) / rect.height;
-        const zone = fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
-        const source = libraryDrag.kind + ":" + libraryDrag.id;
-        try {
-          const target = libraryNodeList.find((n) => n.id === id);
-          if (!target || source === id) throw Error();
-          const parent = zone === "inside" ? id : target.parentId;
-          const siblings = children(libraryNodeList, parent).filter((n) => n.id !== source);
-          const before =
-            zone === "before"
-              ? id
-              : zone === "after"
-                ? siblings[siblings.findIndex((n) => n.id === id) + 1]?.id
-                : undefined;
-          validateLibraryMovement(relocate(libraryNodeList, source, parent, before));
-          setLibraryDropTarget(undefined);
-          setLibraryZone({ id, zone });
-        } catch {
-          setLibraryZone(null);
-          setLibraryDropTarget(undefined);
-        }
+        const rect = e.currentTarget.getBoundingClientRect();
+        const placement = libraryRowPlacement(libraryNodeList, libraryDrag.kind + ":" + libraryDrag.id,
+          id, (e.clientY - rect.top) / rect.height);
+        e.dataTransfer.dropEffect = placement ? "move" : "none";
+        setLibraryDropTarget(undefined);
+        setLibraryZone(placement?.marker ?? null);
       },
       onDrop: (e: React.DragEvent) => {
+        const source = readLibraryDrag(e.dataTransfer.getData(libraryDragType));
+        if (!source || busy) return;
         e.preventDefault();
         e.stopPropagation();
-        const source = libraryDrag;
-        if (!source) return;
-        const target = libraryNodeList.find((n) => n.id === id);
-        if (!target) return;
-        let parent: string | null = id,
-          before: string | undefined;
-        if (libraryZone?.zone !== "inside") {
-          parent = target.parentId;
-          const siblings = children(libraryNodeList, parent).filter(
-            (n) => n.id !== source.kind + ":" + source.id,
-          );
-          before =
-            libraryZone?.zone === "before" ? id : siblings[siblings.findIndex((n) => n.id === id) + 1]?.id;
-        }
-        void performLibraryMove(source.kind + ":" + source.id, undefined, parent, before);
+        const rect = e.currentTarget.getBoundingClientRect();
+        const key = source.kind + ":" + source.id;
+        const placement = libraryRowPlacement(libraryNodeList, key, id, (e.clientY - rect.top) / rect.height);
+        if (!placement) { finishLibraryDrag(); return; }
+        void performLibraryMove(key, undefined, placement.parent, placement.before);
       },
     };
   }

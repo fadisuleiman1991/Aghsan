@@ -26,6 +26,9 @@ export type ExportSettings = {
   rtl: boolean;
   sum: boolean;
   language?: "ar" | "en" | "de";
+  dataLanguage?: string;
+  documentLanguage?: string;
+  contentsTitle?: string;
   pageColumns: number;
   pageNumbers: boolean;
   toc: boolean;

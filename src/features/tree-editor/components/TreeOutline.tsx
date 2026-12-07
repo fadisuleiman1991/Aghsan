@@ -6,7 +6,7 @@ import NodeDragHandle from "./NodeDragHandle";
 import NodeSelection from "./NodeSelection";
 import { Box, ChevronLeft, Folder } from "lucide-react";
 import { children } from "../../../domain/trees/model";
-import { useTreePresentationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 import NodeIndicators, { StyledNodeName } from "./NodeIndicators";
 import NodeActions from "./NodeActions";
@@ -32,8 +32,8 @@ export default function TreeOutline() {
     tree,
     expanded,
     setSelected,
-  } = useTreePresentationState();
-  const { language, dataDictionary } = usePreferences();
+  } = useWorkspace();
+  const { activeLanguage, dataDictionary } = usePreferences();
   return outlineRows.slice(0, displayLimit).map(({ node: n, depth: level }) => (
     <div
       key={n.id}
@@ -77,11 +77,11 @@ export default function TreeOutline() {
       }
       onDrop={(e) => drop(e, n)}
     >
-      {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, language, dataDictionary)} />}
+      {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, activeLanguage, dataDictionary)} />}
       {!favoritesOnly && <button
         className="disclosure"
         aria-expanded={expanded.has(n.id)}
-        aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, language, dataDictionary)}
+        aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, activeLanguage, dataDictionary)}
         onClick={() => toggle(n.id)}
       >
         {children(tree!.nodes, n.id).length ? (

@@ -3,11 +3,11 @@ import { messages } from "../../../shared/i18n/translations";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import type { Node } from "../../../domain/trees/model";
 import { taskLabels, taskStates, taskStatus, type TaskStatus } from "../../../domain/trees/tasks";
-import { useNodeEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 
 export default function TaskStatusField({ node }: { node: Node }) {
-  const { $tr, tree, commit, owned } = useNodeEditingState();
+  const { $tr, tree, commit, owned } = useWorkspace();
   const { language, dataDictionary } = usePreferences();
   const status = taskStatus(node);
   const label = $tr(messages.taskStatusLabel) + ": " + translatedTreeText(node, node.name, language, dataDictionary);

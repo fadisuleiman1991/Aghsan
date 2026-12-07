@@ -3,7 +3,8 @@ import type { Tree } from "../../domain/trees/model";
 import type { Language } from "../../shared/i18n/locales";
 import type { Run } from "../../workspace/contracts";
 
-import { getLocale } from "../../shared/i18n/locales";
+import { usePreferences } from "../preferences/preferences";
+import { getLocale, isLanguage } from "../../shared/i18n/locales";
 import { dataColors } from "../../shared/theme/colors";
 import { openPrintWindow } from "../../infrastructure/browser/printing";
 import { useSavedState, useSettings } from "../preferences/settings-store";
@@ -28,6 +29,7 @@ export function useExportWorkflow({
   setNotice: (message: string) => void;
 }) {
   const preferences = useSettings();
+  const { languagePacks } = usePreferences();
   const [exportOptions, setExportOptions] = useSavedState<ExportSettings>(
       "tree:" + (tree?.id || "none") + ":export",
       preferences.values["account:export"] || {
@@ -53,11 +55,17 @@ export function useExportWorkflow({
     );
   async function exportFile(format: string) {
     if (!tree) return;
+    const code = exportOptions.dataLanguage;
+    const pack = languagePacks.find((entry) => entry.code === code);
+    const target = isLanguage(code) ? { code, direction: getLocale(code).direction, base: code }
+      : pack ? { code: pack.code, direction: pack.direction,
+        base: pack.direction === "rtl" ? "ar" as const : "en" as const,
+        dictionary: pack.data, messages: pack.messages } : undefined;
     // Open before awaiting so Android and browsers retain the click's popup permission.
     const popup = format.includes("pdf") ? openPrintWindow() : null;
     await run(async () => {
       setNotice(
-        await prepareExport(format, tree, exportOptions, language, columns, filteredTreeNodes, popup),
+        await prepareExport(format, tree, exportOptions, language, columns, filteredTreeNodes, popup, target),
       );
     });
   }

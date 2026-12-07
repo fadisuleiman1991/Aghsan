@@ -1,4 +1,5 @@
 "use client";
+import type { Ref } from "react";
 import { messages } from "../../../shared/i18n/translations";
 import MultiSelectFilter from "./MultiSelectFilter";
 import type { FilterRule, FilterType } from "../../../domain/filtering/filtering";
@@ -12,8 +13,10 @@ export function FilterValueInput({
   label,
   onChange,
   swatches,
+  inputRef,
 }: {
   swatches?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   rule: FilterRule;
   type: FilterType;
   options: string[];
@@ -34,6 +37,7 @@ export function FilterValueInput({
     />
   ) : (
     <input
+      ref={inputRef}
       aria-label={label}
       disabled={disabled}
       type={type === "number" ? "number" : "text"}

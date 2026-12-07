@@ -1,6 +1,7 @@
+import { readLibraryNames } from "../../infrastructure/cloudflare/library-name-storage";
 import { messages } from "../../shared/i18n/translations";
 import { changeLibrary } from "../../application/library-movement-service";
-import { placeSharedTree } from "../../domain/library/shared-tree-placements";
+import { placeSharedTree } from "../shared-tree-placements-service";
 import { dataColors } from "../../shared/theme/colors";
 import { changeFolders } from "../../application/folder-service";
 import { db, reply, fail, user, safe, canWrite } from "../../infrastructure/cloudflare/server";
@@ -35,12 +36,13 @@ export async function GET(r: Request) {
         .bind(u.id)
         .all()
     : { results: [] };
+  const localized = u ? await readLibraryNames(u.id) : undefined;
   return reply({
     libraryOrder: JSON.parse(order?.value || "{}"),
     folderRevision: library[1].results[0]?.revision || 0,
     user: u,
-    trees: list.results,
-    folders: folders.results,
+    trees: list.results.map((t: any) => ({ ...t, localizedName: t.owner === u?.id ? localized?.("tree", t.id) : undefined })),
+    folders: folders.results.map((f: any) => ({ ...f, localizedName: localized?.("folder", f.id) })),
     types: [...baseTypes, ...custom.results],
   });
 }

@@ -39,3 +39,13 @@ assert(!columnRegions(hidden,keys,false).free.includes('description'));
 assert.deepEqual(columnRegions({...hidden,hidden:[]},keys,false),columnRegions(state,keys,false));
 assert(columnRegions(normalizeColumns(hidden,[...keys,'p:new']),[...keys,'p:new'],false).free.includes('p:new'));
 console.log('PASS column visibility: hides pinned/free columns, restores remembered order and pinning, new properties remain visible');
+
+const {columnResizeWidth, normalizeColumnWidths} = await import('../src/features/tree-editor/table-columns.ts');
+assert.equal(columnResizeWidth(180, 34, 'ltr'), 214);
+assert.equal(columnResizeWidth(180, -34, 'rtl'), 214);
+assert.equal(columnResizeWidth(180, 90, 'rtl'), 120);
+assert.equal(columnResizeWidth(180, 5000, 'ltr'), 1000);
+assert.deepEqual(normalizeColumnWidths({name: 240.8, status: -5, image: Infinity, description: "100"}), {name: 241, status: 48});
+const sized = normalizeColumns({ widths: {name: 180, description: 260} }, keys);
+assert.deepEqual(moveColumn(sized, 'description', 'image', keys, false).widths, sized.widths);
+assert.deepEqual(toggleColumn(sized, 'description', keys, false).widths, sized.widths);

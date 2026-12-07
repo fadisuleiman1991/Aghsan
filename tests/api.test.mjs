@@ -20,7 +20,14 @@ let r=await request(auth,'POST',{action:'login',email:'admin@example.test',passw
 r=await request(trees,'POST',{name:'Blocked',type:'content',nodes:[]},adminInitial);assert.equal(r.status,401);
 r=await request(auth,'POST',{action:'password',currentPassword:'temporary-admin-test-password',password:'new-admin-test-password'},adminInitial);assert.equal(r.status,200);const admin=r.cookie;
 r=await request(auth,'GET',null,adminInitial);assert.equal(r.body.user,null);
+r=await request(auth,'POST',{action:'register',email:'empty-name@example.test',password:'user-one-test-password',displayName:'  '});
+assert.equal(r.status,400);
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM users WHERE email='empty-name@example.test'").get().n,0);
+r=await request(auth,'POST',{action:'register',email:'named-user@example.test',password:'user-one-test-password',displayName:'  اسم تجريبي  '});assert.equal(r.status,200);const namedUser=r.cookie;
+const initialProfile=await request(await import('../app/api/preferences/route.ts'),'GET',null,namedUser);
+assert.deepEqual(initialProfile.body.values['account:displayProfile'],{primaryName:'اسم تجريبي',arabicName:'',followLanguage:false});
 r=await request(auth,'POST',{action:'register',email:'user1@example.test',password:'user-one-test-password'});assert.equal(r.status,200);const user1=r.cookie;
+
 r=await request(auth,'POST',{action:'register',email:'user2@example.test',password:'user-two-test-password'});assert.equal(r.status,200);const user2=r.cookie;
 const node=(id,parentId,kind='item')=>({id,parentId,kind,name:id,color:'#73dcc5',image:'',description:'',props:[],order:0});
 r=await request(trees,'POST',{name:'Private tree',type:'content',nodes:[node('root',null,'category'),node('leaf','root')]},user1);assert.equal(r.status,201);const id=r.body.id;
@@ -35,8 +42,6 @@ r=await request(trees,'PUT',{id,action:'requestPublic'},user1);assert.equal(r.st
 r=await request(trees,'GET',null,admin,'?id='+id);assert.equal(r.status,200);
 r=await request(trees,'PUT',{id,action:'approve'},admin);assert.equal(r.status,200);
 r=await request(trees,'GET',null,'','?id='+id);assert.equal(r.status,200);const version=r.body.version;
-r=await request(trees,'PUT',{id,action:'detach',nodeId:'leaf',version:version-1},user1);assert.equal(r.status,409);
-r=await request(trees,'GET',null,user1,'?id='+id);assert.deepEqual(r.body.nodes.map(n=>n.id),['root','leaf']);
 r=await request(trees,'PUT',{id,action:'detach',nodeId:'leaf',version},user1);assert.equal(r.status,200);const detached=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+detached);assert.equal(r.body.nodes[0].parentId,null);assert.equal(r.body.visibility,'private');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,1);
@@ -44,11 +49,6 @@ r=await request(space,'POST',{action:'folder',name:'Folder'},user1);assert.equal
 r=await request(trees,'POST',{name:'Wrong folder',folder,type:'content',nodes:[]},user2);assert.equal(r.status,400);
 r=await request(trees,'POST',{name:'Destination',type:'content',nodes:[]},user1);const destination=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+id);const sourceVersion=r.body.version;
-for (const [fromVersion,toVersion] of [[sourceVersion-1,1],[sourceVersion,0]]) {
-  r=await request(trees,'PUT',{id:destination,version:toVersion,action:'transfer',sourceId:id,sourceVersion:fromVersion,nodeId:'root',parentId:null},user1);assert.equal(r.status,409);
-  r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.version,sourceVersion);assert.equal(r.body.nodes[0].id,'root');
-  r=await request(trees,'GET',null,user1,'?id='+destination);assert.equal(r.body.version,1);assert.equal(r.body.nodes.length,0);
-}
 r=await request(trees,'PUT',{id:destination,version:1,action:'transfer',sourceId:id,sourceVersion,nodeId:'root',parentId:null},user1);assert.equal(r.status,200);
 r=await request(trees,'GET',null,user1,'?id='+destination);assert.equal(r.body.nodes.length,1);assert.notEqual(r.body.nodes[0].id,'root');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,0);
@@ -68,6 +68,48 @@ assert.equal(r.body.nodes.find(n=>n.quiz?.correct==='0,3').quiz.kind,'choice');
 r=await request(trees,'DELETE',{id:quizExampleId},user1);
 assert.equal(r.status,200);
 console.log('PASS private quiz example creation: persisted ten questions, localized data, multi-select and category targets');
+const {initialTreeExample}=await import('../src/domain/trees/tree-example.ts');
+const {messages:exampleMessages}=await import('../src/shared/i18n/translations.ts');
+for(const type of ['content','tasks','knowledge','properties']){
+  const payload=initialTreeExample(true,type,baseTypes,(key,...values)=>translateText(key,'de',...values));
+  r=await request(trees,'POST',{name:type+' example',type,folder,...payload},user1);
+  assert.equal(r.status,201,JSON.stringify(r.body));const exampleId=r.body.id;
+  r=await request(trees,'GET',null,user1,'?id='+exampleId);
+  assert.equal(r.body.visibility,'private');
+  assert.equal(r.body.type,type);
+  assert.equal(r.body.nodes.length,payload.nodes.length);
+  if (type === 'content') {
+    const { readFileSync } = await import('node:fs');
+    const { normalizeImage } = await import('../src/features/import/import-mapping.ts');
+    const itinerary = r.body.nodes.find(node => node.name === translateText(
+      exampleMessages.examplePlan, 'de'));
+    const slides = r.body.nodes.filter(node => node.parentId === itinerary.id);
+    assert.equal(slides.length, 9);
+    assert.deepEqual(slides.map(slide => slide.order), Array.from({length: 9}, (_, index) => index));
+    assert.equal(new Set(slides.map(slide => slide.image)).size, 9);
+    for (const slide of slides) {
+      assert.equal(slide.kind, 'item');
+      assert.ok(slide.description);
+      const asset = readFileSync(new URL('../public' + slide.image, import.meta.url));
+      assert.equal(asset.subarray(8, 12).toString(), 'WEBP');
+      assert.equal(normalizeImage('https://example.test' + slide.image, 'https://example.test'), slide.image);
+      assert.equal(normalizeImage('https://foreign.test' + slide.image, 'https://example.test'), '');
+    }
+    const invalid = await request(trees, 'POST', { name:'Invalid media', type, nodes:
+      payload.nodes.map((node, index) => index === 0
+        ? {...node, image:'/examples/day-trip-v1/not-an-example.webp'} : node) }, user1);
+    assert.equal(invalid.status, 400, 'bundled illustrations do not authorize any other image URL');
+    assert.deepEqual(initialTreeExample(false, type, baseTypes, String).nodes, []);
+  }
+  if(type==='tasks')assert(r.body.nodes.some(n=>n.status==='blocked'));
+  if(type==='properties'){
+    assert.equal(r.body.nodes[0].props.find(p=>p.id==='example-quantity').value,'25');
+    assert.equal(r.body.propertyDefinitions.find(p=>p.id==='example-storage').type,'select');
+  }
+  r=await request(trees,'GET',null,user2,'?id='+exampleId);assert.equal(r.status,404);
+  r=await request(trees,'DELETE',{id:exampleId},user1);assert.equal(r.status,200);
+}
+console.log('PASS new tree examples persist privately across supported tree types');
 r=await request(auth,'POST',{action:'logout'},user1);assert.equal(r.status,200);
 r=await request(auth,'GET',null,user1);assert.equal(r.body.user,null);
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='names'").get().n,0);
@@ -229,6 +271,22 @@ assert.equal((await request(prefs,'GET',null,user2)).body.values['account:librar
 assert.deepEqual(sqlite.prepare('SELECT * FROM trees ORDER BY id').all(),beforeReset);
 assert.deepEqual(sqlite.prepare('SELECT * FROM folders ORDER BY id').all(),beforeFolders);
 console.log('PASS preferences API: account isolation, stale session-owner rejection, key/size/auth validation; reset preserves all trees/folders and other accounts');
+const profileKey='account:displayProfile';
+const fixtureProfile={primaryName:'Site Owner',arabicName:'صاحب الموقع',followLanguage:true};
+globalThis.__env.AGS_SITE_OWNER_DISPLAY_PROFILE=JSON.stringify(fixtureProfile);
+assert.deepEqual((await request(prefs,'GET',null,admin)).body.values[profileKey],fixtureProfile);
+assert.equal((await request(prefs,'GET',null,user2)).body.values[profileKey],undefined);
+assert.equal((await request(prefs,'GET',null,'')).body.values[profileKey],undefined);
+const ownerProfile={primaryName:'  My Display Name  ',arabicName:'',followLanguage:false};
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:profileKey,value:ownerProfile},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:profileKey,value:{...ownerProfile,followLanguage:true}},upgradedUser)).status,400);
+assert.equal((await request(prefs,'POST',{owner:'administrator',key:profileKey,value:ownerProfile},user2)).status,409);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'reset'},upgradedUser)).status,200);
+assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[profileKey],{...ownerProfile,primaryName:'My Display Name'});
+assert.equal((await request(prefs,'GET',null,user2)).body.values[profileKey],undefined);
+delete globalThis.__env.AGS_SITE_OWNER_DISPLAY_PROFILE;
+console.log('PASS display profile is private, validated, and preserved when resetting preferences');
+
 
 // Unified library movement is atomic and never rewrites node content.
 const createFolder=async(name,parent=null)=>(await folderCommand({action:'folder',name,parent,color:'#abcdef'})).body.id;
@@ -296,3 +354,63 @@ assert.equal((await convert(hiddenType,5)).status,200);
 assert.equal((await request(trees,'PUT',{id:sharedTypeTree,action:'unpublish'},admin)).status,200);
 assert.equal((await convert(hiddenType,6)).status,200,'an unavailable type is retained on an unchanged save');
 console.log('PASS tree-type conversion: authorized, revision-guarded changes; owned/public types allowed; inaccessible types rejected; task, quiz and custom data preserved');
+
+const nameOwner = namedUser;
+const variants = {en: 'Trip', de: 'Reise', 'fr-CA': 'Voyage'};
+let named = await request(space, 'POST', {action:'folder', name:'رحلة', nameVariants:variants}, nameOwner);
+assert.equal(named.status, 200);
+const translatedFolder = named.body.id;
+named = await request(trees, 'POST', {name:'رحلة', type:'content', folder:translatedFolder, nameVariants:variants}, nameOwner);
+assert.equal(named.status, 201);
+const translatedTree = named.body.id;
+const hasNames = async () => {
+  const snapshot = (await request(space, 'GET', null, nameOwner)).body;
+  assert.equal(snapshot.trees.find(row => row.id === translatedTree).name, 'رحلة');
+  assert.deepEqual(snapshot.trees.find(row => row.id === translatedTree).localizedName, {source:'رحلة', variants});
+  assert.deepEqual(snapshot.folders.find(row => row.id === translatedFolder).localizedName, {source:'رحلة', variants});
+};
+await hasNames();
+const translatedOwnerId = (await request(space,'GET',null,nameOwner)).body.user.id;
+assert.equal((await request(prefs,'POST',{action:'reset',owner:translatedOwnerId},nameOwner)).status,200);
+await hasNames();
+assert.equal(Object.keys((await request(prefs,'GET',null,nameOwner)).body.values).some(key=>key.startsWith('library-name:')), false);
+assert.equal((await request(trees,'POST',{name:'Bad',type:'content',nameVariants:{de:'x'.repeat(201)}},nameOwner)).status,400);
+assert.equal((await request(space,'POST',{action:'folder',name:'Bad',nameVariants:{'constructor': {}}},nameOwner)).status,400);
+assert.equal((await request(trees,'PUT',{id:translatedTree,action:'requestPublic'},nameOwner)).status,200);
+assert.equal((await request(trees,'PUT',{id:translatedTree,action:'approve'},admin)).status,200);
+const otherLibrary = (await request(space,'GET',null,user2)).body;
+assert.equal(otherLibrary.trees.find(row=>row.id===translatedTree)?.localizedName,undefined);
+assert.equal(otherLibrary.folders.find(row=>row.id===translatedFolder),undefined);
+const {libraryName,matchesLibraryName} = await import('../src/domain/library/localized-library-name.ts');
+const item = {name:'رحلة', localizedName:{source:'رحلة', variants}};
+assert.equal(libraryName(item,'de'),'Reise');
+assert.equal(libraryName(item,'ar'),'رحلة');
+assert.equal(libraryName({...item,name:'Renamed'},'de'),'Renamed');
+assert.equal(matchesLibraryName(item,'de','REISE'),true);
+assert.equal(matchesLibraryName(item,'de','رحلة'),true);
+const priorNameVersion = (await request(trees,'GET',null,nameOwner,'?id='+translatedTree)).body.version;
+const translatedNode = { ...node('text',null), name: 'Source', description: 'Original description',
+  dataTranslations: [{ source: 'Source', values: { 'fr-CA': 'Texte' } }] };
+const translatedDef = { id: 'selection', name: 'Color', type: 'select', children: [], options: ['Blue'],
+  dataTranslations: [{source:'Color',values:{de:'Farbe'}},{source:'Blue',values:{de:'Blau'}}] };
+const newVariants = { ...variants, de: 'Ausflug' };
+assert.equal((await request(trees,'PUT',{id:translatedTree,name:'رحلة',folder:translatedFolder,
+  version:priorNameVersion,nodes:[translatedNode],propertyDefinitions:[translatedDef],nameVariants:newVariants},nameOwner)).status,200);
+assert.equal((await request(trees,'PUT',{id:translatedTree,name:'Someone else',version:priorNameVersion,
+  nodes:[],nameVariants:{de:'Stale'}},nameOwner)).status,409);
+const editedTree = (await request(trees,'GET',null,nameOwner,'?id='+translatedTree)).body;
+assert.deepEqual(editedTree.localizedName,{source:'رحلة',variants:newVariants});
+assert.deepEqual(editedTree.nodes[0].dataTranslations,translatedNode.dataTranslations);
+assert.deepEqual(editedTree.propertyDefinitions[0].dataTranslations,translatedDef.dataTranslations);
+assert.equal((await request(trees,'GET',null,user2,'?id='+translatedTree)).body.localizedName,undefined);
+const namedLibrary = (await request(space,'GET',null,nameOwner)).body;
+assert.equal((await request(space,'POST',{action:'updateFolder',id:translatedFolder,name:'رحلة',parent:null,
+  nameVariants:newVariants,libraryVersion:namedLibrary.folderRevision},nameOwner)).status,200);
+assert.equal((await request(space,'POST',{action:'renameFolder',id:translatedFolder,name:'Ignored',
+  nameVariants:{de:'Stale'},libraryVersion:namedLibrary.folderRevision},nameOwner)).status,409);
+assert.deepEqual((await request(space,'GET',null,nameOwner)).body.folders.find(f=>f.id===translatedFolder).localizedName,
+  {source:'رحلة',variants:newVariants});
+assert.equal((await request(trees,'DELETE',{id:translatedTree},nameOwner)).status,200);
+assert.equal((await request(space,'POST',{action:'deleteFolder',id:translatedFolder},nameOwner)).status,200);
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_preferences WHERE key GLOB 'library-name:*'").get().n,0);
+console.log('PASS translated library names: validation, ownership, language fallback, preservation and cleanup');

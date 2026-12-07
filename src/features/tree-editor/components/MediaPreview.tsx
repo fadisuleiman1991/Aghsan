@@ -3,7 +3,7 @@ import { Download, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { mediaKind } from "../../../infrastructure/cloudflare/media-files";
 import { messages } from "../../../shared/i18n/translations";
-import { useNodeCardsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 const metadata = new Map<string, { kind: ReturnType<typeof mediaKind>; name: string }>();
 function readName(disposition: string) {
@@ -15,7 +15,7 @@ function readName(disposition: string) {
 export default function MediaPreview({ src, label, className = "", compact = false, measuring = false }: {
   src: string; label: string; className?: string; compact?: boolean; measuring?: boolean;
 }) {
-  const { $tr, user } = useNodeCardsState();
+  const { $tr, user } = useWorkspace();
   const localImage = /^\/(?!\/)[^?#]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(src);
   const key = (user?.id || "") + ":" + src;
   const [unavailable, setUnavailable] = useState("");

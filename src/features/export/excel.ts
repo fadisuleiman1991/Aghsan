@@ -6,9 +6,11 @@ import type { ExportSettings as Options } from "./export-data";
 
 import { translateText } from "../../shared/i18n/i18n";
 import { getLocale, isLanguage } from "../../shared/i18n/locales";
-import type { Language } from "../../shared/i18n/locales";
 import { definitionColumns, inferDefinitions, propertyValue } from "../../domain/properties/tree-properties";
 import type { Node, Property, Tree } from "../../domain/trees/model";
+import { isQuizColumn, quizColumnValue, quizColumnLabels } from "../../domain/trees/quiz-columns";
+import { taskLabels, taskStatus } from "../../domain/trees/tasks";
+import { baseTypes } from "../../domain/trees/model";
 import { flatten } from "../../domain/trees/model";
 import { imageUrl } from "./export-data";
 
@@ -23,16 +25,22 @@ const labels: Record<string, string> = {
   kind: messages.representation,
   description: messages.description,
   color: messages.color,
-  image: messages.image,
+  image: messages.nodeAttachment,
+  status: messages.taskStatusLabel,
+  metaVisibility: messages.visibility,
+  metaType: messages.type,
+  ...quizColumnLabels,
 };
-function value(n: Node, k: string, language: Language = "ar") {
-  return k === "kind"
-    ? translateText(n.kind === "category" ? messages.category : messages.item, language)
-    : k.startsWith("p:")
-      ? propertyValue(n.props, k.slice(2)) ||
-        entries(n.props).find(([name]) => name === k.slice(2))?.[1] ||
-        ""
-      : String((n as any)[k] || "");
+function value(n: Node, k: string, t: (key: string) => string): string {
+  if (k === "kind") return t(n.kind === "category" ? messages.category : messages.item);
+  if (k === "status") return t(taskLabels[taskStatus(n)]);
+  if (k === "metaVisibility") return n.kind === "category" ? "" :
+    t(n.metaVisibility === "public" ? messages.public : n.metaVisibility === "requestPublic" ? messages.awaitingAdministratorApproval : messages.private);
+  if (k === "metaType") return t(baseTypes.find(type => type.id === n.metaType)?.name || n.metaType || "");
+  if (isQuizColumn(k)) return quizColumnValue(n, k, undefined, undefined, t);
+  if (k.startsWith("p:")) return propertyValue(n.props, k.slice(2)) ||
+    entries(n.props).find(([name]) => name === k.slice(2))?.[1] || "";
+  return String((n as unknown as Record<string, unknown>)[k] ?? "");
 }
 export async function exportExcel(
   tree: Tree,
@@ -40,14 +48,17 @@ export async function exportExcel(
   sum: boolean,
   language = "ar",
   options?: Options,
+  source: Tree = tree,
+  messageOverrides?: Readonly<Record<string, string>>,
 ) {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   const lang = isLanguage(language) ? language : "ar";
-  const sheet = workbook.addWorksheet(translateText(messages.exportSheetName, lang), {
+  const tr = (message: string) => messageOverrides?.[message] || translateText(message, lang);
+  const sheet = workbook.addWorksheet(tr(messages.exportSheetName), {
     views: [
       {
-        rightToLeft: getLocale(language).direction === "rtl",
+        rightToLeft: options?.documentLanguage ? options.rtl : getLocale(language).direction === "rtl",
         state: "frozen",
         xSplit: 1,
         ySplit: 1,
@@ -57,7 +68,7 @@ export async function exportExcel(
   const columnLabels = Object.fromEntries(
     Object.entries(labels).map(([key, title]) => [
       key,
-      translateText(title, lang),
+      tr(title),
     ]),
   );
   const propertyColumns = definitionColumns(
@@ -68,13 +79,14 @@ export async function exportExcel(
   });
   metadata.getCell("A1").value = "aghsan-property-schema-v1";
   const schemaJson = JSON.stringify(
-    tree.propertyDefinitions || inferDefinitions(tree.nodes),
+    source.propertyDefinitions || inferDefinitions(source.nodes),
   );
   for (let start = 0, row = 2; start < schemaJson.length; start += 30000, row++)
     metadata.getCell(row, 1).value = schemaJson.slice(start, start + 30000);
   const glossaryPrefix = "__dataTranslations";
   const glossaryChunkLength = 30000;
-  const glossaries = new Map(tree.nodes.flatMap((node) =>
+  const originals = new Map(source.nodes.map(n => [n.id, n]));
+  const glossaries = new Map(source.nodes.flatMap((node) =>
     node.dataTranslations?.length ? [[node.id, JSON.stringify(node.dataTranslations)] as const] : [],
   ));
   const glossaryCount = Array.from(glossaries.values()).reduce(
@@ -102,7 +114,7 @@ export async function exportExcel(
       header:
         columnLabels[k] ||
         propertyColumns.find((c) => c.key === k)?.label ||
-        k.slice(2),
+        k.replace(/^p:/, ""),
       key: k,
       width: k === "description" ? 48 : 28,
     })),
@@ -110,19 +122,20 @@ export async function exportExcel(
   ];
   const rows = flatten(tree.nodes);
   rows.forEach(({ node: n }) => {
+    const original = originals.get(n.id) || n;
     const row: any = {
       __id: n.id,
       __parent: n.parentId || "",
       __kind: n.kind,
-      __name: n.name,
-      __description: n.description,
+      __name: original.name,
+      __description: original.description,
       __color: n.color,
       __image: n.image,
-      __props: JSON.stringify(n.props),
+      __props: JSON.stringify(original.props),
       __order: n.order,
       __done: !!n.done,
       __status: n.status ?? "",
-      __quiz: n.quiz ? JSON.stringify(n.quiz) : "",
+      __quiz: original.quiz ? JSON.stringify(original.quiz) : "",
       __quizPassMinimum: n.quizPassMinimum ?? "",
     };
     const glossary = glossaries.get(n.id);
@@ -140,7 +153,7 @@ export async function exportExcel(
       const raw =
         k === "image"
           ? imageUrl(n.image, window.location.origin)
-          : value(n, k, lang);
+          : value(n, k, tr);
       row[k] =
         raw.trim() !== "" && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
       if (k === "image" && raw && options?.imageMode !== "icon")
@@ -200,7 +213,7 @@ export async function exportExcel(
     const total = sheet.addRow({});
     columns.forEach((k, i) => {
       const vals = rows
-        .map(({ node }) => value(node, k))
+        .map(({ node }) => value(node, k, tr))
         .filter((v) => v.trim() !== "");
       if (vals.length && vals.every((v) => /^-?\d+(\.\d+)?$/.test(v))) {
         const col = sheet.getColumn(i + 1).letter;
@@ -211,7 +224,7 @@ export async function exportExcel(
       }
     });
     total.font = { bold: true };
-    if (!total.getCell(1).value) total.getCell(1).value = translateText(messages.exportTotal, lang);
+    if (!total.getCell(1).value) total.getCell(1).value = tr(messages.exportTotal);
   }
   const data = await workbook.xlsx.writeBuffer();
   download(

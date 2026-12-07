@@ -1,3 +1,5 @@
+import { validateNameVariants } from "../domain/library/localized-library-name";
+import { insertLibraryName, updateLibraryName, deleteLibraryName } from "../infrastructure/cloudflare/library-name-storage";
 import { db } from "../infrastructure/cloudflare/server";
 import { planFolderChange } from "../domain/library/library-folders";
 import type { LibraryFolder } from "../domain/library/library-folders";
@@ -21,6 +23,8 @@ export async function changeFolders(owner: string, command: any) {
     command.libraryVersion !== revision
   )
     return { conflict: true };
+  const changesName = ["folder", "updateFolder", "renameFolder"].includes(command.action) && command.nameVariants !== undefined;
+  const variants = changesName ? validateNameVariants(command.nameVariants) : {};
   const plan = planFolderChange(current, command),
     token = crypto.randomUUID();
   const guard =
@@ -77,7 +81,14 @@ export async function changeFolders(owner: string, command: any) {
           ),
       );
   }
+  if (changesName && (command.action !== "folder" || Object.keys(variants).length)) {
+    const created = plan.folders.find((folder) => folder.id === plan.id)!;
+    const write = command.action === "folder" ? insertLibraryName : updateLibraryName;
+    statements.push(write("folder", owner, created.id, { source: created.name, variants },
+      { sql: guard, binds: [owner, token] }));
+  }
   if (plan.deleted) {
+    statements.push(deleteLibraryName("folder", owner, plan.deleted.id, { sql: guard, binds: [owner, token] }));
     statements.push(
       db()
         .prepare(

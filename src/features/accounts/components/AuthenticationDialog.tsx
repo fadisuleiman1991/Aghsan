@@ -1,7 +1,9 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import PasswordInput from "../../../shared/ui/PasswordInput";
-import { useAccountsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
+import { maxDisplayNameLength } from "../display-profile";
 
 export default function AuthenticationDialog() {
   const {
@@ -15,7 +17,7 @@ export default function AuthenticationDialog() {
     authMode,
     setAuthMode,
     authenticate,
-  } = useAccountsState();
+  } = useWorkspace();
   return (
     (modal === "auth" || modal === "password") && (
       <form onSubmit={authenticate}>
@@ -31,7 +33,7 @@ export default function AuthenticationDialog() {
               <p>{$tr(messages.useAPasswordYouDoNotUse)}</p>
             )}
             <label>
-              {$tr(messages.currentPassword)}
+              <span>{$tr(messages.currentPassword)}<RequiredMark /></span>
               <PasswordInput
                 autoComplete="current-password"
                 required
@@ -42,7 +44,7 @@ export default function AuthenticationDialog() {
               />
             </label>
             <label>
-              {$tr(messages.newPassword)}
+              <span>{$tr(messages.newPassword)}<RequiredMark /></span>
               <PasswordInput
                 autoComplete="new-password"
                 minLength={12}
@@ -57,8 +59,20 @@ export default function AuthenticationDialog() {
           </>
         ) : (
           <>
+            {authMode === "register" && (
+              <label>
+                <span>{$tr(messages.accountDisplayName)}<RequiredMark /></span>
+                <input
+                  autoComplete="name"
+                  maxLength={maxDisplayNameLength}
+                  required
+                  value={auth.displayName}
+                  onChange={(e) => setAuth({ ...auth, displayName: e.target.value })}
+                />
+              </label>
+            )}
             <label>
-              {$tr(messages.emailAddress)}
+              <span>{$tr(messages.emailAddress)}<RequiredMark /></span>
               <input
                 type="email"
                 autoComplete="username"
@@ -68,7 +82,7 @@ export default function AuthenticationDialog() {
               />
             </label>
             <label>
-              {$tr(messages.password)}
+              <span>{$tr(messages.password)}<RequiredMark /></span>
               <PasswordInput
                 autoComplete={
                   authMode === "login" ? "current-password" : "new-password"

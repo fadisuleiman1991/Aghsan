@@ -30,7 +30,7 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const { WorkspaceProviders } = await import("../src/workspace/context.tsx");
+const { WorkspaceContext } = await import("../src/workspace/context.tsx");
 const { default: ImportOptions } = await import("../src/features/import/components/ImportOptions.tsx");
 const { default: ExpressionInput } = await import("../src/shared/ui/ExpressionInput.tsx");
 const { defaultImportSettings, parseTemplate } = await import("../src/features/import/import-mapping.ts");
@@ -95,7 +95,7 @@ test("text import buttons offer parser-backed fields and use existing property n
   function Probe() {
     const [settings,set] = React.useState(defaultImportSettings);
     value = settings.template;
-    return React.createElement(WorkspaceProviders, { value: {
+    return React.createElement(WorkspaceContext.Provider, { value: {
       $tr: text => text, definitions, importFlow: { importSettings: settings, setImportSettings: set, importTarget: "current" },
     } }, React.createElement(ImportOptions));
   }

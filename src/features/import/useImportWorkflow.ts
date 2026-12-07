@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { isMetaTree } from "../../domain/meta/meta-tree";
 import { children } from "../../domain/trees/model";
 import type { Node, Tree } from "../../domain/trees/model";
+import type { NameVariants } from "../../domain/library/localized-library-name";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { getLocale } from "../../shared/i18n/locales";
@@ -105,6 +106,7 @@ export function useImportWorkflow({
     );
   const fileRef = useRef<HTMLInputElement>(null);
   const [importFormat, setImportFormat] = useState("auto");
+  const [importTranslationsOpen, setImportTranslationsOpen] = useState(false);
 
   const importNeedsPreview =
     !!importSource &&
@@ -117,6 +119,7 @@ export function useImportWorkflow({
     if (!protect()) return;
     if (intoCurrent && (!tree || !owned)) return;
     setImportTarget(intoCurrent ? "current" : "new");
+    setImportTranslationsOpen(false);
     importTreeId.current = intoCurrent ? tree!.id : null;
     const parent = intoCurrent ? scope || "" : "";
     setImportParent(parent);
@@ -220,13 +223,13 @@ export function useImportWorkflow({
       await showImportPreview(source, settings);
     });
   }
-  async function confirmImport(automaticTranslation = false) {
+  async function confirmImport(translations?: { nodes: Node[]; definitions: PropertyDefinition[]; nameVariants?: NameVariants }) {
     if (busy) return;
     if (dirty && importTarget === "new") {
-      requestLeave(() => performAcceptImport(automaticTranslation));
+      requestLeave(() => performAcceptImport(translations));
       return;
     }
-    await performAcceptImport(automaticTranslation);
+    await performAcceptImport(translations);
   }
   function currentDestination() {
     if (!tree || !owned || tree.id !== importTreeId.current)
@@ -244,7 +247,7 @@ export function useImportWorkflow({
     };
   }
 
-  async function performAcceptImport(automaticTranslation: boolean) {
+  async function performAcceptImport(translations?: { nodes: Node[]; definitions: PropertyDefinition[]; nameVariants?: NameVariants }) {
     if (
       !importNodes ||
       (importTarget !== "current" && !importName.trim()) ||
@@ -256,10 +259,10 @@ export function useImportWorkflow({
         importTarget === "current" ? currentDestination() : null;
       const { prepareImport } = await import("./prepare-import");
       const prepared = await prepareImport({
-        previewNodes: importNodes,
-        definitions: importDefinitions,
+        previewNodes: translations?.nodes ?? importNodes,
+        definitions: translations?.definitions ?? importDefinitions,
         destination,
-        automaticTranslation,
+        automaticTranslation: false,
         images: importImages.current,
         uploaded: importUploaded.current,
       });
@@ -272,10 +275,11 @@ export function useImportWorkflow({
       }
       const result = await api("/api/trees", {
         name: importName,
+        nameVariants: translations?.nameVariants,
         type: newTreeType,
         folder: null,
         nodes: prepared.nodes,
-        propertyDefinitions: importDefinitions,
+        propertyDefinitions: translations?.definitions ?? importDefinitions,
         color: importColor,
       });
       await refreshLibrary();
@@ -306,6 +310,7 @@ export function useImportWorkflow({
     importName,
     setImportName,
     importNodes,
+    importDefinitions,
     importProgress,
     forceOcr,
     setForceOcr,
@@ -314,5 +319,7 @@ export function useImportWorkflow({
     fileRef,
     importFormat,
     setImportFormat,
+    importTranslationsOpen,
+    setImportTranslationsOpen,
   };
 }

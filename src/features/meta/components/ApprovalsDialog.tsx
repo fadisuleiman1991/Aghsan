@@ -1,11 +1,11 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { Check, X } from "lucide-react";
-import { useAdministrationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function ApprovalsDialog() {
   const { modal, trees, $tr, typeName, setModal, openTree, visibility } =
-    useAdministrationState();
+    useWorkspace();
   return (
     modal === "approvals" && (
       <div>

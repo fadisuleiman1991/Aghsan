@@ -1,7 +1,8 @@
 "use client";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import { messages } from "../../../shared/i18n/translations";
 import { Send } from "lucide-react";
-import { useAssistantState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function ChatDialog() {
   const {
@@ -17,7 +18,7 @@ export default function ChatDialog() {
     busy,
     chat,
     chatPlan,
-  } = useAssistantState();
+  } = useWorkspace();
   return (
     modal === "chat" &&
     tree && (
@@ -61,12 +62,15 @@ export default function ChatDialog() {
             )}
           </p>
         )}
-        <textarea
-          rows={4}
-          aria-label={$tr(messages.yourMessageToTheAssistant)}
-          value={chatMessage}
-          onChange={(e) => setChatMessage(e.target.value)}
-        />
+        <label>
+          <span>{$tr(messages.yourMessageToTheAssistant)}<RequiredMark /></span>
+          <textarea
+            rows={4}
+            aria-required="true"
+            value={chatMessage}
+            onChange={(e) => setChatMessage(e.target.value)}
+          />
+        </label>
         <button
           className="button primary full"
           disabled={

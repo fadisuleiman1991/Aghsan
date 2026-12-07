@@ -1,3 +1,4 @@
+import { displayProfileKey, normalizeDisplayProfile } from "../../features/accounts/display-profile";
 import { messages } from "../../shared/i18n/translations";
 import {issueToken,mailReady} from '../../application/accounts/account';
 import {db,reply,fail,user,safe,ensureAdmin,hashPassword,random,session,digest} from '../../infrastructure/cloudflare/server';
@@ -16,7 +17,18 @@ export async function POST(r:Request){try{
  await db().prepare('INSERT INTO login_attempts(key,count,expires) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN expires<? THEN 1 ELSE count+1 END, expires=CASE WHEN expires<? THEN excluded.expires ELSE expires END').bind(key,now+900000,now,now).run();
  let account=await db().prepare('SELECT * FROM users WHERE email=?').bind(email).first<any>();
  if(b.action==='register'){
- if(account)return fail(messages.anAccountCannotBeCreatedWithThis);const salt=random();const hash=await hashPassword(b.password,salt);const id=crypto.randomUUID();await db().prepare("INSERT INTO users(id,email,salt,hash,role,must_change,created) VALUES (?,?,?,?,'user',0,?)").bind(id,email,salt,hash,now).run();account={id,email,role:'user',must_change:0,email_verified:0};if(mailReady())try{await issueToken(account,'verify',new URL(r.url).origin,b.language)}catch{/* Account creation succeeds; verification can be retried from account settings. */}
+  if(account)return fail(messages.anAccountCannotBeCreatedWithThis);
+  // Accept omitted names from older clients, but reject an explicitly blank/invalid value.
+  const profile=b.displayName === undefined ? null : normalizeDisplayProfile({
+   primaryName:b.displayName,arabicName:'',followLanguage:false,
+  });
+  if(b.displayName !== undefined && !profile)return fail(messages.registrationNameInvalid);
+  const salt=random(), hash=await hashPassword(b.password,salt), id=crypto.randomUUID();
+  const insert=db().prepare("INSERT INTO users(id,email,salt,hash,role,must_change,created) VALUES (?,?,?,?,'user',0,?)").bind(id,email,salt,hash,now);
+  if(profile)await db().batch([insert,db().prepare("INSERT INTO user_preferences(owner,key,value,updated) VALUES (?,?,?,?)").bind(id,displayProfileKey,JSON.stringify(profile),now)]);
+  else await insert.run();
+  account={id,email,role:'user',must_change:0,email_verified:0};
+  if(mailReady())try{await issueToken(account,'verify',new URL(r.url).origin,b.language)}catch{/* Account creation succeeds; verification can be retried from account settings. */}
  }else{
  // A dummy derivation prevents fast responses for unknown emails.
  const actual=await hashPassword(b.password,account?.salt||'dummy-login-salt');if(!account||actual!==account.hash)return fail(messages.incorrectEmailOrPassword,401);

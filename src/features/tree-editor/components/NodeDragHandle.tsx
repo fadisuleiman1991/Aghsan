@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { ReactNode, DragEvent, RefObject } from "react";
-import { useBranchEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { dropZone } from "../drop-zone";
 import { useTouchPickup } from "../../../shared/ui/hooks/useTouchPickup";
 // The existing icon or card heading is the touch surface; no extra grip icon.
@@ -33,7 +33,7 @@ export default function NodeDragHandle({
     canvasRef,
     trackNodeDrag,
     finishNodeDrag,
-  } = useBranchEditingState();
+  } = useWorkspace();
   const movable = owned && !favoritesOnly;
   const gesture = useRef<{
       x: number;
@@ -73,13 +73,13 @@ export default function NodeDragHandle({
       });
     } else setNodeDropTarget(null);
   }
-  const pickup = useTouchPickup(pickupSurface || surface, movable && touchPickup && activation === "hold", id, {
-    start(source) {
+  const pickupCallbacks = {
+    start(source: string) {
       setTouchPointer(true);
       drag.current = source;
     },
     move: updateTarget,
-    end(point, event) {
+    end(point: { clientX: number; clientY: number }, event: { preventDefault(): void; stopPropagation(): void }) {
       const target = document
         .elementFromPoint(point.clientX, point.clientY)
         ?.closest<HTMLElement>("[data-node-id]");
@@ -110,7 +110,8 @@ export default function NodeDragHandle({
       );
     },
     cancel: finishNodeDrag,
-  }, pickupSuppress);
+  };
+  const pickup = useTouchPickup(pickupSurface || surface, movable && touchPickup && activation === "hold", id, pickupCallbacks, pickupSuppress);
   return (
     <div
       ref={surface}

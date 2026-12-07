@@ -2,14 +2,14 @@
 import { messages } from "../../shared/i18n/translations";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
-import { useWorkspaceShellState } from "../context";
+import { useWorkspace } from "../context";
 import {
   UPDATE_INTERVAL,
   UPDATE_SNOOZE,
   updateAvailable,
 } from "../../features/tree-editor/update-policy";
 export default function UpdateNotice() {
-  const { $tr, dirty, updateApplication, busy, leaving } = useWorkspaceShellState();
+  const { $tr, dirty, updateApplication, busy, leaving } = useWorkspace();
   const [available, setAvailable] = useState(false);
   const last = useRef(0);
 

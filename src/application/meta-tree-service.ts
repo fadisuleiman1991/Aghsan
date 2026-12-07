@@ -4,7 +4,8 @@ import { libraryNodes } from "../domain/library/library-movement";
 import { dataColors } from "../shared/theme/colors";
 import { metaTreeId, validateMetaNodes } from "../domain/meta/meta-tree";
 import { baseTypes, treeColor, type Node, type Tree } from "../domain/trees/model";
-import { validateDefinitions } from "../domain/properties/tree-properties";
+import { validateNameVariants } from "../domain/library/localized-library-name";
+import { deleteLibraryName, parseLibraryName, updateLibraryName } from "../infrastructure/cloudflare/library-name-storage";
 
 const detailsKey = "meta:library";
 const conflictMessage = messages.theLibraryChangedInAnotherWindowReopen;
@@ -14,7 +15,7 @@ async function snapshot(owner: string) {
     db().prepare("SELECT * FROM folders WHERE owner=? ORDER BY id").bind(owner),
     db().prepare("SELECT * FROM trees WHERE owner=? ORDER BY id").bind(owner),
     db().prepare("SELECT revision FROM library_state WHERE owner=?").bind(owner),
-    db().prepare("SELECT key,value FROM user_preferences WHERE owner=? AND key IN ('account:libraryOrder',?) ORDER BY key").bind(owner, detailsKey),
+    db().prepare("SELECT key,value FROM user_preferences WHERE owner=? AND (key IN ('account:libraryOrder',?) OR key GLOB 'library-name:*') ORDER BY key").bind(owner, detailsKey),
   ]);
   const folders = rows[0].results, trees = rows[1].results;
   const revision = rows[2].results[0].revision;
@@ -28,7 +29,10 @@ function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>): Tre
   const nodes = libraryNodes(state.folders, state.trees, JSON.parse(state.preferences['account:libraryOrder'] || "{}"))
     .map(n => {
       const resource = (n.kind === "category" ? state.folders : state.trees).find((r: any) => n.id.endsWith(":" + r.id));
-      return {...n, ...details.nodes?.[n.id], props:[], description:"", image:"", done:false, id:n.id, parentId:n.parentId, kind:n.kind, name:n.name,
+      const localized = parseLibraryName(state.preferences["library-name:" + n.id] || "");
+      const dataTranslations = localized?.source === n.name && Object.keys(localized.variants).length
+        ? [{ source: n.name, values: localized.variants }] : undefined;
+      return {...n, ...details.nodes?.[n.id], dataTranslations, props:[], description:"", image:"", done:false, id:n.id, parentId:n.parentId, kind:n.kind, name:n.name,
         color:resource?.color || dataColors.node, order:n.order, metaSource:n.id,
         ...(n.kind === "item" ? {metaVisibility:resource.pending ? "requestPublic" : resource.visibility,metaPending:!!resource.pending,metaType:resource.type} : {})};
     });
@@ -81,6 +85,20 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
   for (const n of nodes) {
     const id = n.id.slice(n.id.indexOf(":") + 1), parent = n.parentId?.slice(7) || null;
     notes[n.id] = {};
+    const resourceKind = n.kind === "category" ? "folder" : "tree";
+    const previousName = parseLibraryName(state.preferences["library-name:" + n.id] || "");
+    // A meta node represents a library title, not a second copy of its translations.
+    const variants = validateNameVariants(n.dataTranslations?.find((row) => row.source === n.name)?.values);
+    const translationsChanged = Object.keys(variants).length
+      ? previousName?.source !== n.name || Object.keys(previousName.variants).length !== Object.keys(variants).length ||
+        Object.entries(variants).some(([code, value]) => previousName.variants[code] !== value)
+      : !!previousName && (n.dataTranslations !== undefined || previousName.source !== n.name);
+    if (translationsChanged) {
+      const storageGuard = { sql: guard, binds: [owner, token] };
+      statements.push(Object.keys(variants).length
+        ? updateLibraryName(resourceKind, owner, id, { source: n.name, variants }, storageGuard)
+        : deleteLibraryName(resourceKind, owner, id, storageGuard));
+    }
     if (n.kind === "category") {
       const exists = current.has(n.id);
       statements.push(exists
@@ -95,7 +113,7 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
         const visibility = desired === "private" || desired === "requestPublic" ? "private" : role === "admin" || old.visibility === "public" ? "public" : "private";
         const pending = desired !== "private" && visibility !== "public" ? 1 : 0;
         const type = n.metaType || old.type;
-        if (old.name !== n.name || old.folder !== parent || old.color !== nextColor || old.type !== type || old.visibility !== visibility || old.pending !== pending)
+        if (old.name !== n.name || old.folder !== parent || old.color !== nextColor || old.type !== type || old.visibility !== visibility || old.pending !== pending || translationsChanged)
           statements.push(db().prepare("UPDATE trees SET name=?,folder=?,color=?,type=?,visibility=?,pending=?,version=version+1,updated=? WHERE id=? AND owner=? AND " + guard).bind(n.name,parent,nextColor,type,visibility,pending,now,id,owner,owner,token));
       } else {
         // Copying a tree in meta duplicates its content, always as a private tree.
@@ -114,12 +132,17 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
     }
   }
   for (const t of state.trees.filter((t: any) => !kept.has("tree:" + t.id))) {
+    if (state.preferences["library-name:tree:" + t.id])
+      statements.push(deleteLibraryName("tree", owner, t.id, { sql: guard, binds: [owner, token] }));
     statements.push(db().prepare("DELETE FROM tree_chunks WHERE tree_id=? AND " + guard).bind(t.id,owner,token));
     statements.push(db().prepare("DELETE FROM shared_tree_placements WHERE tree_id=? AND " + guard).bind(t.id,owner,token));
     statements.push(db().prepare("DELETE FROM trees WHERE id=? AND owner=? AND " + guard).bind(t.id,owner,owner,token));
   }
-  for (const f of state.folders.filter((f: any) => !kept.has("folder:" + f.id)))
+  for (const f of state.folders.filter((f: any) => !kept.has("folder:" + f.id))) {
+    if (state.preferences["library-name:folder:" + f.id])
+      statements.push(deleteLibraryName("folder", owner, f.id, { sql: guard, binds: [owner, token] }));
     statements.push(db().prepare("DELETE FROM folders WHERE id=? AND owner=? AND " + guard).bind(f.id,owner,owner,token));
+  }
   for (const [key,value] of [["account:libraryOrder",JSON.stringify(order)],[detailsKey,JSON.stringify({nodes:notes,propertyDefinitions,color})]])
     statements.push(db().prepare("INSERT INTO user_preferences(owner,key,value,updated) SELECT ?,?,?,? WHERE " + guard + " ON CONFLICT(owner,key) DO UPDATE SET value=excluded.value,updated=excluded.updated").bind(owner,key,value,now,owner,token));
   const result = await db().batch(statements);

@@ -25,20 +25,23 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const {default:LibraryDragHandle}=await import('../src/features/library/components/LibraryDragHandle.tsx');
-const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
+const {default:LibraryDragRow}=await import('../src/features/library/components/LibraryDragRow.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
 const {libraryNodes}=await import('../src/domain/library/library-movement.ts');
-class Surface extends EventTarget {}
-const surface=new Surface();
+const scroll={scrollTop:100};
+const surface={captured:null, setPointerCapture(id){this.captured=id;},
+ closest(selector){return selector==='.library'?scroll:null;}};
+const {libraryRowPlacement}=await import('../src/features/library/library-drop-placement.ts');
 const folder={id:'f',name:'Folder',parent:null,sort_order:0};
 const tree={id:'t',name:'Tree',folder:null};
+const other={id:'u',name:'Other tree',folder:null};
 const dropElement={
   closest(){return this;},
   getAttribute(name){return name==='data-library-item'?'folder:f':null;},
   getBoundingClientRect(){return {top:20,height:30};},
 };
 let hit=dropElement;
-globalThis.document=Object.assign(new Surface(),{elementFromPoint:()=>hit});
+globalThis.document={elementFromPoint:()=>hit};
 const moved=[], states=[];
 const context={
   $tr:x=>x,
@@ -46,63 +49,77 @@ const context={
   finishLibraryDrag:()=>states.push(null),
   setLibraryZone:zone=>states.push(zone),
   performLibraryMove:(...args)=>moved.push(args),
-  libraryNodeList:libraryNodes([folder],[tree]),
+  libraryNodeList:libraryNodes([folder],[tree,other]),
 };
 let instance;
 await act(async()=>{
   instance=create(
-    React.createElement(WorkspaceProviders,{value:context},
-      React.createElement(LibraryDragHandle,{item:{kind:'tree',id:'t'},disabled:false},'Tree icon')),
+    React.createElement(WorkspaceContext.Provider,{value:context},
+      React.createElement(LibraryDragRow,{item:{kind:'tree',id:'t'},disabled:false},'Tree icon')),
     {createNodeMock:()=>surface},
   );
 });
-const event=(type,x=0,y=0,id=1)=>{
-  const e=new Event(type,{cancelable:true});
-  const t={identifier:id,clientX:x,clientY:y};
-  Object.defineProperties(e,{touches:{value:[t]},changedTouches:{value:[t]}});
-  return e;
-};
+const handle=()=>instance.root.findByType('div').props;
+assert.equal(handle()['data-touch-drag-row'],true);
+const point=(x=0,y=0,id=1)=>({
+  pointerId:id, clientX:x, clientY:y, pointerType:'touch', isPrimary:true, button:0, currentTarget:surface,
+  defaultPrevented:false, preventDefault(){this.defaultPrevented=true;}, stopPropagation(){},
+});
 const waitForHold=()=>act(async()=>new Promise(resolve=>setTimeout(resolve,470)));
 await act(async()=>{
-  surface.dispatchEvent(event('touchstart'));
-  const swipe=event('touchmove',0,35);
-  document.dispatchEvent(swipe);
-  assert.equal(swipe.defaultPrevented,false,'a swipe on the icon must retain native scrolling');
-  document.dispatchEvent(event('touchend',0,35));
+  handle().onPointerDown(point());
+  assert.equal(surface.captured,null,"tap and controls are not captured");
+  handle().onPointerMove(point(0,35));
+  assert.equal(surface.captured,1);
+  handle().onPointerUp(point(0,35));
 });
 await waitForHold();
 assert.deepEqual(states,[]);
 assert.deepEqual(moved,[]);
-const touchTap = event('touchend');
-await act(async()=>{surface.dispatchEvent(event('touchstart'));document.dispatchEvent(touchTap)});
-assert.equal(touchTap.defaultPrevented,false,'a quick tap can still open the tree');
-await act(async()=>surface.dispatchEvent(event('touchstart')));
+assert.equal(scroll.scrollTop,65,'quick vertical swipe scrolls from the grip, with no pickup');
+await act(async()=>{handle().onPointerDown(point());const tap=point();handle().onPointerUp(tap);assert.equal(tap.defaultPrevented,false);});
+await act(async()=>handle().onPointerDown(point()));
 await waitForHold();
-assert.equal(instance.root.findByType('span').props['data-library-pickup'],true);
+assert.equal(handle()['data-touch-row-pickup'],true);
 await act(async()=>{
-  const move=event('touchmove',0,35);
-  document.dispatchEvent(move);
-  assert.equal(move.defaultPrevented,true,'a held gesture moves the item, not the sidebar');
-  document.dispatchEvent(event('touchend',0,35));
+  const move=point(0,35);
+  handle().onPointerMove(move);
+  assert(move.defaultPrevented);
+  handle().onPointerUp(point(0,35));
 });
 assert.deepEqual(moved,[['tree:t',undefined,'folder:f',undefined]]);
-assert.equal(instance.root.findByType('span').props['data-library-pickup'],undefined);
-await act(async()=>surface.dispatchEvent(event('touchstart')));
+assert.equal(handle()['data-touch-row-pickup'],undefined);
+await act(async()=>handle().onPointerDown(point()));
 await waitForHold();
 await act(async()=>{
-  document.dispatchEvent(event('touchmove',0,35));
+  handle().onPointerMove(point(0,35));
   hit=null;
-  document.dispatchEvent(event('touchend',20,90));
+  handle().onPointerUp(point(20,90));
 });
-assert.equal(moved.length,1,'releasing outside the target does not move into a stale folder');
-await act(async()=>surface.dispatchEvent(event('touchstart')));
+assert.equal(moved.length,1,'outside release does not use a stale target');
+await act(async()=>handle().onPointerDown(point()));
 await waitForHold();
 await act(async()=>{
   hit=dropElement;
-  document.dispatchEvent(event('touchmove',0,35));
-  document.dispatchEvent(event('touchcancel',0,35));
-  document.dispatchEvent(event('touchend',0,35));
+  handle().onPointerMove(point(0,35));
+  handle().onLostPointerCapture({...point(0,35),target:surface});
+  handle().onPointerUp(point(0,35));
 });
-assert.equal(moved.length,1,'canceled touch does not move the tree');
+assert.equal(moved.length,1,'canceled capture does not move the tree');
+const button={hasAttribute:()=>false};
+const optionsEvent={...point(),target:{closest:()=>button}};
+await act(async()=>handle().onPointerDown(optionsEvent));
+await waitForHold();
+assert.equal(handle()['data-touch-row-pickup'],undefined,'row operation buttons never arm dragging');
+const titleEvent={...point(),target:{closest:()=>({hasAttribute:name=>name==='data-drag-row-trigger'})}};
+await act(async()=>handle().onPointerDown(titleEvent));
+await waitForHold();
+assert.equal(handle()['data-touch-row-pickup'],true,'the row title also arms pickup');
+await act(async()=>handle().onPointerCancel(point()));
+
+assert.equal(libraryRowPlacement(context.libraryNodeList,'tree:t','tree:u',.45).before,'tree:u');
+assert.equal(libraryRowPlacement(context.libraryNodeList,'tree:t','tree:u',.55).marker.zone,'after');
+assert.equal(libraryRowPlacement(context.libraryNodeList,'tree:t','folder:f',.5).parent,'folder:f');
+assert.equal(libraryRowPlacement(context.libraryNodeList,'tree:t','tree:t',.5),null);
 await act(async()=>instance.unmount());
-console.log('PASS library touch: native tap/swipe, deliberate hold to move, release-point validation and cancellation');
+console.log('PASS library: pointer capture, first swipe scrolls, deliberate hold moves, center reorders tree rows, cancel and release outside are safe');

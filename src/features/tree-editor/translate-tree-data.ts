@@ -3,6 +3,7 @@ import { messages } from "../../shared/i18n/translations";
 import { languagePackLimits, validateLanguagePackData } from "../preferences/language-packs";
 import type { Node, Property } from "../../domain/trees/model";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
+import { isTextPropertyType } from "../../domain/properties/property-types";
 import { inferDefinitions } from "../../domain/properties/tree-properties";
 import { supportedLanguages } from "../../shared/i18n/locales";
 import { maxTreeTranslationEntries, maxTreeTranslationValueLength, type TreeTextVariants } from "../../domain/trees/translated-tree-text";
@@ -17,7 +18,7 @@ function textualSources(node: Node, definitions: PropertyDefinition[]): string[]
   function visit(props: Property[], defs: PropertyDefinition[]) {
     for (const property of props) {
       const field = defs.find((d) => d.id === property.id) ?? defs.find((d) => d.name === property.name);
-      if (field?.type === "text" && !field.readOnly && field.defaultMode !== "expression")
+      if (field && isTextPropertyType(field.type) && !field.readOnly && field.defaultMode !== "expression")
         sources.push(property.value);
       if (field?.type === "tree") visit(property.children, field.children);
     }

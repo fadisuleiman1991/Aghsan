@@ -1,9 +1,9 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import PreferenceActions from "../../preferences/components/PreferenceActions";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { Mail } from "lucide-react";
-import { useAccountsState } from "../../../workspace/context";
+import AccountProfile from "./AccountProfile";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function AccountDialog() {
   const {
@@ -16,12 +16,13 @@ export default function AccountDialog() {
     openChildModal,
     setAuth,
     auth,
-  } = useAccountsState();
+  } = useWorkspace();
   return (
     modal === "account" &&
     user && (
       <div>
-        <PreferenceActions />
+        <AccountProfile />
+        <hr className="account-settings-divider" />
         <p>
           <bdi>{user.email}</bdi>
         </p>
@@ -58,20 +59,14 @@ export default function AccountDialog() {
         >
           {$tr(messages.requestAPasswordReset)}
         </button>
-        <a
-          className="text-button full"
-          style={{ display: "block", paddingBlock: 10 }}
-          href="/privacy"
-        >
-          {$tr(messages.privacyPolicy)}
-        </a>
-        <a
-          className="text-button full"
-          style={{ display: "block", paddingBlock: 10 }}
-          href="/delete-account"
-        >
-          {$tr(messages.requestAccountDeletion)}
-        </a>
+        <footer className="account-legal-links">
+          <a className="text-button" href="/privacy">
+            {$tr(messages.privacyPolicy)}
+          </a>
+          <a className="text-button" href="/delete-account">
+            {$tr(messages.requestAccountDeletion)}
+          </a>
+        </footer>
       </div>
     )
   );

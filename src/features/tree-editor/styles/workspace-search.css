@@ -1,0 +1,54 @@
+/* Keep the search and clear glyphs inside the same field as the query. */
+.search-control .workspace-search-field {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--muted);
+}
+
+.workspace-search-field > .workspace-search-icon {
+  position: absolute;
+  inset-inline-start: var(--ui-space-8);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-control .workspace-search-field > input,
+.search-control .workspace-search-field > .multi-filter-button {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 36px;
+  min-block-size: 0;
+  padding-block: 0;
+  padding-inline: var(--ui-space-30) var(--ui-space-8);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-input);
+  font-size: 0.875rem;
+}
+
+.search-control .workspace-search-field[data-has-value="true"] > input {
+  padding-inline-end: var(--ui-space-35);
+}
+
+.workspace-search-field > .workspace-search-clear {
+  position: absolute;
+  inset-inline-end: 2px;
+  inset-block: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.workspace-search-field > .workspace-search-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}

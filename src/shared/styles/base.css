@@ -113,6 +113,11 @@ label {
   color: var(--text-secondary);
 }
 
+.required-mark {
+  color: var(--error-text);
+  font-weight: 700;
+}
+
 h1,
 h2,
 h3,

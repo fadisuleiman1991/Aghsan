@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import {
   columnRegions,
   moveColumn,
+  normalizeColumnWidths,
   normalizeColumns,
   toggleColumn,
 } from "../table-columns";
 import type { TableColumns } from "../table-columns";
-import { isQuizColumn } from "../quiz-columns";
+import { isQuizColumn } from "../../../domain/trees/quiz-columns";
 
 export function useTableColumns(keys: string[], identity: string, required: string[] = []) {
   const [mobile, setMobile] = useState(false);
@@ -38,6 +39,10 @@ export function useTableColumns(keys: string[], identity: string, required: stri
   return {
     ...regions,
     hidden: state.hidden,
+    widths: state.widths ?? {},
+    setWidths: (widths: Record<string, number>) => persist({ ...state, widths: normalizeColumnWidths(widths) }),
+    resetWidths: () => persist({ ...state, widths: {} }),
+
     toggleVisibility: (key: string) => {
       if (!keys.includes(key) || required.includes(key)) return;
       persist({

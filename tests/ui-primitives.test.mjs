@@ -186,3 +186,37 @@ await act(async()=>{nativeDOM.close();closeDelivery();});
 assert.equal(currentTitle,'Parent');
 assert.equal(nativeDOM.open,true,'Android Back restores the parent dialog in a nested flow');
 await act(async()=>instance.unmount());
+
+const {DialogChildLayer}=await import('../src/shared/ui/Dialog.tsx');
+const uiSequence=[];
+const focus={isConnected:true,focus(options){assert(options.preventScroll);uiSequence.push('restore focus')}};
+const restoredScroll={scrollTop:77};
+const panel={
+  open:false,isConnected:true,
+  ownerDocument:{activeElement:focus,addEventListener(){},removeEventListener(){}},
+  contains(element){return element===focus;},
+  querySelector(selector){return selector==='.dialog-body'?restoredScroll:null;},
+  showModal(){this.open=true;uiSequence.push('show');},
+  close(){this.open=false;restoredScroll.scrollTop=0;uiSequence.push('suspend');},
+};
+let parentCloses=0;
+function ChildLayerProbe(){
+  const layer=React.useContext(DialogChildLayer);
+  return React.createElement('button',{'aria-label':'Activate child',onClick:()=>layer.setActive(!layer.active)});
+}
+await act(async()=>{
+  instance=create(React.createElement(Dialog,{open:true,allowChild:true,title:'Main form',onCloseRequest:()=>parentCloses++},
+    React.createElement('input',{defaultValue:'Original draft'}),
+    React.createElement(ChildLayerProbe)),{createNodeMock:e=>e.type==='dialog'?panel:null});
+});
+const actionButton=()=>instance.root.findByProps({'aria-label':'Activate child'});
+await act(async()=>actionButton().props.onClick());
+assert.equal(panel.open,false,'the original dialog is not the first open native dialog while the child is active');
+await act(async()=>dialog().props.onClose({target:panel,currentTarget:panel}));
+assert.equal(parentCloses,0,'suspension is not user dismissal');
+await act(async()=>actionButton().props.onClick());
+assert.deepEqual(uiSequence,['show','suspend','show','restore focus']);
+assert.equal(restoredScroll.scrollTop,77);
+assert.equal(instance.root.findByType('input').props.defaultValue,'Original draft');
+await act(async()=>instance.unmount());
+console.log('PASS child dialog layer suspends and restores its caller without touching the draft or treating suspension as dismissal');

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
 const {Preferences}=await import('../src/features/preferences/preferences.tsx');
 const {default:App}=await import('../app/page.tsx');
-const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
 const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
 const {baseTypes,children,flatten,visibleOutline}=await import('../src/domain/trees/model.ts');
 const {default:TreeCanvas}=await import('../src/features/tree-editor/components/TreeCanvas.tsx');
@@ -17,13 +17,19 @@ const {default:WorkspaceScreen}=await import('../src/workspace/components/Worksp
 const root={id:'root',parentId:null,kind:'category',name:'Root category',color:'#73dcc5',image:'',description:'Root description',props:[{id:'p',name:'Weight',value:'42',children:[]}],order:0};
 const leaf={...root,id:'leaf',parentId:'root',kind:'item',name:'Leaf item',description:'Leaf description',props:[]};
 const tree={id:'t',owner:'u',folder:null,name:'Workspace tree',type:'content',visibility:'public',pending:0,version:1,updated:1,nodes:[root,leaf]};
-function Harness({view='tree',component=TreeCanvas,modal=null,extra={}}){const base=useWorkspaceController();const value={...base,tree,current:root,selected:root.id,owned:false,loading:false,view,modal,levelNodes:children(tree.nodes,null),outlineRows:visibleOutline(tree.nodes,null,new Set(['root'])),visibleRows:flatten(tree.nodes),expanded:new Set(['root']),trees:[tree],...extra,importFlow:{...base.importFlow,...extra.importFlow}};return React.createElement(WorkspaceProviders,{value},React.createElement(component));}
+function Harness({view='tree',component=TreeCanvas,modal=null,extra={}}){const base=useWorkspaceController();const value={...base,tree,current:root,selected:root.id,owned:false,loading:false,view,modal,levelNodes:children(tree.nodes,null),outlineRows:visibleOutline(tree.nodes,null,new Set(['root'])),visibleRows:flatten(tree.nodes),expanded:new Set(['root']),trees:[tree],...extra,importFlow:{...base.importFlow,...extra.importFlow}};return React.createElement(WorkspaceContext.Provider,{value},React.createElement(component));}
 const render=(props)=>renderToString(React.createElement(Preferences,null,React.createElement(Harness,props)));
-const initial=renderToString(React.createElement(Preferences,null,React.createElement(App)));assert.ok(initial.includes('جارٍ تجهيز مساحة العمل'));assert.ok(initial.includes('عرض الأشجار حسب'));
+const initial=renderToString(React.createElement(Preferences,null,React.createElement(App)));assert.ok(initial.includes('جارٍ تجهيز مساحة العمل'));assert.ok(!initial.includes('عرض الأشجار حسب'));assert.ok(initial.includes('aria-label="إعدادات اللغة"'));
 for(const view of ['tree','grid','table','slides']){const html=render({view});assert.ok(html.includes('Root category'),view);assert.ok(html.includes('الغرض الحالي'),view);assert.ok(html.includes('Weight'),view);assert.ok(html.includes('node-buttons'),view);if(view==='tree'||view==='table')assert.ok(html.includes('Leaf item'));if(view==='table')assert.ok(html.includes('table-pinned'));if(view==='slides')assert.ok(html.includes('slide-controls'));}
 assert.ok(render({component:LibrarySidebar}).includes('Workspace tree'));
 for(const modal of ['auth','password','help','export','treeOps']){const html=render({component:WorkspaceScreen,modal});assert.ok(html.includes('role="dialog"'),modal);if(modal==='auth'||modal==='password')assert.ok(html.includes('type="password"'),modal);}
 console.log('PASS workspace: actual React rendering of empty state, four views, property cards, table hierarchy, public library, authentication/help/export/operations dialogs after refactoring');
+for (const [modal,count] of [['auth',2],['password',2],['forgot',1],['reset',1],['tree',1]]) {
+  const fields=render({component:WorkspaceScreen,modal});
+  assert.equal((fields.match(/class="required-mark"> \*<\/span>/g)||[]).length,count,modal);
+  assert.equal((fields.match(/<input[^>]* required=""/g)||[]).length,count,modal);
+}
+
 
 const {default:Breadcrumb}=await import('../src/features/tree-editor/components/Breadcrumb.tsx');
 assert.equal((render({component:Breadcrumb}).match(/جذر الشجرة/g)||[]).length,1);
@@ -39,10 +45,22 @@ const {default:TreeHeading}=await import('../src/features/tree-editor/components
 const {default:WorkspaceToolbar}=await import('../src/workspace/components/WorkspaceToolbar.tsx');
 const heading=render({component:TreeHeading,extra});
 assert.ok(!heading.includes('خصائص الشجرة'));
-assert.ok(heading.includes('aria-label="عمليات الشجرة"'));
-assert.ok(heading.includes('aria-label="حفظ التغييرات"'));
+assert.match(heading.replaceAll('<!-- -->',''), /<h1[^>]*>.*Workspace tree[\s\S]*workspace-tree-meta[\s\S]*workspace-tree-type[\s\S]*2 عقدة/);
+assert.doesNotMatch(heading, /aria-label="عمليات الشجرة"|aria-label="حفظ التغييرات"/);
 assert.ok(!library.includes('تغيير كلمة المرور'));
-assert.ok(library.includes('إعدادات الحساب'));
+assert.doesNotMatch(render({component:LibrarySidebar}), />زائر</);
+assert.doesNotMatch(library, />حساب شخصي</);
+const adminLibrary=render({component:LibrarySidebar,extra:{...extra,user:{...extra.user,role:'admin'}}});
+assert.match(adminLibrary, /class="account-identity"[^>]*>[\s\S]*?class="avatar"[\s\S]*?class="account-name"[\s\S]*?مدير الموقع[\s\S]*?<\/button>/);
+const {displayAccountName}=await import('../src/features/accounts/display-profile.ts');
+const localizedName={primaryName:'Site Owner',arabicName:'صاحب الموقع',followLanguage:true};
+assert.equal(displayAccountName(localizedName,'ar','test@example.test'),'صاحب الموقع');
+assert.equal(displayAccountName(localizedName,'de','test@example.test'),'Site Owner');
+assert.equal(displayAccountName({...localizedName,followLanguage:false},'ar','test@example.test'),'Site Owner');
+
+assert.match(library, /class="account-identity"[^>]*aria-label="إعدادات الحساب: test"[^>]*aria-haspopup="dialog"/);
+assert.ok(!render({component:LibrarySidebar}).includes('class="account-identity"'));
+assert.ok(library.includes('aria-label="الإعدادات"'));
 const treeOps=render({component:WorkspaceScreen,modal:'treeOps',extra});
 assert.equal((treeOps.match(/>خصائص الشجرة<\/button>/g)||[]).length,1);
 const account=render({component:WorkspaceScreen,modal:'account',extra});
@@ -50,22 +68,89 @@ assert.equal((account.match(/>تغيير كلمة المرور<\/button>/g)||[])
 const toolbar=render({component:WorkspaceToolbar,extra});
 for(const name of ['شجري','شبكي','جدول','شرائح'])assert.ok(toolbar.includes('aria-label="'+name+'"'));
 assert.ok(toolbar.includes('aria-pressed="true"'));
-assert.match(toolbar, /class="view-tabs"[\s\S]*class="workspace-tools-separator view-tools-separator"[\s\S]*aria-label="طرق العرض المحفوظة"/);
-assert.ok(!toolbar.includes('aria-label="إضافة فرع"'));
-assert.ok(heading.includes('aria-label="إضافة فرع"'));
-assert.ok(heading.includes('aria-label="تراجع"'));
-assert.ok(heading.includes('aria-label="تقدم"'));
+const [viewRow, actionsRow] = toolbar.split('class="workspace-actions-row"');
+assert.match(viewRow, /class="workspace-view-row"[\s\S]*class="view-tabs"[\s\S]*class="workspace-view-shortcuts"[\s\S]*aria-label="طرق العرض المحفوظة"/);
+assert.doesNotMatch(viewRow, /aria-label="إضافة فرع"|aria-label="عمليات الشجرة"/);
+assert.match(actionsRow, /class="search-control"[^>]*>[\s\S]*class="tree-heading-actions workspace-tree-actions"/);
+for (const label of ['إضافة فرع','تراجع','تقدم','عمليات الشجرة','حفظ التغييرات']) {
+  assert.ok(actionsRow.includes('aria-label="'+label+'"'),label);
+}
 console.log('PASS compact navigation: schema and password actions remain in their menus only; icon controls retain accessible names and selected view state');
 
 assert.ok(library.includes('class="sidebar-top ui-fixed-region"'));
-assert.ok(/class="library-tools">[\s\S]*class="new-tree primary"[^>]*aria-label="شجرة جديدة"[\s\S]*class="library-search"/.test(library));
-assert.ok(/<nav class="library ui-scroll-region">[\s\S]*<div class="sidebar-bottom ui-fixed-region">/.test(library));
+assert.ok(/class="library-tools">[\s\S]*class="new-tree primary"[^>]*aria-label="شجرة جديدة"[\s\S]*class="library-search"[^>]*>/.test(library));
+assert.ok(/<nav class="library ui-scroll-region"[^>]*>[\s\S]*<div class="sidebar-bottom ui-fixed-region">/.test(library));
 assert.ok(treeOps.includes('operation-menu embedded tree-operations-menu'));
 console.log('PASS library regions: compact named creation control beside search, fixed top/bottom regions around the library list, and dedicated tree operations list');
 
-const adminLibrary=render({component:LibrarySidebar,extra:{...extra,user:{...extra.user,role:'admin'}}});
-assert.ok(adminLibrary.indexOf('طلبات النشر')<adminLibrary.indexOf('إعدادات الحساب'));
-assert.ok(adminLibrary.indexOf('إعدادات الحساب')<adminLibrary.indexOf('class="account"'));
+const adminSettings=render({component:WorkspaceScreen,modal:'settings',extra:{...extra,user:{...extra.user,role:'admin'}}});
+assert.ok(adminSettings.indexOf('إعدادات الحساب')<adminSettings.indexOf('طلبات النشر'));
+assert.ok(adminSettings.includes('النسخ الاحتياطي والاستعادة'));
+assert.match(adminSettings, /الحساب والبيانات[\s\S]*?تسجيل الخروج<\/button>/);
+assert.doesNotMatch(render({component:WorkspaceScreen,modal:'settings'}), /تسجيل الخروج<\/button>/);
+for (const [modal, prompt, action] of [
+  ['confirmLogout', 'هل تريد تسجيل الخروج من حسابك؟', 'تسجيل الخروج'],
+  ['confirmMetaTree', 'هل تريد الانتقال إلى شجرة الإدارة المتقدمة؟', 'الانتقال إلى الشجرة'],
+]) {
+  const confirm = render({component:WorkspaceScreen,modal,extra});
+  assert.ok(confirm.includes(prompt), modal);
+  assert.match(confirm, new RegExp('إلغاء</button>[\\s\\S]*?'+action+'</button>'));
+}
+const {NodeTypeProvider}=await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
+function ProgressToolbar(){return React.createElement(NodeTypeProvider,null,React.createElement(WorkspaceToolbar));}
+for (const [semantics,label] of [['tasks','تقدّم إنجاز المهام'],['quiz','عرض النتيجة']]) {
+  const markup=render({component:ProgressToolbar,extra:{...extra,activeType:{semantics}}});
+  const groups=markup.split('class="workspace-actions-row"');
+  assert.match(groups[0],new RegExp('طرق العرض المحفوظة[\\s\\S]*?عرض المفضّلة فقط[\\s\\S]*?aria-label="'+label+'"'));
+  assert.ok(!groups[1].includes(label));
+}
+
+const settingsChoices = [...adminSettings.matchAll(/<div class="settings-choice-row">([\s\S]*?)<\/div><\/div>/g)].map((match) => match[1]);
+assert.equal(settingsChoices.length, 2);
+assert.match(settingsChoices[0], /aria-expanded="false"[\s\S]*?حركة الواجهة[\s\S]*?settings-choice-list[^>]*hidden=""[\s\S]*?تلقائية حسب إعدادات الجهاز[\s\S]*?إيقاف الحركات/);
+assert.match(settingsChoices[1], /aria-expanded="false"[\s\S]*?عرض الأشجار حسب[\s\S]*?settings-choice-list[^>]*hidden=""[\s\S]*?المجلدات[\s\S]*?النوع[\s\S]*?الرؤية/);
+assert.ok(settingsChoices.every((choice) => !choice.includes("<select")));
+const {default:WorkspaceHeader}=await import('../src/workspace/components/WorkspaceHeader.tsx');
+const headerMarkup=render({component:WorkspaceHeader,extra:{sidebar:false}});
+const headerActions=headerMarkup.split('workspace-header-actions')[1];
+assert.match(headerMarkup, /aria-expanded="false" aria-controls="workspace-library-sidebar"/);
+assert.match(library, /id="workspace-library-sidebar"/);
+assert.match(headerActions, /إعدادات اللغة[\s\S]*?lucide-globe[\s\S]*?ستايل الواجهة[\s\S]*?دليل الاستخدام[\s\S]*?workspace-app-logo[^>]*>[\s\S]*?brand-mark[\s\S]*?lucide-git-branch/);
+const accountSettings = render({component:WorkspaceScreen,modal:'account',extra});
+assert.match(accountSettings, /حفظ التغييرات[\s\S]*?<hr class="account-settings-divider"\/>[\s\S]*?<bdi>[^<]+@[^<]+<\/bdi>/);
+assert.match(accountSettings, /إعادة تعيين[\s\S]*?<footer class="account-legal-links"><a[^>]*href="\/privacy"[\s\S]*?<a[^>]*href="\/delete-account"[\s\S]*?<\/footer>/);
+
+assert.equal((headerActions.match(/<button[^>]*class="icon-button"/g)||[]).length,2);
+assert.equal((headerActions.match(/<select/g)||[]).length,1);
+for (const [theme,icon] of [['dark','moon'],['light','sun'],['forest','tree-pine']]) {
+  const section=render({component:WorkspaceHeader,extra:{theme}}).split('workspace-header-actions')[1];
+  assert.ok(section.includes('lucide-'+icon),theme);
+}
+assert.match(adminSettings,/operation-menu embedded settings-options[\s\S]*settings-choice-row/);
+assert.equal((adminSettings.match(/class="operation-group" role="group"/g)||[]).length,4);
+assert.ok(adminSettings.includes('aria-label="العرض واللغة"'));
+assert.ok(adminSettings.includes('aria-label="المكتبة والأشجار"'));
+assert.match(adminSettings,/settings-size-control" hidden=""><input type="range"/);
+assert.match(adminSettings,/<button[^>]*action-button[^>]*>[\s\S]*إعدادات اللغة<\/button>/);
+const themes=render({component:WorkspaceScreen,modal:'styleSettings',extra});
+assert.ok(themes.includes('operation-menu embedded settings-options'));
+assert.match(themes,/aria-pressed="true"[^>]*>[\s\S]*داكن/);
+assert.match(themes,/فاتح[\s\S]*غابة/);
+const managedLanguage=render({component:WorkspaceScreen,modal:'languageSettings',extra});
+assert.match(managedLanguage,/إعدادات اللغة[\s\S]*Deutsch[\s\S]*تثبيت الحزمة/);
+const {default:WorkspaceContent}=await import('../src/workspace/components/WorkspaceContent.tsx');
+const home=entries=>render({component:WorkspaceContent,extra:{...extra,tree:null,trees:entries}});
+assert.match(home([]), /welcome-frame[\s\S]*أنشئ شجرتك الأولى/);
+assert.match(home([{...tree,owner:'someone-else'}]), /أنشئ شجرتك الأولى/);
+assert.match(home([tree]), /أنشئ شجرة جديدة/);
+assert.doesNotMatch(home([tree]), /أنشئ شجرتك الأولى/);
+assert.match(home([]), /أنشئ أسئلة وتابع نتائج الإجابات<\/p>/);
+const {default:LanguagePacksDialog}=await import('../src/features/preferences/components/LanguagePacksDialog.tsx');
+const languagePanel=canManagePacks=>render({component:()=>React.createElement(LanguagePacksDialog,{canManagePacks,onClose:()=>{}})});
+assert.ok(languagePanel(false).includes('Deutsch'));
+assert.ok(!languagePanel(false).includes('تثبيت الحزمة'));
+assert.ok(languagePanel(true).includes('تثبيت الحزمة'));
+
 const colorMenu=render({component:WorkspaceScreen,modal:'treeOps',extra:{...extra,tree:{...tree,color:'#123456'}}});
 assert.ok(colorMenu.includes('aria-label="لون الشجرة"'));assert.ok(colorMenu.includes('value="#123456"'));
 const guestMenu=render({component:WorkspaceScreen,modal:'treeOps'});assert.ok(!guestMenu.includes('aria-label="لون الشجرة"'));
@@ -120,7 +205,7 @@ for (const view of ['tree','grid','slides','table']) {
   assert.match(markup, /data-task-effect="done"/, view);
 }
 console.log('PASS the task status appears only in its table column; completion styling remains across views');
-const {quizColumnValue, quizColumns}=await import('../src/features/tree-editor/quiz-columns.ts');
+const {quizColumnValue, quizColumns}=await import('../src/domain/trees/quiz-columns.ts');
 const quizLeaf={...leaf,quiz:{points:5,kind:'choice',prompt:'Pick both',choices:['Alpha','Beta','Gamma'],correct:'0,2',correctExplanation:'Because',wrongExplanation:'Try again'}};
 const quizTree={...tree,type:'quiz',nodes:[root,quizLeaf]};
 assert.equal(quizColumnValue(quizLeaf,'quizCorrect',undefined,undefined,(text)=>text),'Alpha · Gamma');
@@ -243,7 +328,7 @@ const deepBreadcrumb=render({component:Breadcrumb,extra:{current:leaf,selected:'
 assert.ok(deepBreadcrumb.indexOf('Root category')<deepBreadcrumb.indexOf('Leaf item'));
 assert.ok(deepBreadcrumb.includes('aria-current="location"'));
 let nextScope='leaf',nextSelected='leaf';
-await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{tree,current:leaf,scope:'root',owned:false,$tr:v=>v,setScope:v=>nextScope=v,setSelected:v=>nextSelected=v}},React.createElement(Breadcrumb)));});
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{tree,current:leaf,scope:'root',owned:false,$tr:v=>v,setScope:v=>nextScope=v,setSelected:v=>nextSelected=v}},React.createElement(Breadcrumb)));});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.props.title==='Root category').props.onClick());
 assert.equal(nextScope,'root');assert.equal(nextSelected,'root');
 await act(async()=>instance.root.findAllByType('button')[0].props.onClick());
@@ -252,11 +337,11 @@ await act(async()=>instance.unmount());
 const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
 let nextExpanded;
 const actionContext={view:'table',owned:false,multiIds:new Set(),levelNodes:[],visibleRows:[],tree,expanded:new Set(),sortActive:false,searchActive:false,$tr:v=>v,setExpanded:v=>nextExpanded=v};
-await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:actionContext},React.createElement(CanvasActions)));});
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:actionContext},React.createElement(CanvasActions)));});
 await act(async()=>instance.root.findByProps({'aria-label':'فتح الكل'}).props.onClick());assert.deepEqual([...nextExpanded],['root']);
-await act(async()=>instance.update(React.createElement(WorkspaceProviders,{value:{...actionContext,expanded:nextExpanded}},React.createElement(CanvasActions))));
+await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...actionContext,expanded:nextExpanded}},React.createElement(CanvasActions))));
 await act(async()=>instance.root.findByProps({'aria-label':'إغلاق الكل'}).props.onClick());assert.equal(nextExpanded.size,0);
-await act(async()=>instance.update(React.createElement(WorkspaceProviders,{value:{...actionContext,sortActive:true}},React.createElement(CanvasActions))));
+await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...actionContext,sortActive:true}},React.createElement(CanvasActions))));
 assert.equal(instance.root.findByProps({'aria-label':'فتح الكل'}).props.disabled,true);
 await act(async()=>instance.unmount());
 console.log('PASS complete iterative current-node paths, deep/corrupt trees, clickable ancestor/root navigation, table expand/collapse-all and filtered/sorted flat mode');
@@ -272,7 +357,7 @@ globalThis.window={addEventListener(){},removeEventListener(){}};
 globalThis.location={reload(){reloads++}};
 globalThis.localStorage={getItem:k=>deferred.get(k)||null,setItem:(k,v)=>deferred.set(k,v)};
 globalThis.setInterval=()=>7;globalThis.clearInterval=()=>{};
-const notice=(dirty=false,modal=null)=>React.createElement(WorkspaceProviders,{value:{language:'en',dirty,modal,busy:false,leaving:false,updateApplication:()=>{if(!dirty)location.reload()},$tr:v=>translateText(v,'en')}},React.createElement(UpdateNotice));
+const notice=(dirty=false,modal=null)=>React.createElement(WorkspaceContext.Provider,{value:{language:'en',dirty,modal,busy:false,leaving:false,updateApplication:()=>{if(!dirty)location.reload()},$tr:v=>translateText(v,'en')}},React.createElement(UpdateNotice));
 await act(async()=>{instance=create(notice(true));});assert.equal(polls,1);const refresh=instance.root.findAllByType('button')[0];assert.equal(refresh.props.disabled,false);await act(async()=>refresh.props.onClick());assert.equal(reloads,0);
 await act(async()=>instance.update(notice(false)));assert.equal(instance.root.findAllByType('button')[0].props.disabled,false);
 await act(async()=>instance.update(notice(false,'import')));assert.equal(instance.root.findAllByType('button')[0].props.disabled,false);
@@ -284,7 +369,7 @@ const plainOps=render({component:WorkspaceScreen,modal:'treeOps'});assert(!plain
 const automaticImport=render({component:WorkspaceScreen,modal:'import',extra:{importFlow:{importFormat:'auto'}}});assert(!automaticImport.match(/type="file"[^>]*accept=/));assert(automaticImport.includes('<option value="json">JSON</option>'));assert(!automaticImport.includes('نسخة أغصان JSON'));assert(automaticImport.includes('معلومات الاستيراد'));assert(automaticImport.includes('دون استبدال بياناتها'));
 const {default:TemplateFields}=await import('../src/features/tree-editor/components/TemplateFields.tsx');
 let templateState;globalThis.requestAnimationFrame=fn=>fn();
-function TemplateProbe(){const [options,setOptions]=React.useState({template:'{{name}}'});templateState=options;return React.createElement(WorkspaceProviders,{value:{language:'en',$tr:v=>translateText(v,'en'),exportOptions:options,setExportOptions:setOptions,keys:['name','p:cost','p:color'],label:k=>({name:'Name','p:cost':'Cost','p:color':'Color'}[k])}},React.createElement(TemplateFields));}
+function TemplateProbe(){const [options,setOptions]=React.useState({template:'{{name}}'});templateState=options;return React.createElement(WorkspaceContext.Provider,{value:{language:'en',$tr:v=>translateText(v,'en'),exportOptions:options,setExportOptions:setOptions,keys:['name','p:cost','p:color'],label:k=>({name:'Name','p:cost':'Cost','p:color':'Color'}[k])}},React.createElement(TemplateFields));}
 await act(async()=>{instance=create(React.createElement(TemplateProbe));});
 const chooserCheckbox=instance.root.findAllByType('input').filter(i=>i.props.type==='checkbox');await act(async()=>chooserCheckbox[0].props.onChange({target:{checked:true}}));
 await act(async()=>instance.root.findByType('select').props.onChange({target:{value:'custom'}}));
@@ -302,15 +387,82 @@ console.log('PASS table missing values: centered markers for empty/image fields,
 
 assert(tableMarkup.includes('aria-label="خيارات الجدول"'));
 assert(!tableMarkup.includes('column-visibility-dialog'));
-assert(library.includes('aria-label="الصفحة الرئيسية"'));
+assert.match(library, /<button[^>]+class="brand-home"[^>]+aria-label="الصفحة الرئيسية"[^>]*>[\s\S]*?class="brand-mark"[\s\S]*?<strong>أغصان<\/strong>[\s\S]*?<\/button>/);
 globalThis.location={hash:''};
 globalThis.document={documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''};
 globalThis.window={addEventListener(){},removeEventListener(){}};
 globalThis.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+let sidebarModal;
+function LibraryRootProbe() {
+  const [folderExpanded, setFolderExpanded]=React.useState(new Set(['a','child']));
+  const [librarySearch,setLibrarySearch]=React.useState('');
+  return React.createElement(Harness,{component:LibrarySidebar,extra:{...extra,folderExpanded,setFolderExpanded,librarySearch,setLibrarySearch,setModal:modal=>{sidebarModal=modal;}}});
+}
+let libraryRootFixture;
+await act(async()=>{libraryRootFixture=create(React.createElement(Preferences,null,React.createElement(LibraryRootProbe)));});
+await act(async()=>libraryRootFixture.root.findByProps({className:'account-identity'}).props.onClick());
+assert.equal(sidebarModal,'account');
+const searchInput=()=>libraryRootFixture.root.findByProps({'aria-label':'بحث في المكتبة'});
+const clearSearchButton=()=>libraryRootFixture.root.findAllByProps({className:'library-search-clear'});
+assert.equal(clearSearchButton().length,0);
+await act(async()=>searchInput().props.onChange({target:{value:'not in this library'}}));
+assert.equal(clearSearchButton().length,1);
+assert.ok(!libraryRootFixture.root.findAllByType('button').some(node=>node.props['aria-label']==='Workspace tree'));
+await act(async()=>clearSearchButton()[0].props.onClick());
+assert.equal(searchInput().props.value,'');
+assert.equal(clearSearchButton().length,0);
+assert.ok(libraryRootFixture.root.findAllByType('button').some(node=>node.props['aria-label']==='Workspace tree'));
+const rootToggle=()=>libraryRootFixture.root.findByProps({className:'library-root-name'});
+const catalog=()=>libraryRootFixture.root.findByType('nav');
+const showsFolder=(name)=>catalog().findAllByType('button').some(node=>node.props['aria-label']===name);
+assert.ok(showsFolder('Nested folder'));
+await act(async()=>rootToggle().props.onClick({detail:1}));
+assert.equal(catalog().props.hidden,true);
+assert.equal(rootToggle().props['aria-expanded'],false);
+await act(async()=>rootToggle().props.onClick({detail:1}));
+assert.equal(catalog().props.hidden,false);
+assert.ok(showsFolder('First folder'));
+assert.ok(!showsFolder('Nested folder'));
+await act(async()=>rootToggle().props.onClick({detail:1}));
+const down={isPrimary:true,button:0,pointerId:1,clientX:10,clientY:20};
+await act(async()=>rootToggle().props.onPointerDown(down));
+await act(async()=>new Promise(resolve=>setTimeout(resolve,520)));
+assert.equal(catalog().props.hidden,false);
+assert.ok(showsFolder('Nested folder'));
+await act(async()=>{rootToggle().props.onPointerUp();rootToggle().props.onClick({detail:1});});
+assert.ok(showsFolder('Nested folder'),'release must not toggle the expansion closed');
+await act(async()=>{rootToggle().props.onPointerDown(down);rootToggle().props.onPointerUp();rootToggle().props.onClick({detail:1});});
+assert.equal(catalog().props.hidden,true);
+await act(async()=>{rootToggle().props.onPointerDown(down);rootToggle().props.onPointerMove({...down,clientY:48});});
+await act(async()=>new Promise(resolve=>setTimeout(resolve,520)));
+assert.equal(catalog().props.hidden,true,'swipe cancels the long press');
+await act(async()=>rootToggle().props.onKeyDown({key:'Enter',shiftKey:true,preventDefault(){}}));
+assert.ok(showsFolder('Nested folder'));
+await act(async()=>libraryRootFixture.unmount());
+console.log('PASS library root: tap collapses and reopens only the first level, hold/keyboard expands all, swipe cancels');
+const {default:WorkspaceActionConfirmation}=await import('../src/workspace/components/WorkspaceActionConfirmation.tsx');
+for (const [modal,action] of [['confirmLogout','تسجيل الخروج'],['confirmMetaTree','الانتقال إلى الشجرة']]) {
+  const calls=[];
+  let fixture;
+  await act(async()=>{fixture=create(React.createElement(Preferences,null,React.createElement(Harness,{
+    component:WorkspaceActionConfirmation,modal,
+    extra:{...extra,busy:false,protect:()=>true,closeModal:()=>calls.push('cancel'),
+      setModal:value=>calls.push(value),logout:()=>calls.push('logout'),openMetaTree:()=>calls.push('meta')}
+  })));});
+  assert.deepEqual(calls,[]);
+  const buttons=fixture.root.findAllByType('button');
+  assert.equal(buttons.length,2);
+  assert.ok(buttons[1].children.includes(action));
+  await act(async()=>buttons[0].props.onClick());
+  assert.deepEqual(calls,['cancel']);
+  await act(async()=>buttons[1].props.onClick());
+  assert.deepEqual(calls,['cancel',null,modal==='confirmLogout'?'logout':'meta']);
+  await act(async()=>fixture.unmount());
+}
 let rowSelected = null;
 let controlOwnClick = 0;
 let rowFixture;
-await act(async()=>{rowFixture=create(React.createElement(Preferences,null,React.createElement(Harness,{view:'table',extra:{setSelected:id=>{rowSelected=id;},toggle:()=>{controlOwnClick++;}}})));});
+await act(async()=>{rowFixture=create(React.createElement(Preferences,null,React.createElement(Harness,{view:'table',extra:{owned:true,sortActive:false,searchActive:false,setSelected:id=>{rowSelected=id;},toggle:()=>{controlOwnClick++;}}})));});
 const selectableRow = rowFixture.root.findAllByType('tr').find(row=>row.props['data-node-id']===root.id);
 const pointer = (insideControl) => ({defaultPrevented:false,target:{closest:()=>insideControl ? {} : null}});
 await act(async()=>selectableRow.props.onClick(pointer(false)));
@@ -321,6 +473,16 @@ assert.equal(controlOwnClick,1);
 assert.equal(rowSelected,null,'a disclosure click does not also select the row');
 await act(async()=>selectableRow.findByProps({className:'node-name'}).props.onClick());
 assert.equal(rowSelected,root.id,'name button keeps accessible keyboard selection');
+assert.equal(selectableRow.findAllByProps({title:'سحب للنقل والترتيب'}).length,0,'editable rows do not show a drag icon');
+assert.equal(selectableRow.props.draggable,true,'the full editable table row stays draggable');
+assert.equal(selectableRow.props['data-touch-drag-row'],true,'full table row handles touch drag');
+assert.equal(selectableRow.findByProps({className:'node-name'}).props['data-drag-row-trigger'],true,'node title is a drag origin but remains clickable');
+const mockRow={draggable:true};
+selectableRow.props.onPointerDownCapture({currentTarget:mockRow,pointerType:'touch'});
+assert.equal(mockRow.draggable,false,'touch uses the hold path instead of native HTML drag');
+selectableRow.props.onPointerDownCapture({currentTarget:mockRow,pointerType:'mouse'});
+assert.equal(mockRow.draggable,true,'a mouse can still drag the full row');
+
 await act(async()=>rowFixture.root.findByProps({'aria-label':'خيارات الجدول','aria-haspopup':'dialog'}).props.onClick());
 const menu89=rowFixture.root.findAllByType('dialog').find(node=>node.props.className.includes('column-order-dialog'));
 assert.ok(menu89);
@@ -329,6 +491,16 @@ assert.ok(menu89.findAllByType('input').some(node=>node.props.type==='checkbox')
 assert.ok(menu89.findAllByType('button').some(node=>node.children.includes('مسح الفلاتر والفرز')));
 await act(async()=>rowFixture.unmount());
 console.log('PASS table row selection from cells preserves button and keyboard actions');
+const AuthenticationDialog=(await import('../src/features/accounts/components/AuthenticationDialog.tsx')).default;
+for(const authMode of ['login','register']){
+  await act(async()=>{rowFixture=create(React.createElement(Preferences,null,React.createElement(Harness,{component:AuthenticationDialog,modal:'auth',extra:{authMode}})));});
+  const names=rowFixture.root.findAllByProps({autoComplete:'name'});
+  assert.equal(names.length,authMode==='register'?1:0);
+  if(names.length){assert.equal(names[0].props.required,true);assert.equal(names[0].props.dir,undefined);}
+  await act(async()=>rowFixture.unmount());
+}
+console.log('PASS new account asks for a display name; existing sign-in does not');
+
 delete globalThis.matchMedia;
 globalThis.fetch=async()=>({ok:true,json:async()=>({user:null,trees:[],folders:[],types:[]})});
 let homeController;
@@ -399,21 +571,21 @@ assert(!library.includes('الأشجار العامة للآخرين'));assert(!
 console.log('PASS library/table UI: shared rows live directly under folders, no extra dot handles, enum/color column comparison controls removed');
 
 let outsideClosed=false;
-await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:{...extra,$tr:x=>x,types:[],trees:[],librarySearch:'',sidebar:true,tree:null,setSidebar:v=>{outsideClosed=v===false},libraryDropProps:()=>({}),libraryItemDropProps:()=>({}),libraryOrder:{}}},React.createElement(LibrarySidebar)));});
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...extra,$tr:x=>x,types:[],trees:[],librarySearch:'',sidebar:true,tree:null,setSidebar:v=>{outsideClosed=v===false},libraryDropProps:()=>({}),libraryItemDropProps:()=>({}),libraryOrder:{}}},React.createElement(LibrarySidebar)));});
 await act(async()=>instance.root.findByProps({className:'sidebar-backdrop'}).props.onClick());assert(outsideClosed);await act(async()=>instance.unmount());
 console.log('PASS mobile sidebar: backdrop closes the library without forwarding the click to workspace actions');
 
 const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
 let depthCalls=0;
 const cardContext={...extra,$tr:x=>x,multiIds:new Set(),selected:null,drag:{current:null},drop(){},view:'grid',depth(){depthCalls++},setSelected(){},activeType:{semantics:'content'},tree,cardFace:'image',toggleMulti(){},setShowProps(){},setOps(){}};
-await act(async()=>{instance=create(React.createElement(WorkspaceProviders,{value:cardContext},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}})));});
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}})));});
 assert.equal(liveRoot(instance).findAllByType('img').length,1);assert.equal(instance.root.findAllByProps({className:'description'}).length,0);
 await act(async()=>instance.root.findByType('article').props.onClick());await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findByType('bdi').children[0],'Root description');assert.equal(depthCalls,0);
 await act(async()=>instance.root.findByType('article').props.onClick());await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,1);
-await act(async()=>instance.update(React.createElement(WorkspaceProviders,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}}))));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);
+await act(async()=>instance.update(React.createElement(WorkspaceContext.Provider,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:{...root,image:'/picture.jpg'}}))));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);
 await act(async()=>instance.unmount());
 const renderPreviewCard = (view, cardFace = 'image') =>
-  React.createElement(WorkspaceProviders, {value: {...cardContext, view, cardFace}},
+  React.createElement(WorkspaceContext.Provider, {value: {...cardContext, view, cardFace}},
     React.createElement(NodeCard, {node: {...root, image: '/picture.jpg'}}));
 await act(async()=>{instance=create(renderPreviewCard('slides'));});
 const slide = liveRoot(instance);
@@ -515,8 +687,8 @@ console.log('PASS grouped operations: public copy/view retained, editing/paste/d
 
 // A virtual meta root shares the editor but never offers root deletion or publication.
 const metaTree={...tree,id:'meta_u',name:'إدارة متقدمة',visibility:'private',nodes:[{...root,id:'folder:f'}, {...leaf,id:'tree:t',parentId:'folder:f'}]};
-assert.ok(!render({component:LibrarySidebar,extra:{user:null}}).includes('aria-label="إدارة متقدمة"'));
-assert.ok(render({component:LibrarySidebar,extra}).includes('aria-label="إدارة متقدمة"'));
+assert.ok(!render({component:WorkspaceScreen,modal:'settings',extra:{user:null}}).includes('إدارة متقدمة'));
+assert.ok(render({component:WorkspaceScreen,modal:'settings',extra}).includes('إدارة متقدمة'));
 const {default:TreeOpsDialog}=await import('../src/features/tree-editor/components/TreeOpsDialog.tsx');
 const metaMenu=render({component:TreeOpsDialog,modal:'treeOps',extra:{...extra,tree:metaTree}});
 assert.ok(!metaMenu.includes('حذف الشجرة'));
@@ -526,4 +698,96 @@ assert.ok(metaMenu.includes('خصائص الشجرة'));
 assert.ok(metaMenu.includes('تصدير'));
 for(const view of ['tree','grid','table','slides'])
   assert.ok(render({component:TreeCanvas,view,extra:{...extra,tree:metaTree,levelNodes:metaTree.nodes,outlineRows:metaTree.nodes.map(node=>({node,depth:0})),visibleRows:metaTree.nodes.map(node=>({node,depth:0}))}}).includes('folder:f'),view);
-console.log('PASS meta UI: signed-in sidebar entry, protected root operations and four ordinary editor views');
+console.log('PASS meta UI: signed-in settings entry, protected root operations and four ordinary editor views');
+
+assert.match(tableMarkup,/class="column-resize-handle" role="separator" aria-orientation="vertical"/);
+const treeCreation = render({component:WorkspaceScreen,modal:'tree'});
+assert.match(treeCreation, /<header class="modal-title dialog-header">[\s\S]*?aria-label="معلومات إنشاء الشجرة"/);
+assert.match(treeCreation, /<button[^>]+aria-label="ترجمة البيانات"/);
+assert.match(treeCreation, /<button[^>]+type="button"[^>]+aria-label="أنشئ مجلدًا جديدًا"[^>]*><svg[^>]*aria-hidden="true"/);
+assert.doesNotMatch(treeCreation, /<option[^>]*>أنشئ مجلدًا جديدًا<\/option>/);
+assert.ok(!treeCreation.includes((await import('../src/shared/i18n/translations.ts')).messages.newTreesArePrivatePublicAccessRequires));
+const folderCreation = render({component:WorkspaceScreen,modal:'folder',extra:{...extra,folderForm:{...extra.folderForm,id:null,name:''}}});
+assert.match(folderCreation, /<button[^>]+aria-label="ترجمة البيانات"/);
+assert.match(folderCreation, /class="button folder-picker-create" aria-label="أنشئ مجلدًا جديدًا"/);
+assert.ok(!folderCreation.includes((await import('../src/shared/i18n/translations.ts')).messages.changingTheParentMovesThisFolderWith));
+const localizedTree = {...tree,localizedName:{source:tree.name,variants:{ar:'شجرتي المترجمة'}}};
+assert.match(render({component:TreeHeading,extra:{...extra,trees:[localizedTree]}}), /شجرتي المترجمة/);
+assert.match(render({component:LibrarySidebar,extra:{...extra,trees:[localizedTree],librarySearch:'المترجمة'}}), /شجرتي المترجمة/);
+
+const existingParent = {id:'parent',parent:null,name:'Existing parent',color:'#abcdef',sort_order:0};
+const nestedFolder = {id:'new-folder',parent:existingParent.id,name:'From the tree dialog',color:'#abcdef',sort_order:0};
+const higherFolder = {id:'higher-folder',parent:existingParent.id,name:'New parent draft',color:'#abcdef',sort_order:0};
+const workspaceFetch = globalThis.fetch;
+const {SettingsStore:TreeTestSettings} = await import('../src/features/preferences/settings-store.tsx');
+let creationController, pushedFolder;
+const createdFolders = [];
+globalThis.fetch = async (path,options) => {
+  if (path === '/api/preferences') return {ok:true,json:async()=>({owner:'u',values:{}})};
+  if (path === '/api/workspace' && options?.method === 'POST') {
+    pushedFolder = JSON.parse(options.body);
+    const folder = pushedFolder.name === higherFolder.name ? higherFolder : {...nestedFolder,parent:pushedFolder.parent};
+    createdFolders.push(folder);
+    return {ok:true,json:async()=>({id:folder.id,revision:createdFolders.length})};
+  }
+  return {ok:true,json:async()=>({user:{id:'u',email:'test@example.test',role:'user',must_change:0},
+    trees:[],folders:[existingParent,...createdFolders],
+    types:baseTypes,folderRevision:createdFolders.length})};
+};
+const {default:TreeCreateForm} = await import('../src/features/tree-editor/components/TreeDialog.tsx');
+const {default:FolderCreateForm} = await import('../src/features/library/components/FolderDialog.tsx');
+function TreeWithFolderProbe(){
+  creationController = useWorkspaceController();
+  return React.createElement(WorkspaceContext.Provider,{value:creationController},React.createElement(TreeCreateForm),React.createElement(FolderCreateForm));
+}
+await act(async()=>{instance=create(React.createElement(Preferences,null,React.createElement(TreeTestSettings,null,React.createElement(TreeWithFolderProbe))));});
+await act(async()=>{
+  creationController.setNewTree({ name:'Unsaved tree name',type:'tasks',folder:existingParent.id });
+  creationController.setModal('tree');
+});
+const openFolder = () => instance.root.findByProps({ className: 'button folder-picker-create' }).props.onClick();
+const treeExample = () => instance.root.findAllByType('input').find(input => input.props['aria-describedby']);
+await act(async()=>treeExample().props.onChange({target:{checked:true}}));
+await act(async()=>openFolder());
+assert.equal(creationController.modal,'folderFromTree');
+assert.equal(creationController.folderForm.parent,existingParent.id);
+await act(async()=>creationController.closeModal());
+assert.equal(pushedFolder,undefined);
+assert.equal(creationController.modal,'tree');
+assert.equal(treeExample().props.checked,true);
+await act(async()=>openFolder());
+await act(async()=>creationController.setFolderForm(form=>({...form,name:nestedFolder.name})));
+const submitFolder = (name) => {
+  const form = instance.root.findAllByType('form').find(form =>
+    form.findAllByType('input').some(input=>input.props.value===name));
+  form.props.onSubmit({preventDefault(){}});
+};
+await act(async()=>openFolder());
+assert.equal(creationController.modal,'folderParent');
+assert.equal(creationController.folderForm.parent,existingParent.id);
+await act(async()=>openFolder());
+assert.equal(creationController.dialogDepth,3,'same titled parent form allows a deeper draft');
+await act(async()=>creationController.closeModal());
+assert.equal(creationController.modal,'folderParent');
+await act(async()=>creationController.closeModal());
+assert.equal(creationController.folderForm.name,nestedFolder.name);
+assert.equal(creationController.folderForm.parent,existingParent.id);
+assert.equal(pushedFolder,undefined);
+await act(async()=>openFolder());
+await act(async()=>creationController.setFolderForm(form=>({...form,name:higherFolder.name})));
+await act(async()=>submitFolder(higherFolder.name));
+assert.equal(pushedFolder.parent,existingParent.id);
+assert.equal(creationController.modal,'folderFromTree');
+assert.equal(creationController.folderForm.name,nestedFolder.name);
+assert.equal(creationController.folderForm.parent,higherFolder.id);
+await act(async()=>submitFolder(nestedFolder.name));
+assert.equal(pushedFolder.action,'folder');
+assert.equal(pushedFolder.parent,higherFolder.id);
+assert.equal(creationController.modal,'tree');
+assert.deepEqual(creationController.newTree,{name:'Unsaved tree name',type:'tasks',folder:nestedFolder.id});
+assert.equal(treeExample().props.checked,true);
+assert(creationController.folderExpanded.has(existingParent.id));
+assert(instance.root.findAllByType('option').some(option=>option.props.value===nestedFolder.id));
+await act(async()=>instance.unmount());
+globalThis.fetch=workspaceFetch;
+console.log('PASS folder creation from a tree draft: cancel has no side effects; saving selects the new folder without changing the draft name, type, or example option');

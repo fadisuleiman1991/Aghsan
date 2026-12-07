@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import type { NameVariants } from "../../../domain/library/localized-library-name";
 import { api } from "../../../infrastructure/browser/workspace-api";
 import { messages } from "../../../shared/i18n/translations";
 import type { User } from "../../../infrastructure/cloudflare/server";
@@ -8,7 +9,7 @@ import type { Run, Setter, Refresh, Translate } from "../../../workspace/contrac
 
 import type { RequestLeave, OpenTree } from "../../../workspace/contracts";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
-import { initialQuizNodes } from "../../../domain/trees/quiz-example";
+import { initialTreeExample } from "../../../domain/trees/tree-example";
 import { dataColors } from "../../../shared/theme/colors";
 import type { useDialogNavigation } from "../../../workspace/hooks/useDialogNavigation";
 import type { useTreeEditor } from "../hooks/useTreeEditor";
@@ -49,7 +50,7 @@ export function useTreeActions({
   Pick<Dialogs, "setModal" | "setOps"> &
   Pick<Presentation, "setFilters" | "setSort" | "setSearchOptions" | "filteredTreeNodes"> & {
     user: User | null;
-    types: Parameters<typeof initialQuizNodes>[2];
+    types: Parameters<typeof initialTreeExample>[2];
     run: Run;
     protect: () => boolean;
     requestLeave: RequestLeave;
@@ -78,6 +79,7 @@ export function useTreeActions({
           id: tree.id,
           metaSnapshot: tree.metaSnapshot,
           name: tree.name,
+          nameVariants: tree.localizedName?.source === tree.name ? tree.localizedName.variants : undefined,
           color: tree.color,
           folder: tree.folder,
           type: tree.type,
@@ -107,17 +109,18 @@ export function useTreeActions({
       await workspace();
     });
   }
-  async function createTree(e: React.FormEvent, includeExample = false) {
+  async function createTree(e: React.FormEvent, includeExample = false, nameVariants?: NameVariants) {
     e.preventDefault();
     if (!protect()) return;
-    requestLeave(() => performCreateTree(includeExample));
+    requestLeave(() => performCreateTree(includeExample, nameVariants));
   }
-  async function performCreateTree(includeExample: boolean) {
+  async function performCreateTree(includeExample: boolean, nameVariants?: NameVariants) {
     await run(async () => {
       const t = await api("/api/trees", {
         ...newTree,
+        nameVariants,
         folder: newTree.folder || null,
-        nodes: initialQuizNodes(includeExample, newTree.type, types, $tr),
+        ...initialTreeExample(includeExample, newTree.type, types, $tr),
       });
       setModal(null);
       await workspace();

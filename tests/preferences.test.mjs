@@ -122,7 +122,7 @@ console.log('PASS leave workflow: cancel preserves edits, draft persists before 
 
 // A visitor can star a node directly without touching its action menu or
 // tree data. Only matches remain in each view with favorites and filters combined.
-const {WorkspaceProviders}=await import('../src/workspace/context.tsx');
+const {WorkspaceContext}=await import('../src/workspace/context.tsx');
 const {default:FavoriteNodes}=await import('../src/features/tree-editor/components/FavoriteNodes.tsx');
 const {default:NodeActions}=await import('../src/features/tree-editor/components/NodeActions.tsx');
 const {useTreePresentation}=await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
@@ -134,7 +134,7 @@ function FavoritesProbe(){
   store=useSettings();
   presentation=useTreePresentation(favoritesTree,undefined,'u');
   const [ops,setOps]=React.useState(null);
-  return React.createElement(WorkspaceProviders,{value:{...presentation,tree:favoritesTree,user:{id:'u'},$tr:(s)=>s,owned:false,ops,setOps}},
+  return React.createElement(WorkspaceContext.Provider,{value:{...presentation,tree:favoritesTree,user:{id:'u'},$tr:(s)=>s,owned:false,ops,setOps}},
     React.createElement(FavoriteNodes),
     ...favoritesTree.nodes.map(node=>React.createElement(NodeActions,{node,key:node.id})));
 }

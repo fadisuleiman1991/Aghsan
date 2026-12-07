@@ -1,28 +1,51 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import { messages } from "../../../shared/i18n/translations";
 import CountLabel from "../../../shared/ui/CountLabel";
 import ImportDestination from "./ImportDestination";
 import ImportOptions from "./ImportOptions";
-import TreeTranslationOption from "../../tree-editor/components/TreeTranslationOption";
+import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
+import { inferDefinitions } from "../../../domain/properties/tree-properties";
+import type { NameVariants } from "../../../domain/library/localized-library-name";
+import { importTranslationFields, importTranslationKey, applyImportTranslations, readImportTranslation } from "../import-translations";
 import { flatten } from "../../../domain/trees/model";
-import { useImportState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function ImportPreviewDialog() {
-  const { modal, importFlow } = useImportState();
+  const { modal, importFlow } = useWorkspace();
   const { importNodes, importSource } = importFlow;
   return modal === "importPreview" && (importNodes || importSource) ? <ImportPreviewContent /> : null;
 }
 
 function ImportPreviewContent() {
-  const [automaticTranslation, setAutomaticTranslation] = useState(false);
-  const { tree, $tr, busy, importFlow } = useImportState();
+  const [entries, setEntries] = useState<Record<string, NameVariants>>({});
+  const { tree, $tr, busy, importFlow } = useWorkspace();
   const {
     importTarget, importParent, importSource, importImageCount, importNeedsPreview,
-    refreshPreview, importNodes, importName, setImportName, confirmImport,
+    refreshPreview, importNodes, importDefinitions, importName, setImportName, confirmImport,
   } = importFlow;
+  const definitions = useMemo(() => importDefinitions ?? inferDefinitions(importNodes || []), [importDefinitions, importNodes]);
+  const nodesById = useMemo(() => new Map(importNodes?.map((node) => [node.id, node])), [importNodes]);
+  const fields = useMemo(() => importTranslationFields(importNodes || [], definitions,
+    importTarget !== "current" ? importName : "", $tr), [importNodes, definitions, importTarget, importName, $tr]);
+  function save() {
+    return confirmImport(importNodes && Object.keys(entries).length
+      ? applyImportTranslations(nodesById, definitions, fields, entries) : undefined);
+  }
   return (
-    <div>
+    <DataTranslationEditor fields={fields} disabled={busy || importNeedsPreview || !importNodes?.length}
+      initiallyOpen={importFlow.importTranslationsOpen}
+      read={(field, language) => entries[importTranslationKey(field)]?.[language] ??
+        readImportTranslation(field, language, nodesById, definitions)}
+      apply={(edits) => setEntries((prior) => {
+        const next = { ...prior };
+        for (const { field, code, value } of edits) {
+          const key = importTranslationKey(field);
+          next[key] = { ...next[key], [code]: value.trim() };
+        }
+        return next;
+      })}>
       <ImportDestination />
       <ImportOptions />
       {!!importSource && (
@@ -45,7 +68,7 @@ function ImportPreviewContent() {
       {importTarget !== "current" && (
         <>
           <label>
-            {$tr(messages.treeName)}
+            <span>{$tr(messages.treeName)}<RequiredMark /></span>
             <input
               value={importName}
               onChange={(e) => setImportName(e.target.value)}
@@ -74,7 +97,6 @@ function ImportPreviewContent() {
           </small>
         )}
       </div>
-      <TreeTranslationOption checked={automaticTranslation} onChange={setAutomaticTranslation} disabled={busy} />
       <button
         type="button"
         className="button primary full"
@@ -90,12 +112,12 @@ function ImportPreviewContent() {
           importNeedsPreview ||
           !importNodes?.length
         }
-        onClick={() => confirmImport(automaticTranslation)}
+        onClick={save}
       >
         {importTarget === "current"
           ? $tr(messages.insertIntoTree)
           : $tr(messages.createTreeFromData)}
       </button>
-    </div>
+    </DataTranslationEditor>
   );
 }

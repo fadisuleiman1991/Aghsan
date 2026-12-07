@@ -1,4 +1,5 @@
 "use client";
+import { selectableTreeTypes } from "../../../domain/trees/model";
 import { messages } from "../../../shared/i18n/translations";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import ActionButton from "../../../shared/ui/ActionButton";
@@ -18,7 +19,7 @@ import {
   Upload,
 } from "lucide-react";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useTreeControlsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function TreeOpsDialog() {
   const {
@@ -48,7 +49,7 @@ export default function TreeOpsDialog() {
     visibility,
     run,
     workspace,
-  } = useTreeControlsState();
+  } = useWorkspace();
   const meta = isMetaTree(tree);
   return (
     modal === "treeOps" &&
@@ -65,14 +66,7 @@ export default function TreeOpsDialog() {
           </ActionButton>
           {owned && !meta && (
             <ActionButton
-              onClick={() => {
-                const name = prompt($tr(messages.treeName), tree.name);
-                if (name?.trim()) {
-                  setTree({ ...tree, name: name.trim() });
-                  setDirty(true);
-                  setModal(null);
-                }
-              }}
+              onClick={() => openChildModal("treeName")}
             >
               <Pencil />
               {$tr(messages.rename)}
@@ -87,7 +81,7 @@ export default function TreeOpsDialog() {
                 value={tree.type}
                 onChange={(e) => {
                   const type = e.target.value;
-                  if (type !== tree.type && types.some((t) => t.id === type)) {
+                  if (type !== tree.type && selectableTreeTypes(types).some((t) => t.id === type)) {
                     setTree({ ...tree, type });
                     setDirty(true);
                   }
@@ -96,7 +90,7 @@ export default function TreeOpsDialog() {
                 {!types.some((t) => t.id === tree.type) && (
                   <option value={tree.type} disabled>{$tr(messages.treeTypeNotFound)}</option>
                 )}
-                {types.map((t) => (
+                {selectableTreeTypes(types, tree.type).map((t) => (
                   <option key={t.id} value={t.id}>{t.icon} {typeName(t)}</option>
                 ))}
               </select>

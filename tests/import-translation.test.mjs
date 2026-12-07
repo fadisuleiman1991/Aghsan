@@ -30,68 +30,95 @@ registerHooks({
   },
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const { WorkspaceProviders } = await import("../src/workspace/context.tsx");
+const { WorkspaceContext } = await import("../src/workspace/context.tsx");
 const { default: ImportPreviewDialog } = await import("../src/features/import/components/ImportPreviewDialog.tsx");
 const { defaultImportSettings } = await import("../src/features/import/import-mapping.ts");
 const { messages } = await import("../src/shared/i18n/translations.ts");
 
-test("translation consent is off in each fresh import, disclosed, reversible and passed on submit", async () => {
-  assert.ok(messages.treeTranslateDisclosure);
-  assert.ok(messages.treeTranslateOptIn);
+test("the import translation editor stages multiple languages, copies the app language, and preserves the source", async () => {
   const calls = [];
-  const base = {
-    modal: "importPreview", $tr: x => x, importFlow: {
-      importTarget: "new", importName: "Example", importSource: null,
-      importNodes: [{ id: "n", name: "Example", parentId: null, kind: "item", order: 0 }],
-      importSettings: defaultImportSettings, confirmImport(optIn) { calls.push(optIn); },
+  const original = { id: "n", name: "Original node", description: "Original description", props: [], parentId: null, kind: "item", order: 0 };
+  const make = (modal = "importPreview", initial = false) => React.createElement(WorkspaceContext.Provider, { value: {
+    modal, $tr: x => x, importFlow: {
+      importTranslationsOpen: initial, importTarget: "new", importName: "Original tree", importSource: null,
+      importNodes: [original], importSettings: defaultImportSettings,
+      confirmImport(edits) { calls.push(edits); },
     },
-  };
-  const make = extra => React.createElement(WorkspaceProviders, { value: { ...base, ...extra } },
-    React.createElement(ImportPreviewDialog));
+  }}, React.createElement(ImportPreviewDialog));
   let instance;
-  let available = true;
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (path, options) => {
-    assert.equal(path, "/api/translate-tree");
-    assert.equal(options?.method ?? "GET", "GET");
-    return Response.json({ available });
-  };
+  globalThis.fetch = async () => { throw Error("Manual translation should never call a service"); };
   try {
     await act(async () => { instance = create(make()); });
-    const opt = () => instance.root.findAllByType("input").find(i => i.props.type === "checkbox" && i.props["aria-describedby"]);
     const submit = () => instance.root.findByProps({ className: "button primary full" });
-    assert.equal(opt().props.checked, false);
-    assert.equal(instance.root.findByProps({ id: opt().props["aria-describedby"] }).children[0], messages.treeTranslateDisclosure);
-    await act(async () => submit().props.onClick({}));
-    await act(async () => opt().props.onChange({ target: { checked: true } }));
-    await act(async () => submit().props.onClick({}));
-    await act(async () => instance.update(make({ busy: true })));
-    assert.equal(opt().props.disabled, true);
-    assert.equal(submit().props.disabled, true);
+    await act(async () => submit().props.onClick());
+    assert.deepEqual(calls, [undefined]);
+    const trigger = () => instance.root.findAllByType("button").find(button =>
+      button.props["aria-label"] === messages.dataTranslationEdit);
+    const group = () => instance.root.findByType("section");
+    const toggle = (language) => group().findAllByType("button").find(button =>
+      button.findAllByType("bdi").some(span => span.props.lang === language));
+    const inputs = (language) => group().findAllByProps({ lang: language }).filter(field =>
+      field.type === "input" || field.type === "textarea");
+    await act(async () => trigger().props.onClick());
+    assert.deepEqual(group().findAllByType("bdi").map(span => span.props.lang), ["ar", "en", "de"]);
+    assert.equal(inputs("de").length, 0);
+    await act(async () => toggle("de").props.onClick());
+    await act(async () => toggle("en").props.onClick());
+    assert.equal(inputs("de").length, 3);
+    const edit = (language, index, value) => inputs(language)[index].props.onChange({ target: { value } });
+    await act(async () => {
+      edit("de", 0, "Baum");
+      edit("de", 1, "Knoten");
+      edit("de", 2, "Beschreibung");
+      edit("en", 1, "English variant");
+      edit("ar", 1, "ترجمة يدوية");
+      toggle("de").props.onClick();
+    });
+    assert.equal(inputs("de").length, 0);
+    const copy = () => group().findAllByType("input").find(field => field.props.type === "checkbox");
+    await act(async () => copy().props.onChange({ target: { checked: true } }));
+    assert(inputs("ar").every(input => input.props.disabled));
+    assert.equal(inputs("ar")[1].props.value, original.name);
+    assert.equal(inputs("en")[1].props.disabled, false);
+    await act(async () => copy().props.onChange({ target: { checked: false } }));
+    assert.equal(inputs("ar")[1].props.value, "ترجمة يدوية");
+    await act(async () => copy().props.onChange({ target: { checked: true } }));
+    const back = () => group().findAllByType("button").find(item => item.children.includes(messages.backToPreviousForm));
+    assert.equal(instance.root.findByType("dialog").findByType("h2").children.join(""), messages.dataTranslationEdit);
+    assert.equal(group().findAllByType("p").length, 0, "the populated editor has no explanatory copy");
+    await act(async () => back().props.onClick());
+    assert.equal(instance.root.findAllByType("dialog").length, 0);
+    await act(async () => trigger().props.onClick());
+    assert.equal(copy().props.checked, true);
+    const apply = group().findAllByType("button").find(item => item.children.includes(messages.dataTranslationApply));
+    await act(async () => apply.props.onClick());
+    await act(async () => submit().props.onClick());
+    assert.deepEqual(calls[1].nameVariants, { ar: "Original tree", de: "Baum" });
+    assert.equal(calls[1].nodes[0].name, original.name);
+    assert.deepEqual(calls[1].nodes[0].dataTranslations, [
+      { source: original.name, values: { ar: original.name, en: "English variant", de: "Knoten" } },
+      { source: original.description, values: { ar: original.description, de: "Beschreibung" } },
+    ]);
+    assert.equal(original.dataTranslations, undefined);
+    await act(async () => instance.update(make("import")));
     await act(async () => instance.update(make()));
-    assert.equal(opt().props.checked, true);
-    await act(async () => opt().props.onChange({ target: { checked: false } }));
-    await act(async () => submit().props.onClick({}));
-    await act(async () => opt().props.onChange({ target: { checked: true } }));
-    await act(async () => instance.update(make({ modal: "import" })));
-    await act(async () => instance.update(make()));
-    assert.equal(opt().props.checked, false);
-    assert.deepEqual(calls, [false, true, false]);
-    available = false;
-    await act(async () => instance.update(make({ modal: "import" })));
-    await act(async () => instance.update(make()));
-    assert.equal(opt().props.disabled, true);
-    assert.equal(submit().props.disabled, false);
-    assert.equal(instance.root.findByProps({ id: opt().props["aria-describedby"] }).children[0], messages.treeTranslateSetupRequired);
-    await act(async () => submit().props.onClick({}));
-    assert.deepEqual(calls, [false, true, false, false]);
+    await act(async () => submit().props.onClick());
+    assert.equal(calls[2], undefined);
+    await act(async () => instance.update(make("import")));
+    await act(async () => instance.update(make("importPreview", true)));
+    assert.equal(toggle("ar").props["aria-expanded"], true);
+    assert.equal(toggle("de").props["aria-expanded"], false);
+    await act(async () => { edit("ar", 0, "غير محفوظ"); back().props.onClick(); });
+    await act(async () => submit().props.onClick());
+    assert.equal(calls[3], undefined);
   } finally {
     if (instance) await act(async () => instance.unmount());
     globalThis.fetch = previousFetch;
   }
 });
 
-test("failed translation leaves a recoverable preview; insertion sends only incoming text and keeps remapped properties", async () => {
+test("manual translation stays with imported nodes after remapping and does not change existing nodes", async () => {
   const { Preferences } = await import("../src/features/preferences/preferences.tsx");
   const { useWorkspaceController } = await import("../src/workspace/controller.tsx");
   const incoming = {
@@ -107,7 +134,6 @@ test("failed translation leaves a recoverable preview; insertion sends only inco
     ] };
   const user = { id: "owner", email: "owner@example.test", must_change: 0 };
   const calls = [];
-  let fail = true;
   const created = [];
   const previousFetch = globalThis.fetch;
   const previousWindow = globalThis.window, previousDocument = globalThis.document,
@@ -125,12 +151,7 @@ test("failed translation leaves a recoverable preview; insertion sends only inco
       ...tree, ...created[0], id: "created", visibility: "private",
     });
     if (path === "/api/preferences") return Response.json({ owner: user.id, values: {} });
-    if (path === "/api/translate-tree") {
-      const body = JSON.parse(options.body);
-      calls.push(body);
-      if (fail) return Response.json({ error: messages.treeTranslateUnavailable }, { status: 503 });
-      return Response.json({ translations: body.texts.map(text => ({ ar: "عربي " + text, en: text, de: "Deutsch " + text })) });
-    }
+    if (path === "/api/translate-tree") { calls.push(path); throw Error("Unexpected automatic translation"); }
     return Response.json({ user, folders: [], trees: [tree], types: [] });
   };
   let workspace, instance;
@@ -142,26 +163,21 @@ test("failed translation leaves a recoverable preview; insertion sends only inco
     const file = new File([JSON.stringify({ format: "aghsan-v1", nodes: [incoming] })], "incoming.json", { type: "application/json" });
     await act(async () => workspace.importFlow.selectFile(file));
     assert.equal(workspace.modal, "importPreview");
-    const preview = structuredClone(workspace.importFlow.importNodes);
     assert.equal(workspace.importFlow.importNeedsPreview, false, "fresh preview should be ready");
-    assert.equal(preview[0].name, incoming.name);
+    assert.equal(workspace.importFlow.importNodes[0].name, incoming.name);
     await act(async () => workspace.importFlow.setImportSettings(settings => ({
       ...settings, indent: settings.indent + 1,
     })));
     assert.equal(workspace.importFlow.importNeedsPreview, true);
-    await act(async () => workspace.importFlow.confirmImport(true));
+    await act(async () => workspace.importFlow.confirmImport());
     assert.deepEqual(calls, [], "a stale preview cannot submit");
     await act(async () => workspace.importFlow.refreshPreview());
     assert.equal(workspace.importFlow.importNeedsPreview, false);
-    await act(async () => workspace.importFlow.confirmImport(true));
-    assert.equal(workspace.modal, "importPreview");
-    assert.deepEqual(workspace.importFlow.importNodes, preview);
-    assert.deepEqual(workspace.tree.nodes, [existing]);
-    assert.equal(workspace.busy, false);
-    assert.equal(workspace.error, messages.treeTranslateUnavailable);
-    assert.deepEqual(calls, [{ treeId: "destination", texts: ["Incoming text", "Incoming details", "Import note"] }]);
-    fail = false;
-    await act(async () => workspace.importFlow.confirmImport(true));
+    const nodes = workspace.importFlow.importNodes.map((n) => ({
+      ...n, dataTranslations: [{source: n.name, values: { de: "Deutsch Incoming text" }}],
+    }));
+    const { inferDefinitions } = await import("../src/domain/properties/tree-properties.ts");
+    await act(async () => workspace.importFlow.confirmImport({nodes, definitions: workspace.importFlow.importDefinitions ?? inferDefinitions(nodes)}));
     assert.equal(workspace.modal, null);
     assert.equal(workspace.tree.nodes.length, 2);
     const inserted = workspace.tree.nodes.find(n => n.id !== "existing");
@@ -192,7 +208,7 @@ test("failed translation leaves a recoverable preview; insertion sends only inco
     assert.equal(workspace.tree.visibility, "private");
     assert.equal(created[0].name, "New tree");
     assert.deepEqual(created[0].nodes.map(node => node.name), ["Category", "Leaf"]);
-    assert.equal(calls.length, 2, "manual text is not sent for translation by default");
+    assert.equal(calls.length, 0, "manual text is never sent for translation");
   } finally {
     if (instance) await act(async () => instance.unmount());
     globalThis.fetch = previousFetch;

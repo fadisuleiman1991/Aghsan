@@ -1,4 +1,5 @@
 import { messages } from "../../shared/i18n/translations";
+import { normalizeImage } from "./import-mapping";
 import { dataColors } from "../../shared/theme/colors";
 
 import { isTaskStatus } from "../../domain/trees/tasks";
@@ -30,11 +31,8 @@ export async function importTree(
     const raw = Array.isArray(data) ? data : data.nodes;
     if (Array.isArray(raw))
       for (const n of raw) {
-        if (
-          typeof n.image === "string" &&
-          n.image.startsWith(window.location.origin + "/api/media?")
-        )
-          n.image = n.image.slice(window.location.origin.length);
+        if (typeof n.image === "string")
+          n.image = normalizeImage(n.image, window.location.origin) || n.image;
       }
     const nodes = validateNodes(raw);
     if (data.propertyDefinitions !== undefined) {

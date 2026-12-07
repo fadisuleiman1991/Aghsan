@@ -34,7 +34,7 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { WorkspaceProviders } = await import('../src/workspace/context.tsx');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
 const { default: TreeOpsDialog } = await import('../src/features/tree-editor/components/TreeOpsDialog.tsx');
 const { baseTypes } = await import('../src/domain/trees/model.ts');
 const { translateText } = await import('../src/shared/i18n/i18n.ts');
@@ -46,7 +46,7 @@ const tree = {
 test('tree type can be staged without modifying nodes only for an ordinary tree owner', async () => {
   let converted, dirty, renderer;
   const menu = (owned, value = tree, busy = false) => React.createElement(
-    WorkspaceProviders,
+    WorkspaceContext.Provider,
     { value: {
       modal: 'treeOps', tree: value, owned, busy, types: baseTypes, folders: [],
       activeType: baseTypes[0], typeName: (t) => translateText(t.name, 'en'),
@@ -71,5 +71,48 @@ test('tree type can be staged without modifying nodes only for an ordinary tree 
   assert.equal(renderer.root.findAllByProps(field).length, 0);
   await act(async () => renderer.update(menu(true, { ...tree, id: 'meta_owner' })));
   assert.equal(renderer.root.findAllByProps(field).length, 0);
+  await act(async () => renderer.unmount());
+});
+
+test('new trees omit the retired Properties type, while legacy trees and custom types keep their identity', async () => {
+  const { default: TreeDialog } = await import('../src/features/tree-editor/components/TreeDialog.tsx');
+  const { selectableTreeTypes } = await import('../src/domain/trees/model.ts');
+  const custom = { id: 'my-inventory', name: 'Inventory', semantics: 'properties' };
+  const types = [...baseTypes, custom];
+  const expected = ['content', 'tasks', 'quiz', 'knowledge', 'my-inventory'];
+  assert.deepEqual(selectableTreeTypes(types).map(t => t.id), expected);
+  assert.deepEqual(selectableTreeTypes(types, 'properties').map(t => t.id),
+    ['content', 'tasks', 'quiz', 'knowledge', 'properties', 'my-inventory']);
+  assert.ok(baseTypes.some(t => t.id === 'properties'));
+  let renderer;
+  await act(async () => {
+    renderer = create(React.createElement(WorkspaceContext.Provider, { value: {
+      modal: 'tree', newTree: { name: '', type: 'content', folder: '' }, types,
+      folders: [], $tr: (text) => translateText(text, 'en'),
+      typeName: (t) => translateText(t.name, 'en'),
+    } }, React.createElement(TreeDialog)));
+  });
+  assert.deepEqual(renderer.root.findAllByType('select').find(s => s.props.value === 'content').findAllByType('option').map(o => o.props.value), expected);
+  await act(async () => renderer.unmount());
+});
+
+test('the information dialog shows the new feature lists in Arabic, English and German', async () => {
+  const { default: HelpDialog } = await import('../src/workspace/components/HelpDialog.tsx');
+  const { messages } = await import('../src/shared/i18n/translations.ts');
+  const render = (language, modal = 'help') => React.createElement(WorkspaceContext.Provider, {
+    value: { modal, $tr: (text) => translateText(text, language) },
+  }, React.createElement(HelpDialog));
+  let renderer;
+  await act(async () => { renderer = create(render('ar')); });
+  for (const language of ['ar', 'en', 'de']) {
+    await act(async () => renderer.update(render(language)));
+    assert.equal(renderer.root.findByType('p').children.join(''), translateText(messages.aboutAghsanIntro, language));
+    assert.equal(renderer.root.findAllByType('section').length, 5);
+    assert.equal(renderer.root.findAllByType('li').length, 18);
+    for (const feature of [messages.aboutCustomFields, messages.aboutDataTranslation, messages.aboutTranslationReview, messages.aboutColumnWidths])
+      assert.ok(renderer.root.findAllByType('li').some(li => li.children.join('') === translateText(feature, language)));
+  }
+  await act(async () => renderer.update(render('de', 'tree')));
+  assert.equal(renderer.toJSON(), null);
   await act(async () => renderer.unmount());
 });

@@ -1,6 +1,6 @@
 import { messages } from "../../shared/i18n/translations";
-import type { Node } from "../../domain/trees/model";
-import { hasQuizOptions, quizChoiceIndices, type QuizKind, type QuizScore } from "../../domain/trees/quiz";
+import type { Node } from "./model";
+import { hasQuizOptions, quizChoiceIndices, type QuizKind, type QuizScore } from "./quiz";
 
 export const quizColumnLabels = {
   quizPrompt: messages.quizPrompt,

@@ -5,10 +5,10 @@ import Dialog from "../../../shared/ui/Dialog";
 import { ListChecks } from "lucide-react";
 import { useRef, useState } from "react";
 import { validateNodes } from "../../../domain/trees/model";
-import { useBranchEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function BulkActions() {
-  const { multiIds, tree, commit, $tr, activeType, user, types } = useBranchEditingState();
+  const { multiIds, tree, commit, $tr, activeType, user, types } = useWorkspace();
   const dialog = useRef<HTMLDialogElement>(null);
   const [color, setColor] = useState("#4f8e71");
   const [description, setDescription] = useState("");

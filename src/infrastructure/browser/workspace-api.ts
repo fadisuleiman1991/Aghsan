@@ -1,6 +1,6 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
-export async function api<T = any>(path: string, body?: unknown, method = "POST"): Promise<T> {
+export async function api(path: string, body?: unknown, method = "POST") {
   const r = await fetch(path, {
     method: body === undefined ? "GET" : method,
     headers: body === undefined ? {} : { "Content-Type": "application/json" },

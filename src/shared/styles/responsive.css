@@ -42,7 +42,7 @@
   .brand {
     padding-inline: var(--ui-space-18);
   }
-  .brand span {
+  .brand .brand-subtitle {
     font-size: 0.75rem;
   }
   .inspector .card-body {
@@ -106,16 +106,27 @@
     display: inline-flex !important;
   }
   .sidebar {
-    display: none;
+    display: flex;
     position: fixed;
     z-index: 90;
     inset-inline-start: 0;
     top: 0;
     width: 285px;
+    max-inline-size: 100vw;
+    visibility: hidden;
+    pointer-events: none;
+    interactivity: inert;
+    transform: translateX(-100%);
     box-shadow: var(--sidebar-shadow-offset) 0 60px var(--shadow-strong);
   }
-  .sidebar.mobile-open {
-    display: flex;
+  html[dir="rtl"] .sidebar {
+    transform: translateX(100%);
+  }
+  html .sidebar.mobile-open, html[dir="rtl"] .sidebar.mobile-open {
+    visibility: visible;
+    pointer-events: auto;
+    interactivity: auto;
+    transform: translateX(0);
   }
   .topbar {
     height: 64px;

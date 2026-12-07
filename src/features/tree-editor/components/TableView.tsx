@@ -3,12 +3,14 @@ import { messages } from "../../../shared/i18n/translations";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import BranchMovement from "./BranchMovement";
 import NodeSelection from "./NodeSelection";
+import ColumnResizeHandle from "./ColumnResizeHandle";
+import TableDragRow from "./TableDragRow";
 import Dialog from "../../../shared/ui/Dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTableColumns } from "../hooks/useTableColumns";
 import { getLocale } from "../../../shared/i18n/locales";
 import { usePreferences } from "../../preferences/preferences";
-import { isQuizColumn, quizAnswerColumns } from "../quiz-columns";
+import { isQuizColumn, quizAnswerColumns } from "../../../domain/trees/quiz-columns";
 import {
   ChevronDown,
   ChevronLeft,
@@ -18,8 +20,12 @@ import {
   PinOff,
 } from "lucide-react";
 import type { Node } from "../../../domain/trees/model";
+import { findNodeProperty } from "../../../domain/properties/localized-tree-properties";
+import { definitionColumns } from "../../../domain/properties/tree-properties";
+import { quizChoiceIndices } from "../../../domain/trees/quiz";
 import { children } from "../../../domain/trees/model";
-import { useTreePresentationState } from "../../../workspace/context";
+import { useTranslationAudit } from "../../../workspace/components/WorkspaceTranslationAudit";
+import { useWorkspace } from "../../../workspace/context";
 import { FilterValueInput } from "./FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
 import { StyledNodeName } from "./NodeIndicators";
@@ -51,7 +57,7 @@ export default function TableView() {
     drop,
     nodeDragOver,
     nodeDropTarget,
-    setNodeDropTarget,
+    finishNodeDrag,
     owned,
     clipboard,
     clipboardIds,
@@ -61,9 +67,30 @@ export default function TableView() {
     expanded,
     setSelected,
     cell,
-  } = useTreePresentationState();
-  const { language, dataDictionary } = usePreferences();
+    definitions,
+  } = useWorkspace();
+  const { language, activeLanguage, dataDictionary } = usePreferences();
   const { direction } = getLocale(language);
+  const audit = useTranslationAudit();
+  const columnDefinitions = audit?.code ? new Map(
+    // Use original labels to match the audit even if displayed labels are localized.
+    definitionColumns(definitions).map(({ key, definition }) => [key, definition]),
+  ) : undefined;
+  function missingCell(node: Node, key: string) {
+    if (!audit?.code) return undefined;
+    const definition = columnDefinitions?.get(key);
+    if (definition?.type === "select") {
+      const value = findNodeProperty(node.props, definition.id)?.value;
+      return (value && audit.definitionMissing(definition.id, value)) || undefined;
+    }
+    if (key === "quizOptions") return audit.nodeMissingFields(node, "quiz.choice.") || undefined;
+    if (key === "quizCorrect" && node.quiz && node.quiz.kind !== "value")
+      return quizChoiceIndices(node.quiz, node.quiz.correct).some((i) =>
+        audit.nodeMissingField(node, "quiz.choice." + i)) || undefined;
+    const field = key.startsWith("p:") ? "property." + key.slice(2)
+      : key.startsWith("quiz") && key.length > 4 ? "quiz." + key[4].toLowerCase() + key.slice(5) : key;
+    return audit.nodeMissingField(node, field) || undefined;
+  }
   const [settingsOpen, setSettingsOpen] = useState(false);
   const closeSettings = () => setSettingsOpen(false);
   useEffect(() => {
@@ -80,7 +107,7 @@ export default function TableView() {
   const [widths, setWidths] = useState<Record<string, number>>({});
   const orderKey = columns.ordered.join("|");
   useLayoutEffect(() => {
-    if (!tableRef.current) return;
+    if (!tableRef.current || view !== "table") return;
     const headers = [
       ...tableRef.current.querySelectorAll<HTMLTableCellElement>(
         "thead th[data-column-key]",
@@ -105,6 +132,18 @@ export default function TableView() {
     if (corner) observer.observe(corner);
     return () => observer.disconnect();
   }, [orderKey, view, tree?.id]);
+  const [preview, setPreview] = useState<{ key: string; width: number; basis: Record<string, number> }>();
+  useLayoutEffect(() => setPreview(undefined), [view, tree?.id, orderKey]);
+  const defaultWidth = (key: string) => key === "name" ? 240 : 170;
+  const fixed = !!preview || columns.ordered.some((key) => Object.hasOwn(columns.widths, key));
+  const renderedWidth = (key: string) => preview?.key === key ? preview.width
+    : preview?.basis[key] ?? columns.widths[key] ?? defaultWidth(key);
+  const measuredWidths = () => Object.fromEntries(columns.ordered.map((key) =>
+    [key, columns.widths[key] ?? (fixed ? defaultWidth(key) : Math.round(widths[key] || defaultWidth(key)))],
+  ));
+  const adjustWidth = (key: string, width: number) =>
+    columns.setWidths({ ...columns.widths, ...(preview?.basis ?? measuredWidths()), [key]: width });
+  const canDragRows = owned && !sortActive && !searchActive && !favoritesOnly;
   const pinned = new Set(columns.pinned);
   const columnStyle = (key: string) =>
     pinned.has(key)
@@ -130,7 +169,12 @@ export default function TableView() {
     view === "table" && (
       <>
         <div className="data-table-wrap">
-          <table ref={tableRef} className="data-table">
+          <table ref={tableRef} className="data-table" data-fixed-widths={fixed || undefined}
+            style={fixed ? { width: actionsWidth + columns.ordered.reduce((total, key) => total + renderedWidth(key), 0) } : undefined}>
+            {fixed && <colgroup>
+              <col style={{ width: actionsWidth }} />
+              {columns.ordered.map((key) => <col key={key} style={{ width: renderedWidth(key) }} />)}
+            </colgroup>}
             <thead>
               <tr>
                 <th
@@ -146,7 +190,7 @@ export default function TableView() {
                       aria-haspopup="dialog"
                       onClick={() => setSettingsOpen(true)}
                     >
-                      <Ellipsis size={20} />
+                      <Ellipsis size={18} />
                     </button>
                   </div>
                 </th>
@@ -175,7 +219,8 @@ export default function TableView() {
                           )
                         }
                       >
-                        {label(k)}{" "}
+                        {audit?.definitionMissing(k.startsWith("p:") ? k.slice(2) : "", columnDefinitions?.get(k)?.name || "")
+                          ? <bdi data-translation-missing>{label(k)}</bdi> : label(k)}{" "}
                         {sort?.key === k && (sort.dir === 1 ? "↑" : "↓")}
                       </button>
                     </div>
@@ -195,6 +240,16 @@ export default function TableView() {
                         />
                       )}
                     </div>
+                    <ColumnResizeHandle
+                      label={$tr(messages.resizeTableColumn, label(k))}
+                      width={Math.round(widths[k] || (fixed ? renderedWidth(k) : defaultWidth(k)))}
+                      direction={direction}
+                      onPreview={(width) => {
+                        if (width === undefined) setPreview(undefined);
+                        else setPreview((current) => ({ key: k, width, basis: current?.key === k ? current.basis : measuredWidths() }));
+                      }}
+                      onCommit={(width) => adjustWidth(k, width)}
+                    />
                   </th>
                 ))}
               </tr>
@@ -203,8 +258,10 @@ export default function TableView() {
               {visibleRows
                 .slice(0, displayLimit)
                 .map(({ node: n, depth: d }) => (
-                  <tr
+                  <TableDragRow
                     key={n.id}
+                    nodeId={n.id}
+                    enabled={canDragRows}
                     data-node-id={n.id}
                     data-motion-key={"node:" + tree.id + ":" + n.id}
                     data-motion-item
@@ -224,7 +281,10 @@ export default function TableView() {
                     data-motion-content={
                       n.name + ":" + n.color + ":" + (n.status ?? !!n.done)
                     }
-                    draggable={owned && !sortActive && !searchActive && !favoritesOnly}
+                    draggable={canDragRows}
+                    onPointerDownCapture={(e) => {
+                      e.currentTarget.draggable = canDragRows && e.pointerType === "mouse";
+                    }}
                     onClick={(event) => {
                       if (event.defaultPrevented) return;
                       const target = event.target as Element;
@@ -234,18 +294,16 @@ export default function TableView() {
                     }}
                     onDragStart={(e) => {
                       e.stopPropagation();
+                      if (!canDragRows) { e.preventDefault(); return; }
                       drag.current = n.id;
                       e.dataTransfer.setData("application/x-aghsan-node", n.id);
                       e.dataTransfer.effectAllowed = "move";
                     }}
                     onDragOver={(e) => {
-                      if (!sortActive && !searchActive && !favoritesOnly) nodeDragOver(e, n);
+                      if (canDragRows) nodeDragOver(e, n);
                     }}
-                    onDrop={(e) => { if (!favoritesOnly) drop(e, n); }}
-                    onDragEnd={() => {
-                      drag.current = null;
-                      setNodeDropTarget(null);
-                    }}
+                    onDrop={(e) => { if (canDragRows) drop(e, n); }}
+                    onDragEnd={finishNodeDrag}
                     data-drop-zone={
                       nodeDropTarget?.id === n.id
                         ? nodeDropTarget.zone
@@ -290,11 +348,11 @@ export default function TableView() {
                                 sortActive || searchActive ? 0 : d * 14,
                             }}
                           >
-                            {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, language, dataDictionary)} />}
+                            {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, activeLanguage, dataDictionary)} />}
                             {!sortActive && !searchActive && !favoritesOnly && (
                               <button
                                 className="disclosure"
-                                aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, language, dataDictionary)}
+                                aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, activeLanguage, dataDictionary)}
                                 aria-expanded={
                                   children(tree.nodes, n.id).length
                                     ? expanded.has(n.id)
@@ -313,6 +371,8 @@ export default function TableView() {
                             {!favoritesOnly && <BranchMovement id={n.id} />}
                             <button
                               className="node-name"
+                              data-drag-row-trigger
+                              data-translation-missing={missingCell(n, k)}
                               onClick={() => setSelected(n.id)}
                             >
                               <StyledNodeName node={n} />
@@ -322,7 +382,7 @@ export default function TableView() {
                           <TaskStatusField node={n} />
                         ) : k === "image" ? (
                           n.image ? (
-                            <MediaPreview className="table-image" src={n.image} label={translatedTreeText(n, n.name, language, dataDictionary)} compact />
+                            <MediaPreview className="table-image" src={n.image} label={translatedTreeText(n, n.name, activeLanguage, dataDictionary)} compact />
                           ) : (
                             "—"
                           )
@@ -333,12 +393,12 @@ export default function TableView() {
                           </span>
                         ) : (
                           <span className="table-cell-text" title={isQuizColumn(k) ? cell(n, k) : undefined}>
-                            <bdi dir={quizAnswerColumns.has(k) ? direction : undefined}>{String(cell(n, k) ?? "")}</bdi>
+                            <bdi dir={quizAnswerColumns.has(k) ? direction : undefined} data-translation-missing={missingCell(n, k)}>{String(cell(n, k) ?? "")}</bdi>
                           </span>
                         )}
                       </td>
                     ))}
-                  </tr>
+                  </TableDragRow>
                 ))}
             </tbody>
           </table>
@@ -358,6 +418,10 @@ export default function TableView() {
               <ActionButton type="button" className="button" disabled={!columns.hidden.some((key) => keys.includes(key))}
                 onClick={columns.showAll}>
                 {$tr(messages.showAllColumns)}
+              </ActionButton>
+              <ActionButton type="button" className="button" disabled={!Object.keys(columns.widths).length}
+                onClick={columns.resetWidths}>
+                {$tr(messages.resetTableColumnWidths)}
               </ActionButton>
             </div>
             {[

@@ -1,11 +1,61 @@
 "use client";
+import { useId, useState } from "react";
+import { FileClock, PanelsTopLeft, RotateCcw, Sparkles } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
-import { RotateCcw, FileClock } from "lucide-react";
 import { useSavedState } from "../settings-store";
 import type { MotionMode } from "../../../shared/motion/motion";
-import { usePreferencesState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import ActionButton from "../../../shared/ui/ActionButton";
-export default function PreferenceActions() {
+import SettingsChoiceRow from "./SettingsChoiceRow";
+
+export function WorkspaceViewPreferences() {
+  const { $tr, inspectorSize, setInspectorSize } = useWorkspace();
+  const [motion, setMotion] = useSavedState<MotionMode>(
+    "account:motion",
+    "auto",
+  );
+  const [sizeOpen, setSizeOpen] = useState(false);
+  const sizeId = useId();
+  const sizeLabel = $tr(messages.itemPanelSizeOnThisDevice);
+
+  return (
+    <>
+      <SettingsChoiceRow<MotionMode>
+        icon={Sparkles}
+        label={$tr(messages.interfaceAnimations)}
+        value={motion}
+        options={[
+          { value: "auto", label: $tr(messages.automaticFollowingDeviceSettings) },
+          { value: "off", label: $tr(messages.turnAnimationsOff) },
+        ]}
+        onChange={setMotion}
+      />
+      <ActionButton
+        aria-expanded={sizeOpen}
+        aria-controls={sizeId}
+        onClick={() => setSizeOpen((open) => !open)}
+      >
+        <PanelsTopLeft aria-hidden="true" />
+        {sizeLabel}
+      </ActionButton>
+      <div id={sizeId} className="settings-size-control" hidden={!sizeOpen}>
+        <input
+          type="range"
+          min="15"
+          max="45"
+          aria-label={sizeLabel}
+          value={inspectorSize}
+          onChange={(event) => setInspectorSize(Number(event.target.value))}
+        />
+        <output aria-hidden="true">
+          <bdi>{inspectorSize}%</bdi>
+        </output>
+      </div>
+    </>
+  );
+}
+
+export function WorkspaceDeviceActions() {
   const {
     $tr,
     busy,
@@ -13,65 +63,34 @@ export default function PreferenceActions() {
     openChildModal,
     setDraftTreeId,
     preferences,
-    inspectorSize,
-    setInspectorSize,
     user,
-  } = usePreferencesState();
-  const [motion, setMotion] = useSavedState<MotionMode>(
-    "account:motion",
-    "auto",
-  );
+  } = useWorkspace();
   return (
     <>
       <ActionButton
-        className="button full"
         disabled={busy}
         onClick={() => {
           setDraftTreeId(null);
           openChildModal("drafts");
         }}
       >
-        <FileClock size={17} />
+        <FileClock aria-hidden="true" />
         {$tr(messages.draftsOnThisDevice)}
       </ActionButton>
-      <label>
-        {$tr(messages.interfaceAnimations)}
-        <select
-          value={motion}
-          onChange={(e) => setMotion(e.target.value as MotionMode)}
-        >
-          <option value="auto">{$tr(messages.automaticFollowingDeviceSettings)}</option>
-          <option value="off">{$tr(messages.turnAnimationsOff)}</option>
-        </select>
-      </label>
-      <label>
-        {$tr(messages.itemPanelSizeOnThisDevice)}
-        <input
-          type="range"
-          min="15"
-          max="45"
-          value={inspectorSize}
-          onChange={(e) => setInspectorSize(Number(e.target.value))}
-        />
-      </label>
-
       <ActionButton
-        className="button full"
         disabled={busy || !preferences.ready}
         onClick={resetPreferences}
       >
-        <RotateCcw size={17} />
+        <RotateCcw aria-hidden="true" />
         {$tr(messages.resetPreferencesToDefaults)}
       </ActionButton>
       {preferences.error && (
         <div role="alert">
           <p>{$tr(preferences.error)}</p>
-          <button
-            className="button"
-            onClick={() => preferences.load(user?.id || null)}
-          >
+          <ActionButton onClick={() => preferences.load(user?.id || null)}>
+            <RotateCcw aria-hidden="true" />
             {$tr(messages.retrySynchronization)}
-          </button>
+          </ActionButton>
         </div>
       )}
     </>

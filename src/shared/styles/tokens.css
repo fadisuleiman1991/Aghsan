@@ -41,6 +41,7 @@
   --ui-space-60: 3.75rem;
   --ui-space-70: 4.375rem;
   --ui-control-height: 2rem;
+  --ui-control-height-touch: 2.75rem;
   --ui-dialog-gap: var(--ui-space-12);
   --ui-dialog-padding: var(--ui-space-20);
   --ui-dialog-radius: 0.875rem;

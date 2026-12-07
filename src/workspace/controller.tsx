@@ -16,6 +16,7 @@ import { useTreePresentation } from "../features/tree-editor/hooks/useTreePresen
 import { useWorkspaceAssistant } from "../features/assistant/useWorkspaceAssistant";
 import { useExportWorkflow } from "../features/export/useExportWorkflow";
 import { useImportWorkflow } from "../features/import/useImportWorkflow";
+import { useMobileSidebar } from "./hooks/useMobileSidebar";
 import { useDialogNavigation } from "./hooks/useDialogNavigation";
 import { useWorkspaceNavigation } from "./navigation/useWorkspaceNavigation";
 import type { Run } from "./contracts";
@@ -47,7 +48,7 @@ export function useWorkspaceController() {
     scope, selected, view, favoritesOnly, setSelected, setScope, setExpanded,
     definitions, setDisplayLimit, clearFilters, filteredTreeNodes,
   } = presentation;
-  const [sidebar, setSidebar] = useDeviceState("sidebar", false);
+  const [sidebar, setSidebar] = useMobileSidebar();
   const [showProps, setShowProps] = useSavedState(
     "tree:" + (tree?.id || "none") + ":propertyPanel", true,
   );
@@ -79,8 +80,8 @@ export function useWorkspaceController() {
   });
   const activeType = types.find((type) => type.id === tree?.type) || baseTypes[0];
   const nodeForm = useNodeForm({
-    tree, owned, commit, busy, activeColor: activeType.color, latestTree, run,
-    definitions, scope, selected, setScope, setSelected, setExpanded,
+    tree, owned, commit, busy, activeColor: activeType.color, run,
+    scope, selected, setScope, setSelected, setExpanded,
     ops, setOps, setModal, openChildModal, setError, $tr,
   });
   const assistant = useWorkspaceAssistant({ tree, owned, commit, scope, latestTree, language, run, setNotice });

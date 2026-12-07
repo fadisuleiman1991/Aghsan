@@ -1,8 +1,15 @@
 "use client";
+import { selectableTreeTypes } from "../../../domain/trees/model";
 import { useId, useState } from "react";
-import { supportsQuizExample } from "../../../domain/trees/quiz-example";
+import FolderPickerField from "../../library/components/FolderPickerField";
+import { libraryName } from "../../../domain/library/localized-library-name";
+import { usePreferences } from "../../preferences/preferences";
+import NameTranslationFields from "../../library/components/NameTranslationFields";
+import type { NameVariants } from "../../../domain/library/localized-library-name";
+import RequiredMark from "../../../shared/ui/RequiredMark";
+import { treeExampleCopy } from "../../../domain/trees/tree-example";
 import { messages } from "../../../shared/i18n/translations";
-import { useTreeControlsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function TreeDialog() {
   const {
@@ -14,69 +21,58 @@ export default function TreeDialog() {
     types,
     typeName,
     folders,
+    newFolder,
     busy,
-  } = useTreeControlsState();
-  const [includeExample, setIncludeExample] = useState(false);
+  } = useWorkspace();
   const exampleDescriptionId = useId();
-  const offerExample = supportsQuizExample(newTree.type, types);
+  const [includeExample, setIncludeExample] = useState(false);
+  const [translations, setTranslations] = useState<{source: string; variants: NameVariants}>();
+  const variants = translations?.source === newTree.name ? translations.variants : {};
+  const { activeLanguage } = usePreferences();
+  const folderName = (folder: (typeof folders)[number]) => libraryName(folder, activeLanguage);
+  const example = treeExampleCopy(newTree.type, types);
+  if (modal !== "tree") return null;
   return (
-    modal === "tree" && (
-      <form onSubmit={(event) => createTree(event, offerExample && includeExample)}>
+    <form onSubmit={(event) => {
+      if (busy) event.preventDefault();
+      else createTree(event, !!example && includeExample, variants);
+    }}>
+      <NameTranslationFields name={newTree.name} variants={variants} disabled={busy}
+        onChange={(language, value) => setTranslations((prior) => ({ source: newTree.name,
+          variants: { ...(prior?.source === newTree.name ? prior.variants : {}), [language]: value } }))}>
         <label>
-          {$tr(messages.treeName)}
-          <input
-            required
-            maxLength={200}
-            value={newTree.name}
-            onChange={(e) => setNewTree({ ...newTree, name: e.target.value })}
-          />
+          <span>{$tr(messages.treeName)}<RequiredMark /></span>
+          <input required maxLength={200} value={newTree.name}
+            onChange={(e) => setNewTree({ ...newTree, name: e.target.value })} />
         </label>
         <label>
           {$tr(messages.type)}
-          <select
-            value={newTree.type}
-            onChange={(e) => {
-              setIncludeExample(false);
-              setNewTree({ ...newTree, type: e.target.value });
-            }}
-          >
-            {types.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.icon} {typeName(t)}
-              </option>
+          <select value={newTree.type} onChange={(e) => setNewTree({ ...newTree, type: e.target.value })}>
+            {selectableTreeTypes(types).map((t) => (
+              <option key={t.id} value={t.id}>{t.icon} {typeName(t)}</option>
             ))}
           </select>
         </label>
-        <label>
-          {$tr(messages.folder2)}
-          <select
-            value={newTree.folder}
-            onChange={(e) => setNewTree({ ...newTree, folder: e.target.value })}
-          >
-            <option value="">{$tr(messages.mainLibrary)}</option>
-            {folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                <bdi>{f.name}</bdi>
-              </option>
-            ))}
-          </select>
-        </label>
-        {offerExample && <>
+        <FolderPickerField label={$tr(messages.folder2)} createLabel={$tr(messages.createNewFolder)}
+          onCreate={() => newFolder(newTree.folder, true)} disabled={busy} value={newTree.folder}
+          onChange={(e) => setNewTree({ ...newTree, folder: e.target.value })}>
+          <option value="">{$tr(messages.mainLibrary)}</option>
+          {folders.map((folder) => (
+            <option key={folder.id} value={folder.id}>{folderName(folder)}</option>
+          ))}
+        </FolderPickerField>
+        {example && <>
           <label className="check-label">
-            <input type="checkbox" checked={includeExample}
-              aria-describedby={exampleDescriptionId}
+            <input type="checkbox" checked={includeExample} aria-describedby={exampleDescriptionId}
               onChange={(event) => setIncludeExample(event.target.checked)} />
-            {$tr(messages.quizExampleAdd)}
+            {$tr(example.label)}
           </label>
-          <p id={exampleDescriptionId} className="muted">{$tr(messages.quizExampleHint)}</p>
+          <span id={exampleDescriptionId} hidden>{$tr(example.hint)}</span>
         </>}
-        <p className="muted">
-          {$tr(messages.newTreesArePrivatePublicAccessRequires)}
-        </p>
         <button className="button primary full" disabled={busy}>
           {$tr(messages.createTree)}
         </button>
-      </form>
-    )
+      </NameTranslationFields>
+    </form>
   );
 }

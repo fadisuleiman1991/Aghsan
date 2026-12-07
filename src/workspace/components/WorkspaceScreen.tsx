@@ -10,7 +10,7 @@ import UpdateNotice from "./UpdateNotice";
 import { useMotion } from "../../shared/motion/useMotion";
 import { nodePath } from "../../domain/trees/model";
 import { X, LoaderCircle } from "lucide-react";
-import { useWorkspaceShellState } from "../context";
+import { useWorkspace } from "../context";
 import AccountDialog from "../../features/accounts/components/AccountDialog";
 import ApprovalsDialog from "../../features/meta/components/ApprovalsDialog";
 import AuthenticationDialog from "../../features/accounts/components/AuthenticationDialog";
@@ -23,15 +23,22 @@ import ForgotDialog from "../../features/accounts/components/ForgotDialog";
 import HelpDialog from "./HelpDialog";
 import ImportDialog from "../../features/import/components/ImportDialog";
 import ImportPreviewDialog from "../../features/import/components/ImportPreviewDialog";
+import LibrarySettings from "../../features/library/components/LibrarySettings";
 import LibrarySidebar from "../../features/library/components/LibrarySidebar";
 import NodeDialog from "../../features/tree-editor/components/NodeDialog";
 import NodeOperations from "../../features/tree-editor/components/NodeOperations";
 import PropertySchemaDialog from "../../features/tree-editor/components/PropertySchemaDialog";
+import LanguagePacksDialog from "../../features/preferences/components/LanguagePacksDialog";
+import ThemeOptions from "../../features/preferences/components/ThemeOptions";
 import ResetDialog from "../../features/preferences/components/ResetDialog";
+import TreeCreationInfo from "../../features/tree-editor/components/TreeCreationInfo";
 import TreeDialog from "../../features/tree-editor/components/TreeDialog";
+import TreeNameDialog from "../../features/tree-editor/components/TreeNameDialog";
 import TreeOpsDialog from "../../features/tree-editor/components/TreeOpsDialog";
 import TypesDialog from "../../features/meta/components/TypesDialog";
+import WorkspaceActionConfirmation from "./WorkspaceActionConfirmation";
 import WorkspaceContent from "./WorkspaceContent";
+import { WorkspaceTranslationAuditProvider } from "./WorkspaceTranslationAudit";
 import WorkspaceHeader from "./WorkspaceHeader";
 
 export default function WorkspaceScreen() {
@@ -55,10 +62,10 @@ export default function WorkspaceScreen() {
     slide,
     dialogDepth,
     importFlow,
-  } = useWorkspaceShellState();
+  } = useWorkspace();
   const motionRoot = useMotion();
   return (
-    <div
+    <WorkspaceTranslationAuditProvider><div
       className="app-shell"
       ref={motionRoot}
       data-motion-tree={tree?.id || ""}
@@ -107,12 +114,25 @@ export default function WorkspaceScreen() {
         {<WorkspaceContent />}
       </div>
       {<NodeOperations />}
-      {modal && (
+      {modal === "languageSettings" && (
+        <LanguagePacksDialog
+          key={user?.id ?? "guest"}
+          onClose={closeModal}
+          canManagePacks={!!user && !user.must_change}
+        />
+      )}
+      {modal && modal !== "languageSettings" && (
         <Dialog
           open
+          allowChild
+          navigationKey={modal + ":" + dialogDepth}
           title={
             (
               {
+                settings: $tr(messages.workspaceSettings),
+                confirmLogout: $tr(messages.logOut),
+                confirmMetaTree: $tr(messages.advancedManagement),
+                styleSettings: $tr(messages.interfaceTheme),
                 properties: $tr(messages.treeProperties),
                 backups: $tr(messages.backupAndRestore),
                 auth:
@@ -121,10 +141,13 @@ export default function WorkspaceScreen() {
                 tree: $tr(messages.newTree),
                 node: editId ? $tr(messages.editNode) : $tr(messages.newNode),
                 cardFaces: $tr(messages.slideAndGridCardFaces),
+                treeName: $tr(messages.rename),
                 treeOps: $tr(messages.treeOperations),
                 export: $tr(messages.export),
                 types: $tr(messages.treeTypes),
                 folder: folderForm.id ? $tr(messages.editFolder) : $tr(messages.newFolder),
+                folderFromTree: $tr(messages.newFolder),
+                folderParent: $tr(messages.newFolder),
                 folderOps: $tr(messages.folderOperations),
                 approvals: $tr(messages.treePublicationRequests),
                 drafts: $tr(messages.draftsOnThisDevice),
@@ -134,7 +157,7 @@ export default function WorkspaceScreen() {
                 reset: $tr(messages.setANewPassword),
                 forgot: $tr(messages.passwordRecovery),
                 import: $tr(messages.import),
-                help: $tr(messages.howToUseAghsan),
+                help: $tr(messages.aboutAghsanTitle),
               } as any
             )[modal]
           }
@@ -154,7 +177,7 @@ export default function WorkspaceScreen() {
           busy={busy}
           onCloseRequest={closeModal}
           headingActions={
-            ["import", "importPreview", "export"].includes(modal) ? (
+            modal === "tree" ? <TreeCreationInfo /> : ["import", "importPreview", "export"].includes(modal) ? (
               <TransferInfo kind={modal === "export" ? "export" : "import"} importWarnings={importFlow.importWarnings} />
             ) : undefined
           }
@@ -168,17 +191,21 @@ export default function WorkspaceScreen() {
           {modal === "properties" && <PropertySchemaDialog key={tree?.id} />}
           {modal === "backups" && user?.role === "admin" && <BackupsDialog />}
           {<AuthenticationDialog />}
-          {modal === "tree" && <TreeDialog />}
+          {(modal === "tree" || modal === "folderFromTree" || modal === "folderParent") && <TreeDialog />}
           {<NodeDialog />}
           {<TreeOpsDialog />}
+          {modal === "treeName" && <TreeNameDialog key={tree?.id} />}
           {<ExportDialog />}
           {<TypesDialog />}
-          {<FolderDialog />}
+          {(modal === "folder" || modal === "folderFromTree" || modal === "folderParent") && <FolderDialog key={folderForm.id ?? ("new:" + dialogDepth)} />}
           {<FolderOpsDialog />}
           {<ApprovalsDialog />}
           {<ImportDialog />}
           {<ChatDialog />}
           {<ImportPreviewDialog />}
+          {modal === "settings" && <LibrarySettings />}
+          <WorkspaceActionConfirmation />
+          {modal === "styleSettings" && <ThemeOptions />}
           {<AccountDialog />}
           {modal === "drafts" && <DraftsDialog />}
           {<ForgotDialog />}
@@ -188,6 +215,6 @@ export default function WorkspaceScreen() {
       )}
       <LeaveTreeDialog />
       <ImportFileInput />
-    </div>
+    </div></WorkspaceTranslationAuditProvider>
   );
 }

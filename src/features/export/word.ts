@@ -145,7 +145,7 @@ export async function createWord(tree: Tree, o: Options) {
           },
         }
       : {};
-  const tocTitle = getLocale(o.language).contentsTitle;
+  const tocTitle = o.contentsTitle || getLocale(o.language).contentsTitle;
   const sections: any[] = [];
   if (o.toc)
     sections.push({

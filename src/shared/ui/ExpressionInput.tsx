@@ -1,6 +1,7 @@
 "use client";
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { insertSeparatedTemplateToken, insertTemplateText } from "../../domain/properties/template-fields";
+import RequiredMark from "./RequiredMark";
 import { messages } from "../i18n/translations";
 import { usePreferences } from "../../features/preferences/preferences";
 
@@ -8,6 +9,7 @@ export type ExpressionInputControls = { insert: (text: string, joiner?: string) 
 type Reference = { key: string; label: string };
 type Props = {
   label: string;
+  required?: boolean;
   value: string;
   onChange: (value: string) => void;
   references: Reference[];
@@ -22,7 +24,7 @@ type Props = {
 };
 
 const ExpressionInput = forwardRef<ExpressionInputControls, Props>(function ExpressionInput({
-  label, value, onChange, references, rows = 5, maxLength, placeholder,
+  label, value, onChange, references, rows = 5, maxLength, placeholder, required = false,
   className = "property-expression-input", fieldKey, referenceJoiner,
   adjacentTokenSeparator, referenceGroupLabel,
 }, ref) {
@@ -60,10 +62,11 @@ const ExpressionInput = forwardRef<ExpressionInputControls, Props>(function Expr
   return (
     <div className="property-expression-field">
       <label>
-        {label}
+        {required ? <span>{label}<RequiredMark /></span> : label}
         <textarea
           ref={field}
           aria-label={label}
+          aria-required={required || undefined}
           dir="ltr"
           data-field-key={fieldKey}
           className={className}

@@ -1,3 +1,7 @@
+import { branchFrames, collapseFrames, movementFrames, navigationMotion, slideFrames, type Rect } from "./keyframes";
+
+export { branchFrames, collapseFrames, movementFrames, navigationMotion, slideFrames } from "./keyframes";
+
 export type MotionMode = "auto" | "off";
 export const motionDuration = 220;
 export function motionDisabled() {
@@ -7,52 +11,6 @@ export function motionDisabled() {
     (typeof matchMedia === "function" &&
       matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
-}
-export function movementFrames(dx: number, dy: number) {
-  return [
-    { transform: `translate(${dx}px, ${dy}px)` },
-    { transform: "translate(0px, 0px)" },
-  ];
-}
-export function navigationMotion(
-  old: {
-    tree: string;
-    scope: string;
-    depth: number;
-    view: string;
-    slide: number;
-  },
-  next: typeof old,
-  rtl: boolean,
-) {
-  const sign = rtl ? -1 : 1;
-  if (old.tree !== next.tree) return { x: 0, scale: 1, kind: "tree" };
-  if (old.scope !== next.scope) {
-    const inward = next.depth > old.depth;
-    return {
-      x: (inward ? 36 : -36) * sign,
-      scale: inward ? 0.98 : 1.02,
-      kind: inward ? "enter" : "leave",
-    };
-  }
-  if (old.view !== next.view) return { x: 0, scale: 1, kind: "view" };
-  if (old.slide !== next.slide)
-    return {
-      x: (next.slide > old.slide ? 36 : -36) * sign,
-      scale: 1,
-      kind: "slide",
-    };
-  return null;
-}
-type Rect = { left: number; top: number; width: number; height: number };
-/** Transform a card toward the centre of its branch, or reverse to reveal it. */
-export function branchFrames(card: Rect, branch: Rect, inward: boolean): Keyframe[] {
-  const x = branch.left + branch.width / 2 - (card.left + card.width / 2);
-  const y = branch.top + branch.height / 2 - (card.top + card.height / 2);
-  const scale = Math.min(0.58, branch.width / card.width, branch.height / card.height);
-  const atBranch = { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${scale})` };
-  const atLevel = { opacity: 1, transform: "translate(0px, 0px) scale(1)" };
-  return inward ? [atBranch, atLevel] : [atLevel, atBranch];
 }
 type Item = {
   element: HTMLElement;
@@ -528,7 +486,21 @@ export function installMotion(root: HTMLElement) {
       )
         continue;
       if (before) {
-        if (before.content !== item.content) {
+        const openingFolder = el.tagName === "DIALOG" &&
+          current.dialogDepth > previous.dialogDepth &&
+          (current.modal === "folderFromTree" || current.modal === "folderParent");
+        const returningFromFolder = el.tagName === "DIALOG" &&
+          current.dialogDepth < previous.dialogDepth &&
+          (previous.modal === "folderFromTree" || previous.modal === "folderParent");
+        if (openingFolder || returningFromFolder) {
+          // Animate the entire dialog, including the header. Keep the same native
+          // dialog so Back, focus trapping and the caller's draft remain intact.
+          animate(el, [
+            { opacity: 0.45, transform: openingFolder ? "translateY(12px) scale(0.94)" : "translateY(-6px) scale(1.02)" },
+            { opacity: 1, transform: "translateY(0) scale(1)" },
+          ]);
+          animated.add(el);
+        } else if (before.content !== item.content) {
           const body = el.querySelector<HTMLElement>(".dialog-body") || el;
           const sign = current.dialogDepth < previous.dialogDepth ? -1 : 1;
           animate(body, [
@@ -706,24 +678,4 @@ export function installMotion(root: HTMLElement) {
     document.removeEventListener("drop", endDrag, true);
     document.removeEventListener("aghsan-motion-change", settings);
   };
-}
-
-export function slideFrames(width: number, direction: number) {
-  return {
-    outgoing: [
-      { transform: "translateX(0px)" },
-      { transform: `translateX(${-width * direction}px)` },
-    ],
-    incoming: [
-      { transform: `translateX(${width * direction}px)` },
-      { transform: "translateX(0px)" },
-    ],
-  };
-}
-export function collapseFrames(distance: number) {
-  return [
-    { opacity: 1, transform: "translateY(0px)" },
-    { opacity: 0.9, offset: 0.8, transform: `translateY(${distance * 0.8}px)` },
-    { opacity: 0, transform: `translateY(${distance}px)` },
-  ];
 }

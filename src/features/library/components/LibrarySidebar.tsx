@@ -1,69 +1,73 @@
 "use client";
+import { useId, useState } from "react";
 import { messages } from "../../../shared/i18n/translations";
-import { useDeviceState } from "../../preferences/settings-store";
-import ActionButton from "../../../shared/ui/ActionButton";
+import { useSettings, useDeviceState } from "../../preferences/settings-store";
 import {
   ChevronLeft,
-  GitBranch,
-  FolderOpen,
   LogIn,
   LogOut,
-  Mail,
   Plus,
-  Save,
-  Search,
-  Settings2,
-  Shield,
-  Upload,
+  Settings,
   X,
+  UserRound,
 } from "lucide-react";
-import { api } from "../../../infrastructure/browser/workspace-api";
-import { useLibraryState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
+import AghsanMark from "../../../shared/ui/AghsanMark";
 import LibraryCatalog from "./LibraryCatalog";
+import LibraryRootToggle from "./LibraryRootToggle";
+import LibrarySearch from "./LibrarySearch";
+import { displayAccountName, displayProfileKey } from "../../accounts/display-profile";
+import { usePreferences } from "../../preferences/preferences";
 import { useLibraryView } from "../hooks/useLibraryView";
-import type { LibraryView } from "../library-view";
 
 export default function LibrarySidebar() {
   const {
     goHome,
-    openMetaTree,
-    logout,
     libraryDropProps,
     libraryDropTarget,
-    startImport,
     sidebar,
     $tr,
     setSidebar,
     protect,
     setNewTree,
     setModal,
-    librarySearch,
-    setLibrarySearch,
     user,
     newFolder,
-    trees,
-    tree,
-    openTree,
-    types,
-    owned,
-    dirty,
-    run,
-    setTree,
-    setDirty,
-    workspace,
-  } = useLibraryState();
+    folders,
+    setFolderExpanded,
+  } = useWorkspace();
   const [collapsed, setCollapsed] = useDeviceState("libraryCollapsed", false);
-  const { libraryView, setLibraryView } = useLibraryView(user?.id || "guest");
+  const [libraryRootOpen, setLibraryRootOpen] = useState(true);
+  const catalogId = useId();
+  function toggleLibraryRoot() {
+    setLibraryRootOpen(!libraryRootOpen);
+    setFolderExpanded(new Set());
+  }
+  function expandLibraryRoot() {
+    setLibraryRootOpen(true);
+    setFolderExpanded(new Set(folders.map((folder) => folder.id)));
+  }
+  const { libraryView } = useLibraryView(user?.id || "guest");
+  const { ready, owner, values } = useSettings();
+  const { activeLanguage } = usePreferences();
+  const name = user
+    ? displayAccountName(ready && owner === user.id ? values[displayProfileKey] : undefined, activeLanguage, user.email)
+    : "";
   return (
     <>
-      {sidebar && (
-        <button
-          className="sidebar-backdrop"
-          aria-label={$tr(messages.closeLibrary)}
-          onClick={() => setSidebar(false)}
-        />
-      )}
-      <aside className={"sidebar " + (sidebar ? "mobile-open " : "") + (collapsed ? "sidebar-collapsed" : "")}>
+      <button
+        type="button"
+        className="sidebar-backdrop"
+        aria-label={$tr(messages.closeLibrary)}
+        aria-hidden={!sidebar}
+        disabled={!sidebar}
+        tabIndex={-1}
+        onClick={() => setSidebar(false)}
+      />
+      <aside
+        id="workspace-library-sidebar"
+        className={"sidebar " + (sidebar ? "mobile-open " : "") + (collapsed ? "sidebar-collapsed" : "")}
+      >
         <button
           type="button"
           className="icon-button sidebar-collapse-toggle"
@@ -76,17 +80,17 @@ export default function LibrarySidebar() {
           <div className="brand">
             <button
               type="button"
-              className="brand-mark"
+              className="brand-home"
               aria-label={$tr(messages.home)}
               title={$tr(messages.home)}
               onClick={goHome}
             >
-              <GitBranch size={26} />
+              <AghsanMark size={26} />
+              <span className="brand-copy">
+                <strong>{$tr(messages.aghsan)}</strong>
+                <span className="brand-subtitle">{$tr(messages.treeDataRepresentation)}</span>
+              </span>
             </button>
-            <div>
-              <strong>{$tr(messages.aghsan)}</strong>
-              <span>{$tr(messages.treeDataRepresentation)}</span>
-            </div>
             <button
               className="mobile-only icon-button sidebar-close"
               aria-label={$tr(messages.closeLibrary)}
@@ -109,28 +113,8 @@ export default function LibrarySidebar() {
             >
               <Plus size={18} />
             </button>
-            <div className="library-search">
-              <Search size={15} />
-              <input
-                aria-label={$tr(messages.searchLibrary)}
-                placeholder={$tr(messages.searchTheLibrary)}
-                value={librarySearch}
-                onChange={(e) => setLibrarySearch(e.target.value)}
-              />
-            </div>
+            <LibrarySearch />
           </div>
-          <label className="library-view-select">
-            {$tr(messages.groupTreesBy)}
-            <select
-              aria-label={$tr(messages.groupTreesBy)}
-              value={libraryView}
-              onChange={(e) => setLibraryView(e.target.value as LibraryView)}
-            >
-              <option value="visibility">{$tr(messages.visibility)}</option>
-              <option value="type">{$tr(messages.type)}</option>
-              <option value="folders">{$tr(messages.folders)}</option>
-            </select>
-          </label>
           {libraryView === "folders" && (
             <div
               className={
@@ -139,10 +123,12 @@ export default function LibrarySidebar() {
               }
               {...libraryDropProps(null)}
             >
-              <span className="library-root-name">
-                <FolderOpen size={17} />
-                {$tr(messages.mainLibrary)}
-              </span>
+              <LibraryRootToggle
+                open={libraryRootOpen}
+                controls={catalogId}
+                onToggle={toggleLibraryRoot}
+                onExpandAll={expandLibraryRoot}
+              />
               <button
                 className="icon-button library-add"
                 aria-label={$tr(messages.addFolder)}
@@ -154,78 +140,46 @@ export default function LibrarySidebar() {
             </div>
           )}
         </div>
-        <nav className="library ui-scroll-region">
+        <nav className="library ui-scroll-region" id={catalogId} hidden={libraryView === "folders" && !libraryRootOpen}>
           <LibraryCatalog view={libraryView} />
         </nav>
         <div className="sidebar-bottom ui-fixed-region">
-          <ActionButton aria-label={$tr(messages.import)} title={$tr(messages.import)}
-            onClick={() => {
-              startImport(false);
-            }}
-          >
-            <Upload size={17} />
-            <span className="sidebar-action-label">{$tr(messages.import)}</span>
-          </ActionButton>
-          <ActionButton aria-label={$tr(messages.manageTypes)} title={$tr(messages.manageTypes)}
-            onClick={() => {
-              if (protect()) setModal("types");
-            }}
-          >
-            <Settings2 size={17} />
-            <span className="sidebar-action-label">{$tr(messages.manageTypes)}</span>
-          </ActionButton>
-          {user && (
-            <ActionButton aria-label={$tr(messages.advancedManagement)} title={$tr(messages.advancedManagement)} onClick={openMetaTree}>
-              <GitBranch size={17} />
-              <span className="sidebar-action-label">{$tr(messages.advancedManagement)}</span>
-            </ActionButton>
-          )}
-          {user?.role === "admin" && (
-            <ActionButton aria-label={$tr(messages.publicationRequests)} title={$tr(messages.publicationRequests)} onClick={() => setModal("approvals")}>
-              <Shield size={17} />
-              <span className="sidebar-action-label">{$tr(messages.publicationRequests)}</span>
-              <span className="badge">
-                {trees.filter((t) => t.pending).length}
-              </span>
-            </ActionButton>
-          )}
-          {user?.role === "admin" && (
-            <ActionButton aria-label={$tr(messages.backupAndRestore)} title={$tr(messages.backupAndRestore)} onClick={() => setModal("backups")}>
-              <Save size={17} />
-              <span className="sidebar-action-label">{$tr(messages.backupAndRestore)}</span>
-            </ActionButton>
-          )}
-          {user && (
-            <ActionButton aria-label={$tr(messages.accountSettings)} title={$tr(messages.accountSettings)} onClick={() => setModal("account")}>
-              <Mail size={16} />
-              <span className="sidebar-action-label">{$tr(messages.accountSettings)}</span>
-            </ActionButton>
-          )}
           <div className="account">
-            <span className="avatar">
-              {user?.email[0].toUpperCase() || $tr(messages.g)}
-            </span>
-            <div>
-              <strong>
-                {user
-                  ? user.role === "admin"
-                    ? $tr(messages.workspaceAdministrator)
-                    : $tr(messages.personalAccount)
-                  : $tr(messages.guest)}
-              </strong>
-              <span
-                className={user ? "account-email" : undefined}
-                dir={user ? "ltr" : undefined}
-                title={user?.email}
+            {user ? (
+              <button
+                type="button"
+                className="account-identity"
+                title={$tr(messages.accountSettings)}
+                aria-label={$tr(messages.accountSettings) + ": " + name}
+                aria-haspopup="dialog"
+                onClick={() => setModal("account")}
               >
-                <bdi>{user?.email || $tr(messages.explorePublicTrees)}</bdi>
-              </span>
-            </div>
+                <span className="avatar" aria-hidden="true">
+                  {Array.from(name)[0]?.toLocaleUpperCase() || <UserRound size={17} />}
+                </span>
+                <span className="account-copy">
+                  <strong className="account-name"><bdi>{name}</bdi></strong>
+                  {user.role === "admin" && <span className="account-role">{$tr(messages.workspaceAdministrator)}</span>}
+                </span>
+              </button>
+            ) : (
+              <>
+                <span className="avatar" aria-hidden="true"><UserRound size={17} /></span>
+                <div className="account-placeholder" aria-hidden="true" />
+              </>
+            )}
+            <button type="button" className="icon-button library-settings-toggle"
+              title={$tr(messages.workspaceSettings)} aria-label={$tr(messages.workspaceSettings)}
+              aria-haspopup="dialog" onClick={() => setModal("settings")}>
+              <Settings size={19} aria-hidden="true" />
+            </button>
             {user ? (
               <button
                 className="icon-button"
                 title={$tr(messages.logOut)}
-                onClick={logout}
+                aria-label={$tr(messages.logOut)}
+                aria-haspopup="dialog"
+                onClick={() => setModal("confirmLogout")}
               >
                 <LogOut size={17} />
               </button>

@@ -1,3 +1,4 @@
+import { isValidNodeMediaReference } from "../../domain/trees/example-media";
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
 import type { Node, Property } from "../../domain/trees/model";
@@ -109,7 +110,7 @@ export function normalizeImage(raw: string, origin: string) {
     const url = new URL(raw, origin);
     if (
       url.origin === origin &&
-      /^\/api\/media\?id=[a-f0-9-]{36}$/.test(url.pathname + url.search)
+      isValidNodeMediaReference(url.pathname + url.search)
     )
       return url.pathname + url.search;
   } catch {}

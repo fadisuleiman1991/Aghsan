@@ -1,7 +1,7 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { useRef, useState } from "react";
-import { useExportState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { propertyTokens } from "../../../domain/properties/template-fields";
 import ExpressionInput, { type ExpressionInputControls } from "../../../shared/ui/ExpressionInput";
 export default function TemplateFields() {
@@ -11,7 +11,7 @@ export default function TemplateFields() {
     setExportOptions: set,
     keys,
     label,
-  } = useExportState();
+  } = useWorkspace();
 
   const [chosen, setChosen] = useState<string[]>([]),
     [separator, setSeparator] = useState(" | "),

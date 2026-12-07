@@ -1,9 +1,9 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
-import { useWorkspaceShellState } from "../context";
+import { useWorkspace } from "../context";
 
 export default function WorkspaceFooter() {
-  const { owned, $tr, dirty, tree } = useWorkspaceShellState();
+  const { owned, $tr, dirty, tree } = useWorkspace();
   if (!tree) return null;
   return (
     <div className="workspace-footer">

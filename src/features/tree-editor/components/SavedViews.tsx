@@ -1,9 +1,10 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import React, { useState } from "react";
 import { Bookmark, Trash2 } from "lucide-react";
 import { useSettings, useSavedState } from "../../preferences/settings-store";
-import { useTreePresentationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 type SavedView = {
@@ -17,7 +18,7 @@ type SavedView = {
   columns: any;
 };
 export default function SavedViews() {
-  const w = useTreePresentationState(),
+  const w = useWorkspace(),
     settings = useSettings();
   const key = "tree:" + (w.tree?.id || "none");
   const [views, setViews] = useSavedState<SavedView[]>(key + ":views", []);
@@ -39,7 +40,7 @@ export default function SavedViews() {
           title={w.$tr(messages.savedViews)}
           onCloseRequest={() => setOpen(false)}
         >
-          <div className="multi-filter-options">
+          <div className="multi-filter-options saved-view-list">
             {views.map((v) => (
               <div className="inline" key={v.id}>
                 <ActionButton
@@ -89,8 +90,9 @@ export default function SavedViews() {
             }}
           >
             <label>
-              {w.$tr(messages.viewName)}
+              <span>{w.$tr(messages.viewName)}<RequiredMark /></span>
               <input
+                aria-required="true"
                 value={name}
                 maxLength={100}
                 onChange={(e) => setName(e.target.value)}

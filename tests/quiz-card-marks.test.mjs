@@ -34,7 +34,7 @@ registerHooks({
 });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { WorkspaceProviders } = await import('../src/workspace/context.tsx');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
 const { default: NodeCard } = await import('../src/features/tree-editor/components/NodeCard.tsx');
 const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
 const { default: NodeIndicators } = await import('../src/features/tree-editor/components/NodeIndicators.tsx');
@@ -65,7 +65,7 @@ function App({ view, inspector = false, node = category, standalone = false }) {
   const { load } = useSettings();
   React.useEffect(() => { void load(null); }, [load]);
   return React.createElement(
-    WorkspaceProviders, { value: { ...base, view } },
+    WorkspaceContext.Provider, { value: { ...base, view } },
     React.createElement(
       NodeTypeProvider, null, standalone
         ? React.createElement(NodeIndicators, { node })

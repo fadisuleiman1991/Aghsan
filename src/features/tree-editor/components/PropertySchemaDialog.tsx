@@ -1,5 +1,8 @@
 "use client";
+import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
+import { definitionTranslationFields, definitionTranslationValue, updateDefinitionTranslation } from "../../../domain/trees/manual-data-translations";
 import { messages } from "../../../shared/i18n/translations";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type {
@@ -13,7 +16,7 @@ import {
   definitionColumns,
 } from "../../../domain/properties/tree-properties";
 import { usePreferences } from "../../preferences/preferences";
-import { useNodeEditingState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 
 const standardReferences = {
@@ -43,7 +46,7 @@ function SchemaFields({
         <fieldset className="schema-definition" key={d.id}>
           <div className="schema-definition-header">
             <label>
-              {$tr(messages.propertyName)}
+              <span>{$tr(messages.propertyName)}<RequiredMark /></span>
               <input
                 required
                 maxLength={200}
@@ -64,6 +67,7 @@ function SchemaFields({
                 }
               >
                 <option value="text">{$tr(messages.text)}</option>
+                <option value="multiline">{$tr(messages.multilineTextField)}</option>
                 <option value="number">{$tr(messages.number)}</option>
                 <option value="select">{$tr(messages.allowedValues)}</option>
                 <option value="tree">{$tr(messages.nestedProperty)}</option>
@@ -78,12 +82,9 @@ function SchemaFields({
               <Trash2 size={17} />
             </button>
           </div>
-          {d.defaultMode !== "childrenSum" && (
-            <label className="check-label"><input type="checkbox" checked={!!d.translatable} onChange={e=>update(i,{translatable:e.target.checked})}/>{$tr(messages.storeValueTranslationsForOtherLanguages)}</label>
-          )}
           {d.type === "select" && (
             <label>
-              {$tr(messages.allowedValuesOnePerLine)}
+              <span>{$tr(messages.allowedValuesOnePerLine)}<RequiredMark /></span>
               <textarea
                 required
                 rows={3}
@@ -132,6 +133,9 @@ function SchemaFields({
                       <option key={option}>{option}</option>
                     ))}
                   </select>
+                ) : d.type === "multiline" ? (
+                  <textarea rows={4} maxLength={10000} value={d.defaultValue || ""}
+                    onChange={(e) => update(i, { defaultValue: e.target.value })} />
                 ) : (
                   <input
                     type={
@@ -154,6 +158,7 @@ function SchemaFields({
             <>
               <ExpressionInput
                 label={$tr(messages.defaultValueExpression)}
+                required
                 value={d.defaultValue || ""}
                 onChange={(defaultValue) => update(i, { defaultValue })}
                 maxLength={2000}
@@ -231,7 +236,7 @@ export default function PropertySchemaDialog() {
     owned,
     busy,
     $tr,
-  } = useNodeEditingState();
+  } = useWorkspace();
   const [draft, setDraft] = useState(() => structuredClone(definitions)),
     [error, setError] = useState("");
   if (!tree) return null;
@@ -267,16 +272,14 @@ export default function PropertySchemaDialog() {
         }
       }}
     >
-      <p>
-        {$tr(
-          messages.definePropertiesOnceForTheWholeTree,
-        )}
-      </p>
-      <p className="muted">
-        {$tr(
-          messages.definitionsAndNodeValuesAreSavedTogether,
-        )}
-      </p>
+      <DataTranslationEditor disabled={!owned || busy}
+        fields={definitionTranslationFields(draft)}
+        read={(field, code) => {
+          const definition = definitionColumns(draft).find((entry) => entry.definition.id === field.definitionId)?.definition;
+          return definition ? definitionTranslationValue([{ ...definition, children: [] }], field.source, code) : "";
+        }}
+        apply={(edits) => setDraft((prior) => edits.reduce((schema, { field, code, value }) =>
+          updateDefinitionTranslation(schema, field, code, value), prior))}>
       {error && (
         <p role="alert" className="form-error">
           {$tr(error)}
@@ -290,6 +293,7 @@ export default function PropertySchemaDialog() {
           {$tr(messages.applyTreeProperties)}
         </button>
       )}
+      </DataTranslationEditor>
     </form>
   );
 }

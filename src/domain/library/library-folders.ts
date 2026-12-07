@@ -1,3 +1,4 @@
+import { libraryName, type LocalizedLibraryName } from "./localized-library-name";
 import { messages } from "../../shared/i18n/translations";
 import {dataColors} from '../../shared/theme/colors';
 export type LibraryFolder = {
@@ -5,6 +6,7 @@ export type LibraryFolder = {
   owner?: string;
   parent: string | null;
   name: string;
+  localizedName?: LocalizedLibraryName;
   color: string;
   sort_order: number;
 };
@@ -34,14 +36,14 @@ export function folderDescendants(folders: LibraryFolder[], id: string) {
   }
   return result;
 }
-export function folderPath(folders: LibraryFolder[], id: string) {
+export function folderPath(folders: LibraryFolder[], id: string, language?: string) {
   const byId = new Map(folders.map((f) => [f.id, f])),
     parts: string[] = [],
     seen = new Set<string>();
   let f = byId.get(id);
   while (f && !seen.has(f.id)) {
     seen.add(f.id);
-    parts.unshift(f.name);
+    parts.unshift(language ? libraryName(f, language) : f.name);
     f = f.parent ? byId.get(f.parent) : undefined;
   }
   return parts.join(" / ");

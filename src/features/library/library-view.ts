@@ -1,7 +1,16 @@
+import type { LocalizedLibraryName } from "../../domain/library/localized-library-name";
 import { messages } from "../../shared/i18n/translations";
 export type LibraryView = "folders" | "visibility" | "type";
-import type { LibraryTree } from "../../domain/library/library-types";
-export type { LibraryTree } from "../../domain/library/library-types";
+export type LibraryTree = {
+  id: string;
+  owner: string;
+  folder: string | null;
+  type: string;
+  name: string;
+  localizedName?: LocalizedLibraryName;
+  visibility: string;
+  color?: string | null;
+};
 export function treeAudience(tree: LibraryTree, userId?: string) {
   return tree.owner !== userId
     ? "others"
@@ -9,8 +18,8 @@ export function treeAudience(tree: LibraryTree, userId?: string) {
       ? "public"
       : "private";
 }
-export function libraryGroups<T extends LibraryTree>(
-  trees: T[],
+export function libraryGroups(
+  trees: LibraryTree[],
   view: Exclude<LibraryView, "folders">,
   types: { id: string; name: string; icon: string; color: string }[],
   userId?: string,

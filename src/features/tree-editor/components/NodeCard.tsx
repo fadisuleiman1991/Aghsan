@@ -18,7 +18,7 @@ import React, { useRef, useState } from "react";
 import { useCardFlip } from "../hooks/useCardFlip";
 import type { Node } from "../../../domain/trees/model";
 import { children } from "../../../domain/trees/model";
-import { useNodeCardsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import QuizFace from "./QuizFace";
 import NodeIndicators, { StyledNodeName } from "./NodeIndicators";
 import { useNodeTypeState } from "./NodeTypeProvider";
@@ -59,8 +59,8 @@ export default function NodeCard({
     tree,
     showProps,
     setShowProps,
-  } = useNodeCardsState();
-  const { language, dataDictionary } = usePreferences();
+  } = useWorkspace();
+  const { activeLanguage, dataDictionary } = usePreferences();
   const nodeTypeState = useNodeTypeState();
   const [faces] = useSavedState<CardFaces>(
     "tree:" + (tree?.id || "none") + ":cardFaces",
@@ -79,10 +79,12 @@ export default function NodeCard({
   } = useCardFlip(cardFace === "description", (tree?.id || "") + ":" + n.id, view === "slides");
   const fields = faces[descriptionFace ? "back" : "front"];
   const schema = tree?.propertyDefinitions || [];
-  const definitions = cardFields(schema);
-  const propertyTypes = new Map(definitionColumns(schema).map(({ definition }) => [definition.id, definition.type]));
-  const name = translatedTreeText(n, n.name, language, dataDictionary);
-  const description = translatedTreeText(n, n.description, language, dataDictionary);
+  const columnDefinitions = definitionColumns(schema);
+  const definitions = cardFields(schema, activeLanguage);
+  const fieldDefinitions = new Map(columnDefinitions.map(({definition}) => [definition.id, definition]));
+  const propertyTypes = new Map(columnDefinitions.map(({ definition }) => [definition.id, definition.type]));
+  const name = translatedTreeText(n, n.name, activeLanguage, dataDictionary);
+  const description = translatedTreeText(n, n.description, activeLanguage, dataDictionary);
   const selection = !inspector && owned && (
     <label className="card-selection" onClick={(e) => e.stopPropagation()}>
       <NodeSelection id={n.id} name={name} />
@@ -139,8 +141,8 @@ export default function NodeCard({
             )}
             <bdi>
               {field.expression
-                ? cardExpression(field.expression, n, language, propertyTypes, dataDictionary)
-                : cardValue(n, field.key, language, propertyTypes, dataDictionary) ||
+                ? cardExpression(field.expression, n, activeLanguage, propertyTypes, dataDictionary, fieldDefinitions)
+                : cardValue(n, field.key, activeLanguage, propertyTypes, dataDictionary, fieldDefinitions) ||
                   (field.key === "description" ? $tr(messages.noDescription) : "—")}
             </bdi>
           </p>
@@ -350,7 +352,7 @@ export default function NodeCard({
                   {$tr(messages.customProperties)}
                   <span>{n.props.length}</span>
                 </summary>
-                <PropertyList node={n} types={propertyTypes} />
+                <PropertyList node={n} types={propertyTypes} definitions={fieldDefinitions} />
               </details>
             )}
             {footer}

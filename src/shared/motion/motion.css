@@ -9,8 +9,20 @@ html[data-motion="on"] input[type="checkbox"]:checked, html[data-motion="on"] in
 html[data-motion="on"] .view-tabs button { position: relative; }
 html[data-motion="on"] .view-tabs button::after { content: ""; position: absolute; inset-inline: var(--ui-space-8); inset-block-end: 0; block-size: 2px; background: var(--accent); transform: scaleX(0); transition: transform var(--ui-motion-normal); }
 html[data-motion="on"] .view-tabs button.active::after { transform: scaleX(1); }
-html[data-motion="on"] :is(.sidebar-backdrop,.welcome,.empty-canvas,.form-error,.service-note,.filter-popover,.plan-preview,.update-notice) { animation: motion-appear var(--ui-motion-normal) var(--ui-motion-ease); }
-html[data-motion="on"] .sidebar { transition: transform 220ms var(--ui-motion-ease),background-color var(--ui-motion-normal),border-color var(--ui-motion-normal); }
+html[data-motion="on"] :is(.welcome,.empty-canvas,.form-error,.service-note,.filter-popover,.plan-preview,.update-notice) { animation: motion-appear var(--ui-motion-normal) var(--ui-motion-ease); }
+html[data-motion="on"] .sidebar { transition: background-color var(--ui-motion-normal),border-color var(--ui-motion-normal); }
+@media (min-width: 761px) {
+  html[data-motion="on"] .sidebar { transition: width 280ms var(--ui-motion-ease),background-color var(--ui-motion-normal),border-color var(--ui-motion-normal); }
+  html[data-motion="on"] .sidebar-collapse-toggle svg { transition: transform 280ms var(--ui-motion-ease); }
+}
+@media (max-width: 760px) {
+  html[data-motion="on"] .sidebar { transition: transform 280ms var(--ui-motion-ease),visibility 0s linear 280ms; }
+  html[data-motion="on"] .sidebar.mobile-open { transition: transform 280ms var(--ui-motion-ease),visibility 0s; }
+  html[data-motion="on"] .sidebar-backdrop { transition: opacity 280ms var(--ui-motion-ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-motion="on"] .sidebar { transition-delay: 0s; }
+}
 html[data-motion="on"] .canvas-layout { transition: grid-template-rows 220ms var(--ui-motion-ease); }
 html[data-motion="on"] .inspector-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
 html[data-motion="on"] [data-drop-zone] { transition: outline-color var(--ui-motion-fast),background-color var(--ui-motion-fast),box-shadow var(--ui-motion-fast); }

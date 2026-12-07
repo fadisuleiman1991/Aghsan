@@ -1,8 +1,9 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import { baseTypes } from "../../../domain/trees/model";
+import RequiredMark from "../../../shared/ui/RequiredMark";
+import { baseTypes, selectableTreeTypes } from "../../../domain/trees/model";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useAdministrationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function TypesDialog() {
   const {
@@ -16,12 +17,12 @@ export default function TypesDialog() {
     setTypeForm,
     setNotice,
     busy,
-  } = useAdministrationState();
+  } = useWorkspace();
   return (
     modal === "types" && (
       <>
         <div className="type-list">
-          {types.map((t) => (
+          {selectableTreeTypes(types).map((t) => (
             <div key={t.id}>
               <span style={{ color: t.color }}>{t.icon}</span>
               <strong>{typeName(t)}</strong>
@@ -47,7 +48,7 @@ export default function TypesDialog() {
         >
           <h3>{$tr(messages.newType)}</h3>
           <label>
-            {$tr(messages.name)}
+            <span>{$tr(messages.name)}<RequiredMark /></span>
             <input
               required
               value={typeForm.name}
@@ -86,9 +87,9 @@ export default function TypesDialog() {
                 setTypeForm({ ...typeForm, semantics: e.target.value })
               }
             >
-              {baseTypes.map((t) => (
+              {selectableTreeTypes(baseTypes).map((t) => (
                 <option value={t.semantics} key={t.id}>
-                  <bdi>{t.name}</bdi>
+                  <bdi>{$tr(t.name)}</bdi>
                 </option>
               ))}
             </select>

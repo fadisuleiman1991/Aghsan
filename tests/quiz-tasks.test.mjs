@@ -98,7 +98,7 @@ test('multiple correct answers grade the exact set and old single indices remain
 });
 
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const { WorkspaceProviders } = await import('../src/workspace/context.tsx');
+const { WorkspaceContext } = await import('../src/workspace/context.tsx');
 const { default: NodeTypeFields } = await import('../src/features/tree-editor/components/NodeTypeFields.tsx');
 const { default: QuizFace } = await import('../src/features/tree-editor/components/QuizFace.tsx');
 const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
@@ -114,7 +114,7 @@ test('question editor uses one aligned checkbox per option, and deletion remaps 
   let draft, renderer;
   const Probe=()=>{
     const [current,setDraft]=React.useState(quizTree.nodes[0]);draft=current;
-    return React.createElement(WorkspaceProviders,{value:ws},
+    return React.createElement(WorkspaceContext.Provider,{value:ws},
       React.createElement(NodeTypeFields,{draft:current,setDraft}));
   };
   await act(async()=>{renderer=create(React.createElement(Probe));});
@@ -142,7 +142,7 @@ test('quiz cards persist toggled choices, mark all correct/wrong options on read
   const Probe=()=>{
     const {load}=useSettings();
     React.useEffect(()=>{void load(null);},[load]);
-    return React.createElement(WorkspaceProviders,{value:ws},
+    return React.createElement(WorkspaceContext.Provider,{value:ws},
       React.createElement(NodeTypeProvider,null,
         React.createElement('main',null,
           React.createElement('section',{id:'front'},React.createElement(QuizFace,{node,back:false})),
@@ -219,7 +219,7 @@ test('the category editor saves or clears the minimum; results show pass/fail wi
     settings=useSettings();
     React.useEffect(()=>{void settings.load(null);},[settings.load]);
     const [current,setDraft]=React.useState(cat); draft=current;
-    return React.createElement(WorkspaceProviders,{value:wsCase},
+    return React.createElement(WorkspaceContext.Provider,{value:wsCase},
       React.createElement(NodeTypeProvider,null,
         React.createElement('main',null,
           React.createElement(NodeTypeFields,{draft:current,setDraft}),
@@ -272,30 +272,79 @@ test('the optional example seeds ten localized, gradeable questions in two edita
   assert.notEqual(initialQuizNodes(true,'quiz',baseTypes,$tr)[0].id,initialQuizNodes(true,'quiz',baseTypes,$tr)[0].id);
 });
 
-test('the new-tree form offers the example only for quiz types, unchecked by default', async () => {
+test('all tree types offer optional examples and preserve opt-in while switching types', async () => {
   const TreeDialog=(await import('../src/features/tree-editor/components/TreeDialog.tsx')).default;
   let received,renderer;
+  const types=[...baseTypes,{id:'my-tasks',semantics:'tasks',name:'Custom tasks'}];
   function Probe(){
     const [newTree,setNewTree]=React.useState({name:'Example',type:'content',folder:''});
     const value={modal:'tree',createTree:(_,include)=>{received=include;},$tr,newTree,setNewTree,
-      types:baseTypes,typeName:(type)=>$tr(type.name),folders:[],busy:false};
-    return React.createElement(WorkspaceProviders,{value},React.createElement(TreeDialog));
+      types,typeName:(type)=>$tr(type.name),folders:[],busy:false};
+    return React.createElement(WorkspaceContext.Provider,{value},React.createElement(TreeDialog));
   }
   await act(async()=>{renderer=create(React.createElement(Probe));});
-  const pick=async()=>act(async()=>renderer.root.findAllByType('select')[0].props.onChange({target:{value:'quiz'}}));
-  const submit=()=>renderer.root.findByType('form').props.onSubmit({});
-  assert.equal(checkboxes(renderer.root).length,0);
-  await pick();
-  assert.equal(checkboxes(renderer.root)[0].props.checked,false);
-  submit();assert.equal(received,false);
-  await act(async()=>checkboxes(renderer.root)[0].props.onChange({target:{checked:true}}));
-  submit();assert.equal(received,true);
-  await act(async()=>renderer.root.findAllByType('select')[0].props.onChange({target:{value:'tasks'}}));
-  assert.equal(checkboxes(renderer.root).length,0);
-  submit();assert.equal(received,false);
-  await pick();
-  assert.equal(checkboxes(renderer.root)[0].props.checked,false);
-  await act(async()=>renderer.unmount());
+  try {
+    const pick=async(type)=>act(async()=>renderer.root.findAllByType('select')[0].props.onChange({target:{value:type}}));
+    const submit=()=>renderer.root.findByType('form').props.onSubmit({});
+    assert.equal(checkboxes(renderer.root)[0].props.checked,false);
+    for(const {id} of types){
+      await pick(id);
+      const [checkbox]=checkboxes(renderer.root);
+      assert.equal(checkbox.props.checked,false);
+      assert(renderer.root.findByProps({id:checkbox.props['aria-describedby']}).children.join('').trim());
+      submit();assert.equal(received,false);
+    }
+    await pick('content');
+    await act(async()=>checkboxes(renderer.root)[0].props.onChange({target:{checked:true}}));
+    await pick('tasks');
+    assert.equal(checkboxes(renderer.root)[0].props.checked,true);
+    submit();assert.equal(received,true);
+    await pick('my-tasks');
+    assert.equal(checkboxes(renderer.root)[0].props.checked,true);
+    submit();assert.equal(received,true);
+    await act(async()=>checkboxes(renderer.root)[0].props.onChange({target:{checked:false}}));
+    submit();assert.equal(received,false);
+  } finally { await act(async()=>renderer.unmount()); }
+});
+
+test('each example has valid localized, independent nodes and useful per-type data',async()=>{
+  const {initialTreeExample,treeExampleCopy}=await import('../src/domain/trees/tree-example.ts');
+  const {flatten,visibleOutline}=await import('../src/domain/trees/model.ts');
+  const {normalizeProperties,validateDefinitions,propertyValue}=await import('../src/domain/properties/tree-properties.ts');
+  for(const lang of ['ar','en','de']){
+    const t=(key,...values)=>translateText(key,lang,...values);
+    for(const type of baseTypes){
+      const blank=initialTreeExample(false,type.id,baseTypes,t);
+      assert.deepEqual(blank,{nodes:[],propertyDefinitions:[]});
+      const {nodes,propertyDefinitions}=initialTreeExample(true,type.id,baseTypes,t);
+      assert.notEqual(translateText(treeExampleCopy(type.id,baseTypes).hint,"en"),translateText(treeExampleCopy(type.id,baseTypes).hint,"de"));
+      const checked=normalizeProperties(validateNodes(nodes),validateDefinitions(propertyDefinitions));
+      assert(checked.length>=6);
+      assert(checked.every(n=>n.name.trim()));
+      assert.equal(flatten(checked).length,checked.length);
+      const other=initialTreeExample(true,type.id,baseTypes,t);
+      assert(!other.nodes.some(otherNode=>nodes.some(node=>node.id===otherNode.id)));
+      if(type.id==='tasks'){
+        assert.deepEqual(new Set(checked.filter(n=>n.kind==='item').map(n=>n.status)),new Set(['todo','inProgress','blocked','done']));
+        assert.equal(checked.filter(n=>n.done).length,1);
+        const roots=checked.filter(n=>!n.parentId).map(n=>n.id);
+        assert.equal(visibleOutline(checked,null,new Set(roots)).filter(row=>row.node.kind==='item').length,4);
+      }
+      if(type.id==='properties'){
+        const [quantity,storage]=propertyDefinitions;
+        assert.equal(propertyValue(checked[0].props,quantity.id),'25');
+        assert.equal(new Set(checked.filter(n=>n.kind==='item').map(n=>propertyValue(n.props,storage.id))).size,2);
+      }
+      if(type.id==='content'||type.id==='knowledge'){
+        assert(flatten(checked).some(({depth})=>depth===2));
+        assert(checked.some(n=>n.description));
+      }
+      if(type.id==='quiz') assert.equal(checked.filter(n=>n.quiz).length,10);
+    }
+  }
+  assert.equal(treeExampleCopy('not-a-type',baseTypes),null);
+  const custom=[{id:'my-workflow',semantics:'tasks'}];
+  assert(initialTreeExample(true,'my-workflow',custom,$tr).nodes.some(n=>n.status==='blocked'));
 });
 
 test('single choice rejects a multi-answer key or selection without changing older multiple-choice data', () => {
@@ -326,7 +375,7 @@ test('the single-answer editor and cards use exclusive radio groups and replace 
     const {load}=useSettings();
     React.useEffect(()=>{void load(null);},[load]);
     const [current,setDraft]=React.useState(node);draft=current;
-    return React.createElement(WorkspaceProviders,{value:wsCase},
+    return React.createElement(WorkspaceContext.Provider,{value:wsCase},
       React.createElement(NodeTypeProvider,null,React.createElement('main',null,
         React.createElement('section',{id:'single-editor'},React.createElement(NodeTypeFields,{draft:current,setDraft})),
         React.createElement('section',{id:'single-front'},React.createElement(QuizFace,{node,back:false})),
@@ -376,7 +425,7 @@ test('answer controls and text follow the live interface direction, not the lang
     React.useEffect(()=>{void load(null);},[load]);
     const wsCase={...ws,tree:localTree,$tr:preferences.t};
     const block=(id,component)=>React.createElement('section',{id,key:id},component);
-    return React.createElement(WorkspaceProviders,{value:wsCase},
+    return React.createElement(WorkspaceContext.Provider,{value:wsCase},
       React.createElement(NodeTypeProvider,null,React.createElement('main',null,
         block('choice-front',React.createElement(QuizFace,{node:currentChoice,back:false})),
         block('choice-back',React.createElement(QuizFace,{node:currentChoice,back:true})),

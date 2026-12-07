@@ -1,119 +1,94 @@
 "use client";
-import { useState } from "react";
+import { Globe, Info, Menu } from "lucide-react";
+import AghsanMark from "../../shared/ui/AghsanMark";
 import { messages } from "../../shared/i18n/translations";
-import {
-  ChevronDown,
-  CircleHelp,
-  Globe,
-  Languages,
-  Lock,
-  Menu,
-  Moon,
-  Settings,
-  Sun,
-  TreePine,
-} from "lucide-react";
-import { isLanguage, locales, supportedLanguages } from "../../shared/i18n/locales";
+import { libraryName } from "../../domain/library/localized-library-name";
 import { usePreferences } from "../../features/preferences/preferences";
-import { useWorkspaceShellState } from "../context";
-import LanguagePacksDialog from "../../features/preferences/components/LanguagePacksDialog";
+import { useWorkspace } from "../context";
+import LanguageSelect from "../../features/preferences/components/LanguageSelect";
+import { themeOptions } from "../../features/preferences/components/theme-options";
 
 export default function WorkspaceHeader() {
-  const {
-    setSidebar,
-    $tr,
-    tree,
-    dirty,
-    user,
-    theme,
-    setTheme,
-    setModal,
-  } = useWorkspaceShellState();
-  const { activeLanguage, languagePacks, setActiveLanguage } = usePreferences();
-  const [packDialogOpen, setPackDialogOpen] = useState(false);
-  const canManagePacks = !!user && !user.must_change;
+  const { sidebar, setSidebar, $tr, tree, dirty, theme, user, busy, setModal, goHome, trees } =
+    useWorkspace();
+  const { activeLanguage } = usePreferences();
+  const title = tree && libraryName({ name: tree.name, localizedName: tree.localizedName ?? trees.find((entry) => entry.id === tree.id)?.localizedName }, activeLanguage);
+  const activeTheme = themeOptions[theme];
+  const actions = [
+    {
+      icon: activeTheme.icon,
+      label: messages.interfaceTheme,
+      modal: "styleSettings",
+    },
+    { icon: Info, label: messages.userGuide, modal: "help" },
+  ] as const;
+
   return (
     <header className="topbar ui-fixed-region">
       <div className="inline">
         <button
+          type="button"
           className="mobile-only icon-button"
-          aria-label={$tr(messages.openLibrary)}
-          onClick={() => setSidebar(true)}
+          aria-label={$tr(sidebar ? messages.closeLibrary : messages.openLibrary)}
+          aria-expanded={sidebar}
+          aria-controls="workspace-library-sidebar"
+          onClick={() => setSidebar(!sidebar)}
         >
-          <Menu />
+          <Menu aria-hidden="true" />
         </button>
         <span className="workspace-name">{$tr(messages.workspace)}</span>
         <span className="slash">/</span>
         <strong>
-          <bdi>{tree?.name || $tr(messages.overview)}</bdi>
+          <bdi>{title || $tr(messages.overview)}</bdi>
         </strong>
-        {dirty && <span className="unsaved">{$tr(messages.unsaved)}</span>}
-      </div>
-      <div className="inline presentation-controls">
-        <label className="compact-select">
-          <Languages size={16} />
-          <select
-            aria-label={$tr(messages.interfaceLanguage)}
-            value={canManagePacks || isLanguage(activeLanguage) ? activeLanguage : "ar"}
-            onChange={(e) => setActiveLanguage(e.target.value)}
-          >
-            {supportedLanguages.map((lang) => (
-              <option key={lang} value={lang}>
-                {locales[lang].name}
-              </option>
-            ))}
-            {canManagePacks && languagePacks.map(pack => (
-              <option key={pack.code} value={pack.code} lang={pack.code} dir={pack.direction}>{pack.name}</option>
-            ))}
-          </select>
-          <ChevronDown size={14} className="select-chevron" />
-        </label>
-        {canManagePacks && (
-          <button type="button" className="icon-button language-pack-menu"
-            title={$tr(messages.manageLanguagePacks)} aria-label={$tr(messages.manageLanguagePacks)}
-            aria-haspopup="dialog" onClick={() => setPackDialogOpen(true)}>
-            <Settings size={16} aria-hidden="true" />
-          </button>
-        )}
-        <label className="compact-select">
-          {theme === "dark" ? (
-            <Moon size={16} />
-          ) : theme === "forest" ? (
-            <TreePine size={16} />
-          ) : (
-            <Sun size={16} />
-          )}
-          <select
-            aria-label={$tr(messages.interfaceTheme)}
-            value={theme}
-            onChange={(e) => setTheme(e.target.value as any)}
-          >
-            <option value="dark">{$tr(messages.dark)}</option>
-            <option value="light">{$tr(messages.light)}</option>
-            <option value="forest">{$tr(messages.forest)}</option>
-          </select>
-          <ChevronDown size={14} className="select-chevron" />
-        </label>
         {tree && (
           <span className="visibility">
-            {tree.visibility === "public" ? (
-              <Globe size={14} />
-            ) : (
-              <Lock size={14} />
-            )}{" "}
-            {tree.visibility === "public" ? $tr(messages.public) : $tr(messages.private)}
+            {$tr(
+              tree.visibility === "public" ? messages.public : messages.private,
+            )}
           </span>
         )}
-        <button
-          className="button subtle guide-button"
-          aria-label={$tr(messages.userGuide)}
-          onClick={() => setModal("help")}
+        {dirty && <span className="unsaved">{$tr(messages.unsaved)}</span>}
+      </div>
+      <div className="inline presentation-controls workspace-header-actions">
+        <label
+          className="icon-button language-shortcut"
+          title={$tr(messages.languageSettings)}
         >
-          <CircleHelp size={17} />
-          <span className="guide-text">{$tr(messages.userGuide)}</span>
+          <Globe size={19} aria-hidden="true" />
+          <LanguageSelect
+            label={$tr(messages.languageSettings)}
+            canManagePacks={!!user && !user.must_change}
+            disabled={busy}
+          />
+        </label>
+        {actions.map(({ icon: Icon, label, modal }) => (
+          <button
+            type="button"
+            className="icon-button"
+            key={modal}
+            title={
+              modal === "styleSettings"
+                ? $tr(label) + ": " + $tr(activeTheme.label)
+                : $tr(label)
+            }
+            aria-label={$tr(label)}
+            aria-haspopup="dialog"
+            onClick={() => setModal(modal)}
+          >
+            <Icon size={19} aria-hidden="true" />
+          </button>
+        ))}
+        <button
+          type="button"
+          className="icon-button workspace-app-logo"
+          title={$tr(messages.aghsan) + " · " + $tr(messages.home)}
+          aria-label={$tr(messages.aghsan) + " · " + $tr(messages.home)}
+          onClick={goHome}
+        >
+          <AghsanMark size={18} />
         </button>
       </div>
-      {canManagePacks && packDialogOpen && <LanguagePacksDialog key={user.id} onClose={() => setPackDialogOpen(false)} />}
     </header>
   );
 }

@@ -4,7 +4,7 @@ import { messages } from "../../../shared/i18n/translations";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { useSavedState, useSettings } from "../../preferences/settings-store";
 import { quizKinds, quizResults } from "../../../domain/trees/quiz";
-import { isQuizColumn, quizColumns, quizColumnLabels, quizColumnValue, quizKindLabel } from "../quiz-columns";
+import { isQuizColumn, quizColumns, quizColumnLabels, quizColumnValue, quizKindLabel } from "../../../domain/trees/quiz-columns";
 import { useEffect, useMemo, useState } from "react";
 import type { FilterRule, FilterType } from "../../../domain/filtering/filtering";
 import { compileFilter, defaultRule, filterActive } from "../../../domain/filtering/filtering";
@@ -17,13 +17,14 @@ import {
 } from "../../../domain/properties/tree-properties";
 import { usePreferences } from "../../preferences/preferences";
 import { useNodeFavorites } from "./useNodeFavorites";
+import { findTranslation } from "../../../domain/trees/manual-data-translations";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { localizedPropertyValue } from "../../../domain/properties/localized-tree-properties";
 import { cardValue } from "../../../domain/trees/card-faces";
 const noQuizAnswers: Record<string, string> = {};
 type Kind = "tree" | "grid" | "table" | "slides";
 export function useTreePresentation(tree: Tree | null, types: {id:string;name:string;semantics?:string}[] = baseTypes, viewerId: string | null = null) {
-  const { language, dataDictionary, answerDictionaries, t: $tr } = usePreferences();
+  const { activeLanguage: language, dataDictionary, answerDictionaries, t: $tr } = usePreferences();
   const [presentation, setPresentation] = useSavedState<any>(
     "tree:" + (tree?.id || "none") + ":view",
     {},
@@ -126,10 +127,11 @@ export function useTreePresentation(tree: Tree | null, types: {id:string;name:st
     [tree?.propertyDefinitions, tree?.nodes],
   );
   const propertyColumns = useMemo(
-    () => definitionColumns(definitions),
-    [definitions],
+    () => definitionColumns(definitions, "", language),
+    [definitions, language],
   );
   const customKeys = propertyColumns.map((c) => c.key.slice(2));
+  const propertyDefinitionsById = useMemo(() => new Map(propertyColumns.map(({ definition }) => [definition.id, definition])), [propertyColumns]);
   const propertyTypes = useMemo(() => new Map(
     propertyColumns.map(({ definition }) => [definition.id, definition.type]),
   ), [propertyColumns]);
@@ -175,8 +177,9 @@ export function useTreePresentation(tree: Tree | null, types: {id:string;name:st
     options: string[];
     optionLabels?: Record<string, string>;
     swatches?: boolean;
-  } =>
-    k === "quizPoints" || k === "quizGrade" || k === "quizPassMinimum" ? { type: "number", options: [] }
+  } => {
+    const propertyType = propertyDefinitionsById.get(k.slice(2))?.type;
+    return k === "quizPoints" || k === "quizGrade" || k === "quizPassMinimum" ? { type: "number", options: [] }
       : k === "quizKind" ? {
         type: "select", options: [...quizKinds],
         optionLabels: Object.fromEntries(quizKinds.map((kind) => [kind, quizKindLabel(kind, $tr)])),
@@ -196,18 +199,18 @@ export function useTreePresentation(tree: Tree | null, types: {id:string;name:st
             optionLabels: { category: $tr(messages.category), item: $tr(messages.item) },
           }
         : {
-            type:
-              propertyColumns.find((c) => c.key === k)?.definition.type ||
-              "text",
-            options:
-              propertyColumns.find((c) => c.key === k)?.definition.options ||
-              [],
+            type: propertyType === "multiline" ? "text" : propertyType || "text",
+            options: propertyDefinitionsById.get(k.slice(2))?.options || [],
+            optionLabels: Object.fromEntries((propertyDefinitionsById.get(k.slice(2))?.options || []).map((option) => [
+              option, findTranslation(propertyDefinitionsById.get(k.slice(2))?.dataTranslations, option, language) || option,
+            ])),
           };
+  };
   function propEntries(props: Property[], prefix = "", node?: Node): [string, string][] {
     return props.flatMap((p) => {
       const key = prefix ? prefix + " / " + p.name : p.name;
       return [
-        [key, node ? localizedPropertyValue(node, p, language, propertyTypes.get(p.id), dataDictionary) : p.value] as [string, string],
+        [key, node ? localizedPropertyValue(node, p, language, propertyTypes.get(p.id), dataDictionary, propertyDefinitionsById.get(p.id)) : p.value] as [string, string],
         ...propEntries(p.children, key, node),
       ];
     });
@@ -223,7 +226,7 @@ export function useTreePresentation(tree: Tree | null, types: {id:string;name:st
       ? n.kind === "category"
         ? $tr(messages.category)
         : $tr(messages.item)
-      : cardValue(n, k, language, propertyTypes, dataDictionary);
+      : cardValue(n, k, language, propertyTypes, dataDictionary, propertyDefinitionsById);
   }
   const filterRule = (key: string) =>
     filters[key] || defaultRule(fieldInfo(key).type);

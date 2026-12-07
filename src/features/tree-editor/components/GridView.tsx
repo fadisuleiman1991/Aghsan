@@ -1,10 +1,10 @@
 "use client";
 import React from "react";
-import { useTreePresentationState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import NodeCard from "./NodeCard";
 
 export default function GridView() {
-  const { view, levelNodes, displayLimit, nodeDropTarget, drag, gridColumns } = useTreePresentationState();
+  const { view, levelNodes, displayLimit, nodeDropTarget, drag, gridColumns } = useWorkspace();
   const siblings = levelNodes.filter((n) => n.id !== drag?.current);
   const targetIndex = siblings.findIndex((n) => n.id === nodeDropTarget?.id);
   const neighbour = targetIndex < 0 || !nodeDropTarget || nodeDropTarget.zone === "inside"

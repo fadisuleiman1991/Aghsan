@@ -1,11 +1,12 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import CountLabel from "../../../shared/ui/CountLabel";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { DatabaseBackup, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../../infrastructure/browser/workspace-api";
-import { useBackupsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 type Backup = {
   id: string;
   created: number;
@@ -14,7 +15,7 @@ type Backup = {
   users: number;
 };
 export default function BackupsDialog() {
-  const { $tr, language, workspace, openTree, dirty } = useBackupsState();
+  const { $tr, language, workspace, openTree, dirty } = useWorkspace();
   const [backups, setBackups] = useState<Backup[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -89,9 +90,10 @@ export default function BackupsDialog() {
         </ActionButton>
       </div>
       <label>
-        {$tr(messages.recoveryPoint)}
+        <span>{$tr(messages.recoveryPoint)}<RequiredMark /></span>
         <select
           disabled={busy}
+          aria-required="true"
           value={selected}
           onChange={(e) => {
             setSelected(e.target.value);
@@ -112,9 +114,10 @@ export default function BackupsDialog() {
       {backup && (
         <>
           <label>
-            {$tr(messages.treeToRestore)}
+            <span>{$tr(messages.treeToRestore)}<RequiredMark /></span>
             <select
               disabled={busy}
+              aria-required="true"
               value={treeId}
               onChange={(e) => {
                 setTreeId(e.target.value);

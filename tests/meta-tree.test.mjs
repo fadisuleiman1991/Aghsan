@@ -46,6 +46,22 @@ assert.equal(sqlite.prepare('SELECT name FROM folders WHERE id=?').get(folder).n
 assert.equal(sqlite.prepare('SELECT folder FROM trees WHERE id=?').get(treeId).folder,null);
 r=await request(trees,'GET',null,owner,'?id='+treeId);assert.deepEqual(r.body.nodes,content.map(n=>({...n,done:false})));assert.equal(r.body.name,'Renamed tree');
 assert.equal(r.body.color,null,'unchanged default colors stay inherited');
+// Advanced Management uses the same translations as the library, including removal.
+r=await request(meta,'GET',null,owner);
+const localizedDraft=r.body;
+localizedDraft.nodes.find(n=>n.kind==='category').dataTranslations=[{source:'Renamed folder',values:{de:'Ordner'}}];
+localizedDraft.nodes.find(n=>n.kind==='item').dataTranslations=[{source:'Renamed tree',values:{de:'Baum'}}];
+r=await request(meta,'PUT',localizedDraft,owner);assert.equal(r.status,200,JSON.stringify(r.body));
+assert.equal(r.body.nodes.find(n=>n.kind==='item').dataTranslations[0].values.de,'Baum');
+let library=await request(space,'GET',null,owner);
+assert.equal(library.body.trees.find(t=>t.id===treeId).localizedName.variants.de,'Baum');
+assert.equal(library.body.folders.find(f=>f.id===folder).localizedName.variants.de,'Ordner');
+const removeDraft=r.body;
+removeDraft.nodes.find(n=>n.kind==='category').dataTranslations=[];
+r=await request(meta,'PUT',removeDraft,owner);assert.equal(r.status,200,JSON.stringify(r.body));
+library=await request(space,'GET',null,owner);
+assert.equal(library.body.folders.find(f=>f.id===folder).localizedName,undefined);
+assert.equal(library.body.trees.find(t=>t.id===treeId).localizedName.variants.de,'Baum');
 // Stale saves cannot overwrite a newer library.
 r=await request(meta,'PUT',draft,owner);assert.equal(r.status,409);
 r=await request(meta,'GET',null,owner);draft=r.body;

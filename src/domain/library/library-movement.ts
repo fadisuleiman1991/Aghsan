@@ -1,7 +1,7 @@
 import { messages } from "../../shared/i18n/translations";
 import type { Node } from "../trees/model";
 import type { LibraryFolder } from "./library-folders";
-import type { LibraryTree } from "./library-types";
+import type { LibraryTree } from "../../features/library/library-view";
 import { dataColors } from "../../shared/theme/colors";
 export function libraryNodes(
   folders: LibraryFolder[],

@@ -4,7 +4,7 @@ import type { SetStateAction } from "react";
 type Location = {
   modal: string | null;
   ops: string | null;
-  restore?: () => void;
+  restore?: (result?: string) => void;
 };
 type State = Location & { parents: Location[] };
 const empty: State = { modal: null, ops: null, parents: [] };
@@ -28,16 +28,16 @@ export function useDialogNavigation() {
     if (ops === old.ops) return;
     update(ops ? { ...empty, ops } : { ...old, ops: null });
   };
-  const openChildModal = (modal: string, restore?: () => void) => {
+  const openChildModal = (modal: string, restore?: Location["restore"], allowSame = false) => {
     const old = current.current;
-    if (old.modal === modal) return;
+    if (old.modal === modal && !allowSame) return;
     const parents =
       old.modal || old.ops
         ? [...old.parents, { modal: old.modal, ops: old.ops, restore }]
         : old.parents;
     update({ modal, ops: null, parents });
   };
-  const closeModal = () => {
+  const returnToParent = (result?: string) => {
     const old = current.current,
       parent = old.parents.at(-1);
     update(
@@ -49,7 +49,7 @@ export function useDialogNavigation() {
           }
         : empty,
     );
-    parent?.restore?.();
+    parent?.restore?.(result);
   };
   return {
     dialogDepth:state.parents.length,
@@ -58,6 +58,7 @@ export function useDialogNavigation() {
     setModal,
     setOps,
     openChildModal,
-    closeModal,
+    closeModal: () => returnToParent(),
+    returnToParent,
   };
 }

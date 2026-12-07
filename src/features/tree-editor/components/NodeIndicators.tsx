@@ -4,16 +4,16 @@ import { messages } from "../../../shared/i18n/translations";
 import type { Node } from "../../../domain/trees/model";
 import { taskStatus } from "../../../domain/trees/tasks";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
-import { useNodeCardsState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { useNodeTypeState } from "./NodeTypeProvider";
 
 export function StyledNodeName({ node }: { node: Node }) {
   const state = useNodeTypeState();
-  const { language, dataDictionary } = usePreferences();
+  const { activeLanguage, dataDictionary } = usePreferences();
   const status = state?.tasks ? taskStatus(node) : undefined;
   const effect = status === "done" && state?.effects.strikeDone ? "done" :
     status === "blocked" && state?.effects.redBlocked ? "blocked" : undefined;
-  return <bdi data-task-effect={effect}>{translatedTreeText(node, node.name, language, dataDictionary)}</bdi>;
+  return <bdi data-task-effect={effect}>{translatedTreeText(node, node.name, activeLanguage, dataDictionary)}</bdi>;
 }
 
 export default function NodeIndicators({
@@ -23,7 +23,7 @@ export default function NodeIndicators({
   node: Node;
   display?: "summary" | "card-front" | "card-back";
 }) {
-  const { $tr } = useNodeCardsState();
+  const { $tr } = useWorkspace();
   const state = useNodeTypeState();
   const { language } = usePreferences();
   if (!state?.quiz) return null;

@@ -1,20 +1,29 @@
 "use client";
+import { selectableTreeTypes } from "../../../domain/trees/model";
+import { useId } from "react";
+import { DataTranslationTrigger } from "../../../shared/ui/DataLanguagePicker";
+import RequiredMark from "../../../shared/ui/RequiredMark";
 import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
 import ImportDestination from "./ImportDestination";
 import ImportOptions from "./ImportOptions";
 import { Upload } from "lucide-react";
-import { useImportState } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 
 export default function ImportDialog() {
-  const { modal, $tr, newTree, setNewTree, types, typeName, busy, importFlow } = useImportState();
+  const manualTextLabel = useId();
+  const { modal, $tr, newTree, setNewTree, types, typeName, busy, importFlow } = useWorkspace();
   const {
     importTarget, selectFile, importFormat, setImportFormat, ocrLanguage, setOcrLanguage,
     forceOcr, setForceOcr, fileRef, importProgress, importText, setImportText,
+    importTranslationsOpen, setImportTranslationsOpen,
   } = importFlow;
   return (
     modal === "import" && (
       <div>
+        <DataTranslationTrigger label={$tr(messages.dataTranslationEdit)}
+          active={importTranslationsOpen} onClick={() => setImportTranslationsOpen(!importTranslationsOpen)}
+          disabled={busy} />
         <label>
           {$tr(messages.fileType)}
           <select
@@ -39,7 +48,7 @@ export default function ImportDialog() {
               value={newTree.type}
               onChange={(e) => setNewTree({ ...newTree, type: e.target.value })}
             >
-              {types.map((t) => (
+              {selectableTreeTypes(types).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.icon} {typeName(t)}
                 </option>
@@ -80,8 +89,12 @@ export default function ImportDialog() {
           {$tr(messages.chooseFile)}
         </ActionButton>
         {importProgress && <p role="status">{importProgress}</p>}
-        <h3 className="section-gap">{$tr(messages.manualTextEntry)}</h3>
+        <h3 className="section-gap" id={manualTextLabel}>
+          {$tr(messages.manualTextEntry)}<RequiredMark />
+        </h3>
         <textarea
+          aria-labelledby={manualTextLabel}
+          aria-required="true"
           rows={6}
           value={importText}
           onChange={(e) => setImportText(e.target.value)}
