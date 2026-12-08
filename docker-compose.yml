@@ -1,0 +1,26 @@
+services:
+  aghsan:
+    image: ${AGHSAN_IMAGE:?Set AGHSAN_IMAGE to a tested tag or digest}
+    env_file: .env
+    environment:
+      AGHSAN_DATA_DIR: /data
+      VINEXT_TRUSTED_HOSTS: aghsan.fadisuleiman.com
+    ports:
+      - "127.0.0.1:3800:3000"
+    volumes:
+      - aghsan-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/workspace').then(async r=>{if(!r.ok||!(await r.json()))process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+volumes:
+  aghsan-data:

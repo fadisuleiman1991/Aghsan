@@ -1,0 +1,97 @@
+name: Aghsan VPS
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy the tested image to the configured VPS
+        type: boolean
+        default: false
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --build-arg BUILD_ID="$GITHUB_SHA" --tag aghsan:test .
+      - run: docker run --rm aghsan:test node --test deploy/vps/bindings.test.mjs
+      - name: Smoke-test an isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          salt=$(openssl rand -hex 32)
+          hash=$(node -e 'console.log(require("node:crypto").pbkdf2Sync("temporary-ci-only-password",process.argv[1],100000,32,"sha256").toString("hex"))' "$salt")
+          docker run -d --name aghsan-test --read-only --tmpfs /tmp --tmpfs /data:uid=1000,gid=1000,mode=0700 \
+            -p 127.0.0.1:3800:3000 -e ADMIN_EMAIL=ci@example.invalid \
+            -e ADMIN_PASSWORD_SALT="$salt" -e ADMIN_PASSWORD_HASH="$hash" \
+            -e AUTH_PEPPER="$(openssl rand -hex 32)" aghsan:test
+          trap 'docker logs --tail 30 aghsan-test; docker rm -f aghsan-test >/dev/null' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 2 --max-time 5 --fail --silent http://127.0.0.1:3800/api/workspace >/tmp/workspace.json
+          node -e 'JSON.parse(require("node:fs").readFileSync("/tmp/workspace.json"))'
+  image:
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --build-arg BUILD_ID="$GITHUB_SHA" --tag aghsan:test .
+      - id: publish
+        name: Push image to GHCR
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag aghsan:test "$image:$GITHUB_SHA"
+          docker push "$image:$GITHUB_SHA"
+          ref=$(docker inspect --format='{{index .RepoDigests 0}}' "$image:$GITHUB_SHA")
+          printf 'image=%s\n' "$ref" >> "$GITHUB_OUTPUT"
+  deploy:
+    needs: image
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: aghsan-vps-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy immutable image over verified SSH
+        shell: bash
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DEPLOY_IMAGE: ${{ needs.image.outputs.image }}
+        run: |
+          set -euo pipefail
+          [[ "$VPS_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]]
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$DEPLOY_IMAGE" =~ ^ghcr\.io/fadisuleiman1991/aghsan@sha256:[a-f0-9]{64}$ ]]
+          test -n "$VPS_SSH_KEY" && test -n "$VPS_KNOWN_HOSTS"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 -l "$VPS_USER" "$VPS_HOST" \
+            "/bin/sh /opt/aghsan/deploy.sh $DEPLOY_IMAGE"
