@@ -33,9 +33,13 @@ jobs:
             -p 127.0.0.1:3800:3000 -e ADMIN_EMAIL=ci@example.invalid \
             -e ADMIN_PASSWORD_SALT="$salt" -e ADMIN_PASSWORD_HASH="$hash" \
             -e AUTH_PEPPER="$(openssl rand -hex 32)" aghsan:test
-          trap 'docker logs --tail 30 aghsan-test; docker rm -f aghsan-test >/dev/null' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 2 --max-time 5 --fail --silent http://127.0.0.1:3800/api/workspace >/tmp/workspace.json
+          curl --retry 20 --retry-connrefused --retry-all-errors --retry-delay 2 --max-time 5 --fail --show-error --silent http://127.0.0.1:3800/api/workspace >/tmp/workspace.json || {
+            docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' aghsan-test || true
+            docker logs --tail 100 aghsan-test || true
+            exit 1
+          }
           node -e 'JSON.parse(require("node:fs").readFileSync("/tmp/workspace.json"))'
+          docker rm -f aghsan-test >/dev/null
   image:
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -63,7 +67,7 @@ jobs:
           docker tag aghsan:test "$image:$GITHUB_SHA"
           docker push "$image:$GITHUB_SHA"
           ref=$(docker inspect --format='{{index .RepoDigests 0}}' "$image:$GITHUB_SHA")
-          printf 'image=%s\n' "$ref" >> "$GITHUB_OUTPUT"
+          printf 'image=%s\\n' "$ref" >> "$GITHUB_OUTPUT"
   deploy:
     needs: image
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
@@ -85,13 +89,13 @@ jobs:
           set -euo pipefail
           [[ "$VPS_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.:-]*$ ]]
           [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
-          [[ "$DEPLOY_IMAGE" =~ ^ghcr\.io/fadisuleiman1991/aghsan@sha256:[a-f0-9]{64}$ ]]
+          [[ "$DEPLOY_IMAGE" =~ ^ghcr\\.io/fadisuleiman1991/aghsan@sha256:[a-f0-9]{64}$ ]]
           test -n "$VPS_SSH_KEY" && test -n "$VPS_KNOWN_HOSTS"
           umask 077
           ssh_dir=$(mktemp -d)
           trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 -l "$VPS_USER" "$VPS_HOST" \
+          printf '%s\\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 -l "$VPS_USER" "$VPS_HOST" \\
             "/bin/sh /opt/aghsan/deploy.sh $DEPLOY_IMAGE"
