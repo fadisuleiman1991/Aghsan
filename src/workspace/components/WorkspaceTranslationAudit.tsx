@@ -1,4 +1,7 @@
 "use client";
+import { useManagementConfig } from "../../features/app-management/useManagementConfig";
+import { shortcutControlProps } from "../../features/tree-editor/editor-shortcuts";
+import { navigateRegion } from "../../shared/ui/focus-controls";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Languages } from "lucide-react";
@@ -88,7 +91,8 @@ export function WorkspaceTranslationAuditProvider({children}: {children: ReactNo
   return <Context.Provider value={context}>{children}</Context.Provider>;
 }
 
-export function WorkspaceTranslationAuditButton() {
+export function WorkspaceTranslationAuditButton({ labeled = false }: { labeled?: boolean } = {}) {
+  const { config: { shortcuts } } = useManagementConfig();
   const audit = useTranslationAudit();
   const { t } = usePreferences();
   const languages = useDataLanguages();
@@ -97,14 +101,16 @@ export function WorkspaceTranslationAuditButton() {
   const trigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState(false);
   const [report, setReport] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu || typeof document === "undefined") return;
+    menuRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus({ preventScroll: true });
     function outside(event: PointerEvent) {
       // Do not swallow the pointer: the same tap or swipe still reaches the table.
       if (event.target instanceof Node && !root.current?.contains(event.target)) setMenu(false);
     }
     function escape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
       setMenu(false);
       if (root.current?.contains(document.activeElement)) {
         event.preventDefault();
@@ -127,11 +133,13 @@ export function WorkspaceTranslationAuditButton() {
   return <div ref={root} className="workspace-translation-audit-picker">
     <button ref={trigger} type="button" className="icon-button workspace-translation-audit-trigger"
       data-active={!!audit.code || undefined} aria-expanded={menu} aria-controls={menu ? id : undefined}
-      aria-label={t(messages.dataTranslationReview)} title={t(messages.dataTranslationReview)}
+      aria-label={t(messages.dataTranslationReview)} {...shortcutControlProps(t(messages.dataTranslationReview), "translation", shortcuts)}
       onClick={() => setMenu(value => !value)}>
       <Languages size={18} aria-hidden="true" />
+      {labeled && <span className="workspace-action-label">{t(messages.dataTranslationReview)}</span>}
     </button>
-    {menu && <div id={id} className="workspace-translation-audit-menu" role="group"
+    {menu && <div id={id} ref={menuRef} data-navigation-region=""
+      onKeyDown={event => navigateRegion(event, event.currentTarget)} className="workspace-translation-audit-menu" role="group"
       aria-label={t(messages.dataTranslationReviewChoose)}>
       {languages.map(language => <button key={language.code} type="button" aria-pressed={language.code === audit.code}
         onClick={() => choose(language.code)}><bdi lang={language.code}>{language.name}</bdi></button>)}

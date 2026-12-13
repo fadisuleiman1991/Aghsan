@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import type { ReactNode, DragEvent, RefObject } from "react";
+import { useSystemNodeContext } from "../../app-management/SystemNodeContext";
 import { useWorkspace } from "../../../workspace/context";
 import { dropZone } from "../drop-zone";
 import { useTouchPickup } from "../../../shared/ui/hooks/useTouchPickup";
@@ -13,6 +14,8 @@ export default function NodeDragHandle({
   pickupSurface,
   pickupSuppress,
   touchPickup = true,
+  nativeDrag = true,
+  enabled = true,
 }: {
   id: string;
   children: ReactNode;
@@ -21,11 +24,15 @@ export default function NodeDragHandle({
   pickupSurface?: RefObject<HTMLElement | null>;
   pickupSuppress?: RefObject<boolean>;
   touchPickup?: boolean;
+  nativeDrag?: boolean;
+  enabled?: boolean;
 }) {
   const {
     owned,
     favoritesOnly,
+    flatShortcutView,
     view,
+    startNodeDrag,
     drag,
     drop,
     tree,
@@ -34,7 +41,8 @@ export default function NodeDragHandle({
     trackNodeDrag,
     finishNodeDrag,
   } = useWorkspace();
-  const movable = owned && !favoritesOnly;
+  const system = useSystemNodeContext();
+  const movable = enabled && (owned || !!system?.movable?.(id)) && !favoritesOnly && !flatShortcutView;
   const gesture = useRef<{
       x: number;
       y: number;
@@ -63,7 +71,6 @@ export default function NodeDragHandle({
     if (
       target &&
       targetId &&
-      targetId !== drag.current &&
       canvasRef.current?.contains(target)
     ) {
       const zone = dropZone(point, target.getBoundingClientRect(), view === "grid", document.documentElement?.dir === "rtl");
@@ -74,9 +81,9 @@ export default function NodeDragHandle({
     } else setNodeDropTarget(null);
   }
   const pickupCallbacks = {
-    start(source: string) {
+    start(source: string, point: { clientX: number; clientY: number }) {
       setTouchPointer(true);
-      drag.current = source;
+      startNodeDrag(source, point);
     },
     move: updateTarget,
     end(point: { clientX: number; clientY: number }, event: { preventDefault(): void; stopPropagation(): void }) {
@@ -87,7 +94,6 @@ export default function NodeDragHandle({
       if (
         target &&
         targetId &&
-        targetId !== drag.current &&
         surface.current &&
         canvasRef.current?.contains(target)
       ) {
@@ -115,7 +121,7 @@ export default function NodeDragHandle({
   return (
     <div
       ref={surface}
-      draggable={movable && activation === "hold" && !touchPointer}
+      draggable={nativeDrag && movable && activation === "hold" && !touchPointer}
       className={
         className +
         (movable ? " touch-node-drag" : "") +
@@ -137,7 +143,7 @@ export default function NodeDragHandle({
           activation === "hold" ||
           e.pointerType === "mouse" ||
           (e.target as HTMLElement).closest(
-            "input, .task-check, .card-selection, button:not(.card-face-toggle)",
+            "input, .task-check, .card-selection, button",
           )
         )
           return;
@@ -163,8 +169,8 @@ export default function NodeDragHandle({
             new CustomEvent("aghsan-node-drag-start", { bubbles: true }),
           );
         }
+        if (!state.active) startNodeDrag(state.source, e);
         state.active = true;
-        drag.current = state.source;
         updateTarget(e);
       }}
       onPointerUp={(e) => {
@@ -181,7 +187,7 @@ export default function NodeDragHandle({
             el && canvasRef.current?.contains(el)
               ? el.getAttribute("data-node-id")
               : null;
-          if (el && target && target !== state.source) {
+          if (el && target && (view === "tree" || target !== state.source)) {
             const zone = dropZone(e, el.getBoundingClientRect(), view === "grid", document.documentElement?.dir === "rtl");
             drop(
               e as unknown as DragEvent,

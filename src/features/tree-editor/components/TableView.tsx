@@ -1,12 +1,13 @@
 "use client";
+import { allowedParentRelationsColumn, childRelationsColumn, parentRelationColumn } from "../../../domain/trees/node-relations";
+import { shortcutOriginalColumn } from "../../../domain/trees/node-shortcuts";
 import { messages } from "../../../shared/i18n/translations";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import BranchMovement from "./BranchMovement";
 import NodeSelection from "./NodeSelection";
 import ColumnResizeHandle from "./ColumnResizeHandle";
 import TableDragRow from "./TableDragRow";
-import Dialog from "../../../shared/ui/Dialog";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTableColumnLayout } from "../hooks/useTableColumnLayout";
 import { useTableColumns } from "../hooks/useTableColumns";
 import { getLocale } from "../../../shared/i18n/locales";
 import { usePreferences } from "../../preferences/preferences";
@@ -14,10 +15,6 @@ import { isQuizColumn, quizAnswerColumns } from "../../../domain/trees/quiz-colu
 import {
   ChevronDown,
   ChevronLeft,
-  ChevronUp,
-  Ellipsis,
-  Pin,
-  PinOff,
 } from "lucide-react";
 import type { Node } from "../../../domain/trees/model";
 import { findNodeProperty } from "../../../domain/properties/localized-tree-properties";
@@ -25,13 +22,13 @@ import { definitionColumns } from "../../../domain/properties/tree-properties";
 import { quizChoiceIndices } from "../../../domain/trees/quiz";
 import { children } from "../../../domain/trees/model";
 import { useTranslationAudit } from "../../../workspace/components/WorkspaceTranslationAudit";
+import { useSystemNodeContext } from "../../app-management/SystemNodeContext";
 import { useWorkspace } from "../../../workspace/context";
 import { FilterValueInput } from "./FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
 import { StyledNodeName } from "./NodeIndicators";
 import TaskStatusField from "./TaskStatusField";
 import NodeActions from "./NodeActions";
-import ActionButton from "../../../shared/ui/ActionButton";
 import MediaPreview from "./MediaPreview";
 
 export default function TableView() {
@@ -50,10 +47,10 @@ export default function TableView() {
     setFilterRule,
     fieldInfo,
     searchActive,
-    clearFilters,
     favoritesOnly,
+    flatShortcutView, groupedShortcutView, shortcutGroupParents, closedShortcutGroups, toggleShortcutGroup,
     multiIds,
-    drag,
+    startNodeDrag,
     drop,
     nodeDragOver,
     nodeDropTarget,
@@ -63,21 +60,23 @@ export default function TableView() {
     clipboardIds,
     selected,
     tree,
-    toggle,
+    toggleBranchForNode,
     expanded,
     setSelected,
     cell,
     definitions,
+    appliesTo, openNodeShortcut, shortcutTarget,
   } = useWorkspace();
   const { language, activeLanguage, dataDictionary } = usePreferences();
   const { direction } = getLocale(language);
   const audit = useTranslationAudit();
-  const columnDefinitions = audit?.code ? new Map(
+  const system = useSystemNodeContext();
+  const columnDefinitions = new Map(
     // Use original labels to match the audit even if displayed labels are localized.
     definitionColumns(definitions).map(({ key, definition }) => [key, definition]),
-  ) : undefined;
+  );
   function missingCell(node: Node, key: string) {
-    if (!audit?.code) return undefined;
+    if (key === shortcutOriginalColumn || key === parentRelationColumn || key === allowedParentRelationsColumn || key === childRelationsColumn || !audit?.code || !appliesTo(node, key)) return undefined;
     const definition = columnDefinitions?.get(key);
     if (definition?.type === "select") {
       const value = findNodeProperty(node.props, definition.id)?.value;
@@ -91,74 +90,19 @@ export default function TableView() {
       : key.startsWith("quiz") && key.length > 4 ? "quiz." + key[4].toLowerCase() + key.slice(5) : key;
     return audit.nodeMissingField(node, field) || undefined;
   }
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const closeSettings = () => setSettingsOpen(false);
-  useEffect(() => {
-    closeSettings();
-  }, [view, tree?.id]);
   const requiredColumns = keys.includes("status") ? ["status"] : [];
-  const columns = useTableColumns(
+  const savedColumns = useTableColumns(
     keys,
     (user?.id || "guest") + ":" + (tree?.id || "none"),
     requiredColumns,
   );
-  const tableRef = useRef<HTMLTableElement>(null);
-  const [actionsWidth, setActionsWidth] = useState(76);
-  const [widths, setWidths] = useState<Record<string, number>>({});
-  const orderKey = columns.ordered.join("|");
-  useLayoutEffect(() => {
-    if (!tableRef.current || view !== "table") return;
-    const headers = [
-      ...tableRef.current.querySelectorAll<HTMLTableCellElement>(
-        "thead th[data-column-key]",
-      ),
-    ];
-    const corner = tableRef.current.querySelector(".table-actions");
-    const measure = () => {
-      setActionsWidth(corner?.getBoundingClientRect().width || 76);
-      const next = Object.fromEntries(
-        headers.map((header) => [
-          header.dataset.columnKey!,
-          header.getBoundingClientRect().width,
-        ]),
-      );
-      setWidths((previous) =>
-        JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    headers.forEach((header) => observer.observe(header));
-    if (corner) observer.observe(corner);
-    return () => observer.disconnect();
-  }, [orderKey, view, tree?.id]);
-  const [preview, setPreview] = useState<{ key: string; width: number; basis: Record<string, number> }>();
-  useLayoutEffect(() => setPreview(undefined), [view, tree?.id, orderKey]);
-  const defaultWidth = (key: string) => key === "name" ? 240 : 170;
-  const fixed = !!preview || columns.ordered.some((key) => Object.hasOwn(columns.widths, key));
-  const renderedWidth = (key: string) => preview?.key === key ? preview.width
-    : preview?.basis[key] ?? columns.widths[key] ?? defaultWidth(key);
-  const measuredWidths = () => Object.fromEntries(columns.ordered.map((key) =>
-    [key, columns.widths[key] ?? (fixed ? defaultWidth(key) : Math.round(widths[key] || defaultWidth(key)))],
-  ));
-  const adjustWidth = (key: string, width: number) =>
-    columns.setWidths({ ...columns.widths, ...(preview?.basis ?? measuredWidths()), [key]: width });
-  const canDragRows = owned && !sortActive && !searchActive && !favoritesOnly;
-  const pinned = new Set(columns.pinned);
-  const columnStyle = (key: string) =>
-    pinned.has(key)
-      ? {
-          insetInlineStart:
-            actionsWidth +
-            columns.pinned
-              .slice(0, columns.pinned.indexOf(key))
-              .reduce((sum, previous) => sum + (widths[previous] || 0), 0),
-        }
-      : undefined;
-  const pinLabel = (key: string) =>
-    $tr(pinned.has(key) ? messages.unpinColumn : messages.pinColumn) +
-    " " +
-    label(key);
+  const levelsInRows = new Map(visibleRows.filter(({ node }) => !node.shortcutTo).map(({ node }) => [node.levelId ?? node.kind, node]));
+  const hasApplicableRow = (key: string) =>
+    !key.startsWith("p:") || [...levelsInRows.values()].some(node => appliesTo(node, key));
+  const columns = { ...savedColumns, ordered: savedColumns.ordered.filter(hasApplicableRow), pinned: savedColumns.pinned.filter(hasApplicableRow) };
+  const { tableRef, actionsWidth, pinned, columnStyle, renderedWidth, previewWidth,
+    adjustWidth, handleWidth, tableWidth } = useTableColumnLayout(columns, view, tree?.id);
+  const canDragRows = owned && !sortActive && !searchActive && !favoritesOnly && !flatShortcutView;
   const emptyCell = (n: Node, key: string) => {
     const value =
       key === "image" ? n.image : key === "color" ? n.color : cell(n, key);
@@ -169,9 +113,9 @@ export default function TableView() {
     view === "table" && (
       <>
         <div className="data-table-wrap">
-          <table ref={tableRef} className="data-table" data-fixed-widths={fixed || undefined}
-            style={fixed ? { width: actionsWidth + columns.ordered.reduce((total, key) => total + renderedWidth(key), 0) } : undefined}>
-            {fixed && <colgroup>
+          <table ref={tableRef} className="data-table" data-fixed-widths={tableWidth !== undefined || undefined}
+            style={tableWidth !== undefined ? { width: tableWidth } : undefined}>
+            {tableWidth !== undefined && <colgroup>
               <col style={{ width: actionsWidth }} />
               {columns.ordered.map((key) => <col key={key} style={{ width: renderedWidth(key) }} />)}
             </colgroup>}
@@ -181,18 +125,7 @@ export default function TableView() {
                   className="table-pinned table-actions"
                   style={{ insetInlineStart: 0 }}
                 >
-                  <div className="table-settings-anchor">
-                    <button
-                      type="button"
-                      className="icon-button table-settings-button"
-                      aria-label={$tr(messages.tableSettingsMenu)}
-                      title={$tr(messages.tableSettingsMenu)}
-                      aria-haspopup="dialog"
-                      onClick={() => setSettingsOpen(true)}
-                    >
-                      <Ellipsis size={18} />
-                    </button>
-                  </div>
+
                 </th>
                 {columns.ordered.map((k) => (
                   <th
@@ -242,12 +175,9 @@ export default function TableView() {
                     </div>
                     <ColumnResizeHandle
                       label={$tr(messages.resizeTableColumn, label(k))}
-                      width={Math.round(widths[k] || (fixed ? renderedWidth(k) : defaultWidth(k)))}
+                      width={handleWidth(k)}
                       direction={direction}
-                      onPreview={(width) => {
-                        if (width === undefined) setPreview(undefined);
-                        else setPreview((current) => ({ key: k, width, basis: current?.key === k ? current.basis : measuredWidths() }));
-                      }}
+                      onPreview={(width) => previewWidth(k, width)}
                       onCommit={(width) => adjustWidth(k, width)}
                     />
                   </th>
@@ -257,12 +187,21 @@ export default function TableView() {
             <tbody>
               {visibleRows
                 .slice(0, displayLimit)
-                .map(({ node: n, depth: d }) => (
+                .map(({ node: n, depth: d, parentId }) => {
+                  const original = n.shortcutTo ? shortcutTarget(n) : undefined;
+                  const groupParent = groupedShortcutView && shortcutGroupParents?.has(n.id);
+                  const groupOpen = groupParent && !closedShortcutGroups?.has(n.id);
+                  const systemMovable=!!system?.movable?.(n.id);
+                  const draggable=canDragRows || systemMovable && !!system?.canDragLayout;
+                  const acceptsDrop=canDragRows || !!system?.canDragLayout;
+                  return (
                   <TableDragRow
                     key={n.id}
                     nodeId={n.id}
+                    tabIndex={-1}
                     enabled={canDragRows}
                     data-node-id={n.id}
+                    data-shortcut-group-parent={groupedShortcutView && parentId ? parentId : undefined}
                     data-motion-key={"node:" + tree.id + ":" + n.id}
                     data-motion-item
                     data-motion-parent={n.parentId || ""}
@@ -282,6 +221,7 @@ export default function TableView() {
                       n.name + ":" + n.color + ":" + (n.status ?? !!n.done)
                     }
                     draggable={canDragRows}
+                    data-layout-draggable={systemMovable&&draggable||undefined}
                     onPointerDownCapture={(e) => {
                       e.currentTarget.draggable = canDragRows && e.pointerType === "mouse";
                     }}
@@ -295,22 +235,30 @@ export default function TableView() {
                     onDragStart={(e) => {
                       e.stopPropagation();
                       if (!canDragRows) { e.preventDefault(); return; }
-                      drag.current = n.id;
                       e.dataTransfer.setData("application/x-aghsan-node", n.id);
                       e.dataTransfer.effectAllowed = "move";
+                      startNodeDrag(n.id, e);
                     }}
                     onDragOver={(e) => {
-                      if (canDragRows) nodeDragOver(e, n);
+                      if (acceptsDrop) nodeDragOver(e, n);
                     }}
-                    onDrop={(e) => { if (canDragRows) drop(e, n); }}
+                    onDrop={(e) => { if (acceptsDrop) drop(e, n); }}
                     onDragEnd={finishNodeDrag}
+                    data-drop-invalid={nodeDropTarget?.id === n.id && nodeDropTarget.invalid ? true : undefined}
                     data-drop-zone={
                       nodeDropTarget?.id === n.id
                         ? nodeDropTarget.zone
                         : undefined
                     }
+                    data-drop-option={nodeDropTarget?.alternate?.id === n.id ? nodeDropTarget.alternate.zone : undefined}
+                    style={{
+                      "--ui-node-indent": (sortActive || searchActive ? 0 : d * 14) + "px",
+                      "--ui-drop-indent": nodeDropTarget?.id === n.id && nodeDropTarget.depth !== undefined
+                        ? nodeDropTarget.depth * 14 + "px" : undefined,
+                    } as React.CSSProperties}
                     className={
-                      selected === n.id || multiIds.has(n.id) ? "selected" : ""
+                      (selected === n.id ? "selected" : "") +
+                      (multiIds.has(n.id) ? " multi-selected" : "")
                     }
                   >
                     <td
@@ -322,6 +270,9 @@ export default function TableView() {
                     {columns.ordered.map((k) => (
                       <td
                         key={k}
+                        data-column-key={k}
+                        tabIndex={k !== "name" && k !== "status" ? -1 : undefined}
+                        data-arrow-stop={k !== "name" && k !== "status" ? "" : undefined}
                         data-motion-key={
                           "cell:" + tree.id + ":" + n.id + ":" + k
                         }
@@ -336,20 +287,25 @@ export default function TableView() {
                         {emptyCell(n, k) ? (
                           <span
                             className="table-empty-value"
-                            aria-label={$tr(messages.noValue2)}
+                            aria-label={$tr(appliesTo(n, k) ? messages.noValue2 : messages.propertyNotApplicable)}
                           >
-                            —
+                            {appliesTo(n, k) && columnDefinitions.get(k)?.levelIds ? "·" : "—"}
                           </span>
                         ) : k === "name" ? (
                           <div
                             className="table-node"
                             style={{
                               paddingInlineStart:
-                                sortActive || searchActive ? 0 : d * 14,
+                                !groupedShortcutView && (sortActive || searchActive) ? 0 : d * 14,
                             }}
                           >
-                            {owned && <NodeSelection id={n.id} name={translatedTreeText(n, n.name, activeLanguage, dataDictionary)} />}
-                            {!sortActive && !searchActive && !favoritesOnly && (
+                            {(owned||systemMovable) && <NodeSelection includeBranch={!systemMovable && !flatShortcutView} id={n.id} name={translatedTreeText(n, n.name, activeLanguage, dataDictionary)} />}
+                            {groupParent && <button type="button" className="disclosure"
+                              aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, activeLanguage, dataDictionary)}
+                              aria-expanded={groupOpen} onClick={() => toggleShortcutGroup(n.id)}>
+                              {groupOpen ? <ChevronDown size={14} /> : <ChevronLeft size={14} />}
+                            </button>}
+                            {!sortActive && !searchActive && !favoritesOnly && !flatShortcutView && (
                               <button
                                 className="disclosure"
                                 aria-label={$tr(messages.expandOrCollapse) + translatedTreeText(n, n.name, activeLanguage, dataDictionary)}
@@ -359,7 +315,7 @@ export default function TableView() {
                                     : undefined
                                 }
                                 disabled={!children(tree.nodes, n.id).length}
-                                onClick={() => toggle(n.id)}
+                                onClick={() => toggleBranchForNode(n.id)}
                               >
                                 {expanded.has(n.id) ? (
                                   <ChevronDown size={14} />
@@ -368,16 +324,23 @@ export default function TableView() {
                                 )}
                               </button>
                             )}
-                            {!favoritesOnly && <BranchMovement id={n.id} />}
+                            {!favoritesOnly && !flatShortcutView && (system?.movable ? system.branchActions?.(n.id) : <BranchMovement id={n.id} />)}
                             <button
                               className="node-name"
                               data-drag-row-trigger
                               data-translation-missing={missingCell(n, k)}
-                              onClick={() => setSelected(n.id)}
+                              title={n.shortcutTo ? $tr(shortcutTarget(n) ? messages.nodeShortcutOpen : messages.nodeShortcutMissing) : undefined}
+                              onClick={() => { if (!n.shortcutTo || !openNodeShortcut(n)) setSelected(n.id); }}
                             >
                               <StyledNodeName node={n} />
+                              {system?.hidden?.(n.id)&&<small className="system-hidden-tag">{$tr(messages.systemLayoutHiddenControl)}</small>}
                             </button>
                           </div>
+                        ) : k === shortcutOriginalColumn ? (
+                          original ? <button type="button" className="original-node-cell"
+                            aria-label={$tr(messages.nodeShortcutOpen) + ": " + cell(n, k)} onClick={() => openNodeShortcut(n)}>
+                            <bdi>{cell(n, k)}</bdi>
+                          </button> : <span className="muted">{cell(n, k)}</span>
                         ) : k === "status" ? (
                           <TaskStatusField node={n} />
                         ) : k === "image" ? (
@@ -392,81 +355,19 @@ export default function TableView() {
                             {n.color}
                           </span>
                         ) : (
-                          <span className="table-cell-text" title={isQuizColumn(k) ? cell(n, k) : undefined}>
-                            <bdi dir={quizAnswerColumns.has(k) ? direction : undefined} data-translation-missing={missingCell(n, k)}>{String(cell(n, k) ?? "")}</bdi>
+                          <span className="table-cell-text" title={!appliesTo(n, k) ? $tr(messages.propertyNotApplicable) : isQuizColumn(k) ? cell(n, k) : undefined}>
+                            <bdi dir={quizAnswerColumns.has(k) ? direction : undefined} data-translation-missing={missingCell(n, k)}>{appliesTo(n, k) ? String(cell(n, k) ?? "") : "—"}</bdi>
                           </span>
                         )}
                       </td>
                     ))}
                   </TableDragRow>
-                ))}
+                  );
+                })}
             </tbody>
           </table>
         </div>
-        {settingsOpen && (
-          <Dialog
-            open
-            className="bulk-dialog column-order-dialog"
-            title={$tr(messages.tableSettingsMenu)}
-            onCloseRequest={closeSettings}
-          >
-            <div className="inline table-settings-actions">
-              <ActionButton type="button" className="button" disabled={!sortActive && !searchActive}
-                onClick={() => { clearFilters(); closeSettings(); }}>
-                {$tr(messages.clearFiltersAndSorting)}
-              </ActionButton>
-              <ActionButton type="button" className="button" disabled={!columns.hidden.some((key) => keys.includes(key))}
-                onClick={columns.showAll}>
-                {$tr(messages.showAllColumns)}
-              </ActionButton>
-              <ActionButton type="button" className="button" disabled={!Object.keys(columns.widths).length}
-                onClick={columns.resetWidths}>
-                {$tr(messages.resetTableColumnWidths)}
-              </ActionButton>
-            </div>
-            {[
-              { name: $tr(messages.pinnedColumns), keys: columns.pinned },
-              { name: $tr(messages.unpinnedColumns), keys: columns.free },
-            ].filter((region) => region.keys.length > 0).map((region) => (
-              <section className="column-order-region" key={region.name}>
-                <h3>{region.name}</h3>
-                {region.keys.map((key, index) => (
-                  <div className="column-order-row" key={key}>
-                    <label className="column-visibility-option">
-                      <input type="checkbox" checked disabled={requiredColumns.includes(key)}
-                        title={requiredColumns.includes(key) ? $tr(messages.requiredTableColumn) : undefined}
-                        onChange={() => columns.toggleVisibility(key)} />
-                      <bdi>{label(key)}</bdi>
-                    </label>
-                    <button type="button" className="icon-button"
-                      aria-label={pinLabel(key)} title={pinLabel(key)} aria-pressed={pinned.has(key)}
-                      onClick={() => columns.togglePin(key)}>
-                      {pinned.has(key) ? <PinOff size={16} /> : <Pin size={16} />}
-                    </button>
-                    <button type="button" className="icon-button" disabled={index === 0}
-                      aria-label={$tr(messages.moveColumnEarlier) + " " + label(key)}
-                      title={$tr(messages.moveColumnEarlier)}
-                      onClick={() => columns.move(key, region.keys[index - 1])}>
-                      <ChevronUp size={18} />
-                    </button>
-                    <button type="button" className="icon-button" disabled={index === region.keys.length - 1}
-                      aria-label={$tr(messages.moveColumnLater) + " " + label(key)}
-                      title={$tr(messages.moveColumnLater)}
-                      onClick={() => columns.move(key, region.keys[index + 1])}>
-                      <ChevronDown size={18} />
-                    </button>
-                  </div>
-                ))}
-              </section>
-            ))}
-            {keys.filter((key) => columns.hidden.includes(key)).map((key) => (
-              <label className="column-visibility-option" key={key}>
-                <input type="checkbox" checked={false} onChange={() => columns.toggleVisibility(key)} />
-                <bdi>{label(key)}</bdi>
-              </label>
-            ))}
-          </Dialog>
-        )}
+
       </>
     )
   );

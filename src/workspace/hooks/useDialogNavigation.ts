@@ -1,9 +1,13 @@
 "use client";
 import { useRef, useState } from "react";
 import type { SetStateAction } from "react";
+import type { CardOperationContext } from "../../features/tree-editor/card-action-fit";
+export type NodeOperationEntry = "edit" | "delete";
 type Location = {
   modal: string | null;
   ops: string | null;
+  cardOperation?: CardOperationContext;
+  operationEntry?: NodeOperationEntry;
   restore?: (result?: string) => void;
 };
 type State = Location & { parents: Location[] };
@@ -25,15 +29,17 @@ export function useDialogNavigation() {
   const setOps = (value: SetStateAction<string | null>) => {
     const old = current.current;
     const ops = typeof value === "function" ? value(old.ops) : value;
-    if (ops === old.ops) return;
-    update(ops ? { ...empty, ops } : { ...old, ops: null });
+    if (ops === old.ops && !old.cardOperation) return;
+    update(ops ? { ...empty, ops } : { ...old, ops: null, cardOperation: undefined, operationEntry: undefined });
   };
+  const openNodeOperation = (ops: string, operationEntry: NodeOperationEntry) => update({ ...empty, ops, operationEntry });
+  const openCardOperations = (ops: string, cardOperation: CardOperationContext) => update({ ...empty, ops, cardOperation });
   const openChildModal = (modal: string, restore?: Location["restore"], allowSame = false) => {
     const old = current.current;
     if (old.modal === modal && !allowSame) return;
     const parents =
       old.modal || old.ops
-        ? [...old.parents, { modal: old.modal, ops: old.ops, restore }]
+        ? [...old.parents, { modal: old.modal, ops: old.ops, cardOperation: old.cardOperation, operationEntry: old.operationEntry, restore }]
         : old.parents;
     update({ modal, ops: null, parents });
   };
@@ -45,6 +51,8 @@ export function useDialogNavigation() {
         ? {
             modal: parent.modal,
             ops: parent.ops,
+            cardOperation: parent.cardOperation,
+            operationEntry: parent.operationEntry,
             parents: old.parents.slice(0, -1),
           }
         : empty,
@@ -55,6 +63,10 @@ export function useDialogNavigation() {
     dialogDepth:state.parents.length,
     modal: state.modal,
     ops: state.ops,
+    cardOperation: state.cardOperation,
+    openCardOperations,
+    operationEntry: state.operationEntry,
+    openNodeOperation,
     setModal,
     setOps,
     openChildModal,

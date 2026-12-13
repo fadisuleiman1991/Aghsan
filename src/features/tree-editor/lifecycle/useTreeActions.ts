@@ -1,4 +1,5 @@
 "use client";
+import { useAppPrompts } from "../../../shared/ui/AppPrompts";
 import { useState } from "react";
 import type { NameVariants } from "../../../domain/library/localized-library-name";
 import { api } from "../../../infrastructure/browser/workspace-api";
@@ -70,41 +71,48 @@ export function useTreeActions({
       semantics: "content",
     }),
     [newTree, setNewTree] = useState({ name: "", type: "content", folder: "" });
+  async function persistTree(current: NonNullable<typeof tree>) {
+    const result = await api(
+      isMetaTree(current) ? "/api/meta" : "/api/trees",
+      {
+        id: current.id,
+        metaSnapshot: current.metaSnapshot,
+        name: current.name,
+        nameVariants: current.localizedName?.source === current.name ? current.localizedName.variants : undefined,
+        color: current.color,
+        folder: current.folder,
+        type: current.type,
+        nodes: current.nodes,
+        propertyDefinitions: current.propertyDefinitions,
+        taskStages: current.taskStages ?? null,
+        nodeLevels: current.nodeLevels,
+        relationTypes: current.relationTypes ?? null,
+        version: current.version,
+      },
+      "PUT",
+    );
+    setTree(isMetaTree(current) ? result : { ...current, version: result.version, nodeAudit: result.nodeAudit, draftNodeAudit: undefined });
+    if (isMetaTree(current)) {
+      setPast([]);
+      setFuture([]);
+      setMultiIds(new Set());
+      clearClipboard();
+    } else if (result.typeChanged) {
+      // Keep ordinary filters, but retire rules specific to the old type.
+      setFilters(({ status: _status, ...remaining }) => remaining);
+      setSort((previous) => (previous?.key === "status" ? null : previous));
+      setSearchOptions((previous) =>
+        previous.field === "status" ? { ...previous, field: "all" } : previous,
+      );
+    }
+    setDirty(false);
+    await clearSavedDraft(current.id);
+    return result.version as number;
+  }
   async function save() {
     if (!tree || !owned) return false;
-    return await run(async () => {
-      const result = await api(
-        isMetaTree(tree) ? "/api/meta" : "/api/trees",
-        {
-          id: tree.id,
-          metaSnapshot: tree.metaSnapshot,
-          name: tree.name,
-          nameVariants: tree.localizedName?.source === tree.name ? tree.localizedName.variants : undefined,
-          color: tree.color,
-          folder: tree.folder,
-          type: tree.type,
-          nodes: tree.nodes,
-          propertyDefinitions: tree.propertyDefinitions,
-          version: tree.version,
-        },
-        "PUT",
-      );
-      setTree(isMetaTree(tree) ? result : { ...tree, version: result.version });
-      if (isMetaTree(tree)) {
-        setPast([]);
-        setFuture([]);
-        setMultiIds(new Set());
-        clearClipboard();
-      } else if (result.typeChanged) {
-        // Keep ordinary filters, but retire rules specific to the old type.
-        setFilters(({ status: _status, ...remaining }) => remaining);
-        setSort((previous) => (previous?.key === "status" ? null : previous));
-        setSearchOptions((previous) =>
-          previous.field === "status" ? { ...previous, field: "all" } : previous,
-        );
-      }
-      setDirty(false);
-      await clearSavedDraft(tree.id);
+    return run(async () => {
+      await persistTree(tree);
       setNotice(messages.treeSaved);
       await workspace();
     });
@@ -127,11 +135,13 @@ export function useTreeActions({
       await openTree(t.id, true);
     });
   }
+  const { requestText } = useAppPrompts();
   async function saveAs(filtered = false) {
     if (!tree || !protect() || isMetaTree(tree)) return;
-    const name = prompt(
-      $tr(messages.newCopyName),
+    const name = await requestText(
+      $tr(filtered ? messages.saveACopyUsingCurrentFilters : messages.saveAsPrivateCopy),
       tree.name + (filtered ? $tr(messages.filtered) : $tr(messages.copy)),
+      $tr(messages.newCopyName),
     );
     if (!name?.trim()) return;
     await run(async () => {
@@ -140,8 +150,15 @@ export function useTreeActions({
         type: tree.type,
         color: tree.color,
         folder: tree.owner === user?.id ? tree.folder : null,
-        nodes: filtered ? filteredTreeNodes() : tree.nodes,
+        nodes: filtered ? (() => {
+          const originalParents = new Map(tree.nodes.map(n => [n.id, n.parentId]));
+          return filteredTreeNodes().map(node => node.parentId === originalParents.get(node.id)
+            ? node : { ...node, relationTypeId: undefined });
+        })() : tree.nodes,
         propertyDefinitions: tree.propertyDefinitions,
+        taskStages: tree.taskStages ?? null,
+        nodeLevels: tree.nodeLevels,
+        relationTypes: tree.relationTypes,
       });
       setDirty(false);
       await workspace();
@@ -149,23 +166,28 @@ export function useTreeActions({
       setModal(null);
     });
   }
-  async function detach(n: Node) {
-    if (!tree || !owned || isMetaTree(tree)) return;
-    if (dirty) {
-      setError(messages.saveTheTreeBeforeDetachingABranch);
-      return;
-    }
-    if (!confirm($tr(messages.turn0AndItsDescendantsIntoA, n.name))) return;
-    await run(async () => {
-      const t = await api(
-        "/api/trees",
-        { action: "detach", id: tree.id, nodeId: n.id, version: tree.version },
-        "PUT",
-      );
-      setOps(null);
-      await workspace();
-      await openTree(t.id, true);
+  async function detach(n: Node, saveDraft: boolean): Promise<string | null> {
+    if (!tree || !owned || isMetaTree(tree)) return messages.couldNotCompleteTheOperation;
+    if (n.shortcutTo) return messages.cannotDetachShortcut;
+    if (dirty && !saveDraft) return messages.saveTheTreeBeforeDetachingABranch;
+
+    let destination: string | undefined;
+    let failure = messages.couldNotCompleteTheOperation;
+    const saved = await run(async () => {
+      try {
+        const version = dirty ? await persistTree(tree) : tree.version;
+        const result = await api("/api/trees", { action: "detach", id: tree.id, nodeId: n.id, version }, "PUT");
+        destination = result.id;
+      } catch (reason) {
+        failure = reason instanceof Error ? reason.message : messages.couldNotCompleteTheOperation;
+      }
     });
+    if (!saved || !destination) return failure;
+
+    setOps(null);
+    await openTree(destination, true);
+    await workspace().catch(() => setNotice(messages.detachedTreeLibraryRefresh));
+    return null;
   }
   async function visibility(action: string, id = tree?.id) {
     if (!id || id.startsWith("meta_")) return;

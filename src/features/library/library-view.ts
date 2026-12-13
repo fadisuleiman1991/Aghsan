@@ -9,6 +9,7 @@ export type LibraryTree = {
   name: string;
   localizedName?: LocalizedLibraryName;
   visibility: string;
+  archived?: number;
   color?: string | null;
 };
 export function treeAudience(tree: LibraryTree, userId?: string) {
@@ -23,6 +24,7 @@ export function libraryGroups(
   view: Exclude<LibraryView, "folders">,
   types: { id: string; name: string; icon: string; color: string }[],
   userId?: string,
+  includeEmpty = false,
 ) {
   const available = trees.filter(
     (t) => t.owner === userId || t.visibility === "public",
@@ -37,9 +39,9 @@ export function libraryGroups(
         ...group,
         trees: available.filter((t) => treeAudience(t, userId) === group.id),
       }))
-      .filter((group) => group.trees.length > 0);
+      .filter((group) => includeEmpty || group.trees.length > 0);
   const ids = [
-    ...new Set([...types.map((t) => t.id), ...available.map((t) => t.type)]),
+    ...new Set([...types.filter((t) => !includeEmpty || t.id !== "properties").map((t) => t.id), ...available.map((t) => t.type)]),
   ];
   return ids
     .map((id) => ({
@@ -47,5 +49,5 @@ export function libraryGroups(
       name: types.find((t) => t.id === id)?.name || id,
       trees: available.filter((t) => t.type === id),
     }))
-    .filter((group) => group.trees.length > 0);
+    .filter((group) => includeEmpty || group.trees.length > 0);
 }

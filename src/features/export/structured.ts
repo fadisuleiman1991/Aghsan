@@ -19,6 +19,9 @@ export function downloadJson(tree: Tree) {
             propertyDefinitions:
               tree.propertyDefinitions || inferDefinitions(tree.nodes),
             nodes: tree.nodes,
+            taskStages: tree.taskStages,
+            nodeLevels: tree.nodeLevels,
+            relationTypes: tree.relationTypes,
           },
           null,
           2,
@@ -30,29 +33,17 @@ export function downloadJson(tree: Tree) {
   );
 }
 
-export async function downloadStructured(
-  tree: Tree,
-  format: string,
-  o: Options,
-) {
-  if (format === "txt") {
-    download(
-      new Blob([toTxt(tree, o, window.location.origin)], {
-        type: "text/plain;charset=utf-8",
-      }),
-      tree.name + ".txt",
-    );
-    return;
-  }
-  const data = exportObject(tree, o.fields, window.location.origin);
+export async function createStructured(tree: Tree, format: string, o: Options) {
+  if (format === "txt")
+    return new Blob([toTxt(tree, o, window.location.origin)], { type: "text/plain;charset=utf-8" });
+  const data = exportObject(tree, o.fields, window.location.origin, o.orderedRows);
   if (o.imageMode === "icon" && o.fields.includes("image"))
     for (const node of data.nodes)
       if (node.image) node.image = (await iconData(String(node.image))).url;
-  download(
-    new Blob(
-      [format === "yaml" ? toYaml(data) : JSON.stringify(data, null, 2)],
-      { type: format === "yaml" ? "application/yaml" : "application/json" },
-    ),
-    tree.name + "." + format,
-  );
+  return new Blob([format === "yaml" ? toYaml(data) : JSON.stringify(data, null, 2)], {
+    type: format === "yaml" ? "application/yaml" : "application/json",
+  });
+}
+export async function downloadStructured(tree: Tree, format: string, o: Options) {
+  download(await createStructured(tree, format, o), tree.name + "." + format);
 }

@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { children, flatten } from "../../../domain/trees/model";
 import { useWorkspace } from "../../../workspace/context";
@@ -26,12 +27,12 @@ export default function ImportDestination() {
     <div className="mapping-grid import-destination">
       <label>
         {$tr(messages.insertUnderNode)}
-        <select
+        <FieldMenu
           value={importParent}
-          onChange={(e) => {
-            setImportParent(e.target.value);
+          onValueChange={fieldValue => {
+            setImportParent(fieldValue);
             setImportPosition(
-              children(tree.nodes, e.target.value || null).length,
+              children(tree.nodes, fieldValue || null).length,
             );
           }}
         >
@@ -46,13 +47,13 @@ export default function ImportDestination() {
               <bdi>{node.name}</bdi>
             </option>
           ))}
-        </select>
+        </FieldMenu>
       </label>
       <label>
         {$tr(messages.insertionPosition)}
-        <select
+        <FieldMenu
           value={position}
-          onChange={(e) => setImportPosition(Number(e.target.value))}
+          onValueChange={fieldValue => setImportPosition(Number(fieldValue))}
         >
           {Array.from(
             { length: maxPosition - minPosition + 1 },
@@ -68,7 +69,7 @@ export default function ImportDestination() {
               );
             },
           )}
-        </select>
+        </FieldMenu>
       </label>
       {hasCategories &&
         importParent &&

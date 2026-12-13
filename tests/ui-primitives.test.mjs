@@ -220,3 +220,180 @@ assert.equal(restoredScroll.scrollTop,77);
 assert.equal(instance.root.findByType('input').props.defaultValue,'Original draft');
 await act(async()=>instance.unmount());
 console.log('PASS child dialog layer suspends and restores its caller without touching the draft or treating suspension as dismissal');
+
+const gridCardCss = readFileSync('src/features/tree-editor/styles/grid-card.scss','utf8');
+assert.match(gridCardCss,/\.grid-view \.grid-card-scroll\s*\{[^}]*overscroll-behavior-y:\s*auto/);
+
+const {operationArrowStep}=await import('../src/shared/ui/operation-key-navigation.ts');
+assert.equal(operationArrowStep('ArrowRight',false),1);
+assert.equal(operationArrowStep('ArrowRight',true),-1);
+assert.equal(operationArrowStep('ArrowLeft',true),1);
+assert.equal(operationArrowStep('ArrowDown',true),1);
+assert.equal(operationArrowStep('ArrowUp',false),-1);
+for(const native of ['Tab','Enter','Escape',' ']) assert.equal(operationArrowStep(native,false),0);
+
+const {bindOperationKeys}=await import('../src/shared/ui/operation-key-navigation.ts');
+const activeDoc={activeElement:null,defaultView:{getComputedStyle:()=>({direction:'rtl',visibility:'visible'}),addEventListener(){},removeEventListener(){}}};
+const windowGroup={}, bodyGroup={};
+const handlers=new Map();
+let rerender;
+const dialogRoot={
+  ownerDocument:activeDoc, contains:()=>true,
+  querySelectorAll:()=>[closeAction,helpAction,firstAction,disabledAction,secondAction],
+  addEventListener:(key,val,capture)=>handlers.set(capture ? key+":capture" : key,val),
+  removeEventListener:(key,val,capture)=>handlers.delete(capture ? key+":capture" : key),
+};
+function testControl(group, disabled=false) {
+  const attrs=new Map();
+  const testNode = {
+    disabled,
+    closest:sel=>sel==='[data-operation-group]' ? group : sel==='dialog' ? dialogRoot : null,
+    matches:sel=>sel.startsWith(':disabled') && testNode.disabled,
+    getAttribute:name=>attrs.get(name)??null,
+    setAttribute:(name,value)=>attrs.set(name,value),
+    removeAttribute:name=>attrs.delete(name),
+    getClientRects:()=>[{}],
+    focus:()=>{activeDoc.activeElement=testNode;handlers.get('focusin')?.({target:testNode});},
+  };
+  return testNode;
+}
+const closeAction=testControl(windowGroup), helpAction=testControl(windowGroup);
+const firstAction=testControl(bodyGroup), disabledAction=testControl(bodyGroup,true), secondAction=testControl(bodyGroup);
+const field={};
+const previousObserver=globalThis.MutationObserver;
+globalThis.MutationObserver=class{constructor(cb){rerender=cb;}observe(){}disconnect(){}};
+try {
+  const unbind=bindOperationKeys(dialogRoot,true);
+  const tabStops=()=>dialogRoot.querySelectorAll().filter(element=>!element.disabled && element.getAttribute('tabindex')!=='-1');
+  const press=(target,key,extra={})=>{
+    const e={key,target,defaultPrevented:false,preventDefault(){this.defaultPrevented=true;},...extra};
+    handlers.get('keydown')(e);
+    return e.defaultPrevented;
+  };
+  assert.deepEqual(tabStops(),[closeAction,firstAction]);
+  firstAction.focus();
+  assert(press(firstAction,'ArrowLeft'));
+  assert.equal(activeDoc.activeElement,secondAction,'RTL arrows skip the disabled middle command');
+  assert.deepEqual(tabStops(),[closeAction,secondAction],'the group retains one tab stop at its focused command');
+  assert.equal(press(secondAction,'Tab'),false,'browser handles tab order and dialog focus trapping');
+  assert.equal(press(secondAction,'Escape'),false);
+  assert.equal(press(secondAction,'Enter'),false);
+  assert.equal(press(field,'ArrowLeft'),false,'native editable fields handle their own keys');
+  assert.equal(press(secondAction,'ArrowRight',{shiftKey:true}),false);
+  secondAction.disabled=true;
+  rerender();
+  assert.deepEqual(tabStops(),[closeAction,firstAction]);
+  unbind();
+  for(const control of dialogRoot.querySelectorAll()) assert.equal(control.getAttribute('tabindex'),null);
+} finally {globalThis.MutationObserver=previousObserver;}
+console.log('PASS grouped keyboard navigation: native Tab, RTL arrows, disabled skipping, typing and native activation');
+
+const {spatialScore, workspaceFocusOrder}=await import('../src/shared/ui/spatial-focus.ts');
+const probeRect=(x,y)=>({left:x,right:x+20,top:y,bottom:y+20});
+assert(spatialScore(probeRect(30,30),probeRect(70,30),'ArrowRight')<spatialScore(probeRect(30,30),probeRect(52,80),'ArrowRight'));
+assert.equal(spatialScore(probeRect(30,30),probeRect(5,30),'ArrowRight'),Infinity);
+assert(spatialScore(probeRect(30,30),probeRect(30,70),'ArrowDown')<spatialScore(probeRect(30,30),probeRect(80,52),'ArrowDown'));
+assert.equal(spatialScore(probeRect(30,30),probeRect(30,5),'ArrowDown'),Infinity);
+assert.deepEqual(workspaceFocusOrder.slice(0,10),['library','header','desktop-menu','summary','views','view-actions','edit-actions','path','canvas','inspector']);
+
+const {wrappedStep, workspaceArrowTarget, spatialWrappedTarget}=await import('../src/shared/ui/focus-lanes.ts');
+assert.equal(wrappedStep(['a','b'],'b',true),'a');
+assert.equal(wrappedStep(['a','b'],'a',false),'b');
+const rowA={},rowB={};
+const mockStop=(x,y,row)=>({
+  getBoundingClientRect:()=>probeRect(x,y),
+  closest:selector=>selector==='tr,.outline-row' ? row : null,
+  matches:()=>false,contains:()=>false,
+});
+const a=mockStop(10,110,rowA),b=mockStop(50,110,rowA),c=mockStop(10,155,rowB),d=mockStop(50,155,rowB);
+const hdr=mockStop(10,5),summary=mockStop(60,40), view1=mockStop(10,60),view2=mockStop(70,60),edit=mockStop(120,60),path=mockStop(10,85);
+const lanes=new Map([['header',[hdr]],['summary',[summary]],['views',[view1]],['view-actions',[view2]],['edit-actions',[edit]],['path',[path]],['canvas',[a,b,c,d]]]);
+assert.equal(workspaceArrowTarget(hdr,'header',lanes,'tree','ArrowDown'),summary);
+assert.equal(workspaceArrowTarget(summary,'summary',lanes,'tree','ArrowDown'),view2);
+assert.equal(workspaceArrowTarget(edit,'edit-actions',lanes,'tree','ArrowRight'),view1);
+assert.equal(workspaceArrowTarget(b,'canvas',lanes,'table','ArrowRight'),a);
+assert.equal(workspaceArrowTarget(a,'canvas',lanes,'table','ArrowLeft'),b);
+assert.equal(workspaceArrowTarget(b,'canvas',lanes,'table','ArrowDown'),d);
+assert.equal(workspaceArrowTarget(d,'canvas',lanes,'table','ArrowDown'),hdr);
+assert.equal(spatialWrappedTarget(edit,[view1,view2,edit],'ArrowRight'),view1);
+
+const { exitFieldForward } = await import('../src/shared/ui/focus-field-exit.ts');
+let nextFocus;
+const form = {};
+const fakeDocument = { defaultView: { getComputedStyle: () => ({ visibility: 'visible' }) } };
+const focusable = (id, disabled = false, dialog = form) => ({
+  ownerDocument: fakeDocument, tabIndex: 0,
+  closest: selector => selector === 'dialog' ? dialog : null,
+  matches: selector => disabled && selector.includes(':disabled'),
+  getClientRects: () => [{}],
+  focus: () => { nextFocus = id; },
+});
+const firstField = focusable('first');
+const secondField = focusable('second');
+const thirdField = focusable('third');
+const scope = { querySelectorAll: () => [firstField, focusable('invalid', true), focusable('other-dialog', false, {}), secondField, thirdField] };
+exitFieldForward(firstField, scope);
+assert.equal(nextFocus, 'second');
+exitFieldForward(thirdField, scope);
+assert.equal(nextFocus, 'first');
+console.log('PASS Escape moves forward within the active dialog, skips disabled controls, and wraps.');
+
+for (const file of sourceFiles('src').filter(path => /\.(tsx?|jsx?)$/.test(path))) {
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /<select\b|\b(?:confirm|prompt|alert)\s*\(/, 'Unexpected native application control: '+file);
+}
+
+const { handleFieldEscape } = await import('../src/shared/ui/focus-field-exit.ts');
+const optionsButton = focusable('filter-options');
+const searchControl = { querySelector: () => optionsButton };
+const pairedSearch = { ...focusable('search'), matches: selector => selector.startsWith('input:not'),
+  closest: selector => selector === '[data-focus-pair]' ? searchControl : selector === 'dialog' ? form : null };
+const escapeEvent = target => ({ target, key: 'Escape', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+assert.equal(handleFieldEscape(escapeEvent(pairedSearch), { contains: el => el === optionsButton }), true);
+assert.equal(nextFocus, 'filter-options', 'search Escape targets the independent options button rather than Clear');
+assert.equal(handleFieldEscape(escapeEvent(optionsButton), scope), false, 'a closed choice/command trigger is not an edit field');
+
+const { AppPrompts, useAppPrompts } = await import('../src/shared/ui/AppPrompts.tsx');
+let prompts;
+function PromptProbe() { prompts = useAppPrompts(); return null; }
+await act(async () => { instance = create(React.createElement(AppPrompts, null, React.createElement(PromptProbe))); });
+let requestedName;
+await act(async () => { requestedName = prompts.requestText('Copy with filters', 'Demo', 'Name'); });
+assert.equal(instance.root.findByType('h2').children[0], 'Copy with filters');
+assert.equal(instance.root.findByType('input').props.maxLength, 200);
+assert.ok(instance.root.findByProps({ className: 'required-mark' }));
+await act(async () => instance.root.findByType('input').props.onChange({ target: { value: 'New name' } }));
+await act(async () => instance.root.findByType('form').props.onSubmit({ preventDefault() {} }));
+assert.equal(await requestedName, 'New name');
+await act(async () => instance.unmount());
+console.log('PASS save-copy dialog uses the shared rename field and returns the edited name.');
+
+const { default: ConfirmationContent } = await import('../src/shared/ui/ConfirmationContent.tsx');
+for (const direction of ['rtl', 'ltr']) {
+  for (const tone of ['primary', 'warning', 'danger']) {
+    const markup = renderToStaticMarkup(React.createElement('main', {dir:direction},
+      React.createElement(ConfirmationContent, {question:'Question?',details:'Explanation',confirmLabel:'Proceed',cancelLabel:'Cancel',tone})));
+    assert.match(markup, new RegExp('class="action-button button '+tone+'"[^>]*>Proceed</button>'));
+    assert.ok(markup.indexOf('Question?') < markup.indexOf('Explanation'));
+    assert.ok(markup.indexOf('Explanation') < markup.indexOf('>Proceed<'));
+    assert.ok(markup.indexOf('>Proceed<') < markup.indexOf('>Cancel<'));
+  }
+}
+let appPrompts;
+function ConfirmProbe(){appPrompts=useAppPrompts();return null}
+await act(async ()=>{instance=create(React.createElement(AppPrompts,null,React.createElement(ConfirmProbe)),{
+  createNodeMock:e=>e.type==='dialog'?{...dom,open:false}:null,
+})});
+let decision;
+await act(async ()=>{decision=appPrompts.confirmAction('Delete the item?',true,{recipient:'example@example.test',submitLabel:'Delete'});});
+let controls=instance.root.findByProps({className:'confirmation-actions'}).findAllByType('button');
+assert.equal(controls[0].children[0],'Delete');
+assert.match(controls[0].props.className, /\bdanger\b/);
+assert.equal(controls[0].props.type,'button','must not implicitly confirm by form submission');
+await act(async ()=>controls[1].props.onClick());
+assert.equal(await decision,false);
+await act(async ()=>{decision=appPrompts.confirmAction('Open library?',false,{submitLabel:'Open'});});
+controls=instance.root.findByProps({className:'confirmation-actions'}).findAllByType('button');
+await act(async ()=>controls[0].props.onClick());
+assert.equal(await decision,true);
+await act(async ()=>instance.unmount());
+console.log('PASS unified confirmations: question, action then cancel, accessible tones, and no action on cancellation');

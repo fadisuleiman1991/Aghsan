@@ -1,4 +1,6 @@
 "use client";
+import { useAppPrompts } from "../../../shared/ui/AppPrompts";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import CountLabel from "../../../shared/ui/CountLabel";
@@ -15,6 +17,7 @@ type Backup = {
   users: number;
 };
 export default function BackupsDialog() {
+  const { confirmAction } = useAppPrompts();
   const { $tr, language, workspace, openTree, dirty } = useWorkspace();
   const [backups, setBackups] = useState<Backup[]>([]),
     [busy, setBusy] = useState(false),
@@ -91,12 +94,12 @@ export default function BackupsDialog() {
       </div>
       <label>
         <span>{$tr(messages.recoveryPoint)}<RequiredMark /></span>
-        <select
+        <FieldMenu
           disabled={busy}
           aria-required="true"
           value={selected}
-          onChange={(e) => {
-            setSelected(e.target.value);
+          onValueChange={fieldValue => {
+            setSelected(fieldValue);
             setTreeId("");
             setPreview(null);
           }}
@@ -108,19 +111,19 @@ export default function BackupsDialog() {
               {$tr(messages.tree2)} · {b.media} {$tr(messages.image2)}
             </option>
           ))}
-        </select>
+        </FieldMenu>
       </label>
       {!busy && !backups.length && <p>{$tr(messages.noCompletedBackupsYet)}</p>}
       {backup && (
         <>
           <label>
             <span>{$tr(messages.treeToRestore)}<RequiredMark /></span>
-            <select
+            <FieldMenu
               disabled={busy}
               aria-required="true"
               value={treeId}
-              onChange={(e) => {
-                setTreeId(e.target.value);
+              onValueChange={fieldValue => {
+                setTreeId(fieldValue);
                 setPreview(null);
               }}
             >
@@ -131,7 +134,7 @@ export default function BackupsDialog() {
                   <CountLabel count={t.nodes} label={$tr(messages.nodes)} />
                 </option>
               ))}
-            </select>
+            </FieldMenu>
           </label>
           <button
             className="button full"
@@ -163,17 +166,16 @@ export default function BackupsDialog() {
           <button
             className="button primary full"
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (dirty) {
                 setError(messages.saveYourCurrentChangesBeforeRestoring);
                 return;
               }
               if (
-                !confirm(
-                  $tr(
-                    messages.createANewPrivateCopyOfThis,
-                  ),
-                )
+                !(await confirmAction(
+                  $tr(messages.createANewPrivateCopyOfThis), false,
+                  { submitLabel: $tr(messages.restoreAsAPrivateCopy) },
+                ))
               )
                 return;
               void run(async () => {

@@ -4,6 +4,7 @@ import type { Node } from "../../domain/trees/model";
 type Options = {
   ocrLanguage?: string;
   forceOcr?: boolean;
+  useAghsanAttachment?: boolean;
   progress?: (message: string) => void;
   columns?: number;
   headingSize?: number;
@@ -58,6 +59,16 @@ export async function readDocument(
   let worker: Awaited<ReturnType<typeof ocrWorker>> | null = null;
   const pages: string[] = [];
   try {
+    if (options.useAghsanAttachment && !options.forceOcr) {
+      const attachments = await pdf.getAttachments().catch(()=>null);
+      const name="aghsan-tree.txt", attachment=attachments?.get(name);
+      const embedded=attachment && (attachment.content ?? await pdf.getAttachmentContent(name).catch(()=>null));
+      if (embedded && embedded.length <= 4 * 1024 * 1024) {
+        const text = new TextDecoder().decode(embedded);
+        options.onText?.(text);
+        return options.onText ? [] : textToNodes(text);
+      }
+    }
     for (let i = 1; i <= pdf.numPages; i++) {
       options.progress?.(`PDF ${i} / ${pdf.numPages}`);
       const page = await pdf.getPage(i);

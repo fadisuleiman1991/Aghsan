@@ -1,3 +1,4 @@
+import { propertyApplies } from "../properties/property-applicability";
 import { messages } from "../../shared/i18n/translations";
 import { isTextPropertyType } from "../properties/property-types";
 import type { PropertyDefinition } from "../properties/tree-properties";
@@ -5,7 +6,7 @@ import type { Node, Property } from "./model";
 import { hasQuizOptions } from "./quiz";
 import type { TreeTextTranslation } from "./translated-tree-text";
 
-export type TranslationField = { key: string; label: string; source: string; limit?: number };
+export type TranslationField = { key: string; label: string; source: string; limit?: number; context?: string };
 export type SchemaTranslationField = TranslationField & { definitionId: string };
 export const isTranslatableText = (source: string) =>
   /\p{L}/u.test(source.trim()) && !/^(?:https?:\/\/|mailto:|www\.)\S+$/i.test(source.trim());
@@ -44,6 +45,7 @@ export function nodeTranslationFields(node: Node, definitions: PropertyDefinitio
   }
   const visit = (props: Property[], defs: PropertyDefinition[], path = "") => {
     for (const def of defs) {
+      if (!propertyApplies(def, node)) continue;
       const field = props.find((p) => p.id === def.id) ?? props.find((p) => p.name === def.name);
       const label = path ? path + " / " + def.name : def.name;
       if (!field) continue;

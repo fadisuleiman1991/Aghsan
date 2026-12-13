@@ -1,15 +1,19 @@
 "use client";
 import {
+  Archive,
+  GraduationCap,
   GitBranch,
   Languages,
   ListTree,
   LogOut,
   Mail,
+  PanelsTopLeft,
   Save,
   Settings2,
   Shield,
-  Upload,
+  Users,
 } from "lucide-react";
+import AdminRecoveryBadge from "../../accounts/components/AdminRecoveryBadge";
 import { useWorkspace } from "../../../workspace/context";
 import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
@@ -17,22 +21,22 @@ import {
   WorkspaceDeviceActions,
   WorkspaceViewPreferences,
 } from "../../preferences/components/PreferenceActions";
+import { interfaceModeLabels } from "../../preferences/interface-profiles";
+import { useInterfaceProfile } from "../../preferences/hooks/useInterfaceProfile";
 import SettingsChoiceRow from "../../preferences/components/SettingsChoiceRow";
-import { themeOptions } from "../../preferences/components/theme-options";
+import ThemeOptions from "../../preferences/components/ThemeOptions";
 import { useLibraryView } from "../hooks/useLibraryView";
 import type { LibraryView } from "../library-view";
 
-export default function LibrarySettings() {
+export default function LibrarySettings({ recoveryRequests = 0, onTraining }: { recoveryRequests?: number; onTraining?: () => void } = {}) {
   const {
     $tr,
     user,
-    theme,
     trees,
     openChildModal,
-    startImport,
     protect,
   } = useWorkspace();
-  const StyleIcon = themeOptions[theme].icon;
+  const { profile, shows } = useInterfaceProfile();
   const { libraryView, setLibraryView } = useLibraryView(user?.id || "guest");
 
   return (
@@ -45,15 +49,16 @@ export default function LibrarySettings() {
         <h3 className="settings-group-label" aria-hidden="true">
           {$tr(messages.settingsDisplayGroup)}
         </h3>
-        <ActionButton onClick={() => openChildModal("styleSettings")}>
-          <StyleIcon aria-hidden="true" />
-          {$tr(messages.interfaceTheme)}
-        </ActionButton>
+        <ThemeOptions showLabel />
         <ActionButton onClick={() => openChildModal("languageSettings")}>
           <Languages aria-hidden="true" />
           {$tr(messages.languageSettings)}
         </ActionButton>
         <WorkspaceViewPreferences />
+        <ActionButton onClick={() => openChildModal("interfaceModes")}>
+          <PanelsTopLeft aria-hidden="true" />
+          <span>{$tr(messages.interfaceMode)}: {$tr(interfaceModeLabels[profile.active])}</span>
+        </ActionButton>
       </div>
 
       <div
@@ -75,26 +80,26 @@ export default function LibrarySettings() {
           ]}
           onChange={setLibraryView}
         />
-        <ActionButton onClick={() => startImport(false)}>
-          <Upload aria-hidden="true" />
-          {$tr(messages.import)}
-        </ActionButton>
-        <ActionButton
+        {user && <ActionButton aria-haspopup="dialog" onClick={() => openChildModal("archivedTrees")}>
+          <Archive aria-hidden="true" />
+          {$tr(messages.libraryShowArchived)}
+        </ActionButton>}
+        {shows("schema") && <ActionButton
           onClick={() => {
             if (protect()) openChildModal("types");
           }}
         >
           <Settings2 aria-hidden="true" />
           {$tr(messages.manageTypes)}
-        </ActionButton>
-        {user && (
-          <ActionButton onClick={() => {
-            if (protect()) openChildModal("confirmMetaTree");
-          }}>
-            <GitBranch aria-hidden="true" />
-            {$tr(messages.advancedManagement)}
-          </ActionButton>
-        )}
+        </ActionButton>}
+        {shows("administration") && <ActionButton onClick={() => openChildModal("appManagement")}>
+          <GitBranch aria-hidden="true" />
+          {$tr(messages.advancedManagementTrees)}
+        </ActionButton>}
+        {onTraining && <ActionButton onClick={onTraining}>
+          <GraduationCap aria-hidden="true" />
+          {$tr(messages.trainingTour)}
+        </ActionButton>}
       </div>
 
       <div
@@ -120,7 +125,7 @@ export default function LibrarySettings() {
         )}
       </div>
 
-      {user?.role === "admin" && (
+      {user?.role === "admin" && shows("administration") && (
         <div
           className="operation-group"
           role="group"
@@ -136,6 +141,13 @@ export default function LibrarySettings() {
               {trees.filter((tree) => tree.pending).length}
             </span>
           </ActionButton>
+          {!user.must_change && (
+            <ActionButton onClick={() => openChildModal("adminUsers")}>
+              <Users aria-hidden="true" />
+              {$tr(messages.adminManageUsers)}
+              <AdminRecoveryBadge count={recoveryRequests} />
+            </ActionButton>
+          )}
           <ActionButton onClick={() => openChildModal("backups")}>
             <Save aria-hidden="true" />
             {$tr(messages.backupAndRestore)}

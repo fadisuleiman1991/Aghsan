@@ -1,6 +1,7 @@
 # أغصان — Tree Data Representation
 
 Arabic React/Vinext application hosted on Sites, using D1 for records and R2 for uploaded PNG/JPEG/WebP images. This replaces the original one-column prototype.
+User guides: [Arabic](docs/user-guide/Aghsan-User-Guide-AR.md) · [English](docs/user-guide/Aghsan-User-Guide-EN.md) · [German](docs/user-guide/Aghsan-User-Guide-DE.md).
 
 ## Data and access
 

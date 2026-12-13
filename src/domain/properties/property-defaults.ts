@@ -1,3 +1,4 @@
+import { propertyApplies } from "./property-applicability";
 import { messages } from "../../shared/i18n/translations";
 import type { Node, Property } from "../trees/model";
 import type { PropertyDefinition } from "./tree-properties";
@@ -69,6 +70,15 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       .filter((d) => d.defaultMode === "expression")
       .map((d) => [d.id, parsePropertyExpression(d.defaultValue || "")]),
   );
+  const scopes = new Map<string, PropertyDefinition[]>();
+  function indexScopes(defs: PropertyDefinition[], parents: PropertyDefinition[] = []) {
+    for (const def of defs) {
+      const current = def.levelIds ? [...parents, def] : parents;
+      scopes.set(def.id, current);
+      indexScopes(def.children, current);
+    }
+  }
+  indexScopes(definitions);
   function childValue(props: Property[], id: string): string | undefined {
     for (const p of props) {
       if (p.id === id) return p.value;
@@ -81,7 +91,16 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
     return Number.isFinite(Number(raw)) ? raw : "";
   }
   return (node: Node, childNodes: Node[] = []): Node => {
+    if (node.shortcutTo) return node;
     const existing = new Map<string, Property>();
+    const applicable = new Set<string>();
+    function visit(defs: PropertyDefinition[]) {
+      for (const d of defs) if (propertyApplies(d, node)) {
+        applicable.add(d.id);
+        visit(d.children);
+      }
+    }
+    visit(definitions);
     function collect(props: Property[], defs: PropertyDefinition[]) {
       for (const p of props) {
         const d =
@@ -97,6 +116,7 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
     const cache = new Map<string, string>(),
       active = new Set<string>();
     function value(d: PropertyDefinition): string {
+      if (!applicable.has(d.id)) return "";
       if (cache.has(d.id)) return cache.get(d.id)!;
       if (active.has(d.id)) throw Error(messages.propertyExpressionsContainADependencyCycle);
       active.add(d.id);
@@ -104,7 +124,7 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       let result = stored?.value || "";
       if (d.defaultMode === "childrenSum")
         result = childNodes.length
-          ? String(childNodes.reduce((sum, child) => sum + Number(childValue(child.props, d.id) || 0), 0))
+          ? String(childNodes.reduce((sum, child) => sum + (!child.shortcutTo && scopes.get(d.id)?.every(def => propertyApplies(def, child)) ? Number(childValue(child.props, d.id) || 0) : 0), 0))
           : stored?.manualValue ?? result;
       else if (d.defaultMode && (d.readOnly || !stored))
         result =
@@ -128,7 +148,7 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
         const d =
           defs.find((d) => d.id === p.id) ||
           defs.find((d) => d.name === p.name);
-        return d
+        return d && applicable.has(d.id)
           ? {
               ...p,
               value: value(d),
@@ -140,7 +160,7 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
           : p;
       });
       for (const d of defs)
-        if (!existing.has(d.id)) {
+        if (applicable.has(d.id) && !existing.has(d.id)) {
           const children = fill(d.children, []);
           if (d.defaultMode || children.length)
             result.push({

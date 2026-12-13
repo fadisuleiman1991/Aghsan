@@ -1,3 +1,4 @@
+import { validNodeLevelId } from "../trees/node-levels";
 import { validateTreeTextTranslations, type TreeTextTranslation } from "../trees/translated-tree-text";
 import { findTranslation } from "../trees/manual-data-translations";
 import { messages } from "../../shared/i18n/translations";
@@ -17,6 +18,8 @@ export type PropertyDefinition = {
   defaultMode?: "constant" | "expression" | "childrenSum";
   defaultValue?: string;
   readOnly?: boolean;
+  required?: boolean;
+  levelIds?: string[];
   translatable?: boolean;
   dataTranslations?: TreeTextTranslation[];
 };
@@ -58,6 +61,10 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
         if (new Set(options).size !== options.length)
           throw Error(messages.allowedValuesMustBeUnique);
       }
+      if (v.required != null && typeof v.required !== "boolean") throw Error(messages.invalidPropertyDefinitions);
+      if (v.levelIds != null && (!Array.isArray(v.levelIds) || !v.levelIds.length || v.levelIds.length > 50 || new Set(v.levelIds).size !== v.levelIds.length))
+        throw Error(messages.invalidPropertyLevels);
+      const levelIds: string[] | undefined = v.levelIds?.map(validNodeLevelId);
       if (v.translatable != null && typeof v.translatable !== "boolean") throw Error(messages.invalidTranslations);
       if (
         (v.defaultMode != null &&
@@ -85,6 +92,8 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
               readOnly: !!v.readOnly,
             }
           : sum ? { defaultMode: "childrenSum" as const } : {}),
+        ...(v.required === true ? { required: true } : {}),
+        ...(levelIds ? { levelIds } : {}),
         ...(v.translatable && !sum ? {translatable:true}:{}),
         ...(v.dataTranslations !== undefined ? { dataTranslations: validateTreeTextTranslations(v.dataTranslations) } : {}),
         id: v.id,
@@ -229,13 +238,14 @@ export function definitionColumns(
   definitions: PropertyDefinition[],
   prefix = "",
   language?: string,
+  parentLevels?: string[],
 ): { definition: PropertyDefinition; label: string; key: string }[] {
   return definitions.flatMap((d) => {
     const name = language ? findTranslation(d.dataTranslations, d.name, language) || d.name : d.name;
     const label = prefix ? prefix + " / " + name : name;
     return [
-      { definition: d, label, key: "p:" + d.id },
-      ...definitionColumns(d.children, label, language),
+      { definition: !d.levelIds && parentLevels ? { ...d, levelIds: parentLevels } : d, label, key: "p:" + d.id },
+      ...definitionColumns(d.children, label, language, d.levelIds ?? parentLevels),
     ];
   });
 }
@@ -292,7 +302,8 @@ export function mergePropertySchemas(
       const added = !d;
       if (d) {
         if (
-          d.type !== s.type ||
+          d.type !== s.type || !!d.required !== !!s.required ||
+          JSON.stringify([...(d.levelIds ?? [])].sort()) !== JSON.stringify([...(s.levelIds ?? [])].sort()) ||
           (s.type === "select" &&
             s.options.some((o) => !d!.options.includes(o)))
         )

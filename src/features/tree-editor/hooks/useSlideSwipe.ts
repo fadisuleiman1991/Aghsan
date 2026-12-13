@@ -25,7 +25,7 @@ export function useSlideSwipe(
       const target = e.target as Element;
       if (
         target.closest?.(
-          "input,textarea,select,a,button:not(.card-face-toggle):not(.card-face-indicator),.node-buttons,.task-check,.card-selection",
+          "input,textarea,select,a,button:not(.card-face-indicator),.node-buttons,.task-check,.card-selection",
         )
       )
         return;

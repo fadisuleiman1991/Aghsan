@@ -5,7 +5,7 @@ import type { User } from "../../infrastructure/cloudflare/server";
 import type { Run, Setter } from "../../workspace/contracts";
 import type { LibraryFolder } from "../../domain/library/library-folders";
 import { libraryNodes, validateLibraryMovement } from "../../domain/library/library-movement";
-import { libraryRowPlacement } from "./library-drop-placement";
+import { inspectLibraryRowPlacement } from "./library-drop-placement";
 import type { Tree } from "../../domain/trees/model";
 import { branchMove, relocate } from "../../domain/trees/node-movement";
 import type { BranchMove } from "../../domain/trees/node-movement";
@@ -50,6 +50,7 @@ export function useLibraryMovement({
   const [libraryZone, setLibraryZone] = useState<{
     id: string;
     zone: "before" | "inside" | "after";
+    reason?: string;
   } | null>(null);
   const [libraryMovement, setLibraryMovement] = useState<string | null>(null);
   const libraryNodeList = libraryNodes(
@@ -110,17 +111,18 @@ export function useLibraryMovement({
       onDragLeave: (e: React.DragEvent) => {
         if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setLibraryZone(null);
       },
+      "data-drop-invalid": libraryZone?.id === id && !!libraryZone.reason || undefined,
       "data-drop-zone": libraryZone?.id === id ? libraryZone.zone : undefined,
       onDragOver: (e: React.DragEvent) => {
         if (!libraryDrag || busy) return;
         e.preventDefault();
         e.stopPropagation();
         const rect = e.currentTarget.getBoundingClientRect();
-        const placement = libraryRowPlacement(libraryNodeList, libraryDrag.kind + ":" + libraryDrag.id,
+        const placement = inspectLibraryRowPlacement(libraryNodeList, libraryDrag.kind + ":" + libraryDrag.id,
           id, (e.clientY - rect.top) / rect.height);
-        e.dataTransfer.dropEffect = placement ? "move" : "none";
+        e.dataTransfer.dropEffect = placement && "parent" in placement ? "move" : "none";
         setLibraryDropTarget(undefined);
-        setLibraryZone(placement?.marker ?? null);
+        setLibraryZone(placement ? { ...placement.marker, reason: placement.reason } : null);
       },
       onDrop: (e: React.DragEvent) => {
         const source = readLibraryDrag(e.dataTransfer.getData(libraryDragType));
@@ -129,8 +131,8 @@ export function useLibraryMovement({
         e.stopPropagation();
         const rect = e.currentTarget.getBoundingClientRect();
         const key = source.kind + ":" + source.id;
-        const placement = libraryRowPlacement(libraryNodeList, key, id, (e.clientY - rect.top) / rect.height);
-        if (!placement) { finishLibraryDrag(); return; }
+        const placement = inspectLibraryRowPlacement(libraryNodeList, key, id, (e.clientY - rect.top) / rect.height);
+        if (!placement || !("parent" in placement)) { finishLibraryDrag(); return; }
         void performLibraryMove(key, undefined, placement.parent, placement.before);
       },
     };
@@ -157,19 +159,33 @@ export function useLibraryMovement({
   function libraryDropProps(target: string | null) {
     return {
       "data-library-folder": target || "root",
+      "data-drop-invalid": libraryZone?.id === "library-root" && !!libraryZone.reason || undefined,
+      "data-drop-zone": libraryZone?.id === "library-root" ? libraryZone.zone : undefined,
       onDragOver: (e: React.DragEvent) => {
         if (!libraryDrag || busy || !user) return;
         try {
-          if (!planLibraryDrop(libraryDrag, target, folders, trees, user.id)) return;
-        } catch {
+          if (!planLibraryDrop(libraryDrag, target, folders, trees, user.id)) {
+            setLibraryZone({ id: "library-root", zone: "inside", reason: messages.dropSamePosition });
+            setLibraryDropTarget(undefined);
+            return;
+          }
+        } catch (error) {
+          setLibraryZone({ id: "library-root", zone: "inside",
+            reason: error instanceof Error ? error.message : messages.dropActionRejected });
+          setLibraryDropTarget(undefined);
           return;
         }
+        setLibraryZone(null);
         e.preventDefault();
         e.stopPropagation();
         e.dataTransfer.dropEffect = "move";
         setLibraryDropTarget(target);
       },
-      onDragLeave: () => setLibraryDropTarget(undefined),
+      onDragLeave: (e: React.DragEvent) => {
+        if (e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) return;
+        setLibraryDropTarget(undefined);
+        setLibraryZone(null);
+      },
       onDrop: (e: React.DragEvent) => {
         const item = readLibraryDrag(e.dataTransfer.getData(libraryDragType));
         if (!item) return;

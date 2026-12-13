@@ -1,16 +1,22 @@
 "use client";
+import { useInterfaceProfile } from "../../preferences/hooks/useInterfaceProfile";
+import ColorField from "../../../shared/ui/ColorField";
+import { useAppPrompts } from "../../../shared/ui/AppPrompts";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { selectableTreeTypes } from "../../../domain/trees/model";
 import { messages } from "../../../shared/i18n/translations";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import ActionButton from "../../../shared/ui/ActionButton";
 import {
-  PanelsTopLeft,
+  Archive,
+  ArchiveRestore,
   RotateCcw,
   ClipboardPaste,
   Copy,
   FileDown,
   Globe,
   ListTree,
+  Link2,
   MessageSquare,
   Lock,
   Pencil,
@@ -22,6 +28,7 @@ import { api } from "../../../infrastructure/browser/workspace-api";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function TreeOpsDialog() {
+  const { confirmAction } = useAppPrompts();
   const {
     activeType,
     types,
@@ -47,40 +54,31 @@ export default function TreeOpsDialog() {
     scope,
     user,
     visibility,
+    folderRequest,
     run,
     workspace,
   } = useWorkspace();
+  const { shows } = useInterfaceProfile();
   const meta = isMetaTree(tree);
+  const archived = trees?.find(item => item.id === tree?.id)?.archived === 1;
   return (
     modal === "treeOps" &&
     tree && (
       <div className="operation-menu embedded tree-operations-menu">
         <div
-          className="operation-group"
+          className="operation-group" data-focus-group="tree-data"
           role="group"
           aria-label={$tr(messages.editData)}
         >
-          <ActionButton disabled={meta} onClick={() => openChildModal("properties")}>
-            <ListTree size={18} />
-            {$tr(messages.treeProperties)}
-          </ActionButton>
-          {owned && !meta && (
-            <ActionButton
-              onClick={() => openChildModal("treeName")}
-            >
-              <Pencil />
-              {$tr(messages.rename)}
-            </ActionButton>
-          )}
           {owned && !meta && (
             <label>
               {$tr(messages.treeType)}
-              <select
+              <FieldMenu
                 aria-label={$tr(messages.treeType)}
                 disabled={busy}
                 value={tree.type}
-                onChange={(e) => {
-                  const type = e.target.value;
+                onValueChange={fieldValue => {
+                  const type = fieldValue;
                   if (type !== tree.type && selectableTreeTypes(types).some((t) => t.id === type)) {
                     setTree({ ...tree, type });
                     setDirty(true);
@@ -93,38 +91,91 @@ export default function TreeOpsDialog() {
                 {selectableTreeTypes(types, tree.type).map((t) => (
                   <option key={t.id} value={t.id}>{t.icon} {typeName(t)}</option>
                 ))}
-              </select>
-              <small>{$tr(messages.theTypeIsSavedWithSaveChanges)}</small>
+              </FieldMenu>
+
+            </label>
+          )}
+          {owned && (
+            <label>
+              {$tr(messages.treeColor)}
+              <ColorField
+                aria-label={$tr(messages.treeColor)}
+                disabled={busy}
+                value={tree.color || activeType.color}
+                onValueChange={fieldValue => {
+                  setTree({ ...tree, color: fieldValue });
+                  setDirty(true);
+                }}
+              />
+
             </label>
           )}
           {owned && !meta && (
+            <label>
+              {$tr(messages.treeFolder)}
+              <FieldMenu
+                value={tree.folder || ""}
+                onValueChange={fieldValue => {
+                  setTree({ ...tree, folder: fieldValue || null });
+                  setDirty(true);
+                }}
+              >
+                <option value="">{$tr(messages.mainLibrary)}</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    <bdi>{f.name}</bdi>
+                  </option>
+                ))}
+              </FieldMenu>
+            </label>
+          )}
+          {!owned &&
+            tree.visibility === "public" &&
+            user &&
+            !user.must_change && (
+              <label>
+                {$tr(messages.treeFolder)}
+                <FieldMenu
+                  disabled={busy}
+                  value={trees.find((t) => t.id === tree.id)?.folder || ""}
+                  onValueChange={fieldValue => void moveLibraryItem(
+                      { kind: "tree", id: tree.id },
+                      fieldValue || null,
+                    )}
+                >
+                  <option value="">{$tr(messages.mainLibrary)}</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </FieldMenu>
+              </label>
+            )}
+          {owned && !meta && (
             <ActionButton
-              onClick={() => {
-                setChatPlan(null);
-                openChildModal("chat");
-              }}
+              onClick={() => openChildModal("treeName")}
             >
-              <MessageSquare size={18} />
-              {$tr(messages.dataAssistant)}
+              <Pencil />
+              {$tr(messages.rename)}
             </ActionButton>
           )}
+          {shows("schema") && <ActionButton disabled={meta} onClick={() => openChildModal("properties")}>
+            <ListTree size={18} />
+            {$tr(messages.treeProperties)}
+          </ActionButton>}
+          {shows("schema") && owned && !meta && <ActionButton onClick={() => openChildModal("nodeLevels")}>
+            <ListTree size={18} />{$tr(messages.nodeLevels)}
+          </ActionButton>}
+          {shows("schema") && owned && !meta && <ActionButton onClick={() => openChildModal("relationTypes")}>
+            <Link2 size={18} />{$tr(messages.relationTypes)}
+          </ActionButton>}
         </div>
         <div
-          className="operation-group"
+          className="operation-group" data-focus-group="tree-save"
           role="group"
           aria-label={$tr(messages.copyAndMove)}
         >
-          {owned && clipboard && (
-            <ActionButton
-              onClick={() => {
-                paste(scope);
-                setModal(null);
-              }}
-            >
-              <ClipboardPaste />
-              {$tr(messages.pasteAtCurrentLevel)}
-            </ActionButton>
-          )}
           <ActionButton disabled={meta}
             onClick={() => {
               saveAs();
@@ -141,90 +192,44 @@ export default function TreeOpsDialog() {
             <Save />
             {$tr(messages.saveACopyUsingCurrentFilters)}
           </ActionButton>
-          <ActionButton onClick={() => openChildModal("export")}>
-            <FileDown />
-            {$tr(messages.export)}
-          </ActionButton>
-          <ActionButton disabled={!owned || meta} onClick={() => startImport(true)}>
+          {owned && clipboard && (
+            <ActionButton
+              onClick={() => {
+                paste(scope);
+                setModal(null);
+              }}
+            >
+              <ClipboardPaste />
+              {$tr(messages.pasteAtCurrentLevel)}
+            </ActionButton>
+          )}
+        </div>
+        {shows("transfer") && <div
+          className="operation-group" data-focus-group="tree-transfer"
+          role="group"
+          aria-label={$tr(messages.importAndExport)}
+        >
+          <ActionButton disabled={!owned} onClick={() => startImport(!meta)}>
             <Upload />
             {$tr(messages.import)}
           </ActionButton>
-        </div>
-        <div
-          className="operation-group"
-          role="group"
-          aria-label={$tr(messages.displaySettings)}
-        >
-          <ActionButton onClick={() => openChildModal("cardFaces")}>
-            <PanelsTopLeft />
-            {$tr(messages.slideAndGridCardFaces)}
+          <ActionButton onClick={() => openChildModal(meta ? "exportScope" : "export")}>
+            <FileDown />
+            {$tr(messages.export)}
           </ActionButton>
-          {owned && (
-            <label>
-              {$tr(messages.treeColor)}
-              <input
-                type="color"
-                aria-label={$tr(messages.treeColor)}
-                disabled={busy}
-                value={tree.color || activeType.color}
-                onChange={(e) => {
-                  setTree({ ...tree, color: e.target.value });
-                  setDirty(true);
-                }}
-              />
-              <small>{$tr(messages.theColorIsSavedWithSaveChanges)}</small>
-            </label>
-          )}
-          {owned && !meta && (
-            <label>
-              {$tr(messages.treeFolder)}
-              <select
-                value={tree.folder || ""}
-                onChange={(e) => {
-                  setTree({ ...tree, folder: e.target.value || null });
-                  setDirty(true);
-                }}
-              >
-                <option value="">{$tr(messages.mainLibrary)}</option>
-                {folders.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    <bdi>{f.name}</bdi>
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!owned &&
-            tree.visibility === "public" &&
-            user &&
-            !user.must_change && (
-              <label>
-                {$tr(messages.treeFolder)}
-                <select
-                  disabled={busy}
-                  value={trees.find((t) => t.id === tree.id)?.folder || ""}
-                  onChange={(e) =>
-                    void moveLibraryItem(
-                      { kind: "tree", id: tree.id },
-                      e.target.value || null,
-                    )
-                  }
-                >
-                  <option value="">{$tr(messages.mainLibrary)}</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-        </div>
+        </div>}
         <div
-          className="operation-group"
+          className="operation-group" data-focus-group="tree-management"
           role="group"
-          aria-label={$tr(messages.visibility)}
+          aria-label={$tr(messages.advancedActions)}
         >
+          {owned && !meta && <ActionButton disabled={busy} onClick={() => run(async () => {
+            await folderRequest({ action: "archiveLibraryItem", kind:"tree", id:tree.id, archived:!archived });
+            setModal(null);
+          })}>
+            {archived ? <ArchiveRestore /> : <Archive />}
+            {$tr(archived ? messages.libraryUnarchiveItem : messages.libraryArchiveItem)}
+          </ActionButton>}
           {owned && !meta &&
             (tree.visibility === "private" ? (
               user?.role === "admin" ? (
@@ -249,12 +254,17 @@ export default function TreeOpsDialog() {
                 {$tr(messages.makePrivate)}
               </ActionButton>
             ))}
-        </div>
-        <div
-          className="operation-group"
-          role="group"
-          aria-label={$tr(messages.advancedActions)}
-        >
+          {shows("assistant") && owned && !meta && (
+            <ActionButton
+              onClick={() => {
+                setChatPlan(null);
+                openChildModal("chat");
+              }}
+            >
+              <MessageSquare size={18} />
+              {$tr(messages.dataAssistant)}
+            </ActionButton>
+          )}
           <ActionButton disabled={busy} onClick={resetTreePreferences}>
             <RotateCcw />
             {$tr(messages.restoreThisTreeSDefaultSettings)}
@@ -262,11 +272,10 @@ export default function TreeOpsDialog() {
           {owned && !meta && (
             <ActionButton
               className="danger"
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
-                    $tr(messages.permanentlyDeleteThisTreeAndAllIts),
-                  )
+                  (await confirmAction(
+                    $tr(messages.permanentlyDeleteThisTreeAndAllIts), true, { submitLabel: $tr(messages.deleteTree) }))
                 )
                   run(async () => {
                     await api("/api/trees", { id: tree.id }, "DELETE");

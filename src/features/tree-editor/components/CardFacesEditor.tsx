@@ -1,22 +1,30 @@
 "use client";
+import { shortcutOriginalColumn } from "../../../domain/trees/node-shortcuts";
+import { usePreferences } from "../../preferences/preferences";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { useState } from "react";
 import { useSavedState } from "../../preferences/settings-store";
-import { cardFields, defaultCardFaces } from "../../../domain/trees/card-faces";
+import { cardFacesPreferenceKey, cardFields, defaultCardFaces } from "../../../domain/trees/card-faces";
 import type { CardFaces, CardField } from "../../../domain/trees/card-faces";
 import { useWorkspace } from "../../../workspace/context";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
+export const cardFaceKeyboardGroups = ["card-front", "card-back"] as const;
+
 export default function CardFacesEditor() {
-  const { tree, $tr } = useWorkspace();
+  const { tree, $tr, builtInCardFields } = useWorkspace();
+  const { activeLanguage } = usePreferences();
   const [faces, setFaces] = useSavedState<CardFaces>(
-    "tree:" + (tree?.id || "none") + ":cardFaces",
+    cardFacesPreferenceKey(tree?.id),
     defaultCardFaces,
   );
   const [expressionField, setExpressionField] = useState({
     front: "name",
     back: "description",
   });
-  const fields = cardFields(tree?.propertyDefinitions || []);
+  const fields = cardFields(tree?.propertyDefinitions || [], activeLanguage);
+  const metadata = builtInCardFields ?? [];
+  const allFields = [...fields, ...metadata];
   function update(
     face: "front" | "back",
     key: string,
@@ -29,98 +37,96 @@ export default function CardFacesEditor() {
   }
   return (
     <div className="card-faces-editor">
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={faces.showBackTitle ?? true}
-          onChange={(e) =>
-            setFaces((old) => ({ ...old, showBackTitle: e.target.checked }))
-          }
-        />
-        {$tr(messages.alsoShowTheTitleOnTheBack)}
-      </label>
-      <p className="muted">
-        {$tr(
-          messages.clickAPropertyToShowOrHide,
-        )}
-      </p>
       {(["front", "back"] as const).map((face) => {
-        const enabled = faces[face].filter((f) => f.key !== "image"),
+        const enabled = faces[face].filter((f) => f.key !== "image" && f.key !== shortcutOriginalColumn &&
+          allFields.some(field => field.key === f.key)),
           active =
             enabled.find((f) => f.key === expressionField[face]) || enabled[0];
+        const fieldChoices = (items: typeof fields) => (
+          <div className="check-grid card-face-fields">
+            {items.map((field) => {
+              const current = faces[face].find((f) => f.key === field.key),
+                name = field.key.startsWith("p:")
+                  ? field.name
+                  : $tr(field.name);
+              return (
+                <div
+                  className={"card-field-chip" + (current ? " active" : "")}
+                  key={field.key}
+                >
+                  <button
+                    type="button"
+                    className="card-field-toggle"
+                    aria-pressed={!!current}
+                    onClick={() =>
+                      setFaces((old) => ({
+                        ...old,
+                        [face]: current
+                          ? old[face].filter((f) => f.key !== field.key)
+                          : [
+                              ...old[face],
+                              {
+                                key: field.key,
+                                showName: false,
+                                expression: "",
+                              },
+                            ],
+                      }))
+                    }
+                  >
+                    {name}
+                  </button>
+                  {field.key !== "image" && (
+                    <input
+                      type="checkbox"
+                      aria-label={$tr(messages.showPropertyName) + ": " + name}
+                      title={$tr(messages.showPropertyName)}
+                      disabled={!current}
+                      checked={!!current?.showName}
+                      onChange={(e) =>
+                        update(face, field.key, {
+                          showName: e.target.checked,
+                        })
+                      }
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
         return (
-          <fieldset key={face}>
+          <fieldset key={face} data-focus-group={cardFaceKeyboardGroups[face === "front" ? 0 : 1]}>
             <legend>
               {$tr(face === "front" ? messages.frontFace : messages.backFace)}
             </legend>
-            <div className="check-grid card-face-fields">
-              {fields.map((field) => {
-                const current = faces[face].find((f) => f.key === field.key),
-                  name = field.key.startsWith("p:")
-                    ? field.name
-                    : $tr(field.name);
-                return (
-                  <div
-                    className={"card-field-chip" + (current ? " active" : "")}
-                    key={field.key}
-                  >
-                    <button
-                      type="button"
-                      className="card-field-toggle"
-                      aria-pressed={!!current}
-                      onClick={() =>
-                        setFaces((old) => ({
-                          ...old,
-                          [face]: current
-                            ? old[face].filter((f) => f.key !== field.key)
-                            : [
-                                ...old[face],
-                                {
-                                  key: field.key,
-                                  showName: false,
-                                  expression: "",
-                                },
-                              ],
-                        }))
-                      }
-                    >
-                      {name}
-                    </button>
-                    {field.key !== "image" && (
-                      <input
-                        type="checkbox"
-                        aria-label={$tr(messages.showPropertyName) + ": " + name}
-                        title={$tr(messages.showPropertyName)}
-                        disabled={!current}
-                        checked={!!current?.showName}
-                        onChange={(e) =>
-                          update(face, field.key, {
-                            showName: e.target.checked,
-                          })
-                        }
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            {face === "back" && (
+              <label className="check-label">
+                <input type="checkbox" checked={faces.showBackTitle ?? true}
+                  onChange={e => setFaces(old => ({ ...old, showBackTitle: e.target.checked }))} />
+                {$tr(messages.alsoShowTheTitleOnTheBack)}
+              </label>
+            )}
+            {fieldChoices(fields)}
+            {metadata.length > 0 && <details className="card-face-metadata">
+              <summary>{$tr(messages.cardBuiltInMetadata)}</summary>
+              {fieldChoices(metadata)}
+            </details>}
             {!!enabled.length && (
               <details className="card-face-expressions">
                 <summary>{$tr(messages.displayTemplateOptional)}</summary>
                 <label>
                   {$tr(messages.property)}
-                  <select
+                  <FieldMenu
                     value={active?.key || ""}
-                    onChange={(e) =>
-                      setExpressionField((old) => ({
+                    onValueChange={fieldValue => setExpressionField((old) => ({
                         ...old,
-                        [face]: e.target.value,
-                      }))
-                    }
+                        [face]: fieldValue,
+                      }))}
                   >
                     {enabled.map((f) => {
                       const label =
-                        fields.find((field) => field.key === f.key)?.name ||
+                        allFields.find((field) => field.key === f.key)?.name ||
                         f.key;
                       return (
                         <option key={f.key} value={f.key}>
@@ -128,7 +134,7 @@ export default function CardFacesEditor() {
                         </option>
                       );
                     })}
-                  </select>
+                  </FieldMenu>
                 </label>
                 {active && (
                   <ExpressionInput
@@ -140,16 +146,11 @@ export default function CardFacesEditor() {
                     value={active.expression}
                     placeholder={"{{" + active.key + "}}"}
                     onChange={(expression) => update(face, active.key, { expression })}
-                    references={fields.map(({ key, name }) => ({
+                    references={allFields.map(({ key, name }) => ({
                       key, label: key.startsWith("p:") ? name : $tr(name),
                     }))}
                   />
                 )}
-                <small>
-                  {$tr(
-                    messages.leaveTheTemplateEmptyToShowThe,
-                  )}
-                </small>
               </details>
             )}
           </fieldset>

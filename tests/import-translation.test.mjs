@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import { registerHooks } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,6 +30,8 @@ registerHooks({
     return next(url, c);
   },
 });
+mockMenuDocument();
+const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { WorkspaceContext } = await import("../src/workspace/context.tsx");
 const { default: ImportPreviewDialog } = await import("../src/features/import/components/ImportPreviewDialog.tsx");
@@ -157,7 +160,7 @@ test("manual translation stays with imported nodes after remapping and does not 
   let workspace, instance;
   function Probe() { workspace = useWorkspaceController(); return null; }
   try {
-    await act(async () => { instance = create(React.createElement(Preferences, null, React.createElement(Probe))); });
+    await act(async () => { instance = create(React.createElement(Preferences, null, withPrompts(React.createElement(Probe)))); });
     await act(async () => { workspace.setUser(user); workspace.setTree(tree); });
     await act(async () => workspace.startImport(true));
     const file = new File([JSON.stringify({ format: "aghsan-v1", nodes: [incoming] })], "incoming.json", { type: "application/json" });

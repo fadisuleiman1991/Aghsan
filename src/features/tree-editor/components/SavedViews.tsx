@@ -1,10 +1,13 @@
 "use client";
+import { useManagementConfig } from "../../app-management/useManagementConfig";
+import { shortcutControlProps } from "../editor-shortcuts";
 import { messages } from "../../../shared/i18n/translations";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import React, { useState } from "react";
 import { Bookmark, Trash2 } from "lucide-react";
 import { useSettings, useSavedState } from "../../preferences/settings-store";
 import { useWorkspace } from "../../../workspace/context";
+import type { TaskBoardLayout } from "../hooks/useViewFormatting";
 import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 type SavedView = {
@@ -16,31 +19,37 @@ type SavedView = {
   filters: any;
   sort: any;
   columns: any;
+  taskBoardLayout?: TaskBoardLayout;
 };
-export default function SavedViews() {
+export default function SavedViews({ labeled = false, onClose }: { labeled?: boolean; onClose?: () => void } = {}) {
+  const { config: { shortcuts } } = useManagementConfig();
   const w = useWorkspace(),
     settings = useSettings();
   const key = "tree:" + (w.tree?.id || "none");
   const [views, setViews] = useSavedState<SavedView[]>(key + ":views", []);
   const [open, setOpen] = useState(false),
     [name, setName] = useState("");
+  const close = onClose ?? (() => setOpen(false));
   return (
     <>
-      <button
+      {!onClose && <button
+        type="button"
         className="icon-button"
-        title={w.$tr(messages.savedViews)}
+        {...shortcutControlProps(w.$tr(messages.savedViews), "savedViews", shortcuts)}
         aria-label={w.$tr(messages.savedViews)}
         onClick={() => setOpen(true)}
       >
         <Bookmark size={17} />
-      </button>
-      {open && (
+          {labeled && <span className="workspace-action-label">{w.$tr(messages.savedViews)}</span>}
+      </button>}
+      {(open || onClose) && (
         <Dialog
           open
+          className="saved-views-dialog list-only-scroll-dialog"
           title={w.$tr(messages.savedViews)}
-          onCloseRequest={() => setOpen(false)}
+          onCloseRequest={close}
         >
-          <div className="multi-filter-options saved-view-list">
+          <div className="dialog-item-list saved-view-list" role="region" aria-label={w.$tr(messages.savedViews)} tabIndex={views.length ? 0 : undefined}>
             {views.map((v) => (
               <div className="inline" key={v.id}>
                 <ActionButton
@@ -51,8 +60,9 @@ export default function SavedViews() {
                     w.setSearchOptions(v.searchOptions);
                     w.setFilters(v.filters);
                     w.setSort(v.sort);
+                    if (v.taskBoardLayout) w.setTaskBoardLayout(v.taskBoardLayout);
                     if (v.columns) settings.set(key + ":columns", v.columns);
-                    setOpen(false);
+                    close();
                   }}
                 >
                   {v.name}
@@ -69,7 +79,7 @@ export default function SavedViews() {
               </div>
             ))}
           </div>
-          <form
+          <form className="saved-view-form"
             onSubmit={(e) => {
               e.preventDefault();
               if (!name.trim()) return;
@@ -83,6 +93,7 @@ export default function SavedViews() {
                   searchOptions: w.searchOptions,
                   filters: w.filters,
                   sort: w.sort,
+                  ...(w.taskBoard ? { taskBoardLayout: w.taskBoardLayout ?? "auto" } : {}),
                   columns: settings.values[key + ":columns"] ?? null,
                 },
               ]);

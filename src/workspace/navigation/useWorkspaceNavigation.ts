@@ -34,6 +34,7 @@ export function useWorkspaceNavigation({
   setSidebar,
   setMultiIds,
   clearFilters,
+  onHome,
 }: Pick<Dialogs, "setModal"> &
   Pick<Editor, "tree" | "owned" | "dirty" | "setTree" | "setDirty" | "setPast" | "setFuture"> & {
     user: User | null;
@@ -50,6 +51,7 @@ export function useWorkspaceNavigation({
     setSidebar: Setter<boolean>;
     setMultiIds: Setter<Set<string>>;
     clearFilters: () => void;
+    onHome?: () => void;
   }) {
   const updateReload = useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -122,6 +124,7 @@ export function useWorkspaceNavigation({
     requestLeave(finishHome);
   }
   function finishHome() {
+    onHome?.();
     setTree(null);
     setPast([]);
     setFuture([]);
@@ -129,15 +132,21 @@ export function useWorkspaceNavigation({
     setModal(null);
     setSidebar(false);
   }
-  async function openTree(id: string, force = false) {
-    if (!force) {
-      requestLeave(() => openTree(id, true));
-      return;
-    }
-    await run(async () => {
-      const t = await api(
-        id === (user && metaTreeId(user.id)) ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(id),
-      );
+  async function loadTree(id: string, linked = false, promptForDraft = true) {
+    let unavailable = false;
+    const ok = await run(async () => {
+      let t;
+      try {
+        t = await api(
+          !linked && id === (user && metaTreeId(user.id)) ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(id),
+        );
+      } catch (error) {
+        if (linked && error instanceof Error && error.message === messages.treeUnavailable) {
+          unavailable = true;
+          return;
+        }
+        throw error;
+      }
       setTree(t);
       setPast([]);
       setFuture([]);
@@ -145,11 +154,25 @@ export function useWorkspaceNavigation({
       setMultiIds(new Set());
       clearFilters();
       setSidebar(false);
-      if (user && t.owner === user.id) await drafts.promptForDraft(id);
+      if (promptForDraft && user && t.owner === user.id) await drafts.promptForDraft(id);
     });
+    return unavailable ? "unavailable" as const : ok ? "opened" as const : "error" as const;
   }
+  async function openTree(id: string, force = false) {
+    if (!force) {
+      requestLeave(() => openTree(id, true));
+      return;
+    }
+    await loadTree(id);
+  }
+  const openLinkedTree = (id: string) => loadTree(id, true);
   function openMetaTree() {
-    if (protect() && user) void openTree(metaTreeId(user.id));
+    if (!protect() || !user) return;
+    // The settings picker may have been opened from the mobile drawer.
+    // Close it before loading the library tree or asking about unsaved edits.
+    setSidebar(false);
+    const id = metaTreeId(user.id);
+    requestLeave(() => loadTree(id, false, tree?.id !== id).then(() => {}));
   }
   useEffect(() => {
     const handle = (e: BeforeUnloadEvent) => {
@@ -172,6 +195,7 @@ export function useWorkspaceNavigation({
     logout,
     goHome,
     openTree,
+    openLinkedTree,
     openMetaTree,
   };
 }

@@ -1,7 +1,6 @@
 "use client";
-import { GitBranch, LogOut, X } from "lucide-react";
 import { messages } from "../../shared/i18n/translations";
-import ActionButton from "../../shared/ui/ActionButton";
+import ConfirmationContent from "../../shared/ui/ConfirmationContent";
 import { useWorkspace } from "../context";
 
 export default function WorkspaceActionConfirmation() {
@@ -11,7 +10,6 @@ export default function WorkspaceActionConfirmation() {
   if (!user || (modal !== "confirmLogout" && modal !== "confirmMetaTree")) return null;
 
   const exiting = modal === "confirmLogout";
-  const Icon = exiting ? LogOut : GitBranch;
   function proceed() {
     if (busy) return;
     if (!exiting && !protect()) return;
@@ -20,19 +18,10 @@ export default function WorkspaceActionConfirmation() {
     else openMetaTree();
   }
 
-  return (
-    <>
-      <p>{$tr(exiting ? messages.confirmWorkspaceLogout : messages.confirmOpenMetaTree)}</p>
-      <div className="operation-menu embedded">
-        <ActionButton disabled={busy} onClick={closeModal}>
-          <X aria-hidden="true" />
-          {$tr(messages.cancel)}
-        </ActionButton>
-        <ActionButton disabled={busy} onClick={proceed}>
-          <Icon aria-hidden="true" />
-          {$tr(exiting ? messages.logOut : messages.openAdvancedManagementTree)}
-        </ActionButton>
-      </div>
-    </>
-  );
+  return <ConfirmationContent
+    question={$tr(exiting ? messages.confirmWorkspaceLogout : messages.confirmOpenMetaTree)}
+    confirmLabel={$tr(exiting ? messages.logOut : messages.openAdvancedManagementTree)}
+    cancelLabel={$tr(messages.cancel)}
+    busy={busy} onConfirm={proceed} onCancel={closeModal}
+  />;
 }

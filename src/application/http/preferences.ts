@@ -1,3 +1,6 @@
+import { communityPreferenceGlob } from "../../infrastructure/cloudflare/community-settings";
+import { recoveryRequestKey } from "../../infrastructure/cloudflare/recovery-settings";
+import { suspensionKey } from "../../infrastructure/cloudflare/account-access";
 import { messages } from "../../shared/i18n/translations";
 import { config, db, user, safe, reply, fail } from "../../infrastructure/cloudflare/server";
 import {
@@ -10,8 +13,8 @@ export async function GET(r: Request) {
   const u = await user(r);
   if (!u) return reply({ owner: null, values: {} });
   const rows = await db()
-    .prepare("SELECT key,value FROM user_preferences WHERE owner=? AND key<>'meta:library' AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*'")
-    .bind(u.id)
+    .prepare("SELECT key,value FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library',?,?) AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*' AND key NOT GLOB ?")
+    .bind(u.id, suspensionKey, recoveryRequestKey, communityPreferenceGlob)
     .all<any>();
   const values = Object.fromEntries(rows.results.map((v) => [v.key, JSON.parse(v.value)]));
   // The optional site-owner default is a runtime secret, visible only to the
@@ -48,8 +51,8 @@ export async function POST(r: Request) {
     }
     if (b.action === "reset") {
       await db()
-        .prepare("DELETE FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library','account:displayProfile') AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*'")
-        .bind(u.id)
+        .prepare("DELETE FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library','account:displayProfile',?,?) AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*' AND key NOT GLOB ?")
+        .bind(u.id, suspensionKey, recoveryRequestKey, communityPreferenceGlob)
         .run();
       return reply({ ok: true });
     }

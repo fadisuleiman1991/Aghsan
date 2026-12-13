@@ -1,13 +1,24 @@
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-let listener, prevented=false, chunks=[], finished=0, failed=0, printed;
+let listener, prevented=false, chunks=[], finished=0, failed=0, printed, shared, closed=0;
+const appWindow = Object.assign(new EventTarget(), {open:(...args)=>({external:args})});
 const bytes=Buffer.alloc(100000,107);
-const context={window:{open:(...args)=>({external:args})},document:{addEventListener:(name,fn)=>listener=fn},location:{origin:'https://test.example'},fetch:async()=>({blob:async()=>new Blob([bytes],{type:'application/json'})}),Uint8Array,String,Error,btoa,NativeFiles:{begin:(token,name,mime,size)=>{assert.equal(token,'nonce');assert.equal(name,'tree.json');assert.equal(mime,'application/json');assert.equal(size,bytes.length);return true;},chunk:(token,value)=>{assert.equal(token,'nonce');chunks.push(Buffer.from(value,'base64'));return true;},finish:()=>finished++,failed:()=>failed++,printHtml:(token,html)=>{assert.equal(token,'nonce');printed=html;},print:()=>{}}};
+const context={window:appWindow,Event,document:{addEventListener:(name,fn)=>listener=fn},location:{origin:'https://test.example'},fetch:async()=>({blob:async()=>new Blob([bytes],{type:'application/json'})}),Uint8Array,String,Error,btoa,NativeFiles:{closeApp:token=>{assert.equal(token,'nonce');closed++;},begin:(token,name,mime,size)=>{assert.equal(token,'nonce');assert.equal(name,'tree.json');assert.equal(mime,'application/json');assert.equal(size,bytes.length);return true;},chunk:(token,value)=>{assert.equal(token,'nonce');chunks.push(Buffer.from(value,'base64'));return true;},finish:()=>finished++,failed:()=>failed++,printHtml:(token,html)=>{assert.equal(token,'nonce');printed=html;},print:()=>{},shareTree:(token,url)=>{assert.equal(token,'nonce');shared=url;return true;}}};
 vm.runInNewContext(readFileSync(new URL('./app/src/main/assets/native-hooks.js',import.meta.url),'utf8').replace('TOKEN_PLACEHOLDER','"nonce"'),context);
 await listener({target:{closest:()=>({href:'blob:https://test.example/123',download:'tree.json'})},preventDefault:()=>prevented=true});
 assert.ok(prevented);assert.equal(finished,1);assert.equal(failed,0);assert.deepEqual(Buffer.concat(chunks),bytes);
 prevented=false;await listener({target:{closest:()=>({href:'blob:https://other.example/123',download:'tree.json'})},preventDefault:()=>prevented=true});assert.equal(prevented,false);
 const popup=context.window.open('','_blank');popup.document.write('<html>');popup.document.write('Arabic tree</html>');popup.document.close();popup.print();assert.equal(printed,'<html>Arabic tree</html>');assert.equal(popup.document.images.length,0);
 assert.ok(context.window.open('https://external.example','_blank').external);
+assert.equal(context.window.aghsanShareTree('https://test.example/?tree=example'), true);
+assert.equal(shared, 'https://test.example/?tree=example');
 console.log('PASS native hooks: complete chunked binary export, original filename/MIME, origin isolation, print HTML transport and external-link delegation');
+
+assert.equal(appWindow.aghsanRequestClose(), false, 'no handler cannot close the app');
+let request;
+appWindow.addEventListener('aghsan:native-close', event => { request=event; event.preventDefault(); });
+assert.equal(appWindow.aghsanRequestClose(), true);
+assert.equal(closed,0,'opening the app confirmation alone cannot exit');
+request.finish();
+assert.equal(closed,1,'confirmed callback keeps the bridge nonce inside native hooks');

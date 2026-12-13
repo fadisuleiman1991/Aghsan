@@ -5,7 +5,7 @@ body {
 }
 input,
 textarea,
-select {
+:is(select, .field-menu-trigger) {
   text-align: start;
 }
 @include slides.directional-icons;

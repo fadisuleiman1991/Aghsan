@@ -1,0 +1,25 @@
+.community-directory, .community-profile { display: grid; gap: var(--ui-space-8); }
+.community-profile { margin-block-start: var(--ui-space-12); }
+.community-directory h3, .community-profile h3 { margin: 0; }
+.community-search, .community-person-list li, .community-subheading, .community-photo-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-8);
+}
+.community-search :is(input,textarea) { flex: 1 1 12rem; min-inline-size: 0; }
+.community-subheading { justify-content: space-between; }
+.community-avatar {
+  display: inline-grid; place-items: center; flex: none; inline-size: 2rem; block-size: 2rem;
+  overflow: hidden; border-radius: 50%; background: var(--surface-input); color: var(--muted);
+}
+.community-avatar img, .avatar .community-photo-image { inline-size: 100%; block-size: 100%; border-radius: 50%; object-fit: cover; }
+.community-person-list, .community-messages { display: grid; gap: var(--ui-space-6); margin: 0; padding: 0; list-style: none; }
+.community-person-list li { padding: var(--ui-space-6) 0; border-block-end: 1px solid var(--border); }
+.community-person-list bdi { overflow-wrap: anywhere; min-inline-size: 0; }
+.community-conversation { display: grid; gap: var(--ui-space-8); border-block-start: 1px solid var(--border); padding-block-start: var(--ui-space-10); }
+.community-messages { max-block-size: min(45vh, 23rem); overflow: auto; overscroll-behavior: contain; }
+.community-messages li { max-inline-size: 90%; justify-self: start; padding: var(--ui-space-6) var(--ui-space-8); border-radius: 0.6rem; background: var(--surface-input); }
+.community-messages li[data-mine] { justify-self: end; background: var(--selected-bg); }
+.community-messages li div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.community-messages li time { color: var(--muted); font-size: .75rem; }
+
+.account-profile-photo { display: grid; gap: var(--ui-space-8); }
+.account-profile-photo h3, .account-profile-photo p { margin: 0; }

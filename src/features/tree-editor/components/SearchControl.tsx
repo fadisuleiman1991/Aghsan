@@ -1,14 +1,29 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { Search, X } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { FilterRule } from "../../../domain/filtering/filtering";
 import { defaultRule } from "../../../domain/filtering/filtering";
 import { useWorkspace } from "../../../workspace/context";
 import { FilterValueInput } from "./FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
-export default function SearchControl() {
+export default function SearchControl({ focusOnMount = false }: { focusOnMount?: boolean } = {}) {
   const searchInput = useRef<HTMLInputElement>(null);
+  const searchRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusOnMount) return;
+    let frame = 0;
+    const focus = () => {
+      const field = searchInput.current || searchRoot.current?.querySelector<HTMLElement>("input,button,select");
+      field?.focus({ preventScroll: true });
+    };
+    // Parent modal effects run after this child; wait until the modal is visible.
+    const host = searchRoot.current?.closest("dialog");
+    if (host && !host.open) frame = requestAnimationFrame(focus);
+    else focus();
+    return () => { if (frame) cancelAnimationFrame(frame); };
+  }, [focusOnMount]);
   const {
     search,
     setSearch,
@@ -32,8 +47,20 @@ export default function SearchControl() {
     setSearchOptions({ ...v, field: searchOptions.field });
   };
   return (
-    <div className="search-control">
-      <div className="content-search workspace-search-field" data-has-value={canClear}>
+    <div className="search-control" data-focus-group="view-actions" data-focus-pair=""
+      onKeyDown={event => {
+        if (event.defaultPrevented || event.nativeEvent.isComposing || event.shiftKey || event.ctrlKey ||
+            event.metaKey || event.altKey || event.target !== searchInput.current) return;
+        const field = searchInput.current;
+        if (!field) return;
+        const nextArrow = getComputedStyle(field).direction === "rtl" ? "ArrowLeft" : "ArrowRight";
+        const atEnd = field.selectionStart === field.value.length && field.selectionEnd === field.value.length;
+        if (event.key === "Escape" || (event.key === nextArrow && atEnd)) {
+          const options = event.currentTarget.querySelector<HTMLElement>("[data-focus-pair-options]:not(:disabled)");
+          if (options) { event.preventDefault(); options.focus({ preventScroll: true }); }
+        }
+      }}>
+      <div ref={searchRoot} className="content-search workspace-search-field" data-has-value={canClear}>
         <Search className="workspace-search-icon" size={15} aria-hidden="true" />
         <FilterValueInput
           rule={rule}
@@ -58,6 +85,7 @@ export default function SearchControl() {
         )}
       </div>
       <ColumnFilterOptions
+        focusPartner
         rule={rule}
         {...info}
         label={$tr(messages.search)}
@@ -65,11 +93,11 @@ export default function SearchControl() {
       >
         <label>
           {$tr(messages.searchIn)}
-          <select
+          <FieldMenu
             aria-label={$tr(messages.searchIn)}
             value={searchOptions.field}
-            onChange={(e) => {
-              const field = e.target.value;
+            onValueChange={fieldValue => {
+              const field = fieldValue;
               setSearch("");
               setSearchOptions({
                 ...defaultRule(
@@ -85,7 +113,7 @@ export default function SearchControl() {
                 {label(k)}
               </option>
             ))}
-          </select>
+          </FieldMenu>
         </label>
       </ColumnFilterOptions>
     </div>

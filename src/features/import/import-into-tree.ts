@@ -21,6 +21,7 @@ export function importIntoTree(
   const copied = clean.map((n) => ({
     ...structuredClone(n),
     id: ids.get(n.id)!,
+    ...(n.shortcutTo ? { shortcutTo: ids.get(n.shortcutTo) ?? crypto.randomUUID() } : {}),
     parentId: n.parentId ? ids.get(n.parentId)! : parentId,
   }));
   const merged = mergePropertySchemas(

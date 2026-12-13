@@ -1,4 +1,5 @@
 "use client";
+import { useAppPrompts } from "../../shared/ui/AppPrompts";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
@@ -43,6 +44,7 @@ export function useDraftWorkflow({
     openTree: OpenTree;
     $tr: Translate;
   }) {
+  const { confirmAction } = useAppPrompts();
   const [draftTreeId, setDraftTreeId] = useState<string | null>(null);
   const [draftItems, setDraftItems] = useState<Draft[]>([]);
   const [draftError, setDraftError] = useState("");
@@ -80,7 +82,7 @@ export function useDraftWorkflow({
   }, [tree, dirty, owned, user?.id]);
   async function deleteSavedDraft(item: Draft) {
     if (!user || item.owner !== user.id) return;
-    if (!draftTreeId && !confirm($tr(messages.deleteThisDraftFromTheDevice))) return;
+    if (!draftTreeId && !(await confirmAction($tr(messages.deleteThisDraftFromTheDevice), true, { submitLabel: $tr(messages.deleteDraft) }))) return;
     await run(async () => {
       await draftQueue.current;
       await removeDraft(user.id, item.treeId);
@@ -103,6 +105,9 @@ export function useDraftWorkflow({
           color: item.tree.color,
           nodes: item.tree.nodes,
           propertyDefinitions: item.tree.propertyDefinitions,
+          taskStages: item.tree.taskStages,
+          nodeLevels: item.tree.nodeLevels,
+        relationTypes: item.tree.relationTypes,
         });
         await workspace();
         await openTree(result.id, true);
@@ -121,7 +126,11 @@ export function useDraftWorkflow({
       setTree({
         ...fresh,
         nodes: item.tree.nodes,
+        draftNodeAudit: item.tree.draftNodeAudit,
         propertyDefinitions: item.tree.propertyDefinitions,
+        taskStages: item.tree.taskStages,
+        nodeLevels: item.tree.nodeLevels,
+        relationTypes: item.tree.relationTypes,
         name: item.tree.name,
         color: item.tree.color,
         type: item.tree.type,

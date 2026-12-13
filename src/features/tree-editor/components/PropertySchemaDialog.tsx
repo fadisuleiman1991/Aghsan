@@ -1,4 +1,6 @@
 "use client";
+import { useAppPrompts } from "../../../shared/ui/AppPrompts";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
 import { definitionTranslationFields, definitionTranslationValue, updateDefinitionTranslation } from "../../../domain/trees/manual-data-translations";
 import { messages } from "../../../shared/i18n/translations";
@@ -17,6 +19,8 @@ import {
 } from "../../../domain/properties/tree-properties";
 import { usePreferences } from "../../preferences/preferences";
 import { useWorkspace } from "../../../workspace/context";
+import { defaultNodeLevels, type NodeLevel } from "../../../domain/trees/node-levels";
+import { validatePropertyLevels } from "../../../domain/properties/property-applicability";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 
 const standardReferences = {
@@ -30,11 +34,13 @@ function SchemaFields({
   value,
   onChange,
   level = 0,
+  nodeLevels,
   allDefinitions = value,
 }: {
   value: PropertyDefinition[];
   onChange: (v: PropertyDefinition[]) => void;
   level?: number;
+  nodeLevels: readonly NodeLevel[];
   allDefinitions?: PropertyDefinition[];
 }) {
   const { t: $tr } = usePreferences();
@@ -56,22 +62,20 @@ function SchemaFields({
             </label>
             <label>
               {$tr(messages.propertyType)}
-              <select
+              <FieldMenu
                 value={d.type}
-                onChange={(e) =>
-                  update(i, {
-                    type: e.target.value as PropertyType,
-                    ...(d.defaultMode === "childrenSum" && e.target.value !== "number"
+                onValueChange={fieldValue => update(i, {
+                    type: fieldValue as PropertyType,
+                    ...(d.defaultMode === "childrenSum" && fieldValue !== "number"
                       ? { defaultMode: undefined } : {}),
-                  })
-                }
+                  })}
               >
                 <option value="text">{$tr(messages.text)}</option>
                 <option value="multiline">{$tr(messages.multilineTextField)}</option>
                 <option value="number">{$tr(messages.number)}</option>
                 <option value="select">{$tr(messages.allowedValues)}</option>
                 <option value="tree">{$tr(messages.nestedProperty)}</option>
-              </select>
+              </FieldMenu>
             </label>
             <button
               type="button"
@@ -82,6 +86,30 @@ function SchemaFields({
               <Trash2 size={17} />
             </button>
           </div>
+          <div className="form-grid">
+            <label>
+              {$tr(messages.propertyAppliesTo)}
+              <FieldMenu value={d.levelIds ? "selected" : "all"} onValueChange={choice =>
+                update(i, { levelIds: choice === "selected" ? nodeLevels.map(({ id }) => id) : undefined })}>
+                <option value="all">{$tr(messages.propertyAllLevels)}</option>
+                <option value="selected">{$tr(messages.propertySelectedLevels)}</option>
+              </FieldMenu>
+            </label>
+            <label className="check-label inline-preference-check">
+              <input type="checkbox" checked={!!d.required}
+                onChange={event => update(i, { required: event.target.checked })} />
+              <span>{$tr(messages.propertyRequiredValue)}</span>
+            </label>
+          </div>
+          {d.levelIds && <fieldset className="inline">
+            <legend>{$tr(messages.nodeLevels)}</legend>
+            {nodeLevels.map(({ id, label }) => <label key={id} className="check-label">
+              <input type="checkbox" checked={d.levelIds!.includes(id)}
+                onChange={event => update(i, { levelIds: event.target.checked
+                  ? [...d.levelIds!, id] : d.levelIds!.filter(levelId => levelId !== id) })} />
+              <bdi>{label ?? $tr(id === "category" ? messages.category : messages.item)}</bdi>
+            </label>)}
+          </fieldset>}
           {d.type === "select" && (
             <label>
               <span>{$tr(messages.allowedValuesOnePerLine)}<RequiredMark /></span>
@@ -98,41 +126,37 @@ function SchemaFields({
           <div className="form-grid">
             <label>
               {$tr(messages.defaultFill)}
-              <select
+              <FieldMenu
                 value={d.defaultMode || "none"}
-                onChange={(e) =>
-                  update(i, {
+                onValueChange={fieldValue => update(i, {
                     defaultMode:
-                      e.target.value === "none"
+                      fieldValue === "none"
                         ? undefined
-                        : (e.target.value as PropertyDefinition["defaultMode"]),
+                        : (fieldValue as PropertyDefinition["defaultMode"]),
                     defaultValue: "",
                     readOnly: false,
-                    ...(e.target.value === "childrenSum" ? { translatable: false } : {}),
-                  })
-                }
+                    ...(fieldValue === "childrenSum" ? { translatable: false } : {}),
+                  })}
               >
                 <option value="none">{$tr(messages.noDefaultFill)}</option>
                 <option value="constant">{$tr(messages.constantValue)}</option>
                 <option value="expression">{$tr(messages.expressionFromOtherProperties)}</option>
                 {d.type === "number" && <option value="childrenSum">{$tr(messages.sumOfChildValues)}</option>}
-              </select>
+              </FieldMenu>
             </label>
             {d.defaultMode === "constant" && (
               <label>
                 {$tr(messages.defaultValue)}
                 {d.type === "select" ? (
-                  <select
+                  <FieldMenu
                     value={d.defaultValue || ""}
-                    onChange={(e) =>
-                      update(i, { defaultValue: e.target.value })
-                    }
+                    onValueChange={fieldValue => update(i, { defaultValue: fieldValue })}
                   >
                     <option value="">{$tr(messages.noValue)}</option>
                     {d.options.filter(Boolean).map((option) => (
                       <option key={option}>{option}</option>
                     ))}
-                  </select>
+                  </FieldMenu>
                 ) : d.type === "multiline" ? (
                   <textarea rows={4} maxLength={10000} value={d.defaultValue || ""}
                     onChange={(e) => update(i, { defaultValue: e.target.value })} />
@@ -199,6 +223,7 @@ function SchemaFields({
               value={d.children}
               allDefinitions={allDefinitions}
               level={level + 1}
+              nodeLevels={d.levelIds ? nodeLevels.filter(({ id }) => d.levelIds!.includes(id)) : nodeLevels}
               onChange={(children) => update(i, { children })}
             />
           )}
@@ -227,6 +252,7 @@ function SchemaFields({
   );
 }
 export default function PropertySchemaDialog() {
+  const { confirmAction } = useAppPrompts();
   const {
     tree,
     definitions,
@@ -242,11 +268,12 @@ export default function PropertySchemaDialog() {
   if (!tree) return null;
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
         try {
           const schema = validateDefinitions(draft);
+          validatePropertyLevels(schema, tree.nodeLevels);
           const projected = projectProperties(tree.nodes, schema);
           normalizeProperties(projected, schema);
           const count = (nodes: typeof tree.nodes) => {
@@ -256,11 +283,10 @@ export default function PropertySchemaDialog() {
           };
           if (
             count(projected) < count(tree.nodes) &&
-            !confirm(
+            !(await confirmAction(
               $tr(
                 messages.deletingADefinitionOrChangingItsType,
-              ),
-            )
+              ), true))
           )
             return;
           if (commitSchema(schema)) {
@@ -286,7 +312,7 @@ export default function PropertySchemaDialog() {
         </p>
       )}
       <fieldset disabled={!owned || busy} className="schema-fieldset">
-        <SchemaFields value={draft} onChange={setDraft} />
+        <SchemaFields value={draft} onChange={setDraft} nodeLevels={tree.nodeLevels ?? defaultNodeLevels} />
       </fieldset>
       {owned && (
         <button className="button primary full" disabled={busy}>

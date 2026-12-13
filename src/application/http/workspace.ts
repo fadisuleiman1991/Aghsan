@@ -1,5 +1,7 @@
-import { readLibraryNames } from "../../infrastructure/cloudflare/library-name-storage";
+import { validateNameVariants } from "../../domain/library/localized-library-name";
+import { insertLibraryName, readLibraryNames } from "../../infrastructure/cloudflare/library-name-storage";
 import { messages } from "../../shared/i18n/translations";
+import { archiveLibraryItem } from "../library-item-archive";
 import { changeLibrary } from "../../application/library-movement-service";
 import { placeSharedTree } from "../shared-tree-placements-service";
 import { dataColors } from "../../shared/theme/colors";
@@ -11,8 +13,8 @@ export async function GET(r: Request) {
   const list = await db()
     .prepare(
       u?.role === "admin"
-        ? "SELECT t.id,t.owner,CASE WHEN t.owner=? THEN t.folder ELSE p.folder END AS folder,t.name,t.type,t.color,t.visibility,t.pending,t.version,t.updated FROM trees t LEFT JOIN shared_tree_placements p ON p.tree_id=t.id AND p.owner=? WHERE t.owner=? OR t.visibility='public' OR t.pending=1 ORDER BY t.updated DESC"
-        : "SELECT t.id,t.owner,CASE WHEN t.owner=? THEN t.folder ELSE p.folder END AS folder,t.name,t.type,t.color,t.visibility,t.pending,t.version,t.updated FROM trees t LEFT JOIN shared_tree_placements p ON p.tree_id=t.id AND p.owner=? WHERE t.owner=? OR t.visibility='public' ORDER BY t.updated DESC",
+        ? "SELECT t.id,t.owner,CASE WHEN t.owner=? THEN t.folder ELSE p.folder END AS folder,t.name,t.type,t.color,t.visibility,t.pending,t.version,t.updated,t.archived FROM trees t LEFT JOIN shared_tree_placements p ON p.tree_id=t.id AND p.owner=? WHERE t.owner=? OR t.visibility='public' OR t.pending=1 ORDER BY t.updated DESC"
+        : "SELECT t.id,t.owner,CASE WHEN t.owner=? THEN t.folder ELSE p.folder END AS folder,t.name,t.type,t.color,t.visibility,t.pending,t.version,t.updated,t.archived FROM trees t LEFT JOIN shared_tree_placements p ON p.tree_id=t.id AND p.owner=? WHERE t.owner=? OR t.visibility='public' ORDER BY t.updated DESC",
     )
     .bind(u?.id || "", u?.id || "", u?.id || "")
     .all();
@@ -41,9 +43,11 @@ export async function GET(r: Request) {
     libraryOrder: JSON.parse(order?.value || "{}"),
     folderRevision: library[1].results[0]?.revision || 0,
     user: u,
-    trees: list.results.map((t: any) => ({ ...t, localizedName: t.owner === u?.id ? localized?.("tree", t.id) : undefined })),
+    trees: list.results.map((t: any) => ({ ...t, archived: t.owner === u?.id ? t.archived : undefined, localizedName: t.owner === u?.id ? localized?.("tree", t.id) : undefined })),
     folders: folders.results.map((f: any) => ({ ...f, localizedName: localized?.("folder", f.id) })),
-    types: [...baseTypes, ...custom.results],
+    types: [...baseTypes, ...custom.results.map((type: any) => ({
+      ...type, localizedName: type.owner === u?.id ? localized?.("type", type.id) : undefined,
+    }))],
   });
 }
 export async function POST(r: Request) {
@@ -53,6 +57,10 @@ export async function POST(r: Request) {
     if (!canWrite(u))
       return fail(messages.logInAndChangeAnyTemporaryPassword, 401);
     const b: any = await r.json();
+    if (b.action === "archiveLibraryItem") {
+      const result = await archiveLibraryItem(u!.id, b);
+      return result.conflict ? fail(messages.theLibraryChangedPleaseTryAgain,409) : reply({ ok: true });
+    }
     if (b.action === "moveLibrary") {
       const result = await changeLibrary(u!.id,b);
       return result.conflict ? fail(messages.theLibraryChangedPleaseTryAgain,409) : reply(result);
@@ -91,20 +99,26 @@ export async function POST(r: Request) {
         !baseTypes.some((t) => t.semantics === b.semantics)
       )
         return fail(messages.invalidType);
+      const variants = validateNameVariants(b.nameVariants);
       const id = crypto.randomUUID();
-      await db()
+      const name = b.name.trim();
+      const insert = db()
         .prepare(
           "INSERT INTO tree_types(id,owner,name,icon,color,semantics) VALUES (?,?,?,?,?,?)",
         )
         .bind(
           id,
           u!.id,
-          b.name.trim(),
+          name,
           String(b.icon || "◇").slice(0, 6),
           /^#[a-f0-9]{6}$/i.test(b.color) ? b.color : dataColors.node,
           b.semantics,
-        )
-        .run();
+        );
+      if (Object.keys(variants).length) {
+        await db().batch([insert, insertLibraryName("type", u!.id, id, { source: name, variants })]);
+      } else {
+        await insert.run();
+      }
       return reply({ id });
     }
     return fail(messages.invalidOperation);

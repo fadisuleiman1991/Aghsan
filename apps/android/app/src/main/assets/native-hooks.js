@@ -2,6 +2,16 @@
   if (window.__aghsanAndroidHooks) return;
   window.__aghsanAndroidHooks = true;
   // The token is scoped to this closure, never a DOM attribute or iframe message.
+  if (typeof NativeFiles.shareTree === 'function') {
+    window.aghsanShareTree = function(url) { return NativeFiles.shareTree(token, url); };
+  }
+  if (typeof NativeFiles.closeApp === 'function') {
+    window.aghsanRequestClose = function() {
+      const request = new Event('aghsan:native-close', {cancelable: true});
+      Object.defineProperty(request, 'finish', {value: function(){ NativeFiles.closeApp(token); }});
+      return !window.dispatchEvent(request);
+    };
+  }
   document.addEventListener('click', async function(event) {
     const link = event.target.closest && event.target.closest('a[download]');
     if (!link || !link.href.startsWith('blob:' + location.origin + '/')) return;

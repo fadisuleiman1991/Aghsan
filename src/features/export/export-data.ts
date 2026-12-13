@@ -1,5 +1,5 @@
 import type { Node, Tree } from "../../domain/trees/model";
-import { flatten } from "../../domain/trees/model";
+import { exportRows } from "./export-scope";
 import { propertyValue } from "../../domain/properties/tree-properties";
 export const exportFields = [
   "id",
@@ -18,6 +18,8 @@ export const exportFields = [
   "dataTranslations",
 ];
 export type ExportSettings = {
+  orderedRows?: boolean;
+  includeShortcuts?: boolean;
   headingColor?: string;
   compact: boolean;
   color: string;
@@ -46,8 +48,10 @@ export function formatNode(
   depth = 0,
   origin = "https://example.invalid",
   image?: string,
+  name?: string,
 ): string {
   return template.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, key: string) => {
+    if (key === "name" && name !== undefined) return name;
     if (key === "depth") return String(depth);
     if (key.startsWith("p:")) return propertyValue(node.props, key.slice(2));
     if (key === "image") return image ?? imageUrl(node.image, origin);
@@ -73,18 +77,22 @@ export function exportObject(
   tree: Tree,
   fields = exportFields,
   origin = "https://example.invalid",
+  orderedRows = false,
 ) {
   return {
     format: "aghsan-v1",
     name: tree.name,
     type: tree.type,
     color: tree.color,
+    ...(tree.relationTypes && fields.includes("id") ? { relationTypes: tree.relationTypes } : {}),
+    ...(tree.nodeLevels && fields.includes("kind") ? { nodeLevels: tree.nodeLevels } : {}),
+    ...(tree.taskStages && fields.includes("status") ? { taskStages: tree.taskStages } : {}),
     ...(fields.includes("props")
       ? { propertyDefinitions: tree.propertyDefinitions }
       : {}),
-    nodes: flatten(tree.nodes).map(({ node }) =>
+    nodes: exportRows(tree.nodes, orderedRows).map(({ node }) =>
       Object.fromEntries(
-        fields
+        [...new Set([...fields, ...(fields.includes("status") && node.taskStageId ? ["taskStageId"] : []), ...(fields.includes("kind") && node.levelId ? ["levelId"] : []), ...(fields.includes("id") && node.shortcutTo ? ["shortcutTo"] : []), ...(fields.includes("id") && node.relationTypeId ? ["relationTypeId"] : []), ...(fields.includes("id") && node.allowedChildRelationTypeIds ? ["allowedChildRelationTypeIds"] : []), ...(fields.includes("id") && node.allowedParentRelationTypeIds ? ["allowedParentRelationTypeIds"] : [])])]
           .map((key) => [
             key,
             key === "image"
@@ -130,11 +138,11 @@ export function toYaml(value: unknown, level = 0): string {
 }
 export function toTxt(
   tree: Tree,
-  o: Pick<ExportSettings, "template" | "imageMode">,
+  o: Pick<ExportSettings, "template" | "imageMode" | "orderedRows">,
   origin: string,
 ) {
   const lines: string[] = [];
-  for (const { node, depth } of flatten(tree.nodes)) {
+  for (const { node, depth } of exportRows(tree.nodes, o.orderedRows)) {
     if (node.kind === "category" && lines.length) lines.push("");
     lines.push(
       "    ".repeat(depth) +

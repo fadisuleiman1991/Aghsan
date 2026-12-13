@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import { registerHooks } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +33,9 @@ registerHooks({
     return next(url, c);
   },
 });
+mockMenuDocument();
+const { default: FieldMenu } = await import("../src/shared/ui/FieldMenu.tsx");
+const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const { WorkspaceContext } = await import('../src/workspace/context.tsx');
@@ -57,19 +61,19 @@ test('tree type can be staged without modifying nodes only for an ordinary tree 
     React.createElement(TreeOpsDialog),
   );
   const field = { 'aria-label': 'Tree type' };
-  await act(async () => { renderer = create(menu(true)); });
-  const control = renderer.root.findByProps(field);
+  await act(async () => { renderer = create(withPrompts(menu(true))); });
+  const control = renderer.root.findAllByType(FieldMenu).find(node => node.props["aria-label"] === field["aria-label"]);
   assert.equal(control.props.value, 'content');
-  await act(async () => control.props.onChange({ target: { value: 'missing' } }));
+  await act(async () => control.props.onValueChange('missing'));
   assert.equal(converted, undefined);
-  await act(async () => control.props.onChange({ target: { value: 'quiz' } }));
+  await act(async () => control.props.onValueChange('quiz'));
   assert.deepEqual(converted, { ...tree, type: 'quiz' });
   assert.equal(dirty, true);
-  await act(async () => renderer.update(menu(true, converted, true)));
-  assert.equal(renderer.root.findByProps(field).props.disabled, true);
-  await act(async () => renderer.update(menu(false)));
+  await act(async () => renderer.update(withPrompts(menu(true, converted, true))));
+  assert.equal(renderer.root.findAllByType(FieldMenu).find(node => node.props["aria-label"] === field["aria-label"]).props.disabled, true);
+  await act(async () => renderer.update(withPrompts(menu(false))));
   assert.equal(renderer.root.findAllByProps(field).length, 0);
-  await act(async () => renderer.update(menu(true, { ...tree, id: 'meta_owner' })));
+  await act(async () => renderer.update(withPrompts(menu(true, { ...tree, id: 'meta_owner' }))));
   assert.equal(renderer.root.findAllByProps(field).length, 0);
   await act(async () => renderer.unmount());
 });
@@ -92,7 +96,7 @@ test('new trees omit the retired Properties type, while legacy trees and custom 
       typeName: (t) => translateText(t.name, 'en'),
     } }, React.createElement(TreeDialog)));
   });
-  assert.deepEqual(renderer.root.findAllByType('select').find(s => s.props.value === 'content').findAllByType('option').map(o => o.props.value), expected);
+  assert.deepEqual(optionsOf(renderer.root.findAllByType(FieldMenu).find(s => s.props.value === 'content')), expected);
   await act(async () => renderer.unmount());
 });
 
@@ -107,8 +111,9 @@ test('the information dialog shows the new feature lists in Arabic, English and 
   for (const language of ['ar', 'en', 'de']) {
     await act(async () => renderer.update(render(language)));
     assert.equal(renderer.root.findByType('p').children.join(''), translateText(messages.aboutAghsanIntro, language));
-    assert.equal(renderer.root.findAllByType('section').length, 5);
-    assert.equal(renderer.root.findAllByType('li').length, 18);
+    assert.equal(renderer.root.findAllByType('section').length, 6);
+    assert.equal(renderer.root.findAllByType('h3')[0].children.join(''), translateText(messages.aboutKeyboardNavigation, language));
+    assert.equal(renderer.root.findAllByType('li').length, 20);
     for (const feature of [messages.aboutCustomFields, messages.aboutDataTranslation, messages.aboutTranslationReview, messages.aboutColumnWidths])
       assert.ok(renderer.root.findAllByType('li').some(li => li.children.join('') === translateText(feature, language)));
   }

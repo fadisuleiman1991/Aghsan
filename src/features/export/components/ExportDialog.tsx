@@ -1,10 +1,15 @@
 "use client";
+import ColorField from "../../../shared/ui/ColorField";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import DataLanguagePicker from "../../../shared/ui/DataLanguagePicker";
 import ActionButton from "../../../shared/ui/ActionButton";
 import TemplateFields from "../../tree-editor/components/TemplateFields";
 import { FileDown } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useWorkspace } from "../../../workspace/context";
+import { libraryArchiveMode } from "../../library/archive-dialog-mode";
+import { exportScopes, type ExportScope } from "../export-scope";
 import { exportFields } from "../export-data";
 export default function ExportDialog() {
   const {
@@ -14,14 +19,18 @@ export default function ExportDialog() {
     modal,
     exportOptions: o,
     setExportOptions: set,
-    keys,
+    archiveKeys,
+    keys: standardKeys,
+    archiveLabels,
     columns,
     setColumns,
-    label,
+    label: standardLabel,
     busy,
-    exportFile,
+    exportFile, preparedWord, canSortExport,
   } = useWorkspace();
 
+  const keys=archiveKeys??standardKeys;
+  const label = (key:string) => archiveLabels?.[key] || standardLabel(key);
   const check = (
     key: "compact" | "pageNumbers" | "toc" | "rtl" | "excelStyled" | "sum",
     text: string,
@@ -46,201 +55,230 @@ export default function ExportDialog() {
     quizPassMinimum: $tr(messages.quizPassMinimum),
     dataTranslations: $tr(messages.treeDataTranslations),
   };
-  if (modal !== "export") return null;
+  const archive = libraryArchiveMode(modal);
+  const [scope, setScope] = useState<ExportScope>("all");
+  const [sortExport, setSortExport] = useState(false);
+  const [includeShortcuts, setIncludeShortcuts] = useState(true);
+  useEffect(() => { setScope("all"); setSortExport(false); setIncludeShortcuts(true); }, [modal]);
+  const scopeLabels: Record<ExportScope, string> = {
+    all: messages.exportScopeAll, filtered: messages.exportScopeFiltered, view: messages.exportScopeView,
+    favorites: messages.exportScopeFavorites, selected: messages.exportScopeSelected,
+  };
+  const [wordLink, setWordLink] = useState("");
+  useEffect(() => {
+    if (!preparedWord || modal !== "export") { setWordLink(""); return; }
+    const url = URL.createObjectURL(preparedWord.blob);
+    setWordLink(url);
+    return () => URL.revokeObjectURL(url);
+  }, [preparedWord, modal]);
+  if (modal !== "export" && !archive) return null;
+  const actions = (formats: ReadonlyArray<readonly [string, string]>) => formats.map(([format, title]) => (
+    <ActionButton className="button" key={format}
+      disabled={busy || (format === "excel" && !columns.some(k=>keys.includes(k))) ||
+        (["json", "yaml"].includes(format) && !o.fields.length)}
+      onClick={() => exportFile(format, scope, sortExport && canSortExport, includeShortcuts)}>
+      <FileDown />{title}
+    </ActionButton>
+  ));
   return (
     <div className="export-settings">
-      <DataLanguagePicker label={$tr(messages.exportLanguage)} placeholder={$tr(messages.exportOriginalLanguage)}
-        value={o.dataLanguage || ""} onChange={(dataLanguage) => set({ ...o, dataLanguage })} disabled={busy} />
-      {o.dataLanguage && <p className="muted">{$tr(messages.exportLanguageFallback)}</p>}
-      <h3>Word / PDF / TXT</h3>
-      <TemplateFields />
-      <div className="form-grid three">
-        <label>
-          {$tr(messages.pageColumns)}
-          <select
-            value={o.pageColumns}
-            onChange={(e) => set({ ...o, pageColumns: Number(e.target.value) })}
-          >
-            {[1, 2, 3, 4].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {$tr(messages.font)}
-          <select
-            value={o.font}
-            onChange={(e) => set({ ...o, font: e.target.value })}
-          >
-            {["Arial", "Tahoma", "Times New Roman"].map((f) => (
-              <option key={f}>{f}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {$tr(messages.size)}
-          <input
-            type="number"
-            min="8"
-            max="32"
-            value={o.size}
-            onChange={(e) =>
-              set({
-                ...o,
-                size: Math.min(32, Math.max(8, Number(e.target.value) || 12)),
-              })
-            }
-          />
-        </label>
-        <label>
-          {$tr(messages.textColor)}
-          <input
-            type="color"
-            value={o.color}
-            onChange={(e) => set({ ...o, color: e.target.value })}
-          />
-        </label>
-        <label>
-          {$tr(messages.imagesInFiles)}
-          <select
-            value={o.imageMode}
-            onChange={(e) =>
-              set({ ...o, imageMode: e.target.value as "link" | "icon" })
-            }
-          >
-            <option value="link">{$tr(messages.linkDefault)}</option>
-            <option value="icon">{$tr(messages.embeddedIcon)}</option>
-          </select>
-        </label>
-      </div>
-      <div className="form-grid">
-        <label>
-          {$tr(messages.headingColor)}
-          <select
-            value={o.headingColor ? "custom" : "default"}
-            onChange={(e) =>
-              set({
-                ...o,
-                headingColor: e.target.value === "default" ? "" : "#2e74b5",
-              })
-            }
-          >
-            <option value="default">{$tr(messages.wordDefaultColor)}</option>
-            <option value="custom">{$tr(messages.customColor)}</option>
-          </select>
-        </label>
-        {o.headingColor && (
-          <label>
-            {$tr(messages.customHeadingColor)}
-            <input
-              type="color"
-              value={o.headingColor}
-              onChange={(e) => set({ ...o, headingColor: e.target.value })}
-            />
+      {archive && <p className="service-note">{$tr(archive.scope === "selected" ? messages.exportSelectedTrees : messages.exportAllTrees)} · ZIP</p>}
+      <section className="export-group" data-focus-group="export-scope" aria-label={$tr(messages.exportNodeScope)}>
+        <div className="export-scope-options">
+          {!archive && <label>{$tr(messages.exportNodeScope)}
+            <FieldMenu value={scope} onValueChange={value => setScope(value as ExportScope)} disabled={busy}>
+              {exportScopes.map(value => <option key={value} value={value}>{$tr(scopeLabels[value])}</option>)}
+            </FieldMenu>
+          </label>}
+          <label className="inline-preference-check">
+            <input type="checkbox" checked={includeShortcuts} disabled={busy} onChange={event => setIncludeShortcuts(event.currentTarget.checked)} />
+            <span>{$tr(messages.exportIncludeShortcuts)}</span>
           </label>
-        )}
-      </div>
-      <div className="check-grid">
-        {check("compact", $tr(messages.narrowMarginsNormalByDefault))}
-        {check("pageNumbers", $tr(messages.pageNumbers))}
-        {check("toc", $tr(messages.tableOfContents))}
-        {check("rtl", $tr(messages.rightToLeft))}
-      </div>
-      <h3>Excel</h3>
-      <div className="check-grid">
-        {keys.map((k) => (
-          <label className="check-label" key={k}>
+          {!archive && canSortExport && <label className="inline-preference-check">
+            <input type="checkbox" checked={sortExport} onChange={event => setSortExport(event.target.checked)} />
+            <span>{$tr(messages.exportApplySort)}</span>
+          </label>}
+        </div>
+      </section>
+      <section className="export-group" data-focus-group="export-word" aria-labelledby="export-word-heading">
+        <h3 id="export-word-heading">Word / PDF / TXT</h3>
+        <TemplateFields overrideKeys={keys} overrideLabel={label} />
+        <div className="form-grid three">
+          <label>
+            {$tr(messages.pageColumns)}
+            <FieldMenu
+              value={o.pageColumns}
+              onValueChange={fieldValue => set({ ...o, pageColumns: Number(fieldValue) })}
+            >
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </FieldMenu>
+          </label>
+          <label>
+            {$tr(messages.font)}
+            <FieldMenu
+              value={o.font}
+              onValueChange={fieldValue => set({ ...o, font: fieldValue })}
+            >
+              {["Arial", "Tahoma", "Times New Roman"].map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </FieldMenu>
+          </label>
+          <label>
+            {$tr(messages.size)}
             <input
-              type="checkbox"
-              checked={columns.includes(k)}
+              type="number"
+              min="8"
+              max="32"
+              value={o.size}
               onChange={(e) =>
-                setColumns(
-                  e.target.checked
-                    ? [...columns, k]
-                    : columns.filter((c) => c !== k),
-                )
+                set({
+                  ...o,
+                  size: Math.min(32, Math.max(8, Number(e.target.value) || 12)),
+                })
               }
             />
-            {label(k)}
           </label>
-        ))}
-      </div>
-      <div className="check-grid">
-        {check(
-          "excelStyled",
-          $tr(messages.lightThemeStylingUncheckForPlain),
-        )}
-        {check("sum", $tr(messages.sumNumericColumns))}
-      </div>
-      <h3>JSON / YAML</h3>
-      <div className="check-grid">
-        {[...exportFields, ...keys.filter((k) => k.startsWith("p:"))].map(
-          (k) => (
+          <label>
+            {$tr(messages.textColor)}
+            <ColorField
+              value={o.color}
+              onValueChange={fieldValue => set({ ...o, color: fieldValue })}
+            />
+          </label>
+          <label>
+            {$tr(messages.imagesInFiles)}
+            <FieldMenu
+              value={o.imageMode}
+              onValueChange={fieldValue => set({ ...o, imageMode: fieldValue as "link" | "icon" })}
+            >
+              <option value="link">{$tr(messages.linkDefault)}</option>
+              <option value="icon">{$tr(messages.embeddedIcon)}</option>
+            </FieldMenu>
+          </label>
+        </div>
+        <div className="form-grid">
+          <label>
+            {$tr(messages.headingColor)}
+            <FieldMenu
+              value={o.headingColor ? "custom" : "default"}
+              onValueChange={fieldValue => set({
+                  ...o,
+                  headingColor: fieldValue === "default" ? "" : "#2e74b5",
+                })}
+            >
+              <option value="default">{$tr(messages.wordDefaultColor)}</option>
+              <option value="custom">{$tr(messages.customColor)}</option>
+            </FieldMenu>
+          </label>
+          {o.headingColor && (
+            <label>
+              {$tr(messages.customHeadingColor)}
+              <ColorField
+                value={o.headingColor}
+                onValueChange={fieldValue => set({ ...o, headingColor: fieldValue })}
+              />
+            </label>
+          )}
+        </div>
+        <div className="check-grid">
+          {check("compact", $tr(messages.narrowMarginsNormalByDefault))}
+          {check("pageNumbers", $tr(messages.pageNumbers))}
+          {check("toc", $tr(messages.tableOfContents))}
+          {check("rtl", $tr(messages.rightToLeft))}
+        </div>
+        <div className="export-actions">
+          {actions([["word","Word"],["pdf","PDF"],["word-pdf","Word + PDF"],["txt","TXT"]])}
+          {preparedWord && wordLink && !archive && <a className="button primary"
+            href={wordLink} download={preparedWord.name}>
+            <FileDown aria-hidden="true" />{$tr(messages.downloadPreparedWord)}
+          </a>}
+        </div>
+      </section>
+      <section className="export-group" data-focus-group="export-excel" aria-labelledby="export-excel-heading">
+        <h3 id="export-excel-heading">Excel</h3>
+        <div className="check-grid">
+          {keys.map((k) => (
             <label className="check-label" key={k}>
               <input
                 type="checkbox"
-                checked={
-                  o.fields.includes(k) ||
-                  (k.startsWith("p:") && o.fields.includes("props"))
+                checked={columns.includes(k)}
+                onChange={(e) =>
+                  setColumns(
+                    e.target.checked
+                      ? [...columns, k]
+                      : columns.filter((c) => c !== k),
+                  )
                 }
-                onChange={(e) => {
-                  let fields = o.fields;
-                  if (k.startsWith("p:") && fields.includes("props"))
-                    fields = [
-                      ...fields.filter((c) => c !== "props"),
-                      ...keys.filter((c) => c.startsWith("p:")),
-                    ];
-                  if (k === "props" && e.target.checked)
-                    fields = fields.filter((c) => !c.startsWith("p:"));
-                  set({
-                    ...o,
-                    fields: e.target.checked
-                      ? [...new Set([...fields, k])]
-                      : fields.filter((c) => c !== k),
-                  });
-                }}
               />
-              {names[k] || label(k)}
+              {label(k)}
             </label>
-          ),
-        )}
-      </div>
+          ))}
+        </div>
+        <div className="check-grid">
+          {check(
+            "excelStyled",
+            $tr(messages.lightThemeStylingUncheckForPlain),
+          )}
+          {check("sum", $tr(messages.sumNumericColumns))}
+        </div>
+        <div className="export-actions">{actions([["excel","Excel"]])}</div>
+      </section>
+      <section className="export-group" data-focus-group="export-data" aria-labelledby="export-data-heading">
+        <h3 id="export-data-heading">JSON / YAML</h3>
+        <div className="check-grid">
+          {[...exportFields, ...keys.filter((k) => k.startsWith("p:"))].map(
+            (k) => (
+              <label className="check-label" key={k}>
+                <input
+                  type="checkbox"
+                  checked={
+                    o.fields.includes(k) ||
+                    (k.startsWith("p:") && o.fields.includes("props"))
+                  }
+                  onChange={(e) => {
+                    let fields = o.fields;
+                    if (k.startsWith("p:") && fields.includes("props"))
+                      fields = [
+                        ...fields.filter((c) => c !== "props"),
+                        ...keys.filter((c) => c.startsWith("p:")),
+                      ];
+                    if (k === "props" && e.target.checked)
+                      fields = fields.filter((c) => !c.startsWith("p:"));
+                    set({
+                      ...o,
+                      fields: e.target.checked
+                        ? [...new Set([...fields, k])]
+                        : fields.filter((c) => c !== k),
+                    });
+                  }}
+                />
+                {names[k] || label(k)}
+              </label>
+            ),
+          )}
+        </div>
 
-      <button
-        className="button"
-        disabled={!preferences.ready}
-        onClick={() => {
-          preferences.set("account:export", o);
-          setNotice(messages.defaultExportSettingsSaved);
-        }}
-      >
-        {$tr(messages.useTheseSettingsAsDefaultsForTrees)}
-      </button>
-      <div className="export-actions">
-        {[
-          ["word", "Word"],
-          ["pdf", "PDF"],
-          ["word-pdf", "Word + PDF"],
-          ["excel", "Excel"],
-          ["json", "JSON"],
-          ["yaml", "YAML"],
-          ["txt", "TXT"],
-        ].map(([format, title]) => (
-          <ActionButton
+        <div className="export-actions">{actions([["json","JSON"],["yaml","YAML"]])}</div>
+      </section>
+      <section className="export-group" data-focus-group="export-other" aria-label={$tr(messages.exportOtherOptions)}>
+        <DataLanguagePicker label={$tr(messages.exportLanguage)} placeholder={$tr(messages.exportOriginalLanguage)}
+          value={o.dataLanguage || ""} onChange={(dataLanguage) => set({ ...o, dataLanguage })} disabled={busy} />
+        <div className="export-default-actions">
+          <button
             className="button"
-            key={format}
-            disabled={
-              busy ||
-              (format === "excel" && !columns.length) ||
-              (["json", "yaml"].includes(format) && !o.fields.length)
-            }
-            onClick={() => exportFile(format)}
+            disabled={!preferences.ready}
+            onClick={() => {
+              preferences.set("account:export", o);
+              setNotice(messages.defaultExportSettingsSaved);
+            }}
           >
-            <FileDown />
-            {title}
-          </ActionButton>
-        ))}
-      </div>
+            {$tr(messages.useTheseSettingsAsDefaultsForTrees)}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,7 +1,12 @@
 "use client";
 import { createContext, useContext } from "react";
 import type { useWorkspaceController } from "./controller";
-export type WorkspaceController = ReturnType<typeof useWorkspaceController>;
+export type WorkspaceController = ReturnType<typeof useWorkspaceController> & {
+  layoutHistory?: {
+    canSave:boolean; canUndo:boolean; canRedo:boolean;
+    save:()=>boolean; undo:()=>void; redo:()=>void;
+  };
+};
 export const WorkspaceContext = createContext<WorkspaceController | null>(null);
 export function useWorkspace() {
   const value = useContext(WorkspaceContext);

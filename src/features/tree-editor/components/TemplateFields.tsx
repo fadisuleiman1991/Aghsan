@@ -1,18 +1,20 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { useRef, useState } from "react";
 import { useWorkspace } from "../../../workspace/context";
 import { propertyTokens } from "../../../domain/properties/template-fields";
 import ExpressionInput, { type ExpressionInputControls } from "../../../shared/ui/ExpressionInput";
-export default function TemplateFields() {
+export default function TemplateFields({overrideKeys,overrideLabel}: {overrideKeys?:string[];overrideLabel?:(key:string)=>string} = {}) {
   const {
     $tr,
     exportOptions: o,
     setExportOptions: set,
-    keys,
-    label,
+    keys: standardKeys,
+    label: standardLabel,
   } = useWorkspace();
 
+  const keys=overrideKeys??standardKeys, label=overrideLabel??standardLabel;
   const [chosen, setChosen] = useState<string[]>([]),
     [separator, setSeparator] = useState(" | "),
     [customSeparator, setCustomSeparator] = useState(" / "),
@@ -77,9 +79,9 @@ export default function TemplateFields() {
             <div className="form-grid">
               <label>
                 {$tr(messages.propertySeparator)}
-                <select
+                <FieldMenu
                   value={separator}
-                  onChange={(e) => setSeparator(e.target.value)}
+                  onValueChange={fieldValue => setSeparator(fieldValue)}
                 >
                   <option value=" | "> | </option>
                   <option value="، ">،</option>
@@ -87,7 +89,7 @@ export default function TemplateFields() {
                   <option value=" ">{$tr(messages.space)}</option>
                   <option value={"\n"}>{$tr(messages.newLineWordPdf)}</option>
                   <option value="custom">{$tr(messages.customSeparator)}</option>
-                </select>
+                </FieldMenu>
               </label>
               {separator === "custom" && (
                 <label>

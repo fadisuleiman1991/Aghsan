@@ -1,5 +1,8 @@
+import { separateNodeAudit, stampNodeAudit } from "../domain/trees/node-audit";
+import { readAuditActor } from "../infrastructure/cloudflare/audit-actor";
 import { messages } from "../shared/i18n/translations";
-import { db, hex, readNodes, storeNodes } from "../infrastructure/cloudflare/server";
+import { db, hex, readNodes, readNodeLevels, readRelationTypes, storeNodes } from "../infrastructure/cloudflare/server";
+import { archivedLibraryFolders, treeArchivedInLibrary } from "../domain/library/archive-state";
 import { libraryNodes } from "../domain/library/library-movement";
 import { dataColors } from "../shared/theme/colors";
 import { metaTreeId, validateMetaNodes } from "../domain/meta/meta-tree";
@@ -26,14 +29,18 @@ async function snapshot(owner: string) {
 }
 function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>): Tree {
   const details = JSON.parse(state.preferences[detailsKey] || "{}");
+  const hiddenFolders = archivedLibraryFolders(state.folders);
+  const resources = new Map([...state.folders.map((folder: any) => ["folder:" + folder.id, folder] as const),
+    ...state.trees.map((tree: any) => ["tree:" + tree.id, tree] as const)]);
   const nodes = libraryNodes(state.folders, state.trees, JSON.parse(state.preferences['account:libraryOrder'] || "{}"))
     .map(n => {
-      const resource = (n.kind === "category" ? state.folders : state.trees).find((r: any) => n.id.endsWith(":" + r.id));
+      const resource = resources.get(n.id)!;
       const localized = parseLibraryName(state.preferences["library-name:" + n.id] || "");
       const dataTranslations = localized?.source === n.name && Object.keys(localized.variants).length
         ? [{ source: n.name, values: localized.variants }] : undefined;
       return {...n, ...details.nodes?.[n.id], dataTranslations, props:[], description:"", image:"", done:false, id:n.id, parentId:n.parentId, kind:n.kind, name:n.name,
         color:resource?.color || dataColors.node, order:n.order, metaSource:n.id,
+        metaArchived:n.kind === "category" ? hiddenFolders.has(resource.id) : treeArchivedInLibrary(resource, hiddenFolders),
         ...(n.kind === "item" ? {metaVisibility:resource.pending ? "requestPublic" : resource.visibility,metaPending:!!resource.pending,metaType:resource.type} : {})};
     });
   return {id:metaTreeId(owner), owner, name:messages.advancedManagement, type:"content", folder:null,
@@ -120,7 +127,8 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
         const source = n.metaSource ? state.trees.find((t: any) => "tree:" + t.id === n.metaSource) : null;
         let data = "[]", media = "[]", schema = "[]", type = "content";
         if (source) {
-          const stored = await storeNodes(id, await readNodes(source));
+          const { nodes } = separateNodeAudit(await readNodes(source));
+          const stored = await storeNodes(id, stampNodeAudit(nodes, [], {}, now, await readAuditActor(owner)), await readNodeLevels(source), await readRelationTypes(source));
           data = stored.data; media = stored.mediaRefs; schema = source.property_schema || "[]"; type = source.type;
         }
         type = n.metaType || type;

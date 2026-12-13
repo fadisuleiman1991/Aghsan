@@ -2,10 +2,11 @@ import type { LocalizedLibraryName } from "../../domain/library/localized-librar
 import { validateNameVariants } from "../../domain/library/localized-library-name";
 import { db } from "./server";
 
-const key = (kind: "tree" | "folder", id: string) => "library-name:" + kind + ":" + id;
+type NameKind = "tree" | "folder" | "type";
+const key = (kind: NameKind, id: string) => "library-name:" + kind + ":" + id;
 
 export function insertLibraryName(
-  kind: "tree" | "folder", owner: string, id: string, value: LocalizedLibraryName,
+  kind: NameKind, owner: string, id: string, value: LocalizedLibraryName,
   guard?: { sql: string; binds: string[] },
 ) {
   return db().prepare("INSERT INTO user_preferences(owner,key,value,updated) SELECT ?,?,?,?" +
@@ -14,7 +15,7 @@ export function insertLibraryName(
 }
 
 export function updateLibraryName(
-  kind: "tree" | "folder", owner: string, id: string, value: LocalizedLibraryName,
+  kind: NameKind, owner: string, id: string, value: LocalizedLibraryName,
   guard: { sql: string; binds: (string | number)[] },
 ) {
   return db().prepare("INSERT INTO user_preferences(owner,key,value,updated) SELECT ?,?,?,? WHERE " +
@@ -22,7 +23,7 @@ export function updateLibraryName(
     .bind(owner, key(kind, id), JSON.stringify(value), Date.now(), ...guard.binds);
 }
 export function deleteLibraryName(
-  kind: "tree" | "folder", owner: string, id: string, guard?: { sql: string; binds: string[] },
+  kind: NameKind, owner: string, id: string, guard?: { sql: string; binds: string[] },
 ) {
   return db().prepare("DELETE FROM user_preferences WHERE owner=? AND key=?" +
     (guard ? " AND " + guard.sql : "")).bind(owner, key(kind, id), ...(guard?.binds ?? []));
@@ -45,5 +46,5 @@ export async function readLibraryNames(owner: string) {
     const name = parseLibraryName(row.value);
     if (name) names.set(row.key, name);
   }
-  return (kind: "tree" | "folder", id: string) => names.get(key(kind, id));
+  return (kind: NameKind, id: string) => names.get(key(kind, id));
 }

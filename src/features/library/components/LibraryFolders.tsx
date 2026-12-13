@@ -4,16 +4,19 @@ import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
 import BranchMovement from "../../tree-editor/components/BranchMovement";
 import LibraryDragRow from "./LibraryDragRow";
-import { Ellipsis, Folder, FolderOpen } from "lucide-react";
+import { Archive, Ellipsis, Folder, FolderOpen } from "lucide-react";
 import { folderSiblings } from "../../../domain/library/library-folders";
+import { useShowArchivedLibrary } from "../hooks/useShowArchivedLibrary";
 import { useWorkspace } from "../../../workspace/context";
 import LibraryTrees from "./LibraryTrees";
 export default function LibraryFolders({
   parent,
   level = 0,
+  browse = false,
 }: {
   parent: string | null;
   level?: number;
+  browse?: boolean;
 }) {
   const {
     folders,
@@ -30,11 +33,12 @@ export default function LibraryFolders({
     libraryDropTarget,
   } = useWorkspace();
   const { activeLanguage } = usePreferences();
-  return folderSiblings(folders, parent).map((f) => (
+  const { showArchived } = useShowArchivedLibrary();
+  return folderSiblings(folders, parent).filter(folder => showArchived || folder.archived !== 1).map((f) => (
     <div key={f.id} className="library-folder-branch">
       <LibraryDragRow
         item={{ kind: "folder", id: f.id }}
-        disabled={!user || !!user.must_change || busy}
+        disabled={browse || !user || !!user.must_change || busy}
         className={
           "library-folder" +
           (libraryDropTarget === f.id ? " library-drop-active" : "")
@@ -42,17 +46,17 @@ export default function LibraryFolders({
         data-motion-key={"folder:" + f.id}
         data-motion-parent={f.parent || ""}
         data-motion-item
-        draggable={!!user && !user.must_change && !busy}
-        onPointerDownCapture={(e) => {
+        draggable={!browse && !!user && !user.must_change && !busy}
+        onPointerDownCapture={browse ? undefined : (e) => {
           // Native HTML dragging belongs to the mouse; touch uses the icon hold.
           e.currentTarget.draggable = e.pointerType === "mouse" && (!!user && !user.must_change && !busy);
         }}
-        onDragStart={(e) => startLibraryDrag(e, { kind: "folder", id: f.id })}
-        onDragEnd={finishLibraryDrag}
-        {...libraryItemDropProps("folder:" + f.id)}
-        style={{ paddingInlineStart: 32 + Math.min(level, 12) * 16 }}
+        onDragStart={browse ? undefined : (e) => startLibraryDrag(e, { kind: "folder", id: f.id })}
+        onDragEnd={browse ? undefined : finishLibraryDrag}
+        {...(!browse ? libraryItemDropProps("folder:" + f.id) : {})}
+        style={{ paddingInlineStart: (browse ? 12 : 32) + Math.min(level, browse ? 8 : 12) * 16 }}
       >
-        <BranchMovement id={"folder:" + f.id} library />
+        {!browse && <BranchMovement id={"folder:" + f.id} library />}
         <button
           className="library-folder-name"
           data-drag-row-trigger
@@ -76,9 +80,10 @@ export default function LibraryFolders({
           </span>
           <span>
             <bdi>{libraryName(f, activeLanguage)}</bdi>
+            {f.archived === 1 && <Archive size={13} className="library-archived-mark" role="img" aria-label={$tr(messages.libraryArchived)} />}
           </span>
         </button>
-        <button
+        {!browse && <button
           className="icon-button"
           disabled={busy}
           aria-label={$tr(messages.folderOperations) + " " + libraryName(f, activeLanguage)}
@@ -86,12 +91,12 @@ export default function LibraryFolders({
           onClick={() => manageFolder(f.id)}
         >
           <Ellipsis size={15} />
-        </button>
+        </button>}
       </LibraryDragRow>
       {folderExpanded.has(f.id) && (
         <>
-          <LibraryFolders parent={f.id} level={level + 1} />
-          <LibraryTrees folder={f.id} level={level + 1} movable />
+          <LibraryFolders parent={f.id} level={level + 1} browse={browse} />
+          <LibraryTrees folder={f.id} level={level + 1} movable={!browse} />
         </>
       )}
     </div>

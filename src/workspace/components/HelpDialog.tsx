@@ -27,6 +27,10 @@ export default function HelpDialog() {
   return (
     <div className="help">
       <p className="help-intro">{$tr(messages.aboutAghsanIntro)}</p>
+      <section>
+        <h3>{$tr(messages.aboutKeyboardNavigation)}</h3>
+        <ul><li>{$tr(messages.aboutKeyboardGroups)}</li><li>{$tr(messages.aboutKeyboardBranches)}</li></ul>
+      </section>
       {sections.map(([heading, items]) => (
         <section key={heading}>
           <h3>{$tr(heading)}</h3>

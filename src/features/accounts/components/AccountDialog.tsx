@@ -2,6 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { Mail } from "lucide-react";
+import ProfileCommunitySettings from "./ProfileCommunitySettings";
 import AccountProfile from "./AccountProfile";
 import { useWorkspace } from "../../../workspace/context";
 
@@ -22,6 +23,7 @@ export default function AccountDialog() {
     user && (
       <div>
         <AccountProfile />
+        <ProfileCommunitySettings key={user.id} />
         <hr className="account-settings-divider" />
         <p>
           <bdi>{user.email}</bdi>

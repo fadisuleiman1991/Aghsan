@@ -1,7 +1,6 @@
 package app.aghsan.treedatarepresentation;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -34,10 +33,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity {
     static final String SITE = "https://quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site/";
     static final String HOST = "quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site";
+    static final Pattern SHARE_TREE_URL = Pattern.compile(Pattern.quote(SITE + "?tree=") + "[a-zA-Z0-9_-]{1,128}");
     static final int PICK_FILE = 41, SAVE_FILE = 42, MAX_EXPORT = 32 * 1024 * 1024;
     WebView web;
     WebView printWeb;
@@ -141,6 +142,24 @@ public final class MainActivity extends Activity {
 
     boolean authentic(String supplied){return trusted && !token.isEmpty() && token.equals(supplied);}
     final class FilesBridge {
+        @JavascriptInterface public void closeApp(String supplied) {
+            if (!authentic(supplied)) return;
+            runOnUiThread(() -> { if (authentic(supplied)) MainActivity.this.finish(); });
+        }
+
+        @JavascriptInterface public boolean shareTree(String supplied, String url) {
+            if (!authentic(supplied) || url == null || url.length() > SITE.length() + 134
+                || !SHARE_TREE_URL.matcher(url).matches()) return false;
+            runOnUiThread(() -> {
+                if (!authentic(supplied)) return;
+                Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("text/plain").putExtra(Intent.EXTRA_TEXT, url);
+                try { startActivity(Intent.createChooser(send, null)); }
+                catch (android.content.ActivityNotFoundException ignored) {}
+            });
+            return true;
+        }
+
         @JavascriptInterface public synchronized boolean begin(String supplied,String name,String mime,long size) {
             if(!authentic(supplied)||size<0||size>MAX_EXPORT||pendingExport!=null||exportBytes!=null) return false;
             exportName=name.replaceAll("[\\\\/\\p{Cntrl}]","_");if(exportName.length()>180)exportName=exportName.substring(0,180);
@@ -198,7 +217,16 @@ public final class MainActivity extends Activity {
             }clearExport();
         }
     }
-    void goBack(){web.evaluateJavascript("(function(){const d=document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",handled -> {if("true".equals(handled))return;if(web.canGoBack())web.goBack();else new AlertDialog.Builder(this).setMessage("إغلاق أغصان؟ / Close Aghsan?").setPositiveButton(android.R.string.ok,(d,w)->finish()).setNegativeButton(android.R.string.cancel,null).show();});}
+    void goBack() {
+        web.evaluateJavascript("(function(){const d=document.activeElement?.closest('dialog[open]') || Array.from(document.querySelectorAll('dialog[open]')).pop();if(d){d.close();return true;}return false;})()", handled -> {
+            if ("true".equals(handled)) return;
+            if (web.canGoBack()) web.goBack();
+            else web.evaluateJavascript("window.aghsanRequestClose?.() || false", opened -> {
+                // Older/offline pages have no web prompt; do not throw away loaded edits.
+                if (!"true".equals(opened) && offline.getVisibility() == View.VISIBLE) finish();
+            });
+        });
+    }
     // API 33+ uses the registered OnBackInvokedDispatcher above; legacy devices use this callback.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){goBack();}

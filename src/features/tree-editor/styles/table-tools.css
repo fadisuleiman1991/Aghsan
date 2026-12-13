@@ -41,7 +41,7 @@
   gap: var(--ui-space-4);
 }
 .data-table .column-filter > input,
-.data-table .column-filter > select {
+.data-table .column-filter > :is(select, .field-menu-trigger) {
   box-sizing: border-box;
   height: 32px;
   min-height: 32px;
@@ -183,6 +183,12 @@
 .data-table tr.selected .table-pinned {
   background: var(--table-selected-sticky-bg);
 }
+.data-table tr.multi-selected td,
+.data-table tr.multi-selected .table-pinned {
+  background: var(--multi-selected-bg);
+}
+.data-table tbody td.table-actions { border-inline-start: 2px solid var(--color-clear); }
+.data-table tr.selected td.table-actions { border-inline-start-color: var(--accent); }
 .column-order-region {
   margin-block: var(--ui-space-14);
 }
@@ -199,8 +205,7 @@
 }
 .column-order-row > .column-visibility-option {
   flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  min-inline-size: 0;
 }
 .search-control > .column-filter-options {
   flex-shrink: 0;
@@ -239,7 +244,6 @@
 .data-table :is(th, td).table-actions {
   padding-inline: var(--ui-space-6);
 }
-.table-settings-anchor,
 .table-actions .node-buttons {
   display: flex;
   flex-wrap: nowrap;
@@ -314,9 +318,40 @@
   margin-block: var(--ui-space-8);
 }
 
-.saved-view-list > .inline + .inline {
+.list-only-scroll-dialog > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-8);
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.list-only-scroll-dialog > .dialog-body > :not(.dialog-item-list) {
+  flex: 0 0 auto;
+}
+.dialog-item-list {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  max-block-size: 50dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin: 0;
+  padding: var(--ui-space-4);
+  list-style: none;
+}
+.dialog-item-list > * + * {
   margin-block-start: var(--ui-space-8);
 }
+.dialog-item-list .button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.saved-view-list:empty { display: none; }
+.saved-view-form label { margin-block: 0 var(--ui-space-8); }
+.saved-view-list > .inline { flex-wrap: nowrap; }
+.saved-view-list > .inline > .button { min-inline-size: 0; }
+.saved-view-list > .inline > .icon-button { flex: 0 0 auto; }
 
 .modal-heading {
   display: flex;
@@ -412,7 +447,7 @@
   inline-size: 30px;
   padding: var(--ui-space-3);
 }
-.data-table td select.node-status {
+.data-table td :is(select, .field-menu-trigger).node-status {
   min-block-size: 30px;
   padding-block: var(--ui-space-2);
 }
@@ -420,8 +455,34 @@
   inline-size: 36px;
   block-size: 28px;
 }
-.table-settings-actions { flex-wrap: wrap; }
-.column-order-dialog .column-visibility-option { margin: 0; white-space: normal; }
+.table-settings-actions {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+.table-settings-actions > .preference-menu-option {
+  inline-size: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.table-settings-actions > .preference-menu-option:enabled:hover {
+  background: var(--surface-button);
+}
+.table-settings-panel .column-visibility-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ui-space-8);
+  margin: 0;
+  min-block-size: 2rem;
+  white-space: normal;
+}
+.table-settings-panel .column-visibility-option > bdi {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 
 /* Use a detached one-row table as the preview, not the cell under the pointer. */
 .table-row-drag-preview {
@@ -482,4 +543,14 @@
 @media (pointer: coarse) {
   .column-resize-handle { width: 20px; }
   .data-table th[data-column-key] { padding-inline-end: 20px; }
+}
+
+.data-table .original-node-cell {
+  background: transparent;
+  border: 0;
+  color: var(--accent);
+  text-align: start;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

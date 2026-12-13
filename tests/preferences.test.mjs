@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import {registerHooks} from 'node:module';
 import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -6,6 +7,8 @@ import React from 'react';
 import {create,act} from 'react-test-renderer';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const f=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(f,'utf8'),{fileName:f,compilerOptions:{target:99,module:99,jsx:4}}).outputText,shortCircuit:true}}return next(url,c)}});
+mockMenuDocument();
+const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mem=new Map();globalThis.localStorage={get length(){return mem.size},key:i=>[...mem.keys()][i],getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
 globalThis.window=new EventTarget();
@@ -43,6 +46,40 @@ await act(async()=>instance.unmount());
 remote.u['account:library']='visibility';
 await act(async()=>{instance=create(React.createElement(SettingsStore,null,React.createElement(Probe)));});await act(async()=>store.load('u'));assert.equal(store.values['account:library'],'visibility');await act(async()=>instance.unmount());
 console.log('PASS preference client: cloud reload, per-account separation, independent-key writes, pending-write cancellation on reset and default fallback');
+// A rejected preference in Android's local queue must not discard cloud folders
+// or stop later valid writes from being recovered.
+const outlineKey='tree:t:outlineFormat',slidesKey='tree:t:slideFormat';
+const outlineFormat={density:'compact',spacing:'wide',guides:true};
+const slideFormat={counter:false,image:'cover',transition:true};
+assert(validPreferenceKey(outlineKey));assert(validPreferenceKey(slidesKey));
+assert.deepEqual(JSON.parse(validatePreferenceValue(outlineFormat,outlineKey)),outlineFormat);
+assert.deepEqual(JSON.parse(validatePreferenceValue(slideFormat,slidesKey)),slideFormat);
+assert.throws(()=>validatePreferenceValue({...outlineFormat,spacing:'invalid'},outlineKey));
+assert.throws(()=>validatePreferenceValue({...slideFormat,transition:'off'},slidesKey));
+const ordinaryPreferenceFetch=globalThis.fetch;
+globalThis.fetch=async(url,options)=>{
+  if(options?.method==='POST'&&!validPreferenceKey(JSON.parse(options.body).key))
+    return Response.json({error:'Invalid key'},{status:400});
+  return ordinaryPreferenceFetch(url,options);
+};
+remote.u['account:folders']=['folder-with-trees'];
+const outboxKey='aghsan-outbox:u';
+localStorage.setItem(outboxKey,JSON.stringify({'account:obsolete':true,[outlineKey]:outlineFormat,[slidesKey]:slideFormat}));
+await act(async()=>{instance=create(React.createElement(SettingsStore,null,React.createElement(Probe)));});
+await act(async()=>store.load('u'));
+assert(store.ready,'one bad write cannot disable folder interactions');
+assert.deepEqual(store.values['account:folders'],['folder-with-trees']);
+assert.equal(store.values['account:library'],'visibility');
+assert.deepEqual(remote.u[outlineKey],outlineFormat);
+assert.deepEqual(remote.u[slidesKey],slideFormat);
+assert.deepEqual(JSON.parse(localStorage.getItem(outboxKey)),{'account:obsolete':true});
+await act(async()=>store.set('account:folders',['opened-after-error']));
+await act(async()=>{await new Promise(r=>setTimeout(r,450));});
+assert.deepEqual(remote.u['account:folders'],['opened-after-error']);
+await act(async()=>instance.unmount());
+localStorage.removeItem(outboxKey);
+globalThis.fetch=ordinaryPreferenceFetch;
+console.log('PASS rejected device preference does not hide cloud folders or disable folder toggles');
 // Minimal asynchronous IDB adapter verifies application transactions and owner partitioning.
 const rows=new Map();
 globalThis.indexedDB={open(){const req={};queueMicrotask(()=>{req.result={close(){},transaction(){const tx={objectStore(){return {put(value){const r={};queueMicrotask(()=>{rows.set(value.key,structuredClone(value));r.result=value.key;tx.oncomplete()});return r},delete(key){const r={};queueMicrotask(()=>{rows.delete(key);tx.oncomplete()});return r},getAll(){const r={};queueMicrotask(()=>{r.result=structuredClone([...rows.values()]);tx.oncomplete()});return r}}}};return tx}};req.onsuccess()});return req}};
@@ -58,7 +95,7 @@ const {Preferences}=await import('../src/features/preferences/preferences.tsx');
 const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
 const {messages}=await import('../src/shared/i18n/translations.ts');
 globalThis.location={hash:''};
-globalThis.document={documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''};
+globalThis.document = menuDocument({documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''});
 let failSave=false,putCount=0,controller;
 const source={...tree,type:'content',folder:null,color:'#73dcc5',visibility:'private',updated:1,nodes:[],propertyDefinitions:[]};
 globalThis.fetch=async(url,options)=>{
@@ -69,8 +106,9 @@ globalThis.fetch=async(url,options)=>{
  if(url==='/api/auth')return Response.json({ok:true});
  return Response.json({});
 };
+let confirmForTest = async () => false;
 function ControllerProbe(){controller=useWorkspaceController();return null}
-await act(async()=>{instance=create(React.createElement(Preferences,null,React.createElement(ControllerProbe)));});
+await act(async()=>{instance=create(React.createElement(Preferences,null,withPrompts(React.createElement(ControllerProbe), { confirmAction: () => confirmForTest() })));});
 const dirtyTree=async()=>act(async()=>{controller.setTree(structuredClone(source));controller.setDirty(true)});
 await dirtyTree();await act(async()=>controller.goHome());assert(controller.leaveOpen);assert(controller.dirty);await act(async()=>controller.cancelLeave());assert.equal(controller.tree.id,'a');assert(controller.dirty);
 await act(async()=>controller.goHome());await act(async()=>controller.resolveLeave('draft'));assert.equal(controller.tree,null);assert((await listDrafts('u')).some(d=>d.treeId==='a'));assert.equal(putCount,0);
@@ -78,12 +116,12 @@ await dirtyTree();await act(async()=>controller.goHome());await act(async()=>con
 await dirtyTree();failSave=true;await act(async()=>controller.openTree('b'));await act(async()=>controller.resolveLeave('save'));assert.equal(controller.tree.id,'a');assert(controller.dirty);assert(controller.leaveOpen);
 failSave=false;await act(async()=>controller.resolveLeave('save'));assert.equal(controller.tree.id,'b');assert(!controller.leaveOpen);assert(!controller.dirty);
 assert.equal(controller.modal,'drafts','entering a tree with a saved draft opens its choices');assert.equal(controller.draftTreeId,'b');
-const selectedDraft=controller.draftItems.find(d=>d.treeId==='b');assert(selectedDraft);globalThis.confirm=()=>{throw Error('tree-entry deletion must not ask for confirmation')};
+const selectedDraft=controller.draftItems.find(d=>d.treeId==='b');assert(selectedDraft);confirmForTest=()=>{throw Error('tree-entry deletion must not ask for confirmation')};
 await act(async()=>controller.deleteSavedDraft(selectedDraft));assert(!(await listDrafts('u')).some(d=>d.treeId==='b'));assert.equal((await listDrafts('v')).length,1);assert.equal(controller.modal,null,'choosing delete closes the entry dialog');
 await saveDraft('u',{...source,id:'b'});await act(async()=>controller.setModal('drafts'));
 const restoreChoice=(await listDrafts('u')).find(d=>d.treeId==='b');await act(async()=>controller.restoreDraft(restoreChoice));assert.equal(controller.modal,null,'choosing restore closes the entry dialog');
 await saveDraft('u',{...source,id:'c'});await act(async()=>controller.setDraftTreeId(null));await act(async()=>controller.setModal("drafts"));
-const generalDraft=(await listDrafts('u')).find(d=>d.treeId==='c');assert(generalDraft);let confirmations=0;globalThis.confirm=()=>{confirmations++;return false};await act(async()=>controller.deleteSavedDraft(generalDraft));assert.equal(confirmations,1);assert((await listDrafts('u')).some(d=>d.treeId==='c'));
+const generalDraft=(await listDrafts('u')).find(d=>d.treeId==='c');assert(generalDraft);let confirmations=0;confirmForTest=()=>{confirmations++;return false};await act(async()=>controller.deleteSavedDraft(generalDraft));assert.equal(confirmations,1);assert((await listDrafts('u')).some(d=>d.treeId==='c'));
 // Update saves locally, waits for the transaction, and never calls the server Save.
 await dirtyTree();
 const serverSaves=putCount;let updateReloads=0;
@@ -134,7 +172,7 @@ function FavoritesProbe(){
   store=useSettings();
   presentation=useTreePresentation(favoritesTree,undefined,'u');
   const [ops,setOps]=React.useState(null);
-  return React.createElement(WorkspaceContext.Provider,{value:{...presentation,tree:favoritesTree,user:{id:'u'},$tr:(s)=>s,owned:false,ops,setOps}},
+  return React.createElement(WorkspaceContext.Provider,{value:{...presentation,toggleFavoriteForNode:presentation.toggleFavorite,tree:favoritesTree,user:{id:'u'},$tr:(s)=>s,owned:false,ops,setOps}},
     React.createElement(FavoriteNodes),
     ...favoritesTree.nodes.map(node=>React.createElement(NodeActions,{node,key:node.id})));
 }
@@ -176,3 +214,27 @@ assert.deepEqual(presentation.levelNodes.map(node=>node.id),['sub']);
 assert.equal(favoritesTree.nodes.length,4);
 await act(async()=>instance.unmount());
 console.log('PASS favorite nodes: private preferences; visible star, subtree hierarchy, combined search and column filters across the four views');
+
+const interfaceModesModule=await import('../src/features/preferences/interface-profiles.ts');
+const {interfaceProfileKey,defaultInterfaceProfiles,normalizeInterfaceProfiles,changeInterfaceFeature}=interfaceModesModule;
+assert.ok(validPreferenceKey(interfaceProfileKey));
+assert.equal(normalizeInterfaceProfiles(undefined).active,'advanced','existing users retain the full interface');
+const simple=changeInterfaceFeature({...defaultInterfaceProfiles,active:'simple'},'simple','schema',true);
+assert.ok(simple.shown.simple.includes('schema'));
+assert.deepEqual(simple.shown.advanced,defaultInterfaceProfiles.shown.advanced);
+const advanced=changeInterfaceFeature(simple,'advanced','schema',false);
+assert.ok(!advanced.shown.advanced.includes('schema') && advanced.shown.simple.includes('schema'));
+assert.deepEqual(JSON.parse(validatePreferenceValue(advanced,interfaceProfileKey)),advanced);
+assert.deepEqual(normalizeInterfaceProfiles({active:'unknown',shown:{simple:['transfer','transfer','adminOverride']}}).shown.simple,['transfer']);
+
+assert.equal(validPreferenceKey('account:showArchivedLibrary'),true);
+assert.equal(validatePreferenceValue(true,'account:showArchivedLibrary'),'true');
+assert.throws(()=>validatePreferenceValue('true','account:showArchivedLibrary'));
+const {archivedLibraryFolders,treeArchivedInLibrary}=await import('../src/domain/library/archive-state.ts');
+const hiddenLibraryFolders=archivedLibraryFolders([
+ {id:'root',parent:null,archived:1},{id:'a',parent:'root'},{id:'leaf',parent:'a'},{id:'active',parent:null},
+]);
+assert.deepEqual([...hiddenLibraryFolders],['root','a','leaf']);
+assert.equal(treeArchivedInLibrary({folder:'leaf'},hiddenLibraryFolders),true);
+assert.equal(treeArchivedInLibrary({folder:'active'},hiddenLibraryFolders),false);
+assert.equal(treeArchivedInLibrary({folder:null,archived:1},hiddenLibraryFolders),true);

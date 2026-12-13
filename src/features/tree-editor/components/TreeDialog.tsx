@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { selectableTreeTypes } from "../../../domain/trees/model";
 import { useId, useState } from "react";
 import FolderPickerField from "../../library/components/FolderPickerField";
@@ -47,15 +48,15 @@ export default function TreeDialog() {
         </label>
         <label>
           {$tr(messages.type)}
-          <select value={newTree.type} onChange={(e) => setNewTree({ ...newTree, type: e.target.value })}>
+          <FieldMenu value={newTree.type} onValueChange={fieldValue => setNewTree({ ...newTree, type: fieldValue })}>
             {selectableTreeTypes(types).map((t) => (
               <option key={t.id} value={t.id}>{t.icon} {typeName(t)}</option>
             ))}
-          </select>
+          </FieldMenu>
         </label>
         <FolderPickerField label={$tr(messages.folder2)} createLabel={$tr(messages.createNewFolder)}
           onCreate={() => newFolder(newTree.folder, true)} disabled={busy} value={newTree.folder}
-          onChange={(e) => setNewTree({ ...newTree, folder: e.target.value })}>
+          onValueChange={(fieldValue) => setNewTree({ ...newTree, folder: fieldValue })}>
           <option value="">{$tr(messages.mainLibrary)}</option>
           {folders.map((folder) => (
             <option key={folder.id} value={folder.id}>{folderName(folder)}</option>

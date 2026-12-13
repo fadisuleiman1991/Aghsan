@@ -4,7 +4,7 @@ import Dialog from "../../../shared/ui/Dialog";
 import { useRef } from "react";
 import { Info } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
-export default function TransferInfo({ kind, importWarnings = [] }: { kind: "import" | "export"; importWarnings?: string[] }) {
+export default function TransferInfo({ kind, importWarnings = [], archive = false }: { kind: "import" | "export"; importWarnings?: string[]; archive?: boolean }) {
   const { $tr } = useWorkspace();
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -26,20 +26,13 @@ export default function TransferInfo({ kind, importWarnings = [] }: { kind: "imp
             messages.mapNameParentAndPropertyFieldsThen,
           ),
         ]
-      : [
-          $tr(
-            messages.chooseNodePropertiesAndSeparatorsInThe,
-          ),
-          $tr(
-            messages.theContentsSectionUsesSeparatePagesAnd,
-          ),
-          $tr(
-            messages.pdfUsesThePrintDialogPageNumbering,
-          ),
-          $tr(
-            messages.jsonAndYamlAllowFieldSelectionPartial,
-          ),
-        ];
+      : [];
+  const formats = [
+    { title: "Word / PDF / TXT", lines: [messages.exportDocumentHelp, messages.exportPdfAndTextHelp] },
+    { title: "Excel", lines: [messages.exportExcelHelp] },
+    { title: "JSON / YAML", lines: [messages.exportDataHelp] },
+    { title: $tr(messages.exportLanguage), lines: [messages.exportLanguageFallback] },
+  ];
   return (
     <>
       <button
@@ -57,9 +50,12 @@ export default function TransferInfo({ kind, importWarnings = [] }: { kind: "imp
         aria-label={title}
         title={title}
       >
-        {text.map((p) => (
-          <p key={p}>{p}</p>
-        ))}
+        {archive ? <p>{$tr(kind === "export" ? messages.libraryArchiveExportHint : messages.libraryArchiveImportHint)}</p> : kind === "export" ? <div className="export-info-sections">
+          {formats.map(format => <section key={format.title}>
+            <h3>{format.title}</h3>
+            <ul>{format.lines.map(line => <li key={line}>{$tr(line)}</li>)}</ul>
+          </section>)}
+        </div> : text.map(p => <p key={p}>{p}</p>)}
         {kind === "import" &&
           importWarnings.map((w) => (
             <p className="import-warning" key={w}>

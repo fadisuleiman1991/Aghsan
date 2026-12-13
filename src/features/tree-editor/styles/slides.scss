@@ -63,7 +63,6 @@
 }
 
 @mixin card-content-and-footer {
-  .grid-view .compact-node-card :is(.node-image, .node-cover),
   .slides .slide-card-scroll :is(.node-image, .node-cover) {
     inline-size: calc(100% - var(--ui-space-24));
     margin-block: var(--ui-space-8);
@@ -123,33 +122,7 @@
 
 @mixin fullscreen-and-controls {
   .slides-viewport .slides { padding: var(--ui-space-12); gap: var(--ui-space-12); }
-  .slides[data-slide-fullscreen] {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    inline-size: 100%;
-    block-size: 100%;
-    max-block-size: none;
-    margin: 0;
-    padding: max(var(--ui-space-12), env(safe-area-inset-top))
-      max(var(--ui-space-12), env(safe-area-inset-right))
-      max(var(--ui-space-12), env(safe-area-inset-bottom))
-      max(var(--ui-space-12), env(safe-area-inset-left));
-    background: var(--bg);
-  }
-  .slides .slide-controls {
-    position: relative;
-    min-block-size: 44px;
-    padding-inline: 46px;
-  }
-  .slides .slide-fullscreen-toggle {
-    position: absolute;
-    inset-inline-end: 0;
-    inset-block-start: 50%;
-    translate: 0 -50%;
-    min-inline-size: 44px;
-    min-block-size: 44px;
-  }
+  .slides .slide-controls { min-block-size: 44px; }
   @media (min-width: 761px) {
     .slides .slide-controls { font-size: 1.125rem; gap: var(--ui-space-24); }
     .slides .slide-controls .icon-button { inline-size: 42px; block-size: 42px; }

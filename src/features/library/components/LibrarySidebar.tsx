@@ -1,8 +1,12 @@
 "use client";
-import { useId, useState } from "react";
+import AccountAvatarPhoto from "../../accounts/components/AccountAvatarPhoto";
+import { useId, useRef, useState, type CSSProperties } from "react";
+import DropFeedback from "../../../shared/ui/DropFeedback";
+import LibraryResizeHandle from "./LibraryResizeHandle";
 import { messages } from "../../../shared/i18n/translations";
 import { useSettings, useDeviceState } from "../../preferences/settings-store";
 import {
+  Bell,
   ChevronLeft,
   LogIn,
   LogOut,
@@ -13,6 +17,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 import AghsanMark from "../../../shared/ui/AghsanMark";
+import CompactLibrary from "./CompactLibrary";
 import LibraryCatalog from "./LibraryCatalog";
 import LibraryRootToggle from "./LibraryRootToggle";
 import LibrarySearch from "./LibrarySearch";
@@ -20,11 +25,16 @@ import { displayAccountName, displayProfileKey } from "../../accounts/display-pr
 import { usePreferences } from "../../preferences/preferences";
 import { useLibraryView } from "../hooks/useLibraryView";
 
-export default function LibrarySidebar() {
+export default function LibrarySidebar({ desktop = false, recoveryRequests = 0, onCreateTree }: {
+  desktop?: boolean;
+  recoveryRequests?: number;
+  onCreateTree?: (action: () => void) => void;
+}) {
   const {
     goHome,
     libraryDropProps,
     libraryDropTarget,
+    libraryZone,
     sidebar,
     $tr,
     setSidebar,
@@ -36,9 +46,19 @@ export default function LibrarySidebar() {
     folders,
     setFolderExpanded,
   } = useWorkspace();
+  const [width, setWidth] = useDeviceState<number | null>("libraryWidth", null);
   const [collapsed, setCollapsed] = useDeviceState("libraryCollapsed", false);
   const [libraryRootOpen, setLibraryRootOpen] = useState(true);
   const catalogId = useId();
+  const surface = useRef<HTMLElement>(null);
+  const [previewCompact, setPreviewCompact] = useState<boolean | null>(null);
+  const collapsedAppearance = desktop ? previewCompact ?? collapsed : collapsed;
+  const compact = desktop && collapsedAppearance;
+  function createTree() {
+    if (!protect()) return;
+    setNewTree({ name: "", type: "content", folder: "" });
+    setModal("tree");
+  }
   function toggleLibraryRoot() {
     setLibraryRootOpen(!libraryRootOpen);
     setFolderExpanded(new Set());
@@ -64,16 +84,21 @@ export default function LibrarySidebar() {
         tabIndex={-1}
         onClick={() => setSidebar(false)}
       />
-      <aside
-        id="workspace-library-sidebar"
-        className={"sidebar " + (sidebar ? "mobile-open " : "") + (collapsed ? "sidebar-collapsed" : "")}
+      <aside ref={surface}
+        id="workspace-library-sidebar" data-focus-group="library"
+        className={"sidebar " + (sidebar ? "mobile-open " : "") + (collapsedAppearance ? "sidebar-collapsed" : "")}
+        data-desktop-compact={compact || undefined}
+        style={desktop && typeof width === "number" && Number.isFinite(width)
+          ? { "--ui-library-user-width": width + "px" } as CSSProperties : undefined}
       >
+        <DropFeedback surface={surface} target="[data-drop-invalid=true]"
+          text={libraryZone?.reason ? $tr(libraryZone.reason) : undefined} />
         <button
           type="button"
           className="icon-button sidebar-collapse-toggle"
-          aria-label={$tr(collapsed ? messages.expandLibrary : messages.collapseLibrary)}
-          title={$tr(collapsed ? messages.expandLibrary : messages.collapseLibrary)}
-          aria-expanded={!collapsed}
+          aria-label={$tr(collapsedAppearance ? messages.expandLibrary : messages.collapseLibrary)}
+          title={$tr(collapsedAppearance ? messages.expandLibrary : messages.collapseLibrary)}
+          aria-expanded={!collapsedAppearance}
           onClick={() => setCollapsed((value) => !value)}
         ><ChevronLeft size={18} /></button>
         <div className="sidebar-top ui-fixed-region">
@@ -104,18 +129,13 @@ export default function LibrarySidebar() {
               className="new-tree primary"
               aria-label={$tr(messages.newTree)}
               title={$tr(messages.newTree)}
-              onClick={() => {
-                if (protect()) {
-                  setNewTree({ name: "", type: "content", folder: "" });
-                  setModal("tree");
-                }
-              }}
+              onClick={() => onCreateTree ? onCreateTree(createTree) : createTree()}
             >
               <Plus size={18} />
             </button>
             <LibrarySearch />
           </div>
-          {libraryView === "folders" && (
+          {(libraryView === "folders" || compact) && (
             <div
               className={
                 "library-label main-library-label" +
@@ -140,9 +160,10 @@ export default function LibrarySidebar() {
             </div>
           )}
         </div>
-        <nav className="library ui-scroll-region" id={catalogId} hidden={libraryView === "folders" && !libraryRootOpen}>
-          <LibraryCatalog view={libraryView} />
+        <nav className="library ui-scroll-region" id={catalogId} hidden={compact || (libraryView === "folders" && !libraryRootOpen)}>
+          {!compact && <LibraryCatalog view={libraryView} />}
         </nav>
+        {compact && <CompactLibrary />}
         <div className="sidebar-bottom ui-fixed-region">
           <div className="account">
             {user ? (
@@ -155,7 +176,8 @@ export default function LibrarySidebar() {
                 onClick={() => setModal("account")}
               >
                 <span className="avatar" aria-hidden="true">
-                  {Array.from(name)[0]?.toLocaleUpperCase() || <UserRound size={17} />}
+                  {user.must_change ? (Array.from(name)[0]?.toLocaleUpperCase() || <UserRound size={17} />)
+                    : <AccountAvatarPhoto id={user.id} language={activeLanguage}>{Array.from(name)[0]?.toLocaleUpperCase() || <UserRound size={17} />}</AccountAvatarPhoto>}
                 </span>
                 <span className="account-copy">
                   <strong className="account-name"><bdi>{name}</bdi></strong>
@@ -168,8 +190,17 @@ export default function LibrarySidebar() {
                 <div className="account-placeholder" aria-hidden="true" />
               </>
             )}
+            {user?.role === "admin" && !user.must_change && recoveryRequests > 0 && (
+              <button type="button" className="icon-button library-recovery-notice"
+                title={$tr(messages.adminRecoveryRequests) + ": " + recoveryRequests}
+                aria-label={$tr(messages.adminRecoveryRequests) + ": " + recoveryRequests}
+                aria-haspopup="dialog" onClick={() => setModal("adminUsers")}>
+                <Bell size={17} aria-hidden="true" />
+              </button>
+            )}
             <button type="button" className="icon-button library-settings-toggle"
-              title={$tr(messages.workspaceSettings)} aria-label={$tr(messages.workspaceSettings)}
+              title={$tr(messages.workspaceSettings)}
+              aria-label={$tr(messages.workspaceSettings)}
               aria-haspopup="dialog" onClick={() => setModal("settings")}>
               <Settings size={19} aria-hidden="true" />
             </button>
@@ -194,6 +225,10 @@ export default function LibrarySidebar() {
             )}
           </div>
         </div>
+        {desktop && <LibraryResizeHandle label={$tr(messages.resizeLibrary)}
+          onPreview={setPreviewCompact}
+          onCommit={next => { if (next !== null) setWidth(next); setCollapsed(next === null); }}
+          onReset={() => { setWidth(null); setCollapsed(false); }} />}
       </aside>
     </>
   );

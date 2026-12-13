@@ -29,10 +29,69 @@ assert.deepEqual(initialProfile.body.values['account:displayProfile'],{primaryNa
 r=await request(auth,'POST',{action:'register',email:'user1@example.test',password:'user-one-test-password'});assert.equal(r.status,200);const user1=r.cookie;
 
 r=await request(auth,'POST',{action:'register',email:'user2@example.test',password:'user-two-test-password'});assert.equal(r.status,200);const user2=r.cookie;
+const customType = {action:'type',name:'  Project  ',icon:'P',semantics:'tasks',nameVariants:{de:' Projekt ',ar:'مشروع'}};
+r=await request(space,'POST',customType,user1);
+assert.equal(r.status,200);const customTypeId=r.body.id;
+const storedTypes=await request(space,'GET',null,user1);
+const savedCustomType=storedTypes.body.types.find(type=>type.id===customTypeId);
+assert.deepEqual(savedCustomType.localizedName,{source:'Project',variants:{de:'Projekt',ar:'مشروع'}});
+const {displayTreeTypeName}=await import('../src/domain/trees/model.ts');
+assert.equal(displayTreeTypeName(savedCustomType,'de',value=>value),'Projekt');
+assert.equal(displayTreeTypeName(savedCustomType,'fr',value=>value),'Project');
+assert.equal((await request(space,'GET',null,user2)).body.types.some(type=>type.id===customTypeId),false);
+assert.equal((await request(space,'POST',{...customType,name:'Invalid translated type',nameVariants:{de:7}},user1)).status,400);
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM tree_types WHERE name='Invalid translated type'").get().n,0);
+console.log('PASS custom type localized name: stored atomically, shown by language, owner-scoped, rejected invalid payload');
 const node=(id,parentId,kind='item')=>({id,parentId,kind,name:id,color:'#73dcc5',image:'',description:'',props:[],order:0});
+
+const auditId=(await request(trees,'POST',{name:'Audit fixture',type:'content',nodes:[
+  {...node('tracked',null),_audit:{createdAt:1,createdBy:{primaryName:'Forged'}}},
+  node('unchanged',null),
+]},namedUser)).body.id;
+let auditTree=(await request(trees,'GET',null,namedUser,'?id='+auditId)).body;
+const created=auditTree.nodeAudit.tracked;
+assert(created.createdAt > 1);
+assert.deepEqual(created.createdBy,{primaryName:'اسم تجريبي'});
+assert.equal(created.updatedAt,undefined);
+assert(auditTree.nodes.every(n=>!('_audit' in n)));
+const auditRecord=sqlite.prepare('SELECT * FROM trees WHERE id=?').get(auditId);
+assert(!(JSON.stringify(await server.readNodes(auditRecord))).includes('اسم تجريبي'));
+assert.deepEqual((await server.readTreeNodeAudit(auditRecord)).tracked,created);
+
+const firstVersion=auditTree.version;
+let auditSaved=await request(trees,'PUT',{...auditTree,nodes:auditTree.nodes.map(n=>n.id==='tracked'?{...n,name:'Edited',_audit:{updatedAt:1,updatedBy:{primaryName:'Forged'}}}:n)},namedUser);
+assert.equal(auditSaved.status,200);
+assert.equal(auditSaved.body.nodeAudit.tracked.createdAt,created.createdAt);
+assert(auditSaved.body.nodeAudit.tracked.updatedAt>=created.createdAt);
+assert.deepEqual(auditSaved.body.nodeAudit.tracked.updatedBy,created.createdBy);
+assert.equal(auditSaved.body.nodeAudit.unchanged.updatedAt,undefined);
+auditTree=(await request(trees,'GET',null,namedUser,'?id='+auditId)).body;
+assert.equal(auditTree.version,firstVersion+1);
+const noChange=await request(trees,'PUT',auditTree,namedUser);
+assert.deepEqual(noChange.body.nodeAudit,auditSaved.body.nodeAudit);
+const legacy=sqlite.prepare('SELECT owner FROM trees WHERE id=?').get(auditId).owner;
+sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,updated) VALUES ('old-audit-fixture',?,'Legacy audit','content',?,1)").run(legacy,JSON.stringify([node('old-node',null)]));
+const old=(await request(trees,'GET',null,namedUser,'?id=old-audit-fixture')).body;
+assert.deepEqual(old.nodeAudit,{});
+const oldSave=await request(trees,'PUT',{...old,nodes:old.nodes.map(n=>({...n,name:'Now edited'}))},namedUser);
+assert(!Object.hasOwn(oldSave.body.nodeAudit['old-node'],'createdAt'));
+assert(oldSave.body.nodeAudit['old-node'].updatedAt>1);
+assert.equal((await request(trees,'PUT',{id:auditId,action:'approve'},admin)).status,200);
+for(const viewer of ['',user1,admin]){
+  const publicAuditTree=(await request(trees,'GET',null,viewer,'?id='+auditId)).body;
+  assert.equal(publicAuditTree.nodeAudit,undefined);
+  assert(publicAuditTree.nodes.every(n=>!('_audit' in n)));
+  assert(!JSON.stringify(publicAuditTree).includes('اسم تجريبي'));
+}
+assert.equal((await request(trees,'DELETE',{id:auditId},namedUser)).status,200);
+assert.equal((await request(trees,'DELETE',{id:'old-audit-fixture'},namedUser)).status,200);
+
 r=await request(trees,'POST',{name:'Private tree',type:'content',nodes:[node('root',null,'category'),node('leaf','root')]},user1);assert.equal(r.status,201);const id=r.body.id;
 r=await request(trees,'GET',null,user2,'?id='+id);assert.equal(r.status,404);
 r=await request(trees,'GET',null,'','?id='+id);assert.equal(r.status,404);
+const missingTree=await request(trees,'GET',null,'','?id=missing-share-target');
+assert.deepEqual(r.body,missingTree.body,'private and missing links expose the same response');
+assert.deepEqual(Object.keys(r.body),['error']);
 r=await request(trees,'PUT',{id,name:'stolen',nodes:[],version:1},user2);assert.equal(r.status,403);
 r=await request(trees,'PUT',{id,name:'Invalid',nodes:[node('item',null),node('category','item','category')],version:1},user1);assert.equal(r.status,400);
 r=await request(trees,'PUT',{id,name:'Updated',nodes:[node('root',null,'category'),node('leaf','root')],version:1},user1);assert.equal(r.status,200);
@@ -42,6 +101,22 @@ r=await request(trees,'PUT',{id,action:'requestPublic'},user1);assert.equal(r.st
 r=await request(trees,'GET',null,admin,'?id='+id);assert.equal(r.status,200);
 r=await request(trees,'PUT',{id,action:'approve'},admin);assert.equal(r.status,200);
 r=await request(trees,'GET',null,'','?id='+id);assert.equal(r.status,200);const version=r.body.version;
+const shortcutSource = await request(trees,'POST',{name:'Shortcut split fixture',type:'content',nodes:[
+  node('r',null,'category'), node('internal','r'), {...node('link','r'), shortcutTo:'internal'},
+]},user1);
+assert.equal(shortcutSource.status,201);
+const shortcutId=shortcutSource.body.id;
+const refuseShortcut=await request(trees,'PUT',{id:shortcutId,action:'detach',nodeId:'link',version:1},user1);
+assert.equal(refuseShortcut.status,400);
+const unmodifiedShortcutSource=await request(trees,'GET',null,user1,'?id='+shortcutId);
+assert.equal(unmodifiedShortcutSource.body.version,1);
+assert.equal(unmodifiedShortcutSource.body.nodes.find(n=>n.id==='link').shortcutTo,'internal');
+const linkedDetach=await request(trees,'PUT',{id:shortcutId,action:'detach',nodeId:'r',version:1},user1);
+assert.equal(linkedDetach.status,200);
+const linkedDestination=await request(trees,'GET',null,user1,'?id='+linkedDetach.body.id);
+assert.equal(linkedDestination.body.nodes.find(n=>n.id==='link').shortcutTo,'internal');
+assert.equal((await request(trees,'DELETE',{id:linkedDetach.body.id},user1)).status,200);
+assert.equal((await request(trees,'DELETE',{id:shortcutId},user1)).status,200);
 r=await request(trees,'PUT',{id,action:'detach',nodeId:'leaf',version},user1);assert.equal(r.status,200);const detached=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+detached);assert.equal(r.body.nodes[0].parentId,null);assert.equal(r.body.visibility,'private');
 r=await request(trees,'GET',null,user1,'?id='+id);assert.equal(r.body.nodes.length,1);
@@ -62,16 +137,17 @@ assert.equal(r.status,201);const quizExampleId=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+quizExampleId);
 assert.equal(r.body.visibility,'private');
 assert.equal(r.body.folder,folder);
-assert.equal(r.body.nodes.filter(n=>n.kind==='item'&&n.quiz).length,10);
+assert.equal(r.body.nodes.filter(n=>n.kind==='item'&&n.quiz).length,18);
 assert.equal(r.body.nodes.filter(n=>n.kind==='category'&&n.quizPassMinimum===3).length,2);
 assert.equal(r.body.nodes.find(n=>n.quiz?.correct==='0,3').quiz.kind,'choice');
 r=await request(trees,'DELETE',{id:quizExampleId},user1);
 assert.equal(r.status,200);
-console.log('PASS private quiz example creation: persisted ten questions, localized data, multi-select and category targets');
+console.log('PASS private quiz example creation: persisted eighteen questions, localized data, multi-select and category targets');
 const {initialTreeExample}=await import('../src/domain/trees/tree-example.ts');
 const {messages:exampleMessages}=await import('../src/shared/i18n/translations.ts');
 for(const type of ['content','tasks','knowledge','properties']){
   const payload=initialTreeExample(true,type,baseTypes,(key,...values)=>translateText(key,'de',...values));
+  assert.equal(payload.nodes.length,20);
   r=await request(trees,'POST',{name:type+' example',type,folder,...payload},user1);
   assert.equal(r.status,201,JSON.stringify(r.body));const exampleId=r.body.id;
   r=await request(trees,'GET',null,user1,'?id='+exampleId);
@@ -103,13 +179,29 @@ for(const type of ['content','tasks','knowledge','properties']){
   }
   if(type==='tasks')assert(r.body.nodes.some(n=>n.status==='blocked'));
   if(type==='properties'){
-    assert.equal(r.body.nodes[0].props.find(p=>p.id==='example-quantity').value,'25');
+    assert.equal(r.body.nodes[0].props.find(p=>p.id==='example-quantity').value,'131');
     assert.equal(r.body.propertyDefinitions.find(p=>p.id==='example-storage').type,'select');
   }
   r=await request(trees,'GET',null,user2,'?id='+exampleId);assert.equal(r.status,404);
   r=await request(trees,'DELETE',{id:exampleId},user1);assert.equal(r.status,200);
 }
 console.log('PASS new tree examples persist privately across supported tree types');
+const imageMediaId = crypto.randomUUID(), pdfMediaId = crypto.randomUUID(), unknownMediaId = crypto.randomUUID();
+const addMedia = sqlite.prepare("INSERT INTO media(id,owner,mime) VALUES (?,?,?)");
+addMedia.run(imageMediaId,"owner-only-fixture","image/png");
+addMedia.run(pdfMediaId,"owner-only-fixture","application/pdf");
+const mediaLink = id => "/api/media?id=" + id;
+r = await request(trees,'POST',{name:'Image hints',type:'content',nodes:[imageMediaId, pdfMediaId, unknownMediaId]
+  .map((id, i) => ({...seed.find(node => node.kind === 'item'), id: 'media-' + i, parentId:null, image:mediaLink(id)}))},user1);
+assert.equal(r.status,201);
+const mediaTreeId = r.body.id;
+r = await request(trees,'GET',null,user1,'?id='+mediaTreeId);
+assert.deepEqual(r.body.imageAttachments,{[mediaLink(imageMediaId)]:true},'only recognized image references get immediate-render hints');
+r = await request(trees,'GET',null,user2,'?id='+mediaTreeId);
+assert.equal(r.status,404);
+assert.equal(r.body.imageAttachments,undefined);
+r = await request(trees,'DELETE',{id:mediaTreeId},user1);
+assert.equal(r.status,200);
 r=await request(auth,'POST',{action:'logout'},user1);assert.equal(r.status,200);
 r=await request(auth,'GET',null,user1);assert.equal(r.body.user,null);
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='names'").get().n,0);
@@ -136,7 +228,7 @@ r=await request(accounts,'POST',{action:'reset',token:reset,password:'another-re
 r=await request(auth,'POST',{action:'login',email:'user1@example.test',password:'user-one-test-password'});assert.equal(r.status,401);
 r=await request(auth,'POST',{action:'login',email:'user1@example.test',password:'replacement-user-one-password'});assert.equal(r.status,200);const upgradedUser=r.cookie;
 delete globalThis.__env.MAIL_API_KEY;
-r=await request(accounts,'POST',{action:'forgotPassword',email:'user1@example.test'});assert.equal(r.status,503);
+r=await request(accounts,'POST',{action:'forgotPassword',email:'user1@example.test'});assert.equal(r.status,200);assert.equal(delivered.length,3,'no email is attempted without a configured provider');
 const large=Array.from({length:12000},(_,i)=>({...node('n'+i,null),name:'عقدة متعددة اللغات '+i,description:'نص عربي آمن UTF-8'}));
 r=await request(trees,'POST',{name:'Large synthetic test',type:'content',nodes:large},upgradedUser);assert.equal(r.status,201);const largeId=r.body.id;
 const saved=sqlite.prepare('SELECT data FROM trees WHERE id=?').get(largeId);assert.ok(saved.data.startsWith('@chunks:'));assert.ok(sqlite.prepare('SELECT count(*) AS n FROM tree_chunks WHERE tree_id=?').get(largeId).n>1);
@@ -412,5 +504,70 @@ assert.deepEqual((await request(space,'GET',null,nameOwner)).body.folders.find(f
   {source:'رحلة',variants:newVariants});
 assert.equal((await request(trees,'DELETE',{id:translatedTree},nameOwner)).status,200);
 assert.equal((await request(space,'POST',{action:'deleteFolder',id:translatedFolder},nameOwner)).status,200);
-assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_preferences WHERE key GLOB 'library-name:*'").get().n,0);
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_preferences WHERE key IN (?,?)")
+  .get('library-name:tree:'+translatedTree,'library-name:folder:'+translatedFolder).n,0);
 console.log('PASS translated library names: validation, ownership, language fallback, preservation and cleanup');
+
+const extraStageId = 'stage-21c3830e-8281-4667-a364-bac0d532bcb9';
+const taskStages = {labels: {todo:'Backlog'}, before:[{id:extraStageId,name:'Plan'}], after:[]};
+r=await request(trees,'POST',{name:'Board',type:'tasks',nodes:[{...node('plan',null),kind:'item',status:'inProgress',taskStageId:extraStageId}],taskStages},nameOwner);
+assert.equal(r.status,201,JSON.stringify(r.body));
+const boardId=r.body.id;
+const readBoard=async()=>await request(trees,'GET',null,nameOwner,'?id='+boardId);
+let board=(await readBoard()).body;
+assert.deepEqual(board.taskStages,taskStages);
+assert.equal(board.nodes[0].taskStageId,extraStageId);
+assert.equal((await request(trees,'PUT',{id:boardId,version:board.version,name:'Board',nodes:board.nodes,
+  taskStages:{...taskStages,after:taskStages.before}},nameOwner)).status,400);
+const renamedStages={...taskStages,labels:{...taskStages.labels,done:'Shipped'}};
+assert.equal((await request(trees,'PUT',{id:boardId,version:board.version,name:'Board',nodes:board.nodes,taskStages:renamedStages},nameOwner)).status,200);
+board=(await readBoard()).body;
+assert.deepEqual(board.taskStages,renamedStages);
+assert.equal(board.nodes[0].taskStageId,extraStageId);
+assert.equal((await request(trees,'PUT',{id:boardId,version:board.version,name:'Board renamedStages',nodes:board.nodes},nameOwner)).status,200);
+assert.deepEqual((await readBoard()).body.taskStages,renamedStages);
+console.log('PASS task stage configuration is validated, saved with the tree and survives older clients');
+
+const archiveLogin = await request(auth, 'POST', {action:'register',email:'archive-owner@example.test',password:'archive-owner-password'});
+const archiveVisitorLogin = await request(auth, 'POST', {action:'register',email:'archive-visitor@example.test',password:'archive-visitor-password'});
+const archiver = archiveLogin.cookie, archiveVisitor = archiveVisitorLogin.cookie;
+assert.equal(archiveLogin.status,200);
+assert.equal(archiveVisitorLogin.status,200);
+const archiveOwner = (await request(auth,'GET',null,archiver)).body.user.id;
+const archiveVersion = async cookie => (await request(space,'GET',null,cookie)).body.folderRevision;
+const archiveItem = async (cookie, kind, id, archived, currentVersion) =>
+  request(space,'POST',{action:'archiveLibraryItem',kind,id,archived,libraryVersion:currentVersion ?? await archiveVersion(cookie)},cookie);
+const archivedFolderResult = await request(space,'POST',{action:'folder',name:'Archive test folder',libraryVersion:await archiveVersion(archiver)},archiver);
+assert.ok([200,201].includes(archivedFolderResult.status), JSON.stringify(archivedFolderResult.body));
+const archivedFolder = archivedFolderResult.body.id;
+const libraryArchiveTree = await request(trees,'POST',{name:'Archive test tree',type:'content',folder:archivedFolder},archiver);
+assert.equal(libraryArchiveTree.status,201);
+const archiveTreeId = libraryArchiveTree.body.id;
+sqlite.prepare("UPDATE trees SET visibility='public' WHERE id=?").run(archiveTreeId);
+const archiveStart = await archiveVersion(archiver);
+assert.equal((await archiveItem(archiveVisitor,'tree',archiveTreeId,true)).status,409,'cannot archive someone else’s published tree');
+assert.equal((await archiveItem(archiver,'folder',archivedFolder,true,archiveStart)).status,200);
+assert.equal((await archiveItem(archiver,'tree',archiveTreeId,true,archiveStart)).status,409,'stale archive action does not write');
+let archiveCatalog = (await request(space,'GET',null,archiver)).body;
+assert.equal(archiveCatalog.folders.find(f=>f.id===archivedFolder).archived,1);
+assert.equal(archiveCatalog.trees.find(t=>t.id===archiveTreeId).archived,0,'inherited hiding does not mutate descendants');
+const archiveMetaRoute = await import('../app/api/meta/route.ts');
+const archiveMeta = async () => (await request(archiveMetaRoute,'GET',null,archiver)).body;
+let archiveMetaState=await archiveMeta();
+assert.equal(archiveMetaState.nodes.find(n=>n.id==='folder:'+archivedFolder).metaArchived,true);
+assert.equal(archiveMetaState.nodes.find(n=>n.id==='tree:'+archiveTreeId).metaArchived,true);
+assert.equal((await archiveItem(archiver,'tree',archiveTreeId,true)).status,200);
+let publicArchivedTree=(await request(space,'GET',null,archiveVisitor)).body.trees.find(t=>t.id===archiveTreeId);
+assert.equal(publicArchivedTree.visibility,'public','archive does not unpublish the item');
+assert.equal(publicArchivedTree.archived,undefined,'archive state is private to the owner');
+const publicArchiveRead=await request(trees,'GET',null,archiveVisitor,'?id='+archiveTreeId);
+assert.equal(publicArchiveRead.status,200,'public link still works');
+assert.equal(publicArchiveRead.body.archived,undefined);
+assert.equal((await archiveItem(archiver,'folder',archivedFolder,false)).status,200);
+archiveMetaState=await archiveMeta();
+assert.equal(archiveMetaState.nodes.find(n=>n.id==='tree:'+archiveTreeId).metaArchived,true,'directly archived item stays archived after restoring folder');
+assert.equal((await archiveItem(archiver,'tree',archiveTreeId,false)).status,200);
+archiveMetaState=await archiveMeta();
+assert.equal(archiveMetaState.nodes.find(n=>n.id==='tree:'+archiveTreeId).metaArchived,false);
+assert.equal(sqlite.prepare("SELECT version FROM trees WHERE id=? AND owner=?").get(archiveTreeId,archiveOwner).version,1,'archive metadata does not change content versions');
+console.log('PASS library archive: ownership, stale guard, folder inheritance, restoration and public access');

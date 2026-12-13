@@ -213,7 +213,7 @@
   .welcome h1 {
     font-size: 2.5rem;
   }
-  .welcome > p {
+  .welcome-intro > p {
     font-size: 0.9rem;
   }
   .type-showcase {
@@ -260,4 +260,14 @@
   .node-card .description {
     font-size: 0.9rem;
   }
+}
+
+/* The suspended shell remains mounted, but the mobile drawer explicitly
+   sets visibility on its own surface when open. Never let it paint above
+   a system tree or the guided tour, even during its transition. */
+html .app-shell[inert] > :is(aside.sidebar, button.sidebar-backdrop) {
+  visibility: hidden;
+  pointer-events: none;
+  interactivity: inert;
+  transition: none;
 }

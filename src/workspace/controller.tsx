@@ -1,9 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useAppPrompts } from "../shared/ui/AppPrompts";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { toastDuration } from "../shared/ui/Toast";
 import { messages } from "../shared/i18n/translations";
-import { baseTypes, nodeIndex } from "../domain/trees/model";
+import type { LibraryNameItem } from "../domain/library/localized-library-name";
+import { baseTypes, displayTreeTypeName, nodeIndex } from "../domain/trees/model";
 import { usePreferences } from "../features/preferences/preferences";
 import { useSettings, useSavedState, useDeviceState } from "../features/preferences/settings-store";
+import { auditDisplayName, displayProfileKey } from "../features/accounts/display-profile";
 import { useWorkspaceAccount } from "../features/accounts/useWorkspaceAccount";
 import { useWorkspaceLibrary } from "../features/library/useWorkspaceLibrary";
 import { useDraftWorkflow } from "../features/drafts/useDraftWorkflow";
@@ -12,17 +16,23 @@ import { useTreeActions } from "../features/tree-editor/lifecycle/useTreeActions
 import { useBranchMovement } from "../features/tree-editor/movement/useBranchMovement";
 import { useNodeForm } from "../features/tree-editor/node-form/useNodeForm";
 import { useTreeEditor } from "../features/tree-editor/hooks/useTreeEditor";
+import { useViewFormatting } from "../features/tree-editor/hooks/useViewFormatting";
 import { useTreePresentation } from "../features/tree-editor/hooks/useTreePresentation";
 import { useWorkspaceAssistant } from "../features/assistant/useWorkspaceAssistant";
 import { useExportWorkflow } from "../features/export/useExportWorkflow";
 import { useImportWorkflow } from "../features/import/useImportWorkflow";
 import { useMobileSidebar } from "./hooks/useMobileSidebar";
 import { useDialogNavigation } from "./hooks/useDialogNavigation";
+import { useWorkspaceTreeLink } from "./navigation/useWorkspaceTreeLink";
 import { useWorkspaceNavigation } from "./navigation/useWorkspaceNavigation";
 import type { Run } from "./contracts";
 
+import { nodeShortcutIsVisible, shortcutOriginalIds, type ShortcutDisplayMode } from "../domain/trees/node-shortcuts";
+import { nodeActionTargets } from "../domain/trees/bulk-branches";
+
 export function useWorkspaceController() {
-  const { language, theme, setLanguage, setTheme, t: $tr } = usePreferences();
+  const { confirmAction } = useAppPrompts();
+  const { language, activeLanguage, theme, setLanguage, setTheme, t: $tr } = usePreferences();
   const preferences = useSettings();
   const ui = useWorkspaceUi($tr);
   const { busy, run, setError, setNotice } = ui;
@@ -34,7 +44,10 @@ export function useWorkspaceController() {
     modal, setModal, language, run, setNotice, refreshWorkspace: () => library.workspace(),
   });
   const { user, setUser, protect } = account;
-  const editor = useTreeEditor(user, setError);
+  const actor = user ? auditDisplayName(
+    preferences.ready && preferences.owner === user.id ? preferences.values[displayProfileKey] : null, user.email,
+  ) : undefined;
+  const editor = useTreeEditor(user, setError, actor);
   const { tree, setTree, owned, dirty, setDirty, setPast, setFuture, commit } = editor;
   const latestTree = useRef(tree);
   latestTree.current = tree;
@@ -49,11 +62,51 @@ export function useWorkspaceController() {
     definitions, setDisplayLimit, clearFilters, filteredTreeNodes,
   } = presentation;
   const [sidebar, setSidebar] = useMobileSidebar();
+  const viewFormatting = useViewFormatting(tree?.id);
   const [showProps, setShowProps] = useSavedState(
     "tree:" + (tree?.id || "none") + ":propertyPanel", true,
   );
-  const movement = useBranchMovement({ tree, owned, commit, favoritesOnly, view, setExpanded, setError });
-  const { setMultiIds, moveNode } = movement;
+  const [desktopInspectorCollapsed, setDesktopInspectorCollapsed] = useDeviceState("desktopInspectorCollapsed", true);
+  const movement = useBranchMovement({ tree, owned, commit, favoritesOnly: favoritesOnly || presentation.flatShortcutView, view, outlineRows: presentation.outlineRows, visibleRows: presentation.visibleRows, displayLimit: presentation.displayLimit, expanded: presentation.expanded, setExpanded, setScope, setSelected, setError });
+  const { setMultiIds } = movement;
+
+  function setShortcutMode(mode: ShortcutDisplayMode) {
+    presentation.setShortcutMode(mode);
+    if (mode === "all" || !tree) return;
+    setMultiIds(prior => {
+      if (!prior.size) return prior;
+      const originals = mode === "linked" ? shortcutOriginalIds(tree.nodes) : undefined;
+      const hidden = new Set(tree.nodes.filter(node => !nodeShortcutIsVisible(node, mode, undefined, originals)).map(node => node.id));
+      const next = new Set([...prior].filter(id => !hidden.has(id)));
+      return next.size === prior.size ? prior : next;
+    });
+  }
+
+  function toggleFavoriteForNode(id: string) {
+    if (!tree || !presentation.favoritesReady) return;
+    if (!owned || !movement.multiIds.has(id)) { presentation.toggleFavorite(id); return; }
+    const makeFavorite = !presentation.favoriteIds.has(id);
+    const changed = new Set([...nodeActionTargets(tree.nodes, movement.multiIds, id)]
+      .filter(key => presentation.favoriteIds.has(key) !== makeFavorite));
+    if (changed.size) editor.recordViewChange(() => presentation.setFavoriteNodes(changed, !makeFavorite),
+      () => presentation.setFavoriteNodes(changed, makeFavorite));
+  }
+
+  function toggleBranchForNode(id: string) {
+    if (!tree || !owned || !movement.multiIds.has(id)) { presentation.toggle(id); return; }
+    const open = !presentation.expanded.has(id);
+    const parents = new Set(tree.nodes.flatMap(node => node.parentId ? [node.parentId] : []));
+    const changed = [...nodeActionTargets(tree.nodes, movement.multiIds, id)]
+      .filter(key => parents.has(key) && presentation.expanded.has(key) !== open);
+    function apply(expanded: boolean) {
+      setExpanded(prior => {
+        const next = new Set(prior);
+        changed.forEach(key => { if (expanded) next.add(key); else next.delete(key); });
+        return next;
+      });
+    }
+    if (changed.length) editor.recordViewChange(() => apply(!open), () => apply(open));
+  }
 
   // Draft restore uses the same leave guard as other changes of tree.
   const drafts = useDraftWorkflow({
@@ -66,10 +119,31 @@ export function useWorkspaceController() {
     tree, user, owned, dirty, busy, setTree, setDirty, setPast, setFuture,
     setSidebar, setMultiIds, clearFilters, setError, setModal, protect, run, workspace, drafts,
     save: (): Promise<boolean> => treeActions.save(),
+    onHome: (): void => treeLink.clear(),
+  });
+  const treeLink = useWorkspaceTreeLink({
+    treeId: tree?.id ?? null,
+    ready: !library.loading && !busy && !user?.must_change && !modal,
+    viewerId: user?.id ?? null,
+    openLinkedTree: navigation.openLinkedTree,
   });
   const { requestLeave, openTree } = navigation;
+  const nativeClose = useEffectEvent((event: Event & { finish?: () => void }) => {
+    if (!event.finish) return;
+    event.preventDefault();
+    if (busy || navigation.leaving || navigation.leaveOpen) return;
+    const finish = event.finish;
+    if (dirty) requestLeave(finish);
+    else void confirmAction($tr(messages.confirmCloseAghsan), false, { submitLabel: $tr(messages.close) }).then(confirmed => { if (confirmed) finish(); });
+  });
+  useEffect(() => {
+    const listener = (event: Event) => nativeClose(event);
+    window.addEventListener("aghsan:native-close", listener);
+    return () => window.removeEventListener("aghsan:native-close", listener);
+  }, []);
+
   const clipboard = useBranchClipboard({
-    tree, owned, dirty, commit, moveNode, setOps, setSelected, workspace, openTree, run, setError, setNotice,
+    tree, owned, dirty, commit, revealBranchMove: movement.revealBranchMove, setOps, setSelected, workspace, openTree, run, setError, setNotice,
   });
   const treeActions = useTreeActions({
     tree, owned, dirty, user, types, run, protect, requestLeave, workspace, openTree,
@@ -85,7 +159,7 @@ export function useWorkspaceController() {
     ops, setOps, setModal, openChildModal, setError, $tr,
   });
   const assistant = useWorkspaceAssistant({ tree, owned, commit, scope, latestTree, language, run, setNotice });
-  const exportFlow = useExportWorkflow({ tree, language, keys: presentation.keys, filteredTreeNodes, run, setNotice });
+  const exportFlow = useExportWorkflow({ tree, language, keys: presentation.keys, matchingExportFilters: presentation.matchingExportFilters, compareExportNodes: presentation.compareExportNodes, exportVisibleNodes: presentation.exportVisibleNodes, favoriteIds: presentation.favoriteIds, run, setNotice, modal, multiIds: movement.multiIds, dirty, rootName:$tr(messages.mainLibrary) });
   const importFlow = useImportWorkflow({
     tree, scope, definitions, owned, dirty, busy, language, newTreeType: treeActions.newTree.type,
     isCurrentTree: (snapshot) => latestTree.current === snapshot,
@@ -94,9 +168,10 @@ export function useWorkspaceController() {
     closeImportDialog: () => setModal(null),
     refreshLibrary: workspace,
     openImportedTree: (id) => openTree(id, true),
+    refreshManagement: (id) => openTree(id, true),
     setNotice,
-    applyInsertion(insertion, parent) {
-      if (!commit(insertion.nodes, insertion.propertyDefinitions)) return false;
+    applyInsertion(insertion, parent, relations) {
+      if (!commit(insertion.nodes, insertion.propertyDefinitions, relations)) return false;
       if (parent) setExpanded((prev) => new Set([...prev, parent]));
       setScope(parent);
       setSelected(insertion.roots[0] || null);
@@ -104,8 +179,8 @@ export function useWorkspaceController() {
     },
   });
   const current = (tree && selected ? nodeIndex(tree.nodes).byId.get(selected) : null) || null;
-  const typeName = (value: { id: string; name: string }) =>
-    baseTypes.some((type) => type.id === value.id) ? $tr(value.name) : value.name;
+  const typeName = (value: LibraryNameItem & { id: string }) =>
+    displayTreeTypeName(value, activeLanguage, $tr);
 
   async function resetTreePreferences() {
     if (!tree) return;
@@ -119,7 +194,9 @@ export function useWorkspaceController() {
     });
   }
   async function resetPreferences() {
-    if (!confirm($tr(messages.resetPreferencesToDefaultsTreesFoldersAnd))) return;
+    if (!(await confirmAction($tr(messages.resetPreferencesToDefaultsTreesFoldersAnd), false, {
+      submitLabel: $tr(messages.resetPreferencesToDefaults), tone: "warning",
+    }))) return;
     await run(async () => {
       await preferences.reset();
       clearFilters();
@@ -129,14 +206,15 @@ export function useWorkspaceController() {
 
   // Keep the existing UI contract while feature workflows own their internals.
   return {
-    ...ui, ...account, ...editor, ...library, ...presentation, ...dialogs, ...movement,
-    ...navigation, ...clipboard, ...treeActions, ...nodeForm, ...assistant, ...exportFlow,
+    ...ui, ...account, ...editor, ...library, ...presentation, ...viewFormatting, ...dialogs, ...movement,
+    ...navigation, linkedTreeUnavailable: treeLink.unavailable, ...clipboard, ...treeActions, ...nodeForm, ...assistant, ...exportFlow,
     draftTreeId: drafts.draftTreeId, setDraftTreeId: drafts.setDraftTreeId,
     draftItems: drafts.draftItems, draftError: drafts.draftError ? $tr(drafts.draftError) : "",
     deleteSavedDraft: drafts.deleteSavedDraft, restoreDraft: drafts.restoreDraft,
     language, theme, setLanguage, setTheme, $tr, preferences,
-    sidebar, setSidebar, showProps, setShowProps, current, activeType, typeName,
-    resetTreePreferences, resetPreferences, importFlow, startImport: importFlow.start,
+    sidebar, setSidebar, showProps, setShowProps, desktopInspectorCollapsed, setDesktopInspectorCollapsed, current, activeType, typeName,
+    openCardFaces: () => setModal("cardFaces"),
+    toggleFavoriteForNode, toggleBranchForNode, setShortcutMode, resetTreePreferences, resetPreferences, importFlow, startImport: importFlow.start,
   };
 }
 
@@ -152,7 +230,7 @@ function useWorkspaceUi(translate: (message: string) => string) {
     const timeout = setTimeout(() => {
       setNotice("");
       setError("");
-    }, 5000);
+    }, toastDuration);
     return () => clearTimeout(timeout);
   }, [notice, error]);
 

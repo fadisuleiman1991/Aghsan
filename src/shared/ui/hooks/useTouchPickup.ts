@@ -20,8 +20,8 @@ export function useTouchPickup(
     allowButtonAncestor?: boolean; holdMs?: number; allowStart?: (target: EventTarget | null) => boolean;
   } = {},
 ) {
-  const latest = useRef({ source, callbacks });
-  latest.current = { source, callbacks };
+  const latest = useRef({ source, callbacks, allowStart });
+  latest.current = { source, callbacks, allowStart };
   const localSuppress = useRef(false);
   const suppressClick = externalSuppress || localSuppress;
   const [active, setActive] = useState(false);
@@ -58,6 +58,7 @@ export function useTouchPickup(
       reset(true);
       suppressClick.current = false;
       if (e.touches.length !== 1) return;
+      const { allowStart } = latest.current;
       if (allowStart ? !allowStart(e.target) : (e.target as Element | null)?.closest?.(
         "input,textarea,select,a,.task-check,.card-selection" +
         (allowButtonAncestor ? "" : ",button:not(.card-face-toggle):not(.card-face-indicator)"),
@@ -140,6 +141,6 @@ export function useTouchPickup(
       el.removeEventListener("contextmenu", contextMenu);
       detachTouch();
     };
-  }, [enabled, surface, allowButtonAncestor, holdMs, allowStart, suppressClick]);
+  }, [enabled, surface, allowButtonAncestor, holdMs, suppressClick]);
   return { active, suppressClick };
 }

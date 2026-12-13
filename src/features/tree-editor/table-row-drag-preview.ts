@@ -44,6 +44,6 @@ export function createTableRowDragPreview(row: HTMLTableRowElement, origin: Poin
     element.style.transform = `translate3d(${clientX - offsetX}px, ${clientY - offsetY}px, 0)`;
   }
   move(origin);
-  doc.body.appendChild(element);
+  (doc.fullscreenElement || doc.body).appendChild(element);
   return { element, offsetX, offsetY, move, remove: () => element.remove() };
 }

@@ -1,5 +1,7 @@
 "use client";
+import { useSystemNodeContext } from "../../app-management/SystemNodeContext";
 import { usePreferences } from "../../preferences/preferences";
+import { Link2 } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
 import type { Node } from "../../../domain/trees/model";
 import { taskStatus } from "../../../domain/trees/tasks";
@@ -8,12 +10,16 @@ import { useWorkspace } from "../../../workspace/context";
 import { useNodeTypeState } from "./NodeTypeProvider";
 
 export function StyledNodeName({ node }: { node: Node }) {
+  const { $tr } = useWorkspace();
+  const Icon = useSystemNodeContext()?.iconFor?.(node.id);
   const state = useNodeTypeState();
   const { activeLanguage, dataDictionary } = usePreferences();
-  const status = state?.tasks ? taskStatus(node) : undefined;
+  const status = state?.tasks && !node.shortcutTo ? taskStatus(node) : undefined;
   const effect = status === "done" && state?.effects.strikeDone ? "done" :
     status === "blocked" && state?.effects.redBlocked ? "blocked" : undefined;
-  return <bdi data-task-effect={effect}>{translatedTreeText(node, node.name, activeLanguage, dataDictionary)}</bdi>;
+  return <bdi data-task-effect={effect}>{node.shortcutTo && <span title={$tr(messages.nodeShortcut)}>
+    <Link2 className="system-node-icon" size={15} aria-label={$tr(messages.nodeShortcut)} />
+  </span>}{Icon && <Icon className="system-node-icon" size={15} aria-hidden="true" />}{translatedTreeText(node, node.name, activeLanguage, dataDictionary)}</bdi>;
 }
 
 export default function NodeIndicators({

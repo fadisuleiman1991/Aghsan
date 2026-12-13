@@ -1,3 +1,4 @@
+import type { AuditActor } from "../../domain/trees/node-audit";
 export type DisplayProfile = {
   primaryName: string;
   arabicName: string;
@@ -31,4 +32,13 @@ export function displayAccountName(profile: DisplayProfile | undefined, language
   return ((profile?.followLanguage && language.split("-")[0].toLowerCase() === "ar")
     ? profile.arabicName || profile.primaryName
     : profile?.primaryName) || email.split("@")[0];
+}
+
+export function auditDisplayName(value: unknown, email?: string): AuditActor | undefined {
+  const profile = normalizeDisplayProfile(value);
+  const primaryName = profile?.primaryName || email?.split("@")[0];
+  return primaryName ? {
+    primaryName,
+    ...(profile?.followLanguage && profile.arabicName ? { arabicName: profile.arabicName } : {}),
+  } : undefined;
 }

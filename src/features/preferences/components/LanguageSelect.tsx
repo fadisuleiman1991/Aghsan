@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import {
   isLanguage,
   locales,
@@ -18,14 +19,14 @@ export default function LanguageSelect({
 }) {
   const { activeLanguage, languagePacks, setActiveLanguage } = usePreferences();
   return (
-    <select
+    <FieldMenu
       aria-label={label}
       title={label}
       value={
         canManagePacks || isLanguage(activeLanguage) ? activeLanguage : "ar"
       }
       disabled={disabled}
-      onChange={(event) => setActiveLanguage(event.target.value)}
+      onValueChange={fieldValue => setActiveLanguage(fieldValue)}
     >
       {supportedLanguages.map((lang) => (
         <option key={lang} value={lang}>
@@ -43,6 +44,6 @@ export default function LanguageSelect({
             {pack.name}
           </option>
         ))}
-    </select>
+    </FieldMenu>
   );
 }

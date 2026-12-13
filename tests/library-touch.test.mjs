@@ -31,7 +31,7 @@ const {libraryNodes}=await import('../src/domain/library/library-movement.ts');
 const scroll={scrollTop:100};
 const surface={captured:null, setPointerCapture(id){this.captured=id;},
  closest(selector){return selector==='.library'?scroll:null;}};
-const {libraryRowPlacement}=await import('../src/features/library/library-drop-placement.ts');
+const {libraryRowPlacement,inspectLibraryRowPlacement}=await import('../src/features/library/library-drop-placement.ts');
 const folder={id:'f',name:'Folder',parent:null,sort_order:0};
 const tree={id:'t',name:'Tree',folder:null};
 const other={id:'u',name:'Other tree',folder:null};
@@ -123,3 +123,11 @@ assert.equal(libraryRowPlacement(context.libraryNodeList,'tree:t','folder:f',.5)
 assert.equal(libraryRowPlacement(context.libraryNodeList,'tree:t','tree:t',.5),null);
 await act(async()=>instance.unmount());
 console.log('PASS library: pointer capture, first swipe scrolls, deliberate hold moves, center reorders tree rows, cancel and release outside are safe');
+
+const {messages,catalog}=await import('../src/shared/i18n/translations.ts');
+const nestedLibrary=libraryNodes([folder,{...folder,id:'nested',parent:'f'}],[tree,other]);
+assert.equal(inspectLibraryRowPlacement(nestedLibrary,'folder:f','folder:nested',.5).reason,messages.aFolderCannotBeMovedIntoItself);
+assert.equal(inspectLibraryRowPlacement(nestedLibrary,'tree:t','tree:t',.5).reason,messages.dropSamePosition);
+for(const key of ['dropActionRejected','dropCategoryOrder','dropSamePosition','dropInterfaceLocation','dropOperationLocation','dropMixedLayoutTypes','dropTaskStageMissing']){
+  for(const locale of ['ar','en','de']) assert.ok(catalog[key][locale]?.trim(),key+' / '+locale);
+}

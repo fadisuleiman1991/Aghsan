@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import { registerHooks } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,6 +30,7 @@ registerHooks({
     return next(url, c);
   },
 });
+mockMenuDocument();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { WorkspaceContext } = await import("../src/workspace/context.tsx");
 const { default: ImportOptions } = await import("../src/features/import/components/ImportOptions.tsx");

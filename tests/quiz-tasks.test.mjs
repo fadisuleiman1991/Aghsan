@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import { registerHooks } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -27,9 +28,11 @@ registerHooks({
     return next(url, c);
   },
 });
-const { baseTypes, validateNodes } = await import('../src/domain/trees/model.ts');
+const { baseTypes, flatten, validateNodes } = await import('../src/domain/trees/model.ts');
 const { emptyQuiz, quizResults, configuredQuiz, scoreAnswer, choiceSelectionIndices, encodeChoiceSelection, meetsQuizPassMinimum } = await import('../src/domain/trees/quiz.ts');
 const { taskStatus } = await import('../src/domain/trees/tasks.ts');
+const { orderedTaskStages, groupTaskStages, validateTaskStages, assignTaskStage, currentTaskStage, taskStageTitle, reorderTaskStage, insertTaskStage, deleteTaskStage, restoreRemovedTaskStages, moveTasksToStage, readTaskStages, emptyTaskStages } = await import('../src/domain/trees/task-stages.ts');
+const taskBoardColumns = (nodes, limit) => groupTaskStages(nodes, orderedTaskStages(), limit);
 const { exportObject } = await import('../src/features/export/export-data.ts');
 const make = (id, parentId, kind='item', quiz) => ({
   id,parentId,kind,quiz,name:id,description:'',image:'',color:'#123456',props:[],order:0,
@@ -97,6 +100,8 @@ test('multiple correct answers grade the exact set and old single indices remain
   assert.equal(configuredQuiz(make('bad',null,'item',{...multi,correct:'0,3'})),undefined);
 });
 
+mockMenuDocument();
+const { default: FieldMenu } = await import("../src/shared/ui/FieldMenu.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const { WorkspaceContext } = await import('../src/workspace/context.tsx');
 const { default: NodeTypeFields } = await import('../src/features/tree-editor/components/NodeTypeFields.tsx');
@@ -250,25 +255,25 @@ test('the category editor saves or clears the minimum; results show pass/fail wi
   }
 });
 
-test('the optional example seeds ten localized, gradeable questions in two editable categories', async () => {
+test('the optional example seeds eighteen localized, gradeable questions in two editable categories', async () => {
   const {initialQuizNodes}=await import('../src/domain/trees/quiz-example.ts');
   for(const lang of ['ar','en','de']){
-    const t=(key,...values)=>translateText(key,lang,...values);
+    const t=(key,...values)=>translateText(key,lang,values);
     const nodes=validateNodes(initialQuizNodes(true,'quiz',baseTypes,t));
     const questions=nodes.filter(n=>n.kind==='item');
-    assert.equal(questions.length,10);
-    assert.deepEqual(nodes.filter(n=>n.kind==='category').map(cat=>questions.filter(n=>n.parentId===cat.id).length),[5,5]);
-    assert.equal(new Set(nodes.map(n=>n.id)).size,12);
+    assert.equal(questions.length,18);
+    assert.deepEqual(nodes.filter(n=>n.kind==='category').map(cat=>questions.filter(n=>n.parentId===cat.id).length),[9,9]);
+    assert.equal(new Set(nodes.map(n=>n.id)).size,20);
     assert(questions.every(n=>configuredQuiz(n)&&n.quiz.correctExplanation));
     assert.deepEqual(new Set(questions.map(n=>n.quiz.kind)),new Set(['value','singleChoice','choice']));
     assert(questions.some(n=>n.quiz.kind==='choice'&&n.quiz.correct.includes(',')));
     assert.equal(quizResults(nodes,{}).totalMinimum,6);
     const answers=Object.fromEntries(questions.map(n=>[n.id,n.quiz.correct]));
-    assert.deepEqual(quizResults(nodes,answers).total,{score:10,possible:10,answered:10,questions:10});
+    assert.deepEqual(quizResults(nodes,answers).total,{score:18,possible:18,answered:18,questions:18});
   }
   assert.deepEqual(initialQuizNodes(false,'quiz',baseTypes,$tr),[]);
   assert.deepEqual(initialQuizNodes(true,'tasks',baseTypes,$tr),[]);
-  assert.equal(initialQuizNodes(true,'custom-quiz',[{id:'custom-quiz',semantics:'quiz'}],$tr).length,12);
+  assert.equal(initialQuizNodes(true,'custom-quiz',[{id:'custom-quiz',semantics:'quiz'}],$tr).length,20);
   assert.notEqual(initialQuizNodes(true,'quiz',baseTypes,$tr)[0].id,initialQuizNodes(true,'quiz',baseTypes,$tr)[0].id);
 });
 
@@ -284,7 +289,7 @@ test('all tree types offer optional examples and preserve opt-in while switching
   }
   await act(async()=>{renderer=create(React.createElement(Probe));});
   try {
-    const pick=async(type)=>act(async()=>renderer.root.findAllByType('select')[0].props.onChange({target:{value:type}}));
+    const pick=async(type)=>act(async()=>renderer.root.findAllByType(FieldMenu)[0].props.onValueChange(type));
     const submit=()=>renderer.root.findByType('form').props.onSubmit({});
     assert.equal(checkboxes(renderer.root)[0].props.checked,false);
     for(const {id} of types){
@@ -312,34 +317,34 @@ test('each example has valid localized, independent nodes and useful per-type da
   const {flatten,visibleOutline}=await import('../src/domain/trees/model.ts');
   const {normalizeProperties,validateDefinitions,propertyValue}=await import('../src/domain/properties/tree-properties.ts');
   for(const lang of ['ar','en','de']){
-    const t=(key,...values)=>translateText(key,lang,...values);
+    const t=(key,...values)=>translateText(key,lang,values);
     for(const type of baseTypes){
       const blank=initialTreeExample(false,type.id,baseTypes,t);
       assert.deepEqual(blank,{nodes:[],propertyDefinitions:[]});
       const {nodes,propertyDefinitions}=initialTreeExample(true,type.id,baseTypes,t);
       assert.notEqual(translateText(treeExampleCopy(type.id,baseTypes).hint,"en"),translateText(treeExampleCopy(type.id,baseTypes).hint,"de"));
       const checked=normalizeProperties(validateNodes(nodes),validateDefinitions(propertyDefinitions));
-      assert(checked.length>=6);
+      assert.equal(checked.length,20);
       assert(checked.every(n=>n.name.trim()));
       assert.equal(flatten(checked).length,checked.length);
       const other=initialTreeExample(true,type.id,baseTypes,t);
       assert(!other.nodes.some(otherNode=>nodes.some(node=>node.id===otherNode.id)));
       if(type.id==='tasks'){
         assert.deepEqual(new Set(checked.filter(n=>n.kind==='item').map(n=>n.status)),new Set(['todo','inProgress','blocked','done']));
-        assert.equal(checked.filter(n=>n.done).length,1);
+        assert.equal(checked.filter(n=>n.done).length,4);
         const roots=checked.filter(n=>!n.parentId).map(n=>n.id);
-        assert.equal(visibleOutline(checked,null,new Set(roots)).filter(row=>row.node.kind==='item').length,4);
+        assert.equal(visibleOutline(checked,null,new Set(roots)).filter(row=>row.node.kind==='item').length,17);
       }
       if(type.id==='properties'){
         const [quantity,storage]=propertyDefinitions;
-        assert.equal(propertyValue(checked[0].props,quantity.id),'25');
+        assert.equal(propertyValue(checked[0].props,quantity.id),'131');
         assert.equal(new Set(checked.filter(n=>n.kind==='item').map(n=>propertyValue(n.props,storage.id))).size,2);
       }
       if(type.id==='content'||type.id==='knowledge'){
         assert(flatten(checked).some(({depth})=>depth===2));
         assert(checked.some(n=>n.description));
       }
-      if(type.id==='quiz') assert.equal(checked.filter(n=>n.quiz).length,10);
+      if(type.id==='quiz') assert.equal(checked.filter(n=>n.quiz).length,18);
     }
   }
   assert.equal(treeExampleCopy('not-a-type',baseTypes),null);
@@ -384,7 +389,7 @@ test('the single-answer editor and cards use exclusive radio groups and replace 
   try{
     await act(async()=>{renderer=create(React.createElement(SettingsStore,null,React.createElement(Probe)));});
     const editor=renderer.root.findByProps({id:'single-editor'});
-    assert.deepEqual(editor.findAllByType('option').map(option=>option.props.value),['value','singleChoice','choice']);
+    assert.deepEqual(optionsOf(editor.findByType(FieldMenu)),['value','singleChoice','choice']);
     for(const id of ['single-editor','single-front','single-back']){
       assert.equal(radios(id).length,3);
       assert.equal(new Set(radios(id).map(input=>input.props.name)).size,1);
@@ -417,7 +422,7 @@ test('answer controls and text follow the live interface direction, not the lang
   const store=new Map([['aghsan-settings:guest',JSON.stringify({'tree:quiz-tree:quizAnswers':{typed:'فرانكفورت؟'}})]]);
   globalThis.fetch=async()=>new Response(JSON.stringify({owner:null,values:{}}));
   globalThis.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
-  globalThis.document={documentElement:{dir:'rtl',lang:'ar',dataset:{}},title:''};
+  globalThis.document = menuDocument({documentElement:{dir:'rtl',lang:'ar',dataset:{}},title:''});
   let renderer,preferences;
   function Probe(){
     preferences=usePreferences();
@@ -457,6 +462,195 @@ test('answer controls and text follow the live interface direction, not the lang
     if(renderer) await act(async()=>renderer.unmount());
     for(const [key,value] of Object.entries(previous)){
       if(value===undefined) delete globalThis[key]; else globalThis[key]=value;
+    }
+  }
+});
+
+test('task board groups nested tasks by progress in outline order, not file or title order', () => {
+  const nodes = validateNodes([
+    {...make('A after', 'branch', 'item'), order: 2},
+    {...make('Z before', 'branch', 'item'), order: 1},
+    {...make('root done', null, 'item'), done: true},
+    {...make('blocked', 'sub', 'item'), status: 'blocked', done: true},
+    {...make('progress', 'branch', 'item'), status: 'inProgress'},
+    make('branch', null, 'category'), make('sub', 'branch', 'category'),
+    {...make('Other todo', null, 'item'), order: 2},
+  ]);
+  const ordered = flatten(nodes).map(({node}) => node);
+  const summary = columns => Object.fromEntries(columns.map(({stage,nodes,total}) => [stage.id,[nodes.map(n=>n.id),total]]));
+  assert.deepEqual(summary(taskBoardColumns(ordered)), {
+    todo: [['Z before','A after','Other todo'],3], inProgress: [['progress'],1],
+    done: [['root done'],1], blocked: [['blocked'],1],
+  });
+  assert.deepEqual(summary(taskBoardColumns(ordered, 2)), {
+    todo: [[],3], inProgress: [['progress'],1], done: [[],1], blocked: [['blocked'],1],
+  });
+  const shifted = ordered.map(node => node.id === 'Z before' ? {...node, status:'done', done:true} : node);
+  assert.deepEqual(summary(taskBoardColumns(shifted)).done, [['Z before','root done'],2]);
+  assert.deepEqual(summary(taskBoardColumns(flatten(nodes, 'sub').map(r => r.node))).blocked, [['blocked'],1]);
+});
+
+test('extra stages are positioned only beside in progress and keep semantic status and tree order', () => {
+  const before = { id: 'stage-21c3830e-8281-4667-a364-bac0d532bcb9', name: ' Review ' };
+  const after = { id: 'stage-7619b364-b3b3-4f3a-ad30-d22cd4e0633a', name: 'Testing' };
+  const config = validateTaskStages({labels:{todo:'Backlog', done:'Released'},before:[before],after:[after]});
+  const stages = orderedTaskStages(config);
+  assert.deepEqual(stages.map(s => s.id), ['todo', before.id, 'inProgress', after.id, 'done', 'blocked']);
+  assert.equal(stages[1].name, 'Review');
+  assert.equal(taskStageTitle(stages[0], k => k), 'Backlog');
+  const originals = [make('B', null), make('A', null)].map(n => assignTaskStage(n, stages[1]));
+  const column = groupTaskStages(validateNodes(originals), stages).find(c => c.stage.id === before.id);
+  assert.deepEqual(column.nodes.map(n => n.id), ['B','A']);
+  assert.ok(column.nodes.every(n => n.status === 'inProgress'));
+  const finished = assignTaskStage(column.nodes[0], stages[4]);
+  assert.equal(finished.taskStageId, undefined);
+  assert.equal(finished.done, true);
+  assert.equal(currentTaskStage(column.nodes[0], orderedTaskStages()).id, 'inProgress');
+  assert.throws(() => validateTaskStages({...config, after:[before]}));
+  assert.throws(() => validateTaskStages({...config, before:[{id:'done',name:'Override'}]}));
+});
+
+test('basic stages stay fixed; custom stages can move around In progress between To do and Done', () => {
+  const review = { id: 'stage-21c3830e-8281-4667-a364-bac0d532bcb9', name: 'Review' };
+  const draft = insertTaskStage(emptyTaskStages, review);
+  assert.deepEqual(orderedTaskStages(draft).map(s => s.id), ['todo', 'inProgress', review.id, 'done', 'blocked']);
+  for (const [from, to] of [['done','todo'], [review.id,'todo'], [review.id,'done'], [review.id,'blocked']]) {
+    assert.equal(reorderTaskStage(draft, from, to), draft);
+  }
+  const moved = reorderTaskStage(draft, review.id, 'inProgress');
+  const persisted = readTaskStages(JSON.stringify(validateTaskStages(moved)));
+  assert.deepEqual(orderedTaskStages(persisted).map(s => s.id), ['todo', review.id, 'inProgress', 'done', 'blocked']);
+  const old = { ...draft, order: ['done', review.id, 'todo', 'inProgress', 'blocked'] };
+  assert.deepEqual(orderedTaskStages(readTaskStages(JSON.stringify(old))).map(s => s.id),
+    ['todo', review.id, 'inProgress', 'done', 'blocked']);
+  assert.throws(() => validateTaskStages({...moved, order: ['todo','todo','done','blocked',review.id]}));
+  assert.throws(() => validateTaskStages({...moved, order: ['todo','done','blocked',review.id]}));
+});
+
+test('deleting a custom stage restores its tasks to In progress without deleting or moving nodes', () => {
+  const review = { id: 'stage-21c3830e-8281-4667-a364-bac0d532bcb9', name: 'Review' };
+  const cfg = insertTaskStage(emptyTaskStages, review);
+  const reviewStage = orderedTaskStages(cfg).find(stage => stage.id === review.id);
+  const nodes = [assignTaskStage(make('review', 'category'), reviewStage), make('keep', null)];
+  const next = deleteTaskStage(cfg, review.id);
+  assert.equal(deleteTaskStage(cfg, 'inProgress'), cfg);
+  assert.equal(validateTaskStages(next), undefined);
+  const [returned, kept] = restoreRemovedTaskStages(nodes, cfg, next);
+  assert.deepEqual({...returned}, {...nodes[0], taskStageId: undefined});
+  assert.equal(currentTaskStage(returned, orderedTaskStages(next)).id, 'inProgress');
+  assert.equal(kept, nodes[1]);
+});
+
+test('one multi-card stage change leaves tree parents, order and other cards intact', () => {
+  const stages = orderedTaskStages();
+  const nodes = [make('group', null, 'category'), make('b','group'), make('a',null), make('c',null)];
+  const ids = new Set(['group','b','a']);
+  const result = moveTasksToStage(nodes, ids, stages[2], stages);
+  assert.deepEqual(result.map(({ id, parentId }) => [id, parentId]), nodes.map(({ id, parentId }) => [id, parentId]));
+  assert.equal(result[0], nodes[0]);
+  assert.equal(result[3], nodes[3]);
+  assert.ok(result.slice(1,3).every(n => n.status === 'done'));
+  assert.equal(moveTasksToStage(result, ids, stages[2], stages)[1], result[1]);
+});
+
+test('deleting a stage and returning its tasks is one editor undo/redo operation', async () => {
+  const { useTreeEditor } = await import('../src/features/tree-editor/hooks/useTreeEditor.ts');
+  const review = { id: 'stage-21c3830e-8281-4667-a364-bac0d532bcb9', name: 'Review' };
+  const taskStages = insertTaskStage(emptyTaskStages, review);
+  const reviewStage = orderedTaskStages(taskStages).find(stage => stage.id === review.id);
+  const nodes = [assignTaskStage(make('review', null), reviewStage)];
+  const user = { id: 'qa', email: 'qa@example.invalid' };
+  let editor, renderer;
+  function Probe() {
+    editor = useTreeEditor(user, key => assert.fail(key), undefined,
+      () => ({ id:'test-task-tree', owner:user.id, nodes, taskStages, propertyDefinitions:[] }));
+    return null;
+  }
+  await act(async () => { renderer = create(React.createElement(Probe)); });
+  await act(async () => { assert.equal(editor.commitTaskStages(deleteTaskStage(taskStages, review.id)), true); });
+  assert.equal(editor.past.length, 1);
+  assert.equal(editor.tree.nodes[0].taskStageId, undefined);
+  assert.equal(editor.tree.taskStages, undefined);
+  await act(async () => editor.undo());
+  assert.equal(editor.tree.nodes[0].taskStageId, review.id);
+  assert.equal(orderedTaskStages(editor.tree.taskStages).filter(stage => stage.id === review.id).length, 1);
+  await act(async () => editor.redo());
+  assert.equal(editor.tree.nodes[0].taskStageId, undefined);
+  assert.equal(editor.tree.taskStages, undefined);
+  await act(async () => renderer.unmount());
+});
+
+test('task status is an icon inside editable card footers and stays a labeled field in the table', async () => {
+  const { default: CardActionFooter } = await import('../src/features/tree-editor/components/CardActionFooter.tsx');
+  const { default: TaskStatusField } = await import('../src/features/tree-editor/components/TaskStatusField.tsx');
+  const item = { ...make('Task', null), status: 'done' };
+  const ctx = { $tr, tree:{id:'task-status', type:'tasks', nodes:[item]}, activeType:{semantics:'tasks'},
+    owned:true, user:null, busy:false, multiIds:new Set() };
+  const Probe = ({owned}) => React.createElement(SettingsStore, null,
+    React.createElement(WorkspaceContext.Provider, {value:{...ctx,owned}},
+      React.createElement(NodeTypeProvider, null,
+        React.createElement(React.Fragment, null,
+          React.createElement(CardActionFooter, {node:item,name:item.name,branchCount:0}),
+          React.createElement('div', {id:'table-cell'}, React.createElement(TaskStatusField, {node:item}))))));
+  let renderer;
+  await act(async () => { renderer = create(React.createElement(Probe,{owned:true})); });
+  const button = (root, cls) => root.findAllByType('button').find(element=>element.props.className?.includes(cls));
+  const footer = renderer.root.findByProps({'data-task-status-action':true});
+  const icon = button(footer, 'card-task-status');
+  assert.equal(icon.props['data-task-status'], 'done');
+  assert.match(icon.props['aria-label'], /Status: Task/);
+  assert.match(icon.props['aria-label'], new RegExp($tr('taskDone') === 'taskDone' ? 'Done|Completed' : $tr('taskDone'), 'i'));
+  assert.ok(icon.findByType('svg'));
+  const table = renderer.root.findByProps({id:'table-cell'});
+  const field = button(table, 'field-menu-trigger node-status');
+  assert.ok(Object.hasOwn(field.props,'data-field-menu'));
+  assert.ok(field.findByType('span').children[0]);
+  assert.equal(button(table, 'card-task-status'), undefined);
+  await act(async () => renderer.update(React.createElement(Probe,{owned:false})));
+  assert.equal(button(renderer.root,'card-task-status'), undefined);
+  await act(async () => renderer.unmount());
+});
+
+test('saved examples translate the same nodes, quiz content and select schema between all built-in languages', async () => {
+  const { initialTreeExample } = await import('../src/domain/trees/tree-example.ts');
+  const { validateDefinitions } = await import('../src/domain/properties/tree-properties.ts');
+  const { translatedTreeText } = await import('../src/domain/trees/translated-tree-text.ts');
+  const { localizedPropertyValue } = await import('../src/domain/properties/localized-tree-properties.ts');
+  const { findTranslation } = await import('../src/domain/trees/manual-data-translations.ts');
+  const langs = ['ar', 'en', 'de'];
+  function seed(type, lang) {
+    const payload = JSON.parse(JSON.stringify(initialTreeExample(true, type, baseTypes,
+      (key, ...args) => translateText(key, lang, args))));
+    return {
+      nodes: validateNodes(payload.nodes),
+      definitions: validateDefinitions(payload.propertyDefinitions),
+    };
+  }
+  for (const { id } of baseTypes) {
+    const localized = Object.fromEntries(langs.map((lang) => [lang, seed(id, lang)]));
+    for (const from of langs) for (const to of langs) {
+      const { nodes, definitions } = localized[from];
+      const other = localized[to];
+      for (const [i, node] of nodes.entries()) {
+        const expected = other.nodes[i];
+        const translate = (text) => translatedTreeText(node, text, to);
+        assert.equal(translate(node.name), expected.name);
+        assert.equal(translate(node.description), expected.description);
+        if (node.quiz) {
+          assert.equal(translate(node.quiz.prompt), expected.quiz.prompt);
+          assert.equal(translate(node.quiz.correctExplanation), expected.quiz.correctExplanation);
+          assert.deepEqual(node.quiz.choices.map(translate), expected.quiz.choices);
+          assert.equal(node.quiz.correct, expected.quiz.correct);
+        }
+        const storage = node.props.find((prop) => prop.id === 'example-storage');
+        if (storage) assert.equal(localizedPropertyValue(node, storage, to, 'select', undefined, definitions[1]),
+          expected.props.find((prop) => prop.id === storage.id).value);
+      }
+      for (const [i, def] of definitions.entries()) {
+        assert.equal(findTranslation(def.dataTranslations, def.name, to), other.definitions[i].name);
+        assert.deepEqual(def.options.map((option) => findTranslation(def.dataTranslations, option, to)),
+          other.definitions[i].options);
+      }
     }
   }
 });

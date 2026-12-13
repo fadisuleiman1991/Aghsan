@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
 import { importFields } from "../import-mapping";
@@ -50,15 +51,13 @@ export default function ImportOptions() {
             {importFields.map((k) => (
               <label key={k}>
                 {labels[k]}
-                <select
+                <FieldMenu
                   value={m[k]}
-                  onChange={(e) =>
-                    set({
+                  onValueChange={fieldValue => set({
                       ...s,
                       useMetadata: false,
-                      mapping: { ...m, [k]: e.target.value },
-                    })
-                  }
+                      mapping: { ...m, [k]: fieldValue },
+                    })}
                 >
                   <option value="">{$tr(messages.notMapped)}</option>
                   {source.columns.map((c) => (
@@ -66,7 +65,7 @@ export default function ImportOptions() {
                       {c}
                     </option>
                   ))}
-                </select>
+                </FieldMenu>
               </label>
             ))}
           </div>
@@ -115,14 +114,14 @@ export default function ImportOptions() {
         <div className="mapping-grid">
           <label>
             {$tr(messages.ocrLanguage)}
-            <select
+            <FieldMenu
               value={ocrLanguage}
-              onChange={(e) => setOcrLanguage(e.target.value)}
+              onValueChange={fieldValue => setOcrLanguage(fieldValue)}
             >
               <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
               <option value="eng">{$tr(messages.english)}</option>
               <option value="deu+eng">{$tr(messages.germanEnglish)}</option>
-            </select>
+            </FieldMenu>
           </label>
           {source.format === "pdf" && (
             <label className="check-label">
@@ -180,16 +179,14 @@ export default function ImportOptions() {
         {(!source || source.format === "pdf") && (
           <label>
             {$tr(messages.pdfPageColumns)}
-            <select
+            <FieldMenu
               value={s.documentColumns}
-              onChange={(e) =>
-                set({ ...s, documentColumns: Number(e.target.value) })
-              }
+              onValueChange={fieldValue => set({ ...s, documentColumns: Number(fieldValue) })}
             >
               {[1, 2, 3, 4].map((n) => (
                 <option key={n}>{n}</option>
               ))}
-            </select>
+            </FieldMenu>
           </label>
         )}
         {(!source || !source.columns.length) && (

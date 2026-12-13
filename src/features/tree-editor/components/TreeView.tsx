@@ -3,12 +3,14 @@ import { useWorkspace } from "../../../workspace/context";
 import TreeOutline from "./TreeOutline";
 
 export default function TreeView() {
-  const { view, owned, drop, tree } = useWorkspace();
+  const { view, owned, drop, tree, outlineFormat, favoritesOnly } = useWorkspace();
   if (!tree) return null;
   return (
     view === "tree" && (
       <div
         className="outline"
+        data-outline-density={outlineFormat?.density}
+        data-outline-guides={!favoritesOnly && outlineFormat?.guides || undefined}
         onDragOver={(e) => owned && e.preventDefault()}
         onDrop={(e) => {
           if (e.target === e.currentTarget) drop(e, null);

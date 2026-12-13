@@ -1,3 +1,4 @@
+import { suspensionKey } from "../../infrastructure/cloudflare/account-access";
 import { displayProfileKey, normalizeDisplayProfile } from "../../features/accounts/display-profile";
 import { messages } from "../../shared/i18n/translations";
 import {issueToken,mailReady} from '../../application/accounts/account';
@@ -32,6 +33,8 @@ export async function POST(r:Request){try{
  }else{
  // A dummy derivation prevents fast responses for unknown emails.
  const actual=await hashPassword(b.password,account?.salt||'dummy-login-salt');if(!account||actual!==account.hash)return fail(messages.incorrectEmailOrPassword,401);
+ if(await db().prepare('SELECT 1 FROM user_preferences WHERE owner=? AND key=?').bind(account.id,suspensionKey).first())
+  return fail(messages.adminAccountUnavailable,403);
  }
  await db().prepare('DELETE FROM login_attempts WHERE key=?').bind(key).run();return reply({user:{id:account.id,email:account.email,role:account.role,must_change:account.must_change,email_verified:account.email_verified}},200,{'Set-Cookie':await session(account.id)});
  }catch(e){return fail(e instanceof Error?e.message:messages.signInFailed);}}

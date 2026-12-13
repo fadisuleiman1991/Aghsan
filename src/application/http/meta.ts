@@ -5,7 +5,9 @@ export async function GET(request: Request) {
   const account = await user(request);
   if (!account) return fail(messages.pleaseLogIn, 401);
   // No owner parameter: even an administrator can only read their own meta tree.
-  return reply(await readMetaTree(account.id));
+  const response = reply(await readMetaTree(account.id));
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 export async function PUT(request: Request) {
   try {

@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { selectableTreeTypes } from "../../../domain/trees/model";
 import { useId } from "react";
 import { DataTranslationTrigger } from "../../../shared/ui/DataLanguagePicker";
@@ -16,7 +17,7 @@ export default function ImportDialog() {
   const {
     importTarget, selectFile, importFormat, setImportFormat, ocrLanguage, setOcrLanguage,
     forceOcr, setForceOcr, fileRef, importProgress, importText, setImportText,
-    importTranslationsOpen, setImportTranslationsOpen,
+    importTranslationsOpen, setImportTranslationsOpen, allowLibraryZip,
   } = importFlow;
   return (
     modal === "import" && (
@@ -26,9 +27,9 @@ export default function ImportDialog() {
           disabled={busy} />
         <label>
           {$tr(messages.fileType)}
-          <select
+          <FieldMenu
             value={importFormat}
-            onChange={(e) => setImportFormat(e.target.value)}
+            onValueChange={fieldValue => setImportFormat(fieldValue)}
           >
             <option value="auto">{$tr(messages.automatic)}</option>
             <option value="yaml">YAML / YML</option>
@@ -38,38 +39,39 @@ export default function ImportDialog() {
             <option value="image">JPG / PNG (OCR)</option>
             <option value="word">Word .docx</option>
             <option value="excel">Excel .xlsx</option>
-          </select>
+            {allowLibraryZip && <option value="zip">ZIP</option>}
+          </FieldMenu>
         </label>
         <ImportDestination />
         {importTarget !== "current" && (
           <label>
             {$tr(messages.treeType)}
-            <select
+            <FieldMenu
               value={newTree.type}
-              onChange={(e) => setNewTree({ ...newTree, type: e.target.value })}
+              onValueChange={fieldValue => setNewTree({ ...newTree, type: fieldValue })}
             >
               {selectableTreeTypes(types).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.icon} {typeName(t)}
                 </option>
               ))}
-            </select>
+            </FieldMenu>
           </label>
         )}
-        {["image", "pdf"].includes(importFormat) && (
+        {["image", "pdf", "zip"].includes(importFormat) && (
           <label>
             {$tr(messages.ocrLanguage)}
-            <select
+            <FieldMenu
               value={ocrLanguage}
-              onChange={(e) => setOcrLanguage(e.target.value)}
+              onValueChange={fieldValue => setOcrLanguage(fieldValue)}
             >
               <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
               <option value="eng">{$tr(messages.english)}</option>
               <option value="deu+eng">{$tr(messages.germanEnglish)}</option>
-            </select>
+            </FieldMenu>
           </label>
         )}
-        {importFormat === "pdf" && (
+        {["pdf", "zip"].includes(importFormat) && (
           <label className="check-label">
             <input
               type="checkbox"
@@ -89,7 +91,7 @@ export default function ImportDialog() {
           {$tr(messages.chooseFile)}
         </ActionButton>
         {importProgress && <p role="status">{importProgress}</p>}
-        <h3 className="section-gap" id={manualTextLabel}>
+        {importFormat !== "zip" && <><h3 className="section-gap" id={manualTextLabel}>
           {$tr(messages.manualTextEntry)}<RequiredMark />
         </h3>
         <textarea
@@ -113,7 +115,7 @@ export default function ImportDialog() {
           }
         >
           {$tr(messages.previewTextAsATree)}
-        </button>
+        </button></>}
       </div>
     )
   );

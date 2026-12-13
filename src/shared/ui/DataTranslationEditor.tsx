@@ -96,7 +96,7 @@ export default function DataTranslationEditor<F extends TranslationField>({
                   },
                 };
                 return <label key={field.key}>
-                  <span>{t(field.label)}</span>
+                  <span>{field.context && <><bdi>{field.context}</bdi> · </>}{t(field.label)}</span>
                   {!copy && <small className="muted data-translation-source" dir="auto">{field.source}</small>}
                   {(field.limit || 10000) > 400 ? <textarea {...input} rows={2} /> : <input {...input}
                     onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }} />}

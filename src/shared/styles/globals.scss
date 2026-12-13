@@ -8,12 +8,16 @@
 @use "../../features/tree-editor/styles/inspector.css";
 @use "../../features/tree-editor/styles/views.scss";
 @use "./dialogs.css";
+@use "../../features/accounts/styles/admin-users.css";
+@use "../../features/accounts/styles/community.css";
 @use "./responsive.css";
 @use "./controls.css";
 @use "./direction.scss";
 @use "../theme/themes.css";
 @use "./layout.css";
 @use "./compact.scss";
+@use "../../features/tree-editor/styles/grid-card.scss";
+@use "../../features/tree-editor/styles/task-board.scss";
 @use "../../features/tree-editor/styles/table-tools.css";
 
 @use "./primitives.css";
@@ -21,6 +25,10 @@
 
 @use "../../workspace/styles/workspace-header-rows.css";
 @use "../../features/tree-editor/styles/workspace-search.css";
+@use "../../workspace/styles/desktop-workspace";
+@use "../../workspace/styles/desktop-application-menu";
+@use "../../features/training/training";
+@use "../../features/app-management/management";
 
 
 .dialog-heading-slot,

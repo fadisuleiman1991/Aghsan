@@ -1,9 +1,11 @@
 "use client";
+import { useAppPrompts } from "../../../shared/ui/AppPrompts";
 import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
-import { FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 export default function FolderOpsDialog() {
+  const { confirmAction } = useAppPrompts();
   const {
     modal,
     $tr,
@@ -46,16 +48,22 @@ export default function FolderOpsDialog() {
         <Pencil />
         {$tr(messages.editNameAndColor)}
       </ActionButton>
+      <ActionButton disabled={busy} onClick={() => run(async () => {
+        await folderRequest({ action: "archiveLibraryItem", kind:"folder", id: folder.id, archived: folder.archived !== 1 });
+        setModal(null);
+      })}>
+        {folder.archived === 1 ? <ArchiveRestore /> : <Archive />}
+        {$tr(folder.archived === 1 ? messages.libraryUnarchiveItem : messages.libraryArchiveItem)}
+      </ActionButton>
       <ActionButton
         disabled={busy}
         className="danger"
-        onClick={() => {
+        onClick={async () => {
           if (
-            confirm(
+            (await confirmAction(
               $tr(
                 messages.deleteTheFolderAndMoveItsContents,
-              ),
-            )
+              ), true, { submitLabel: $tr(messages.deleteFolderKeepContents) }))
           )
             run(async () => {
               await folderRequest({ action: "deleteFolder", id: folder.id });

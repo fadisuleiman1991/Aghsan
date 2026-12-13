@@ -1,0 +1,1 @@
+ALTER TABLE `trees` ADD `task_stages` text;

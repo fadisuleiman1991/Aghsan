@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import {registerHooks} from 'node:module';
 import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -7,6 +8,9 @@ import {create,act} from 'react-test-renderer';
 import {renderToString} from 'react-dom/server';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const f=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(f,'utf8'),{fileName:f,compilerOptions:{target:99,module:99,jsx:4}}).outputText,shortCircuit:true}}return next(url,c)}});
+mockMenuDocument();
+const { default: FieldMenu } = await import("../src/shared/ui/FieldMenu.tsx");
+const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {validateDefinitions,normalizeProperties,propertyValue,mergePropertySchemas}=await import('../src/domain/properties/tree-properties.ts');
 const {parsePropertyExpression}=await import('../src/domain/properties/property-expressions.ts');
@@ -70,10 +74,10 @@ const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/c
 const {messages}=await import('../src/shared/i18n/translations.ts');
 let applied;
 const schemaContext={tree:{nodes:[node]},definitions:[],owned:true,busy:false,$tr:v=>v,clearFilters(){},setModal(){},commitSchema:v=>(applied=v,true)};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
+await act(async()=>{instance=create(withPrompts(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog))))});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.children.includes('إضافة خاصية للشجرة')).props.onClick());
 await act(async()=>instance.root.findAllByType('input')[0].props.onChange({target:{value:'Greeting'}}));
-await act(async()=>instance.root.findAllByType('select').find(s=>s.props.value==='none').props.onChange({target:{value:'constant'}}));
+await act(async()=>instance.root.findAllByType(FieldMenu).find(s=>s.props.value==='none').props.onValueChange('constant'));
 await act(async()=>instance.root.findAllByType('input').find(i=>i.props.maxLength===10000).props.onChange({target:{value:'Hi'}}));
 await act(async()=>instance.root.findAllByType('label').find(l=>l.children.includes(messages.readOnlyValueUpdatesAutomatically)).findByType('input').props.onChange({target:{checked:true}}));
 await act(async()=>instance.root.findByType('form').props.onSubmit({preventDefault(){}}));
@@ -95,9 +99,9 @@ assert.equal(libraryGroups(trees.filter(t=>t.id==='other'),'visibility',[],'u')[
 assert.equal(libraryGroups(trees.filter(t=>t.id==='other'),'type',[{id:'empty',name:'Empty',icon:'',color:''}],'u').length,1);
 console.log('PASS library drag planner: tree/folder moves, no-op destinations, cycles, owner isolation, invalid payloads and empty group suppression');
 
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog)))});
+await act(async()=>{instance=create(withPrompts(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog))))});
 await act(async()=>instance.root.findAllByType('button').find(b=>b.children.includes('إضافة خاصية للشجرة')).props.onClick());
-await act(async()=>instance.root.findAllByType('select').find(s=>s.props.value==='none').props.onChange({target:{value:'expression'}}));
+await act(async()=>instance.root.findAllByType(FieldMenu).find(s=>s.props.value==='none').props.onValueChange('expression'));
 const expressionArea=instance.root.findByProps({'aria-label':'تعبير القيمة الافتراضية'});assert.equal(expressionArea.type,'textarea');assert.equal(expressionArea.props.rows,5);
 await act(async()=>expressionArea.props.onChange({target:{value:'{{name}} + "\n" + "Text"'}}));
 assert(instance.root.findByProps({'aria-label':'تعبير القيمة الافتراضية'}).props.value.includes('Text'));

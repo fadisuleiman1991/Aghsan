@@ -9,9 +9,10 @@ import { getLocale, isLanguage } from "../../shared/i18n/locales";
 import { definitionColumns, inferDefinitions, propertyValue } from "../../domain/properties/tree-properties";
 import type { Node, Property, Tree } from "../../domain/trees/model";
 import { isQuizColumn, quizColumnValue, quizColumnLabels } from "../../domain/trees/quiz-columns";
+import { allowedParentRelationsColumn, childRelationsColumn, parentRelationColumn, relationCellText } from "../../domain/trees/node-relations";
 import { taskLabels, taskStatus } from "../../domain/trees/tasks";
 import { baseTypes } from "../../domain/trees/model";
-import { flatten } from "../../domain/trees/model";
+import { exportRows } from "./export-scope";
 import { imageUrl } from "./export-data";
 
 function entries(props: Property[], prefix = ""): [string, string][] {
@@ -22,6 +23,9 @@ function entries(props: Property[], prefix = ""): [string, string][] {
 }
 const labels: Record<string, string> = {
   name: messages.name,
+  [allowedParentRelationsColumn]: messages.allowedParentRelations,
+  [childRelationsColumn]: messages.allowedChildRelations,
+  [parentRelationColumn]: messages.relationToParent,
   kind: messages.representation,
   description: messages.description,
   color: messages.color,
@@ -42,7 +46,7 @@ function value(n: Node, k: string, t: (key: string) => string): string {
     entries(n.props).find(([name]) => name === k.slice(2))?.[1] || "";
   return String((n as unknown as Record<string, unknown>)[k] ?? "");
 }
-export async function exportExcel(
+export async function createExcel(
   tree: Tree,
   columns: string[],
   sum: boolean,
@@ -120,7 +124,8 @@ export async function exportExcel(
     })),
     ...internal.map((k) => ({ header: k, key: k, width: 20, hidden: true })),
   ];
-  const rows = flatten(tree.nodes);
+  const relations = new Map(tree.relationTypes?.map(({ id, label }) => [id, label]));
+  const rows = exportRows(tree.nodes, options?.orderedRows);
   rows.forEach(({ node: n }) => {
     const original = originals.get(n.id) || n;
     const row: any = {
@@ -153,7 +158,7 @@ export async function exportExcel(
       const raw =
         k === "image"
           ? imageUrl(n.image, window.location.origin)
-          : value(n, k, tr);
+          : k === parentRelationColumn || k === allowedParentRelationsColumn || k === childRelationsColumn ? relationCellText(n, k, relations, tr) : value(n, k, tr);
       row[k] =
         raw.trim() !== "" && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
       if (k === "image" && raw && options?.imageMode !== "icon")
@@ -227,10 +232,10 @@ export async function exportExcel(
     if (!total.getCell(1).value) total.getCell(1).value = tr(messages.exportTotal);
   }
   const data = await workbook.xlsx.writeBuffer();
-  download(
-    new Blob([data as BlobPart], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    }),
-    tree.name + ".xlsx",
-  );
+  return new Blob([data as BlobPart], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+}
+export async function exportExcel(...args: Parameters<typeof createExcel>) {
+  download(await createExcel(...args), args[0].name + ".xlsx");
 }

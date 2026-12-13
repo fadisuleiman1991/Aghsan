@@ -56,7 +56,6 @@ function cloneSmall(el: HTMLElement) {
       body.appendChild(row);
     }
   } else clone = el.cloneNode(true) as HTMLElement;
-  clone.querySelector(".card-size-face")?.remove();
   clone.setAttribute("aria-hidden", "true");
   clone.setAttribute("inert", "");
   for (const item of [clone, ...clone.querySelectorAll<HTMLElement>("*")]) {
@@ -87,6 +86,7 @@ export function installMotion(root: HTMLElement) {
     ghosts = new Set<HTMLElement>();
   const context = () => ({
     tree: root.dataset.motionTree || "",
+    branchMove: root.querySelector<HTMLElement>(".canvas-scroll")?.dataset.motionBranchMove,
     scope: root.dataset.motionScope || "",
     depth: Number(root.dataset.motionDepth || 0),
     view: root.dataset.motionView || "",
@@ -272,7 +272,7 @@ export function installMotion(root: HTMLElement) {
       backdrop.className = "motion-ghost motion-exit-backdrop";
       backdrop.setAttribute("aria-hidden", "true");
       backdrop.setAttribute("inert", "");
-      document.body.appendChild(backdrop);
+      (document.fullscreenElement || document.body).appendChild(backdrop);
       ghosts.add(backdrop);
       const fade = backdrop.animate?.([{ opacity: 1 }, { opacity: 0 }], {
         duration: motionDuration,
@@ -286,9 +286,9 @@ export function installMotion(root: HTMLElement) {
     }
     if (holder) {
       holder.appendChild(ghost);
-      document.body.appendChild(holder);
+      (document.fullscreenElement || document.body).appendChild(holder);
       ghosts.add(holder);
-    } else document.body.appendChild(ghost);
+    } else (document.fullscreenElement || document.body).appendChild(ghost);
     ghosts.add(ghost);
     const animation = ghost.animate?.(
       anchor ? collapseFrames(dy) : [{ opacity: 1 }, { opacity: 0 }],
@@ -402,7 +402,7 @@ export function installMotion(root: HTMLElement) {
         width: viewport.width + "px", height: viewport.height + "px",
         overflow: "hidden", pointerEvents: "none",
       });
-      const host = stage.querySelector<HTMLElement>("[data-slide-fullscreen]") || document.body;
+      const host = stage.closest<HTMLElement>("[data-workspace-fullscreen]") || document.fullscreenElement || document.body;
       host.appendChild(holder);
       ghosts.add(holder);
       const exits: Promise<unknown>[] = [];
@@ -452,7 +452,8 @@ export function installMotion(root: HTMLElement) {
     );
     const animated = new Set<HTMLElement>();
     let count = 0;
-    if (nav) {
+    const branchMove = !!current.branchMove && current.branchMove !== previous.branchMove;
+    if (nav && !branchMove) {
       const stage = root.querySelector<HTMLElement>(".canvas-scroll");
       if (stage) {
         const scopeChanged = current.view === previous.view &&
@@ -461,8 +462,9 @@ export function installMotion(root: HTMLElement) {
         if (scopeChanged && hierarchicalView) {
           // The full hierarchy stays put; animate individual rows, not the canvas.
         } else {
-          if (nav.kind === "slide" && current.view === "slides")
-            slideTransition(stage, nav);
+          if (nav.kind === "slide" && current.view === "slides") {
+            if (root.dataset.motionSlideTransition !== "off") slideTransition(stage, nav);
+          }
           else if (!dragging && !(
             scopeChanged && branchTransition(stage, current, next, nav.kind === "enter")
           ))
@@ -512,7 +514,12 @@ export function installMotion(root: HTMLElement) {
           const dx = before.rect.left - item.rect.left,
             dy = before.rect.top - item.rect.top;
           if (Math.abs(dx) + Math.abs(dy) > 1) {
-            animate(el, movementFrames(dx, dy));
+            if (branchMove && el.closest(".canvas-scroll")) {
+              // Show short, gentle movement rather than sliding entire rows/cards
+              // across the viewport when the destination branch opens.
+              const limit = (offset: number) => Math.max(-18, Math.min(18, offset));
+              animate(el, movementFrames(limit(dx), limit(dy)), 380);
+            } else animate(el, movementFrames(dx, dy));
             animated.add(el);
           } else if (el.matches(".inspector,.canvas-layout,.dialog-body"))
             animate(el, [
@@ -539,7 +546,7 @@ export function installMotion(root: HTMLElement) {
             )
           )
             continue;
-          if (nav && item.clip && item.element.matches("[data-motion-item]"))
+          if ((nav || branchMove) && item.clip && item.element.matches("[data-motion-item]"))
             continue;
           // Remove collapsed descendants with their branch; the surviving rows
           // close the gap without floating clones crossing over them.
@@ -591,6 +598,7 @@ export function installMotion(root: HTMLElement) {
       "aria-expanded",
       "aria-pressed",
       "data-motion-content",
+      "data-motion-branch-move",
       "data-motion-scope",
       "data-motion-depth",
       "data-motion-view",

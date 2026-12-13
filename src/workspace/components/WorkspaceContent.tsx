@@ -9,14 +9,16 @@ import TreeCanvas from "../../features/tree-editor/components/TreeCanvas";
 import TreeHeading from "../../features/tree-editor/components/TreeHeading";
 import WorkspaceFooter from "./WorkspaceFooter";
 import WorkspaceToolbar from "./WorkspaceToolbar";
+import TreeFullscreen from "../../features/tree-editor/components/TreeFullscreen";
 
-export default function WorkspaceContent() {
+export default function WorkspaceContent({ desktop = false }: { desktop?: boolean }) {
   const {
     $tr,
     user,
     trees,
     tree,
     loading,
+    linkedTreeUnavailable,
     setNewTree,
     setModal,
     typeName,
@@ -29,46 +31,51 @@ export default function WorkspaceContent() {
       <h1>{$tr(messages.preparingYourWorkspace)}</h1>
     </div>
   ) : !tree ? (
-    <div className="welcome-frame">
+    <div className="welcome-frame" data-focus-group="home">
+      {linkedTreeUnavailable && (
+        <p className="form-error welcome-link-alert" role="alert">{$tr(messages.treeLinkUnavailable)}</p>
+      )}
       <div className="welcome">
-        <div className="welcome-symbol">
-          <GitBranch size={62} />
-        </div>
-        <span className="eyebrow">
-          {$tr(messages.everyIdeaStartsWithABranch)}
-        </span>
-        <h1>
-          {$tr(messages.giveYourIdeas)}
-          <br />
-          <em>{$tr(messages.roomToGrow)}</em>
-        </h1>
-        <p>
-          {$tr(messages.homeTreeSummary)}
-          <br />
-          {$tr(messages.moveFromTheBigPictureToThe)}
-        </p>
-        <div className="inline welcome-actions">
-          <button
-            className="primary button"
-            onClick={() => {
-              if (!protect()) return;
-              setNewTree({ name: "", type: "content", folder: "" });
-              setModal("tree");
-            }}
-          >
-            <Plus size={18} />
-            {$tr(
-              hasOwnTrees
-                ? messages.createNewTree
-                : messages.createYourFirstTree,
-            )}
-          </button>
-          {!user && (
-            <button className="button" onClick={() => setModal("auth")}>
-              <LogIn size={18} />
-              {$tr(messages.logIn)}
+        <div className="welcome-intro">
+          <div className="welcome-symbol">
+            <GitBranch size={62} />
+          </div>
+          <span className="eyebrow">
+            {$tr(messages.everyIdeaStartsWithABranch)}
+          </span>
+          <h1>
+            {$tr(messages.giveYourIdeas)}
+            <br />
+            <em>{$tr(messages.roomToGrow)}</em>
+          </h1>
+          <p>
+            {$tr(messages.homeTreeSummary)}
+            <br />
+            {$tr(messages.moveFromTheBigPictureToThe)}
+          </p>
+          <div className="inline welcome-actions">
+            <button
+              className="primary button"
+              onClick={() => {
+                if (!protect()) return;
+                setNewTree({ name: "", type: "content", folder: "" });
+                setModal("tree");
+              }}
+            >
+              <Plus size={18} />
+              {$tr(
+                hasOwnTrees
+                  ? messages.createNewTree
+                  : messages.createYourFirstTree,
+              )}
             </button>
-          )}
+            {!user && (
+              <button className="button" onClick={() => setModal("auth")}>
+                <LogIn size={18} />
+                {$tr(messages.logIn)}
+              </button>
+            )}
+          </div>
         </div>
         <div className="type-showcase">
           {selectableTreeTypes(baseTypes)
@@ -97,13 +104,13 @@ export default function WorkspaceContent() {
     </div>
   ) : (
     <NodeTypeProvider key={tree.id}>
-      <div className="tree-workspace">
-        <TreeHeading />
-        <WorkspaceToolbar />
+      <TreeFullscreen>{control => <>
+        <TreeHeading desktop={desktop} />
+        <WorkspaceToolbar desktop={desktop} fullscreenControl={control} />
         <Breadcrumb />
-        <TreeCanvas />
+        <TreeCanvas desktop={desktop} />
         <WorkspaceFooter />
-      </div>
+      </>}</TreeFullscreen>
     </NodeTypeProvider>
   );
 }

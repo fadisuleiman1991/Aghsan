@@ -5,6 +5,7 @@ import { readExecutionProfile } from "./execution-profile.mjs";
 const [command, ...args] = process.argv.slice(2);
 process.env.NEXT_PUBLIC_AGHSAN_BUILD_ID ||= new Date().toISOString();
 if (!["dev", "build"].includes(command)) throw new Error("Expected dev or build.");
+await import("./generate-code-tree.mjs");
 const managedLinux = readExecutionProfile() === "managed-linux";
 
 if (managedLinux && command === "build") {

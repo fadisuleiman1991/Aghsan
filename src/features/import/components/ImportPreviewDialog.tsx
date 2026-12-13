@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { messages } from "../../../shared/i18n/translations";
 import CountLabel from "../../../shared/ui/CountLabel";
+import ConfirmationContent from "../../../shared/ui/ConfirmationContent";
 import ImportDestination from "./ImportDestination";
 import ImportOptions from "./ImportOptions";
 import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
@@ -15,6 +16,7 @@ import { useWorkspace } from "../../../workspace/context";
 export default function ImportPreviewDialog() {
   const { modal, importFlow } = useWorkspace();
   const { importNodes, importSource } = importFlow;
+  if (modal === "importArchivePreview" && importFlow.archivePreview) return <LibraryArchivePreview />;
   return modal === "importPreview" && (importNodes || importSource) ? <ImportPreviewContent /> : null;
 }
 
@@ -120,4 +122,30 @@ function ImportPreviewContent() {
       </button>
     </DataTranslationEditor>
   );
+}
+
+function LibraryArchivePreview() {
+  const { $tr, busy, importFlow, closeModal } = useWorkspace();
+  const data = importFlow.archivePreview!;
+  const folders = new Map(data.folders.map(f=>[f.id,f]));
+  const folderPath=(id:string|null)=>{
+    const parts:string[]=[];
+    for(let current=id;current;current=folders.get(current)?.parent??null)parts.unshift(folders.get(current)?.name??"");
+    return parts.join(" / ");
+  };
+  return <ConfirmationContent
+    question={$tr(messages.libraryArchiveImportConfirm)}
+    details={<>
+      <p className="confirmation-detail">{$tr(messages.libraryArchiveImportHint)}</p>
+      <p><CountLabel count={data.folders.length} label={$tr(messages.folders)} /> · <CountLabel count={data.trees.length} label={$tr(messages.libraryArchiveTrees)} /></p>
+      {data.warnings.map(w=><p className="import-warning" key={w}>{$tr(w)}</p>)}
+      <div className="import-preview">
+        {data.folders.map(f=><div key={f.id}>📁 <bdi>{folderPath(f.id)}</bdi></div>)}
+        {data.trees.map((t,i)=><div key={i}><bdi>{t.folder ? folderPath(t.folder)+" / " : ""}{t.name}</bdi></div>)}
+      </div>
+    </>}
+    confirmLabel={$tr(messages.libraryArchiveImportCopies)} cancelLabel={$tr(messages.cancel)}
+    busy={busy} confirmDisabled={!data.trees.length && !data.folders.length}
+    onConfirm={() => void importFlow.confirmLibraryImport()} onCancel={closeModal}
+  />;
 }

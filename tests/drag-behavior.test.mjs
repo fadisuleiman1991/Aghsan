@@ -32,21 +32,86 @@ for(const view of ['tree','table','grid','slides']){
  await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...base,view}},React.createElement(CanvasActions)))});
  await act(async()=>instance.root.findByProps({'aria-label':'تحديد الكل'}).props.onChange());assert.deepEqual([...selected].sort(),['root']);await act(async()=>instance.unmount());selected=new Set();
 }
+for (const view of ['grid','slides','tree','table']) {
+ const context = {...base, view, scope:'closed', setScope:id=>{selected=id}, setSelected(){}};
+ await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:context},React.createElement(CanvasActions)))});
+ const buttons = instance.root.findAllByProps({'aria-label':'المستوى السابق'});
+ const slot = instance.root.findByProps({className:'canvas-selection-actions'}).findAllByType('button').filter(button=>button.props['data-level-action']);
+ assert.equal(slot.length,1,'each view has exactly one level-action slot');
+ assert.equal(slot[0].props['data-level-action'],view==='grid'||view==='slides'?'parent':'expand');
+
+ assert.equal(buttons.length,Number(view==='grid'||view==='slides'));
+ if (buttons.length) {
+  assert.equal(buttons[0].props.disabled,false);
+  await act(async()=>buttons[0].props.onClick());
+  assert.equal(selected,'root','normal toolbar ascends exactly one level');
+ }
+ await act(async()=>instance.unmount());
+}
 console.log('PASS select all: collapsed descendants stay unselected in every view');
+const {default:CardActionFooter}=await import('../src/features/tree-editor/components/CardActionFooter.tsx');
+const {default:NodeOperations}=await import('../src/features/tree-editor/components/NodeOperations.tsx');
+const {useDialogNavigation}=await import('../src/workspace/hooks/useDialogNavigation.ts');
+const {hiddenCardShortcuts}=await import('../src/features/tree-editor/card-action-fit.ts');
+const sizes=new Map([['branches',66],['level',28],['info',28],['favorite',28],['bulk',28]]);
+for (const [width, hidden] of [[221,[]],[220,['branches']],[150,['branches','info']],[118,['branches','info','favorite']],[86,['branches','info','favorite','bulk']],[56,['branches','info','favorite','bulk','level']]]) {
+  assert.deepEqual([...hiddenCardShortcuts(width,28,3,sizes)],hidden);
+}
+for (const view of ['grid','slides']) {
+  let detail,favorite;
+  const item=nodes[1];
+  function Harness(){
+    const dialogs=useDialogNavigation();
+    const ctx = {...base,...dialogs,view,tree:{id:'test',nodes},selected:'root',owned:false,multiIds:new Set(),
+      favoritesReady:true,toggleFavoriteForNode(id){favorite=id},
+      openCardOperations(id,data){dialogs.openCardOperations(id,{...data,hidden:new Set(['info','favorite'])})}};
+    return React.createElement(WorkspaceContext.Provider,{value:ctx},React.createElement(React.Fragment,null,
+      React.createElement(CardActionFooter,{node:item,name:item.name,branchCount:1,onShowDetails:node=>{detail=node.id;}}),
+      React.createElement(NodeOperations)));
+  }
+  await act(async()=>{instance=create(React.createElement(Harness))});
+  const footer = instance.root.findByProps({ className: 'card-footer node-buttons card-action-footer' });
+  assert.deepEqual(footer.findAllByType('button').map(button => button.props['data-card-shortcut']),
+    ['info', 'favorite', 'level', undefined], 'branch entry follows the star while the menu stays last');
+  const click=()=>instance.root.findByProps({className:'icon-button card-action-menu'}).props.onClick({stopPropagation(){}});
+  await act(async()=>click());
+  const dialog=instance.root.findByType('dialog');
+  assert.ok(dialog.findByProps({className:'card-operations-branch-count'}));
+  const options=dialog.findAllByProps({className:'action-button '});
+  assert.equal(options.length,5,'shortcuts share the same first operations menu');
+  await act(async()=>options[0].props.onClick());
+  assert.equal(detail,item.id);
+  assert.equal(instance.root.findAllByType('dialog').length,0);
+  await act(async()=>click());
+  await act(async()=>instance.root.findByType('dialog').findAllByProps({className:'action-button '})[1].props.onClick());
+  assert.equal(favorite,item.id);
+  await act(async()=>instance.unmount());
+}
+// This renderer has no browser DOM for portals/positioning. Keep the actual
+// choice wiring mounted and exercise popover positioning separately in preview.
+registerHooks({resolve(specifier, context, next) {
+  if (specifier === 'radix-ui' && context.parentURL?.endsWith('/BranchMovement.tsx'))
+    return next('data:text/javascript,' + encodeURIComponent(
+      'export const Popover = {Root: p => p.children, Trigger: p => p.children, Portal: p => p.children, Content: p => p.children};'));
+  return next(specifier, context);
+}});
 const {default:BranchMovement}=await import('../src/features/tree-editor/components/BranchMovement.tsx');
-const commands=[];const moveContext={...base,owned:true,tree:{nodes},movementNode:'root',setMovementNode(){},performBranchMove:(id,mode,dry)=>{if(!dry)commands.push(mode);return true}};
+const commands=[];const moveContext={...base,owned:true,tree:{nodes},movementNode:'root',setMovementNode(){},previewBranchMove:()=>({destination:[],adjusted:0}),performBranchMove:(id,mode,dry)=>{if(!dry)commands.push(mode);return true}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:moveContext},React.createElement(BranchMovement,{id:'root'})))});
 assert.equal(instance.root.findAllByProps({className:'action-button '}).length,2);
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[0].props.onClick());assert.equal(commands.at(-1),'indent');
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdentMerge');
+assert.equal(instance.root.findAllByType('input').length,1);
+assert.equal(instance.root.findAllByType('small').length,0);
 await act(async()=>instance.root.findByType('input').props.onChange({target:{checked:false}}));
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[0].props.onClick());assert.equal(commands.at(-1),'indentOnly');
-await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdent');await act(async()=>instance.unmount());
-console.log('PASS simplified movement dialog: exactly two actions mapped to the adaptation checkbox');
+await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdent');
+await act(async()=>instance.unmount());
+console.log('PASS direct movement: adaptation option with no explanatory display');
 const {default:SlidesView}=await import('../src/features/tree-editor/components/SlidesView.tsx');
 const intervals=new Map();globalThis.setInterval=fn=>{intervals.set(++sequence,fn);return sequence};globalThis.clearInterval=id=>intervals.delete(id);
 let slide=0;const drag={current:'root'};
-const slideContext={...base,owned:false,tree:{id:'test',nodes},view:'slides',levelNodes:nodes,slide:0,setSlide:fn=>{slide=fn(slide)},drag,setNodeDropTarget(){},cardFace:'image',activeType:{semantics:'content'},selected:null};
+const slideContext={...base,owned:false,tree:{id:'test',nodes},view:'slides',levelNodes:nodes,slide:0,setSlide:fn=>{slide=fn(slide)},drag,startNodeDrag(id){drag.current=id},finishNodeDrag(){drag.current=null},setNodeDropTarget(){},cardFace:'image',activeType:{semantics:'content'},selected:null};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:slideContext},React.createElement(SlidesView)))});
 const arrow=instance.root.findByProps({'data-slide-direction':1});await act(async()=>arrow.props.onDragOver({preventDefault(){},stopPropagation(){}}));
 assert.equal(intervals.size,1);await act(async()=>[...intervals.values()][0]());assert.equal(slide,1);assert.equal(drag.current,'root');
@@ -55,53 +120,45 @@ await act(async()=>arrow.props.onDragLeave());assert.equal(intervals.size,0);
 await act(async()=>instance.unmount());
 console.log('PASS slide drag navigation: hover advances without changing the source, stops on leave and respects bounds');
 
-// The same button exits native full screen and the mobile/embedded fallback.
-const slidesHost = instance => instance.root.findByProps({className: 'slides'});
-const fullscreenToggle = instance => instance.root.findByProps({className: 'icon-button slide-fullscreen-toggle'});
+// The app controls fullscreen for Escape and never asks the browser to own it.
+const {default:TreeFullscreen}=await import('../src/features/tree-editor/components/TreeFullscreen.tsx');
+const slidesHost = instance => instance.root.findByProps({className: 'tree-workspace'});
+const slideDeck = context => React.createElement(WorkspaceContext.Provider,{value:context},
+  React.createElement(TreeFullscreen,null,control=>React.createElement(React.Fragment,null,control,React.createElement(SlidesView))));
+const deckOptions={createNodeMock:element=>element.props.className==='tree-workspace'?fullscreenTarget:null};
+const fullscreenToggle = instance => instance.root.findByProps({className: 'icon-button workspace-fullscreen-toggle'});
 const emitFullscreen = () => {for (const fn of listeners.get('fullscreenchange') || []) fn();};
 let nativeFullScreenRequests = 0;
 const fullscreenTarget = {async requestFullscreen(){nativeFullScreenRequests++;document.fullscreenElement=this;emitFullscreen();}};
 document.fullscreenEnabled = true;
 document.fullscreenElement = null;
 document.exitFullscreen = async () => {document.fullscreenElement=null;emitFullscreen();};
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:slideContext},React.createElement(SlidesView)),{createNodeMock:element=>element.props.className==='slides'?fullscreenTarget:null});});
+await act(async()=>{instance=create(slideDeck(slideContext),deckOptions);});
 const enterLabel = fullscreenToggle(instance).props['aria-label'];
 await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(nativeFullScreenRequests,1);
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'native');
+assert.equal(nativeFullScreenRequests,0);
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport');
 assert.notEqual(fullscreenToggle(instance).props['aria-label'],enterLabel);
-await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined);
-await act(async()=>fullscreenToggle(instance).props.onClick());
-await act(async()=>document.exitFullscreen());
-assert.equal(fullscreenToggle(instance).props['aria-label'],enterLabel,'browser Escape restores the enter button');
-document.fullscreenEnabled = false;
-await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'viewport');
-await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined);
-document.fullscreenEnabled = true;
-fullscreenTarget.requestFullscreen=async()=>{throw new Error('Fullscreen not allowed by embed');};
-await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'viewport');
-await act(async()=>slidesHost(instance).props.onKeyDown({key:'Escape',preventDefault(){},stopPropagation(){}}));
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined);
+assert.ok(instance.root.findByProps({className:'toast workspace-fullscreen-toast'}));
+const exitKey = (selectorMatch = null) => ({key:'Escape',currentTarget:{ownerDocument:{querySelector:()=>selectorMatch}},preventDefault(){},stopPropagation(){}});
+await act(async()=>slidesHost(instance).props.onKeyDown(exitKey({})));
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport','modal/menu owns Escape first');
+await act(async()=>slidesHost(instance).props.onKeyDown(exitKey()));
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],undefined);
 await act(async()=>instance.unmount());
 assert.equal(listeners.get('fullscreenchange').size,0);
-console.log('PASS fullscreen: toggle in and out, browser exit, embedded fallback, Escape, and listener cleanup');
-
+console.log('PASS app fullscreen: shared toast, browser ownership avoided, modal-first Escape and cleanup');
 
 // Opening a leaf does not replace the Slides controls with a generic empty view.
 const {messages}=await import('../src/shared/i18n/translations.ts');
 const slideCommands=[];
 const branchContext={...slideContext,owned:true,scope:'deep',setScope:id=>slideCommands.push(['scope',id]),setSelected:id=>slideCommands.push(['select',id]),addNode:id=>slideCommands.push(['add',id])};
-const slideDeck = context => React.createElement(WorkspaceContext.Provider,{value:context},React.createElement(SlidesView));
 document.fullscreenEnabled=false;
-await act(async()=>{instance=create(slideDeck({...branchContext,scope:'closed',levelNodes:[nodes[2]]}),{createNodeMock:element=>element.props.className==='slides'?fullscreenTarget:null});});
+await act(async()=>{instance=create(slideDeck({...branchContext,scope:'closed',levelNodes:[nodes[2]]}),deckOptions);});
 await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'viewport');
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport');
 await act(async()=>instance.update(slideDeck({...branchContext,levelNodes:[]})));
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'viewport','entering an empty branch preserves fullscreen and its exit');
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport','entering an empty branch preserves fullscreen and its exit');
 const emptyCard=instance.root.findByProps({className:'node-card slide-empty-card'});
 const emptyFooter=emptyCard.findByProps({className:'card-footer ui-fixed-region'});
 for(const label of [messages.openDescendants,messages.viewItemDetails,messages.addNodeToFavorites,messages.nodeOperations])
@@ -109,11 +166,12 @@ for(const label of [messages.openDescendants,messages.viewItemDetails,messages.a
 const navigation=instance.root.findByProps({className:'slide-controls ui-fixed-region'});
 for(const label of [messages.previousItem,messages.nextItem])
  assert.equal(navigation.findByProps({'aria-label':label}).props.disabled,true);
-assert.equal(fullscreenToggle(instance).props.disabled,false);
+assert.notEqual(fullscreenToggle(instance).props.disabled,true);
+await act(async()=>instance.root.findByProps({className:'workspace-fullscreen-context'}).findByProps({'aria-label':messages.previousLevel}).props.onClick());
 await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined);
-assert.equal(fullscreenToggle(instance).props.disabled,true);
-await act(async()=>navigation.findByProps({'aria-label':messages.previousLevel}).props.onClick());
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],undefined);
+assert.notEqual(fullscreenToggle(instance).props.disabled,true);
+assert.equal(navigation.findAllByProps({'aria-label':messages.previousLevel}).length,0,'avoid a duplicate in the slide footer');
 await act(async()=>emptyFooter.findAllByType('button').find(button=>button.props.className==='button').props.onClick());
 assert.deepEqual(slideCommands,[['scope','closed'],['select','deep'],['add','deep']]);
 await act(async()=>instance.update(slideDeck({...branchContext,owned:false,levelNodes:[]})));
@@ -149,7 +207,6 @@ globalThis.window=historyHost;
 document.fullscreenEnabled=false;
 const onSlide=()=>instance.root.findAllByType('article').find(node=>node.props['data-node-id'])?.props['data-node-id'];
 const twoUp={...slideContext,slide:1,setSlide(){throw Error('fullscreen back must not change slide')}};
-const deckOptions={createNodeMock:element=>element.props.className==='slides'?fullscreenTarget:null};
 await act(async()=>{instance=create(slideDeck(twoUp),deckOptions);});
 const page=historyHost.location.href;
 assert.equal(onSlide(),'closed');
@@ -160,11 +217,11 @@ assert.deepEqual(historyHost.history.state.other,{keep:42});
 await act(async()=>{historyHost.history.back();historyHost.flush()});
 assert.equal(historyHost.index,1);
 assert.equal(historyHost.queued,0);
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined);
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],undefined);
 assert.equal(onSlide(),'closed');
 assert.deepEqual(historyHost.history.state,historyHost.base);
 await act(async()=>{historyHost.history.forward();historyHost.flush()});
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined);
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],undefined);
 assert.deepEqual(historyHost.history.state,historyHost.base,'forward clears the stale marker, without reopening fullscreen');
 await act(async()=>{historyHost.history.back();historyHost.flush()});
 for (let i=0;i<3;i++) {
@@ -174,52 +231,55 @@ for (let i=0;i<3;i++) {
   await act(async()=>fullscreenToggle(instance).props.onClick());
   assert.equal(historyHost.queued,1);
   await act(async()=>fullscreenToggle(instance).props.onClick());
-  assert.equal(slidesHost(instance).props['data-slide-fullscreen'],undefined,'rapid reentry waits for pending history traversal');
+  assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],undefined,'rapid reentry waits for pending history traversal');
   await act(async()=>historyHost.flush());
   assert.equal(historyHost.index,1);
 }
 document.fullscreenEnabled=true;
-fullscreenTarget.requestFullscreen=async function(){document.fullscreenElement=this;emitFullscreen()};
 await act(async()=>fullscreenToggle(instance).props.onClick());
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'native');
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport');
 await act(async()=>{historyHost.history.back();historyHost.flush()});
-assert.equal(historyHost.queued,0,'native hardware back must not navigate twice');
+assert.equal(historyHost.queued,0,'hardware back does not navigate twice');
 assert.equal(document.fullscreenElement,null);
 assert.equal(onSlide(),'closed');
-await act(async()=>fullscreenToggle(instance).props.onClick());
-await act(async()=>{
-  // The browser can emit fullscreenchange just before popstate on one Back.
-  historyHost.history.back();
-  await document.exitFullscreen();
-  historyHost.flush();
-  await new Promise(resolve=>setTimeout(resolve,10));
-});
-assert.equal(historyHost.queued,0);
-assert.equal(historyHost.index,1,'racing fullscreenchange cannot leave the page');
-await act(async()=>fullscreenToggle(instance).props.onClick());
-await act(async()=>{
-  await document.exitFullscreen();
-  await new Promise(resolve=>setTimeout(resolve,10));
-  assert.equal(historyHost.queued,1,'fullscreenchange alone still removes its marker');
-  historyHost.flush();
-});
 document.fullscreenEnabled=false;
 await act(async()=>fullscreenToggle(instance).props.onClick());
 await act(async()=>instance.update(slideDeck({...branchContext,levelNodes:[]})));
-assert.equal(slidesHost(instance).props['data-slide-fullscreen'],'viewport');
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport');
 await act(async()=>{historyHost.history.back();historyHost.flush()});
 assert.equal(instance.root.findByProps({className:'node-card slide-empty-card'}).props.className,'node-card slide-empty-card');
 assert.equal(historyHost.index,1);
 await act(async()=>instance.update(slideDeck(twoUp)));
 await act(async()=>fullscreenToggle(instance).props.onClick());
+const fullscreenBar = instance.root.findByProps({ className: 'workspace-fullscreen-toolbar' });
+const fullscreenTabs = fullscreenBar.findByProps({ className: 'view-tabs' }).findAllByType('button');
+assert.equal(fullscreenTabs.length, 4, 'four view buttons stay available within the fullscreen surface');
+assert.deepEqual(fullscreenBar.children.map(child=>child.props.className),
+  ['workspace-fullscreen-context','workspace-tools-separator view-tools-separator',undefined,undefined,
+    'workspace-tools-separator view-tools-separator workspace-fullscreen-exit-separator','icon-button workspace-fullscreen-toggle']);
+assert.equal(fullscreenBar.findByProps({className:'icon-button fullscreen-more-actions-trigger'}).props['aria-label'],messages.fullscreenMoreActions);
+const levelControls = fullscreenBar.findByProps({className:'workspace-fullscreen-context'});
+assert.equal(levelControls.findByProps({'aria-label':messages.previousLevel}).props.disabled,true);
+const contextControls = levelControls.findByProps({className:'canvas-selection-actions'}).children;
+assert.equal(contextControls.length, 3, 'formatting occupies the third contextual slot');
+assert.equal(levelControls.findAllByType('button').at(-1).props['aria-label'],messages.formatSlideView);
+
+assert.deepEqual(fullscreenTabs.map(button => button.props['aria-pressed']), [false, false, false, true]);
+let switchedTo = null;
+await act(async()=>instance.update(slideDeck({...twoUp,setView:view=>{switchedTo=view;}})));
+await act(async()=>instance.root.findByProps({ className: 'workspace-fullscreen-toolbar' })
+  .findByProps({ className: 'view-tabs' }).findAllByType('button')[1].props.onClick());
+assert.equal(switchedTo,'grid','fullscreen grid tab uses the normal workspace view switch');
 await act(async()=>instance.update(slideDeck({...twoUp,view:'grid'})));
-assert.equal(historyHost.queued,1,'leaving Slides removes only its history entry');
+assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport','switching views keeps the workspace fullscreen');
+assert.equal(historyHost.queued,0);
+await act(async()=>fullscreenToggle(instance).props.onClick());
 await act(async()=>historyHost.flush());
 assert.equal(historyHost.index,1);
 await act(async()=>instance.unmount());
 assert.equal(historyHost.events.get('popstate').size,0);
 delete globalThis.window;
-console.log('PASS fullscreen Back: same route and card, native and fallback, no extra traversal, rapid re-entry, empty branches and normal exit');
+console.log('PASS fullscreen Back: same route and card, no extra traversal, rapid re-entry, empty branches and normal exit');
 
 // Native touch listeners cover the whole frame, including nested scrolling bodies.
 const {useSlideSwipe}=await import('../src/features/tree-editor/hooks/useSlideSwipe.ts');
@@ -488,3 +548,220 @@ assert.deepEqual(widthsSaved,[205],'cancel restores the prior width');
 await act(async()=>separator.onKeyDown({key:'ArrowRight',shiftKey:true,preventDefault(){},stopPropagation(){}}));
 assert.deepEqual(widthsSaved,[205,140],'RTL keyboard resize follows physical separator direction');
 await act(async()=>instance.unmount());
+
+const { resolveVerticalDrop } = await import('../src/features/tree-editor/drop-zone.ts');
+const { dropSelectedBranches } = await import('../src/domain/trees/bulk-branches.ts');
+const { children } = await import('../src/domain/trees/model.ts');
+const deepChain = Array.from({length: 10}, (_, i) => node('level-' + (i + 1), i ? 'level-' + i : null));
+const dragged = node('dragged');
+const afterBranch = {...node('next-root'), order: 2};
+const complex = [{...dragged, order: 0}, ...deepChain.map((entry, i) => i ? entry : {...entry, order: 1}), afterBranch];
+const orderedRows = complex.map(n => n.id);
+const dragging = new Set([dragged.id]);
+for (const [upper, lower, parentId] of [['level-8', 'level-9', 'level-8'], ['level-10', 'next-root', null]]) {
+  const upperHit = resolveVerticalDrop({id: upper, zone:'after'}, orderedRows);
+  const lowerHit = resolveVerticalDrop({id: lower, zone:'before'}, orderedRows);
+  assert.deepEqual(upperHit, lowerHit, 'both edges of a gap align to the lower row');
+  const moved = dropSelectedBranches(complex, dragging, complex.find(n => n.id === upperHit.targetId), upperHit.zone);
+  assert.equal(moved.find(n => n.id === dragged.id).parentId, parentId);
+  const siblings = children(moved, parentId).map(n => n.id);
+  assert.equal(siblings.indexOf(dragged.id) + 1, siblings.indexOf(lower));
+}
+const lastGap = resolveVerticalDrop({id: 'level-10', zone: 'after'}, orderedRows.slice(0,-1));
+assert.equal(lastGap.marker.root, true);
+assert.equal(lastGap.targetId, null);
+assert.equal(children(dropSelectedBranches(complex.slice(0,-1), dragging, null, lastGap.zone), null).at(-1).id, dragged.id);
+const inside = resolveVerticalDrop({id:'level-10', zone:'inside'}, orderedRows);
+assert.equal(dropSelectedBranches(complex, dragging, deepChain.at(-1), inside.zone).find(n => n.id === dragged.id).parentId, 'level-10');
+console.log('PASS vertical drop destinations: both edges share the lower row, final deep gap is root, and middle is nested');
+const {useBranchMovement}=await import('../src/features/tree-editor/movement/useBranchMovement.ts');
+const visible=complex.map(entry=>({node:entry,depth:deepChain.indexOf(entry)}));
+let movement, committed, opened = new Set();
+function MovementProbe({view, activeRows=visible, testNodes=complex}) {
+  movement=useBranchMovement({tree:{id:'qa-deep',type:'content',nodes:testNodes},owned:true,
+    favoritesOnly:false,view,visibleRows:activeRows,outlineRows:activeRows,displayLimit:200,expanded:new Set(),
+    commit:next=>{committed=next;return true},setExpanded(fn){opened=fn(opened)},setScope(){},setSelected(){},
+    setError:error=>{throw new Error(error)}});
+  return null;
+}
+for(const view of ['tree','table']) {
+  committed=null;
+  await act(async()=>{instance=create(React.createElement(MovementProbe,{view}))});
+  const target={getBoundingClientRect:()=>({top:0,left:0,width:400,height:40})};
+  movement.canvasRef.current={contains:el=>el===target,getBoundingClientRect:()=>({top:0,left:0,right:400,bottom:400,height:400})};
+  const event={clientX:200,clientY:36,currentTarget:target,preventDefault(){},stopPropagation(){}};
+  await act(async()=>movement.startNodeDrag('dragged'));
+  await act(async()=>movement.nodeDragOver(event, deepChain[7]));
+  assert.deepEqual(movement.nodeDropTarget,{id:'level-9',zone:'before'},view+' highlights the lower row');
+  await act(async()=>movement.drop(event,deepChain[7]));
+  assert.equal(committed.find(n=>n.id==='dragged').parentId,'level-8');
+  assert.equal(children(committed,'level-8')[0].id,'dragged');
+  await act(async()=>instance.unmount());
+}
+console.log('PASS tree and table: native hover marker and committed move use the same gap resolution');
+
+const depths = orderedRows.map(id => id.startsWith('level-') ? Number(id.split('-')[1])-1 : 0);
+const upperOutdent=resolveVerticalDrop({id:'level-10',zone:'after'},orderedRows,depths);
+const lowerOutdent=resolveVerticalDrop({id:'next-root',zone:'before'},orderedRows,depths);
+assert.equal(upperOutdent.targetId,'level-10');
+assert.deepEqual(upperOutdent.alternate,{id:'next-root',zone:'before'});
+assert.equal(lowerOutdent.targetId,'next-root');
+assert.deepEqual(lowerOutdent.alternate,{id:'level-10',zone:'after'});
+const upperResult=dropSelectedBranches(complex,dragging,deepChain.at(-1),upperOutdent.zone);
+assert.equal(upperResult.find(n=>n.id===dragged.id).parentId,'level-9');
+const lowerResult=dropSelectedBranches(complex,dragging,afterBranch,lowerOutdent.zone);
+assert.equal(lowerResult.find(n=>n.id===dragged.id).parentId,null);
+console.log('PASS outdent boundary: bottom of the deep row stays deep, top of the next row inserts at its shallower level');
+const actualRows=complex.map((entry,i)=>({node:entry,depth:depths[i]}));
+for (const view of ['tree','table']) {
+  await act(async()=>{instance=create(React.createElement(MovementProbe,{view,activeRows:actualRows}))});
+  const target={getBoundingClientRect:()=>({top:0,left:0,width:400,height:40})};
+  movement.canvasRef.current={contains:el=>el===target,getBoundingClientRect:()=>({top:0,left:0,right:400,bottom:400,height:400})};
+  const hit = clientY=>({clientX:200,clientY,currentTarget:target,preventDefault(){},stopPropagation(){}});
+  await act(async()=>movement.startNodeDrag('dragged'));
+  await act(async()=>movement.nodeDragOver(hit(36),deepChain.at(-1)));
+  assert.deepEqual(movement.nodeDropTarget,{id:'level-10',zone:'after',alternate:{id:'next-root',zone:'before'}});
+  await act(async()=>movement.nodeDragOver(hit(3),afterBranch));
+  assert.deepEqual(movement.nodeDropTarget,{id:'next-root',zone:'before',alternate:{id:'level-10',zone:'after'}});
+  await act(async()=>movement.drop(hit(3),afterBranch));
+  assert.deepEqual(children(committed,null).map(n=>n.id),['level-1','dragged','next-root']);
+  await act(async()=>instance.unmount());
+}
+console.log('PASS outdent UI shows and switches both valid guides in the tree and table');
+
+const {messages:dropMessages}=await import('../src/shared/i18n/translations.ts');
+const forbiddenNodes = [{...node("category"),kind:"category"},node("ordinary"),node("source")];
+const forbiddenRows = forbiddenNodes.map(node=>({node,depth:0}));
+function canvasTargets() {
+  const target={getBoundingClientRect:()=>({top:0,left:0,width:400,height:40})};
+  movement.canvasRef.current={contains:el=>el===target,getBoundingClientRect:()=>({top:0,left:0,right:400,bottom:400,height:400})};
+  return (clientY,clientX=200)=>({clientX,clientY,currentTarget:target,preventDefault(){},stopPropagation(){}});
+}
+for(const view of ["tree","table","grid"]) {
+  committed=null;
+  await act(async()=>{instance=create(React.createElement(MovementProbe,{view,activeRows:forbiddenRows,testNodes:forbiddenNodes}))});
+  const pointer=canvasTargets();
+  const item=forbiddenNodes[2], category=forbiddenNodes[0], ordinary=forbiddenNodes[1];
+  await act(async()=>movement.startNodeDrag(item.id));
+  const before=pointer(4,4);
+  await act(async()=>movement.nodeDragOver(before,category));
+  assert.deepEqual(movement.nodeDropTarget,{id:category.id,zone:"before",invalid:true,reason:dropMessages.dropCategoryOrder});
+  await act(async()=>movement.drop(before,category));
+  assert.equal(committed,null,view+" must not silently sort the dragged item elsewhere");
+  assert.equal(movement.nodeDropTarget,null);
+  await act(async()=>movement.startNodeDrag(category.id));
+  const center=pointer(20);
+  await act(async()=>movement.nodeDragOver(center,ordinary));
+  assert.deepEqual(movement.nodeDropTarget,{id:ordinary.id,zone:"inside",invalid:true,reason:dropMessages.aCategoryCannotBePlacedUnderAn});
+  await act(async()=>movement.drop(center,ordinary));
+  assert.equal(committed,null,view+" must not rehome an invalid child drop");
+  await act(async()=>instance.unmount());
+}
+const withAlias=[node("original"),{...node("alias"),shortcutTo:"original"},node("other")];
+await act(async()=>{instance=create(React.createElement(MovementProbe,{
+  view:"tree", activeRows:withAlias.map(node=>({node,depth:0})), testNodes:withAlias,
+}))});
+committed=null;
+await act(async()=>movement.startNodeDrag("other"));
+await act(async()=>movement.setNodeDropTarget({id:"alias",zone:"inside"}));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.nodeShortcutNoChildren);
+await act(async()=>movement.setNodeDropTarget({id:"other",zone:"inside"}));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.aNodeCannotBeMovedIntoItself);
+await act(async()=>movement.setNodeDropTarget({id:"missing",zone:"inside"}));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.nodeNotFound);
+await act(async()=>movement.finishNodeDrag());
+assert.equal(movement.nodeDropTarget,null);
+assert.equal(committed,null);
+await act(async()=>instance.unmount());
+const {DRAG_BRANCH_HOVER_MS}=await import('../src/features/tree-editor/movement/useDragBranchHover.ts');
+const linger=()=>new Promise(resolve=>setTimeout(resolve,DRAG_BRANCH_HOVER_MS+35));
+for(const view of ["tree","table"]) {
+  opened=new Set();
+  await act(async()=>{instance=create(React.createElement(MovementProbe,{view}))});
+  await act(async()=>movement.startNodeDrag('dragged'));
+  const parent=deepChain[0].id;
+  const center=()=>movement.setNodeDropTarget({id:parent,zone:'inside'});
+  await act(async()=>{center(); await linger()});
+  assert(opened.has(parent),view+" opens after a dwell");
+  await act(async()=>{center();center(); await linger()});
+  assert(opened.has(parent),"while stationary, the same visit cannot close it");
+  await act(async()=>{movement.setNodeDropTarget(null);center();await linger()});
+  assert(!opened.has(parent),"a second visit closes it");
+  await act(async()=>{movement.setNodeDropTarget(null);center();movement.finishNodeDrag();await linger()});
+  assert(!opened.has(parent),"ending the drag cancels the pending toggle");
+  await act(async()=>instance.unmount());
+}
+console.log("PASS blocked destinations never commit; deliberate hover opens and closes once per visit");
+
+// An intentional hold can start on the title or any non-interactive cell
+// of an Interface Tree row. Quick swipes must not spend that gesture.
+const {useInterfaceLayoutEditor}=await import('../src/features/app-management/useInterfaceLayoutEditor.ts');
+const {useTouchPickup}=await import('../src/shared/ui/hooks/useTouchPickup.ts');
+const interfaceCanvas=new TouchSurface();
+interfaceCanvas.getBoundingClientRect=()=>({left:0,right:300,top:0,bottom:400,height:400});
+interfaceCanvas.ownerDocument=document;
+interfaceCanvas.contains=()=>true;
+interfaceCanvas.scrollBy=()=>{};
+const row=(id,top)=>({dataset:{nodeId:id},getBoundingClientRect:()=>({left:0,width:300,top,height:32}),closest:()=>hit,matches:()=>false});
+const movedTargets=[];
+let editor;
+function InterfaceDragProbe(){
+  editor=useInterfaceLayoutEditor(true,'compact');
+  useTouchPickup(editor.dragContext.canvasRef,true,'',{
+    ...editor.touchDrag,
+    end(point){editor.touchDrag.end(point,id=>movedTargets.push(id));},
+  },editor.suppressClick,{allowStart:editor.allowTouchDrag,holdMs:30});
+  return React.createElement('div',{ref:editor.dragContext.canvasRef});
+}
+await act(async()=>{instance=create(React.createElement(InterfaceDragProbe),{createNodeMock:()=>interfaceCanvas});});
+const rowStart=(id,control=false)=>{
+  const e=nativeTouch();
+  e.target={closest:selector=>selector.startsWith('.outline-row')?row(id,85):control?{}:null};
+  return e;
+};
+await act(async()=>interfaceCanvas.fire('touchstart',rowStart('utility-favorites',true)));
+assert.equal(listeners.get('touchmove').size,0,'row controls never arm Interface Tree drag');
+await act(async()=>{
+  interfaceCanvas.fire('touchstart',rowStart('utility-favorites'));
+  prevented=0;
+  fireDocument('touchmove',nativeTouch(30,0));
+  assert.equal(prevented,0,'a quick swipe stays native');
+});
+await act(async()=>new Promise(resolve=>setTimeout(resolve,45)));
+assert.equal(editor.dragContext.drag.current,null,'quick swipe cancels the hold');
+await act(async()=>{
+  editor.dragContext.toggleMulti('utility-favorites');
+  editor.dragContext.toggleMulti('utility-translation');
+});
+await act(async()=>interfaceCanvas.fire('touchstart',rowStart('utility-favorites')));
+await act(async()=>new Promise(resolve=>setTimeout(resolve,45)));
+assert.equal(editor.dragContext.drag.current,'utility-favorites');
+hit=row('group-secondary-utilities',130);
+await act(async()=>fireDocument('touchmove',nativeTouch(0,45)));
+assert.equal(editor.dragContext.nodeDropTarget?.invalid,false);
+await act(async()=>fireDocument('touchend',nativeTouch(0,45)));
+assert.equal(editor.dragContext.drag.current,null);
+assert.deepEqual(movedTargets,['group-secondary-utilities']);
+assert.equal(editor.dirty,true,'drop is staged and is not saved automatically');
+assert.equal(editor.canUndo,true);
+assert.equal(editor.canRedo,false);
+await act(async()=>editor.undo());
+assert.equal(editor.dirty,false,'undo returns to the saved layout');
+assert.equal(editor.canRedo,true);
+await act(async()=>editor.redo());
+assert.equal(editor.dirty,true,'redo replays the staged edit');
+assert.equal(editor.canUndo,true);
+assert.equal(editor.canRedo,false);
+await act(async()=>editor.toggleVisibility('header-help'));
+assert.equal(editor.layout.hiddenHeader.includes('help'),true);
+await act(async()=>editor.undo());
+assert.equal(editor.layout.hiddenHeader.includes('help'),false,'undo affects only the most recent operation');
+assert.equal(editor.dirty,true,'prior staged move still needs saving');
+await act(async()=>instance.unmount());
+hit=null;
+console.log('PASS full-row Interface Tree touch pickup: swipe scrolls, hold moves checked utilities, changes staged');
+
+const boardStyle=readFileSync(new URL('../src/features/tree-editor/styles/task-board.scss',import.meta.url),'utf8');
+const boardCardScroll=boardStyle.match(/\.task-board \.task-board-cards \.grid-card-scroll \{([^}]+)\}/)?.[1];
+assert.match(boardCardScroll,/overflow-x: hidden/,'the card is not a competing horizontal scroller');
+assert.match(boardCardScroll,/overscroll-behavior-x: auto/,'a card swipe reaches the horizontal lane or board');

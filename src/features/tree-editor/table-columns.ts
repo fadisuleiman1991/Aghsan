@@ -5,6 +5,7 @@ export type TableColumns = {
   pinnedOrder: string[];
   freeOrder: string[];
   quizVisibilityVersion?: 1;
+  auditVisibilityVersion?: 1;
   widths?: Record<string, number>;
 };
 export const minColumnWidth = 120;
@@ -23,7 +24,7 @@ export function normalizeColumnWidths(value: unknown): Record<string, number> {
   ).map(([key, width]) => [key, clampColumnWidth(width, minStoredWidth)]));
 }
 const unique = (values: string[]) => [...new Set(values)];
-export function normalizeColumns(value: unknown, keys: string[]): TableColumns {
+export function normalizeColumns(value: unknown, keys: string[], auditKeys: string[] = []): TableColumns {
   const record =
     value && typeof value === "object" ? (value as Partial<TableColumns>) : {};
   const strings = (v: unknown) =>
@@ -39,7 +40,9 @@ export function normalizeColumns(value: unknown, keys: string[]): TableColumns {
   return {
     ...(Object.keys(widths).length ? { widths } : {}),
     pinned: Array.isArray(record.pinned) ? strings(record.pinned) : null,
-    hidden: strings(record.hidden),
+    hidden: record.auditVisibilityVersion === 1 ? strings(record.hidden)
+      : unique([...strings(record.hidden), ...auditKeys]),
+    ...(record.auditVisibilityVersion === 1 || auditKeys.length > 0 ? { auditVisibilityVersion: 1 as const } : {}),
     ...(record.quizVisibilityVersion === 1 ? { quizVisibilityVersion: 1 as const } : {}),
     // Keep absent definitions too, so restoring a property restores its position.
     pinnedOrder: unique([...strings(record.pinnedOrder), ...keys]),

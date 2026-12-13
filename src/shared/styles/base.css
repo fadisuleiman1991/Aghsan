@@ -17,7 +17,7 @@ body {
 button,
 input,
 textarea,
-select {
+:is(select, .field-menu-trigger) {
   font: inherit;
 }
 
@@ -25,7 +25,7 @@ button,
 a,
 input,
 textarea,
-select {
+:is(select, .field-menu-trigger) {
   -webkit-tap-highlight-color: var(--color-clear);
 }
 
@@ -53,7 +53,7 @@ a:focus-visible {
 
 input,
 textarea,
-select {
+:is(select, .field-menu-trigger) {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-input);
@@ -65,7 +65,7 @@ select {
 
 input:focus,
 textarea:focus,
-select:focus {
+:is(select, .field-menu-trigger):focus {
   outline: 1px solid var(--accent);
   border-color: var(--accent);
 }
@@ -91,17 +91,28 @@ input[type="color"] {
   padding: var(--ui-space-4);
 }
 
-input[type="file"] {
+.file-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-8);
+  min-inline-size: 0;
+}
+
+.file-field-status {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
   font-size: 0.875rem;
 }
 
-input[type="file"]::file-selector-button {
-  background: var(--surface-button);
-  color: var(--text);
-  border: 0;
-  border-radius: 4px;
-  padding: var(--ui-space-5) var(--ui-space-8);
-  margin-inline-end: var(--ui-space-10);
+.form-grid > .file-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-6);
+  margin: var(--ui-space-16) 0;
+  font-size: 0.925rem;
+  color: var(--text-secondary);
 }
 
 label {

@@ -1,7 +1,15 @@
 "use client";
-import { messages } from "../../shared/i18n/translations";
-import { GalleryHorizontal, LayoutGrid, Network, Table2 } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { useManagementConfig } from "../../features/app-management/useManagementConfig";
+import { placedUtilities } from "../../features/app-management/interface-layout";
+import { desktopGroups } from "../../features/app-management/config";
+import { useInterfaceProfile } from "../../features/preferences/hooks/useInterfaceProfile";
+import CardFacesControl from "../../features/tree-editor/components/CardFacesControl";
+import ShortcutVisibilityControl from "../../features/tree-editor/components/ShortcutVisibilityControl";
+import TreeViewTabs from "../../features/tree-editor/components/TreeViewTabs";
 import { useWorkspace } from "../context";
+import { useWorkspaceToolbarLabels } from "../hooks/useWorkspaceToolbarLabels";
+import CanvasActions from "../../features/tree-editor/components/CanvasActions";
 import FavoriteNodes from "../../features/tree-editor/components/FavoriteNodes";
 import SavedViews from "../../features/tree-editor/components/SavedViews";
 import SearchControl from "../../features/tree-editor/components/SearchControl";
@@ -9,50 +17,63 @@ import TreeActions from "../../features/tree-editor/components/TreeActions";
 import { WorkspaceTranslationAuditButton } from "./WorkspaceTranslationAudit";
 import TreeProgress from "../../features/tree-editor/components/TreeProgress";
 
-export default function WorkspaceToolbar() {
-  const { $tr, tree, view, setView, toggleCardFace } = useWorkspace();
-  return (
-    <div className="workspace-toolbar workspace-command-bar">
-      <div className="workspace-view-row">
-        <div className="view-tabs">
-          {(
-            [
-              { id: "tree", name: $tr(messages.tree), icon: Network },
-              { id: "grid", name: $tr(messages.grid), icon: LayoutGrid },
-              { id: "table", name: $tr(messages.table), icon: Table2 },
-              { id: "slides", name: $tr(messages.slides), icon: GalleryHorizontal },
-            ] as const
-          ).map((v) => (
-            <button
-              key={v.id}
-              aria-label={v.name}
-              title={v.name}
-              aria-pressed={view === v.id}
-              className={view === v.id ? "active" : ""}
-              onClick={() => {
-                if (v.id === view && (view === "grid" || view === "slides")) {
-                  toggleCardFace();
-                  return;
-                }
-                setView(v.id);
-              }}
-            >
-              <v.icon size={16} />
-              <span>{v.name}</span>
-            </button>
-          ))}
-        </div>
-        <div className="workspace-view-shortcuts">
-          <WorkspaceTranslationAuditButton />
-          <SavedViews />
-          {tree && <FavoriteNodes key={tree.id} />}
-          {tree && <TreeProgress key={tree.id} />}
-        </div>
-      </div>
-      <div className="workspace-actions-row">
-        <SearchControl />
-        <TreeActions />
-      </div>
+export default function WorkspaceToolbar({ desktop = false, fullscreenControl, readOnlySystem = false, layoutOptions }: {
+  desktop?: boolean;
+  fullscreenControl?: ReactNode;
+  readOnlySystem?: boolean;
+  layoutOptions?: ReactNode;
+}) {
+  const { tree, owned, layoutHistory, canToggleNodeShortcuts } = useWorkspace();
+  const { shows } = useInterfaceProfile();
+  const { config } = useManagementConfig();
+  const size = desktop ? "desktop" : "compact";
+  const usesDefaultOrder = config.groups.every((group, i) => group === desktopGroups[i]);
+  const toolbar = useWorkspaceToolbarLabels(desktop);
+  const hasViewControls = !!tree;
+  const translation = !readOnlySystem && shows("translation") && <WorkspaceTranslationAuditButton labeled={desktop} />;
+  const savedViews = shows("savedViews") && <SavedViews labeled={desktop} />;
+  const favorites = tree && shows("favorites") && <FavoriteNodes labeled={desktop} key={"favorites:" + tree.id} />;
+  const progress = tree && shows("results") && <TreeProgress labeled={desktop} key={"progress:" + tree.id} />;
+  const utilityControls = { favorites, savedViews, translation, results: progress };
+  const faces = shows("cardFaces") && <CardFacesControl />;
+  const shortcutIds = placedUtilities(config,size,"primary",true).filter(shows);
+  const secondaryIds = placedUtilities(config,size,"secondary",true).filter(shows);
+  const facesInSecondary = secondaryIds.includes("favorites");
+  const facesAfterPrimary = shortcutIds.includes("favorites") ? "favorites" : shortcutIds.includes("savedViews") ? "savedViews" : null;
+
+  const shortcuts = (
+    <div className="workspace-view-shortcuts" data-focus-group="view-actions">
+      {!facesInSecondary && facesAfterPrimary === null && faces}
+      {shortcutIds.map(id => <Fragment key={id}>
+        {utilityControls[id]}
+        {!facesInSecondary && id === facesAfterPrimary && faces}
+      </Fragment>)}
+      {shows("shortcuts") && canToggleNodeShortcuts && <span className="workspace-additional-view-control"><ShortcutVisibilityControl /></span>}
+      {fullscreenControl}
     </div>
   );
+
+  const secondaryShortcuts = secondaryIds.length > 0 && <div className="workspace-view-shortcuts workspace-secondary-shortcuts" data-focus-group="view-actions">
+    {secondaryIds.map(id => <Fragment key={id}>{utilityControls[id]}{id === "favorites" && faces}</Fragment>)}
+  </div>;
+  const rows = {
+    views: <div className="workspace-view-row"><TreeViewTabs />{!desktop && shortcuts}</div>,
+    selection: desktop && (owned || hasViewControls) ? (
+      <div className="workspace-context-row" data-focus-group="view-actions">
+        {owned && <div className="workspace-selection-tools"><CanvasActions labeled part="selection" /></div>}
+        {hasViewControls && <div className="workspace-view-tools"><CanvasActions labeled part="view" /></div>}
+        {secondaryShortcuts}
+      </div>
+    ) : null,
+    utilities: desktop ? shortcuts : null,
+    search: desktop ? <div className="workspace-search-group" data-focus-group="view-actions"><SearchControl /></div> : null,
+    edit: <div className="workspace-actions-row">{!desktop && <SearchControl />}{!desktop && secondaryShortcuts}{(!readOnlySystem || layoutHistory) && <TreeActions labeled={desktop} layoutOptions={layoutOptions} />}</div>,
+  };
+
+  return <div ref={toolbar} className="workspace-toolbar workspace-command-bar"
+    data-custom-group-order={desktop && !usesDefaultOrder || undefined}>
+    {(desktop ? config.groups : ["views", "edit"] as const).map(group => (
+      <Fragment key={group}>{rows[group]}</Fragment>
+    ))}
+  </div>;
 }

@@ -1,33 +1,28 @@
 "use client";
-import { Check } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
-import { themeOptions } from "./theme-options";
+import { messages } from "../../../shared/i18n/translations";
 import type { Theme } from "../preferences";
-import ActionButton from "../../../shared/ui/ActionButton";
+import PreferenceMenu from "./PreferenceMenu";
+import { themeOptions } from "./theme-options";
 
-export default function ThemeOptions() {
-  const { $tr, theme, setTheme, closeModal } = useWorkspace();
+export default function ThemeOptions({ showLabel = false }: { showLabel?: boolean }) {
+  const { $tr, theme, setTheme, busy } = useWorkspace();
+  const choices = (Object.keys(themeOptions) as Theme[]).map((value) => ({
+    value,
+    icon: themeOptions[value].icon,
+    label: $tr(themeOptions[value].label),
+  }));
   return (
-    <div className="operation-menu embedded settings-options">
-      {(Object.keys(themeOptions) as Theme[]).map((value) => {
-        const { label, icon: Icon } = themeOptions[value];
-        return (
-          <ActionButton
-            key={value}
-            aria-pressed={theme === value}
-            onClick={() => {
-              setTheme(value);
-              closeModal();
-            }}
-          >
-            <Icon aria-hidden="true" />
-            {$tr(label)}
-            {theme === value && (
-              <Check className="settings-selected" aria-hidden="true" />
-            )}
-          </ActionButton>
-        );
-      })}
-    </div>
+    <PreferenceMenu
+      label={$tr(messages.interfaceTheme)}
+      icon={themeOptions[theme].icon}
+      value={theme}
+      groups={[choices]}
+      onChange={(value) => {
+        if (value !== theme && Object.hasOwn(themeOptions, value)) setTheme(value as Theme);
+      }}
+      showLabel={showLabel}
+      disabled={busy}
+    />
   );
 }

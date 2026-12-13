@@ -6,6 +6,7 @@
   --ui-motion-normal: 180ms;
   --ui-motion-ease: cubic-bezier(.2,.7,.2,1);
   --ui-inspector-size: 25dvh;
+  --ui-desktop-object-preferred-width: 25cqi;
   --ui-space-1: 0.0625rem;
   --ui-space-2: 0.125rem;
   --ui-space-3: 0.1875rem;

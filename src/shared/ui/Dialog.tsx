@@ -1,4 +1,7 @@
 "use client";
+import { handleFieldEscape } from "./focus-field-exit";
+import { useSpatialFocus } from "./spatial-focus";
+import { useOperationKeys } from "./operation-key-navigation";
 import { messages } from "../i18n/translations";
 import { createContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
@@ -23,6 +26,7 @@ type Props = Omit<ComponentPropsWithoutRef<"dialog">, "title" | "open"> & {
   dismissOnBackdrop?: boolean;
   busy?: boolean;
   allowChild?: boolean;
+  keyboardGroups?: readonly string[];
 };
 export const DialogHeadingSlot = createContext<HTMLElement | null>(null);
 export const DialogChildLayer = createContext<{
@@ -30,6 +34,13 @@ export const DialogChildLayer = createContext<{
   active: boolean;
   setActive: (active: boolean) => void;
 } | null>(null);
+
+const suspenders = new WeakMap<HTMLDialogElement, () => () => void>();
+
+export function suspendCallerDialog(doc: Document) {
+  const parent = doc.activeElement?.closest<HTMLDialogElement>("dialog[open]");
+  return parent ? suspenders.get(parent)?.() : undefined;
+}
 
 /** Native modal: focus trapping/return, Escape and one header/body layout. */
 export default function Dialog({
@@ -44,15 +55,20 @@ export default function Dialog({
   dismissOnBackdrop = true,
   busy = false,
   allowChild = false,
+  keyboardGroups,
   className = "",
   children,
   onCancel,
   onClose,
   onClick,
+  onKeyDown,
   ...props
 }: Props) {
   const local = useRef<HTMLDialogElement>(null);
+  useOperationKeys(local, true, !keyboardGroups);
+  useSpatialFocus(local, keyboardGroups, true);
   const componentCloseEvents = useRef(0);
+  const suspended = useRef(false);
   const [childHost, setChildHost] = useState<HTMLDivElement | null>(null);
   const [childActive, setChildActive] = useState(false);
   const resume = useRef<{ focus: HTMLElement | null; body: HTMLElement | null; scroll: number } | null>(null);
@@ -79,6 +95,25 @@ export default function Dialog({
   }, []);
   useLayoutEffect(() => {
     const node = local.current;
+    if (!node?.ownerDocument) return;
+    suspenders.set(node, () => {
+      const field = node.ownerDocument.activeElement as HTMLElement | null;
+      const body = node.querySelector<HTMLElement>(".dialog-body");
+      const scroll = body?.scrollTop ?? 0;
+      suspended.current = true;
+      closeFromComponent(node);
+      return () => {
+        suspended.current = false;
+        if (!node.isConnected || node.open) return;
+        node.showModal();
+        if (body) body.scrollTop = scroll;
+        if (field?.isConnected && node.contains(field)) field.focus({ preventScroll: true });
+      };
+    });
+    return () => { suspenders.delete(node); };
+  }, []);
+  useLayoutEffect(() => {
+    const node = local.current;
     if (!allowChild || !childActive || !node?.open) return;
     const active = node.ownerDocument?.activeElement as HTMLElement | null;
     const body = node.querySelector<HTMLElement>(".dialog-body");
@@ -89,7 +124,7 @@ export default function Dialog({
   }, [allowChild, childActive]);
   useEffect(() => {
     const node = local.current;
-    if (!node || open === undefined || childActive) return;
+    if (!node || open === undefined || childActive || suspended.current) return;
     if (open && !node.open) {
       node.showModal();
       const prior = resume.current;
@@ -131,6 +166,14 @@ export default function Dialog({
       aria-labelledby={titleId}
       aria-busy={busy || undefined}
       className={"app-dialog " + className}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        // Holding Escape should never dismiss a newly restored parent.
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        if (e.repeat) { e.preventDefault(); return; }
+        if (e.target instanceof HTMLElement && e.target.closest("dialog") === e.currentTarget)
+          handleFieldEscape(e, e.currentTarget);
+      }}
       onCancel={(e) => {
         // File inputs bubble their own cancel event; it is not a dialog cancel.
         if (e.target !== e.currentTarget) return;
@@ -177,7 +220,7 @@ export default function Dialog({
         }
       }}
     >
-      <header className="modal-title dialog-header">
+      <header className="modal-title dialog-header" data-focus-group={keyboardGroups ? "dialog-header" : undefined}>
         <div className="modal-heading">
           <h2 id={titleId}>{title}</h2>
           {headingActions}

@@ -1,0 +1,98 @@
+.desktop-application-menu {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 3px;
+  min-inline-size: 0;
+  padding: 1px var(--workspace-gutter, 0.75rem);
+  background: var(--modal-bg);
+  border-block-end: 1px solid var(--border);
+}
+
+.desktop-menu-trigger {
+  padding: 3px 8px;
+  min-block-size: 27px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover, &[data-state="open"] {
+    background: var(--surface-button);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+.desktop-menu-popup {
+  z-index: 65;
+  max-inline-size: min(28rem, 90vw);
+  max-block-size: min(85dvh, 37rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  min-inline-size: min(13rem, 90vw);
+  padding: 4px;
+  border: 1px solid var(--modal-border);
+  border-radius: 8px;
+  background: var(--modal-bg);
+  color: var(--text);
+  box-shadow: 0 8px 22px var(--shadow-strong);
+}
+.desktop-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 31px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 0.875rem;
+  text-decoration: none;
+  cursor: pointer;
+
+  > span { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+  > svg { flex: none; }
+  &[data-highlighted], &[data-state="open"] { background: var(--surface-button); outline: none; }
+  &[data-disabled] { opacity: 0.48; cursor: default; }
+  kbd { color: var(--muted); font-size: 0.775rem; white-space: nowrap; }
+  &:dir(rtl) .desktop-menu-chevron { transform: scaleX(-1); }
+}
+.desktop-menu-divider { margin: 3px 5px; border-block-start: 1px solid var(--border); }
+
+.desktop-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-5);
+}
+.desktop-menu-action-icon { color: var(--muted); }
+.desktop-menu-item > .desktop-menu-check {
+  flex: 0 0 15px;
+  color: var(--accent);
+  display: inline-flex;
+}
+.desktop-search-dialog .search-control { inline-size: 100%; }
+.desktop-search-dialog .workspace-search-field { flex: 1; }
+
+.open-tree-picker {
+  display: grid;
+  gap: var(--ui-space-12);
+}
+.open-tree-picker .library {
+  max-block-size: min(58dvh, 30rem);
+  min-block-size: 4rem;
+  padding-block: var(--ui-space-4);
+}
+.desktop-menu-recent-label {
+  display: block;
+  padding: var(--ui-space-5) var(--ui-space-9);
+  color: var(--muted);
+  font-size: 0.8rem;
+}

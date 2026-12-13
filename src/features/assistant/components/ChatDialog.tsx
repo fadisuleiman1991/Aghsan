@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { messages } from "../../../shared/i18n/translations";
 import { Send } from "lucide-react";
@@ -30,10 +31,10 @@ export default function ChatDialog() {
         </p>
         <label>
           {$tr(messages.mode)}
-          <select
+          <FieldMenu
             value={chatMode}
-            onChange={(e) => {
-              setChatMode(e.target.value);
+            onValueChange={fieldValue => {
+              setChatMode(fieldValue);
               setChatPlan(null);
             }}
           >
@@ -43,7 +44,7 @@ export default function ChatDialog() {
             <option value="ai">
               {$tr(messages.aiRequiresServiceConnection)}
             </option>
-          </select>
+          </FieldMenu>
         </label>
         {chatMode === "ai" && !capabilities.aiEnabled && (
           <p className="service-note">

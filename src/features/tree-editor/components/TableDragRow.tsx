@@ -11,7 +11,7 @@ type Point = { clientX: number; clientY: number };
 export default function TableDragRow({
   nodeId, enabled, ...props
 }: ComponentPropsWithoutRef<"tr"> & { nodeId: string; enabled: boolean }) {
-  const { drag, tree, canvasRef, setNodeDropTarget, trackNodeDrag, finishNodeDrag, drop } = useWorkspace();
+  const { startNodeDrag, tree, canvasRef, setNodeDropTarget, trackNodeDrag, finishNodeDrag, drop } = useWorkspace();
 
   const surface = useRef<HTMLTableRowElement>(null);
   const preview = useRef<ReturnType<typeof createTableRowDragPreview>>(null);
@@ -24,15 +24,15 @@ export default function TableDragRow({
   function hit(point: Point) {
     const row = document.elementFromPoint(point.clientX, point.clientY)?.closest<HTMLTableRowElement>("tr[data-node-id]");
     const id = row?.dataset.nodeId;
-    if (!row || !id || id === drag.current || !canvasRef.current?.contains(row)) return null;
+    if (!row || !id || !canvasRef.current?.contains(row)) return null;
     return { id, zone: dropZone(point, row.getBoundingClientRect(), false, false) };
   }
 
   const pickup = useTouchPickup(surface, enabled, nodeId, {
     start(source, point) {
-      drag.current = source;
       removePreview();
-      if (surface.current) preview.current = createTableRowDragPreview(surface.current, point);
+      const grouped = startNodeDrag(source, point);
+      if (!grouped && surface.current) preview.current = createTableRowDragPreview(surface.current, point);
     },
     move(point) {
       preview.current?.move(point);
@@ -60,7 +60,8 @@ export default function TableDragRow({
     ref={surface}
     onDragStart={(event) => {
       props.onDragStart?.(event);
-      if (!enabled || event.defaultPrevented || !event.dataTransfer.setDragImage) return;
+      if (!enabled || event.defaultPrevented || !event.dataTransfer.setDragImage ||
+        event.currentTarget.ownerDocument?.querySelector?.(".carried-branches-preview")) return;
       const image = createTableRowDragPreview(event.currentTarget, event);
       if (!image) return;
       try {

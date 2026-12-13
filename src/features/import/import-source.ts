@@ -1,5 +1,8 @@
+import { normalizeRelationTypes, validateNodeRelations, type RelationType } from "../../domain/trees/node-relations";
+import { normalizeNodeLevels, validateRankedTree, type NodeLevel } from "../../domain/trees/node-levels";
 import { messages } from "../../shared/i18n/translations";
 import { validateNodes, flatten, treeColor } from "../../domain/trees/model";
+import { validateTaskStages, type TaskStages } from "../../domain/trees/task-stages";
 import type { Node } from "../../domain/trees/model";
 import {
   inferDefinitions,
@@ -22,6 +25,9 @@ export type ImportSource = {
   nodes?: Node[];
   text?: string;
   definitions?: PropertyDefinition[];
+  taskStages?: TaskStages;
+  nodeLevels?: NodeLevel[];
+  relationTypes?: RelationType[];
   color?: string | null;
   warnings: string[];
   images: Record<string, string>;
@@ -86,6 +92,7 @@ export async function readImportSource(
   options: {
     ocrLanguage?: string;
     forceOcr?: boolean;
+    useAghsanAttachment?: boolean;
     progress?: (message: string) => void;
   } = {},
 ): Promise<ImportSource> {
@@ -118,7 +125,7 @@ export async function readImportSource(
             : null;
     if (
       !rows ||
-      !rows.length ||
+      (!rows.length && data?.format !== "aghsan-v1") ||
       rows.some((r: unknown) => !r || typeof r !== "object" || Array.isArray(r))
     )
       throw Error(messages.importRecordsRequired);
@@ -148,8 +155,15 @@ export async function readImportSource(
             ? undefined
             : validateDefinitions(data.propertyDefinitions);
         source.color = treeColor(data.color);
+        source.taskStages = validateTaskStages(data.taskStages);
+        source.nodeLevels = normalizeNodeLevels(data.nodeLevels);
+        validateRankedTree(source.nodes, source.nodeLevels);
+        source.relationTypes = normalizeRelationTypes(data.relationTypes);
+        validateNodeRelations(source.nodes, source.relationTypes);
       } catch {
         source.nodes = undefined;
+        source.nodeLevels = undefined;
+        source.relationTypes = undefined;
         source.metadata = false;
         source.images = {};
         source.warnings.push(

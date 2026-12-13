@@ -1,23 +1,37 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import FileField from "../../../shared/ui/FileField";
+import ColorField from "../../../shared/ui/ColorField";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
 import { findTranslation, nodeTranslationFields, updateNodeTranslation } from "../../../domain/trees/manual-data-translations";
 import { findNodeProperty } from "../../../domain/properties/localized-tree-properties";
+import { defaultNodeLevels, levelIdFor, nodeLevelRules } from "../../../domain/trees/node-levels";
+import { applicableDefinitions } from "../../../domain/properties/property-applicability";
+import RelationAllowlistFields from "./RelationAllowlistFields";
+import { permitsParentRelation } from "../../../domain/trees/node-relations";
 import NodeTypeFields from "./NodeTypeFields";
 import { messages } from "../../../shared/i18n/translations";
-import { children, descendants } from "../../../domain/trees/model";
+import { children, descendants, nodeIndex } from "../../../domain/trees/model";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { normalizeProperties } from "../../../domain/properties/tree-properties";
 import { useWorkspace } from "../../../workspace/context";
 import { PropertyValueFields } from "./properties";
+import { ShortcutNodeMenu } from "./ShortcutNodeList";
+import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
+import { usePreferences } from "../../preferences/preferences";
+import { useInterfaceProfile } from "../../preferences/hooks/useInterfaceProfile";
 import MediaPreview from "./MediaPreview";
 
-export default function NodeDialog() {
+export default function NodeDialog({ hideAttachment = false }: { hideAttachment?: boolean } = {}) {
   const {
     modal,
     draft,
     submitNode,
+    nodeFormError,
+    editId,
     $tr,
     setDraft,
     tree,
@@ -25,8 +39,13 @@ export default function NodeDialog() {
     busy,
     definitions,
     types,
+    typeName,
     user,
   } = useWorkspace();
+  const { shows } = useInterfaceProfile();
+  const { activeLanguage, dataDictionary } = usePreferences();
+  const [targetPicker, setTargetPicker] = useState<string>();
+  const [picked, setPicked] = useState<{ url: string; name: string }>();
   const childNodes = tree && draft ? children(tree.nodes, draft.id) : [];
   let values = draft?.props || [],
     defaultError = "";
@@ -36,6 +55,14 @@ export default function NodeDialog() {
     } catch (e) {
       defaultError = (e as Error).message;
     }
+  const isShortcut = draft?.shortcutTo !== undefined;
+  const relationParent = tree && draft?.parentId ? nodeIndex(tree.nodes).byId.get(draft.parentId) : undefined;
+  const pickerOpen = !!draft && targetPicker === draft.id;
+  const original = tree && draft?.shortcutTo ? nodeIndex(tree.nodes).byId.get(draft.shortcutTo) : undefined;
+  const shortcutTargets = useMemo(() => modal === "node" && pickerOpen && isShortcut && tree
+    ? tree.nodes.filter(node => !node.shortcutTo && node.id !== draft?.id) : [],
+  [modal, tree?.nodes, pickerOpen, isShortcut, draft?.id]);
+  const visibleDefinitions = draft ? applicableDefinitions(definitions, [draft]) : [];
   return (
     modal === "node" &&
     draft && (
@@ -60,70 +87,73 @@ export default function NodeDialog() {
           </label>
           <label>
             {$tr(messages.representation)}
-            <select
-              disabled={isMetaTree(tree) && (draft.id.startsWith("folder:") || draft.id.startsWith("tree:") || !!draft.metaSource)}
-              value={draft.kind}
-              onChange={(e) =>
-                setDraft({ ...draft, kind: e.target.value as any })
-              }
-            >
-              <option
-                value="category"
-                disabled={
-                  tree?.nodes.find((n) => n.id === draft.parentId)?.kind ===
-                  "item"
-                }
-              >
-                {$tr(isMetaTree(tree) ? messages.folder : messages.categoryFolder)}
-              </option>
-              <option value="item">{$tr(isMetaTree(tree) ? messages.tree2 : messages.itemLeaf)}</option>
-            </select>
+            {isMetaTree(tree) ? (
+              <FieldMenu disabled={draft.id.startsWith("folder:") || draft.id.startsWith("tree:") || !!draft.metaSource}
+                value={draft.kind} onValueChange={value => setDraft({ ...draft, kind: value === "category" ? "category" : "item" })}>
+                <option value="category" disabled={tree?.nodes.find(node => node.id === draft.parentId)?.kind === "item"}>{$tr(messages.folder)}</option>
+                <option value="item">{$tr(messages.tree2)}</option>
+              </FieldMenu>
+            ) : (() => {
+              const levels = tree?.nodeLevels ?? defaultNodeLevels;
+              const rules = nodeLevelRules(levels);
+              const parent = tree?.nodes.find(node => node.id === draft.parentId);
+              const childLevels = tree?.nodes.filter(node => node.parentId === draft.id).map(levelIdFor) ?? [];
+              return <FieldMenu value={levelIdFor(draft)} onValueChange={levelId => {
+                const kind = rules.role(levelId);
+                if (kind) setDraft({ ...draft, kind, levelId: levelId === kind ? undefined : levelId });
+              }}>
+                {levels.map(({ id, label }) => <option key={id} value={id}
+                  disabled={!rules.permits(parent ? levelIdFor(parent) : null, id) || childLevels.some(child => !rules.permits(id, child))}>
+                  {label || $tr(id === "category" ? messages.categoryFolder : messages.itemLeaf)}
+                </option>)}
+              </FieldMenu>;
+            })()}
           </label>
         </div>
         <div className="form-grid">
           <label>
             {$tr(messages.color)}
-            <input
-              type="color"
+            <ColorField
               value={draft.color}
-              onChange={(e) => setDraft({ ...draft, color: e.target.value })}
+              onValueChange={fieldValue => setDraft({ ...draft, color: fieldValue })}
             />
           </label>
-          {!isMetaTree(tree) && <label>
-            {$tr(messages.nodeAttachment)}
-            <input
-              type="file"
-              onChange={(e) =>
-                e.target.files?.[0] && uploadImage(e.target.files[0])
-              }
+          {!hideAttachment && !isMetaTree(tree) && !isShortcut && <div className="file-field-label">
+            <span>{$tr(messages.nodeAttachment)}</span>
+            <FileField t={$tr} label={$tr(messages.nodeAttachment)} disabled={busy}
+              fileName={picked?.url === draft.image ? picked?.name : undefined}
+              onSelect={async (file) => {
+                const url = await uploadImage(file);
+                if (url) setPicked({ url, name: file.name });
+              }}
             />
-          </label>}
+          </div>}
         </div>
         {isMetaTree(tree) && <div className="form-grid">
-          <label>{$tr(messages.parentFolder)}<select value={draft.parentId || ""} onChange={e=>setDraft({...draft,parentId:e.target.value || null})}>
+          <label>{$tr(messages.parentFolder)}<FieldMenu value={draft.parentId || ""} onValueChange={fieldValue => setDraft({...draft,parentId:fieldValue || null})}>
             <option value="">{$tr(messages.mainLibrary)}</option>
             {tree?.nodes.filter(n=>n.kind === "category" && !descendants(tree.nodes,draft.id).has(n.id)).map(n=><option key={n.id} value={n.id}>{n.name}</option>)}
-          </select></label>
+          </FieldMenu></label>
           <label>{$tr(messages.order)}<input type="number" min={0} step={1} value={draft.order} onChange={e=>setDraft({...draft,order:Number(e.target.value)})} /></label>
         </div>}
         {isMetaTree(tree) && draft.kind === "item" && <div className="form-grid">
-          <label>{$tr(messages.type)}<select value={draft.metaType || "content"} onChange={e => setDraft({...draft,metaType:e.target.value})}>
-            {(types || []).map(t => <option key={t.id} value={t.id}>{$tr(t.name)}</option>)}
-          </select></label>
-          <label>{$tr(messages.visibility)}<select value={draft.metaVisibility || "private"} onChange={e => setDraft({...draft,metaVisibility:e.target.value})}>
+          <label>{$tr(messages.type)}<FieldMenu value={draft.metaType || "content"} onValueChange={fieldValue => setDraft({...draft,metaType:fieldValue})}>
+            {(types || []).map(t => <option key={t.id} value={t.id}>{typeName?.(t) ?? $tr(t.name)}</option>)}
+          </FieldMenu></label>
+          <label>{$tr(messages.visibility)}<FieldMenu value={draft.metaVisibility || "private"} onValueChange={fieldValue => setDraft({...draft,metaVisibility:fieldValue})}>
             <option value="private">{$tr(messages.private)}</option>
             {(user?.role === "admin" || tree?.nodes.find(n=>n.id===draft.id)?.metaVisibility === "public") && <option value="public">{$tr(messages.public)}</option>}
             <option value="requestPublic">{$tr(messages.requestPublication)}</option>
-          </select>{draft.metaPending && <small>{$tr(messages.awaitingAdministratorApproval)}</small>}</label>
+          </FieldMenu>{draft.metaPending && <small>{$tr(messages.awaitingAdministratorApproval)}</small>}</label>
         </div>}
-        {!isMetaTree(tree) && <>
+        {!isMetaTree(tree) && !isShortcut && <>
         {draft.image && (
           <div className="draft-image">
-            <MediaPreview src={draft.image} label={$tr(messages.nodeAttachment)} className="draft-media-preview" />
+            <MediaPreview src={draft.image} label={$tr(messages.nodeAttachment)} className="draft-media-preview" priority />
             <button
               type="button"
               className="text-button danger"
-              onClick={() => setDraft({ ...draft, image: "" })}
+              onClick={() => { setPicked(undefined); setDraft({ ...draft, image: "" }); }}
             >
               {$tr(messages.removeAttachment)}
             </button>
@@ -141,17 +171,58 @@ export default function NodeDialog() {
           />
         </label>
         <NodeTypeFields draft={draft} setDraft={setDraft} />
+        {visibleDefinitions.length > 0 && <>
         <h3>{$tr(messages.customProperties)}</h3>
         <p className="muted">
           {$tr(messages.definePropertiesInTreeSettingsEnterOnly)}
         </p>
         <PropertyValueFields
-          definitions={definitions}
+          definitions={visibleDefinitions}
           value={values}
           hasChildren={childNodes.length > 0}
           onChange={(props) => setDraft({ ...draft, props })}
         />
         </>}
+        </>}
+        {!isMetaTree(tree) && !editId && !!tree?.nodes.some(node => !node.shortcutTo) &&
+          <label className="check-label">
+            <input type="checkbox" checked={isShortcut}
+              onChange={event => {
+                setTargetPicker(event.target.checked ? draft.id : undefined);
+                setDraft({ ...draft, shortcutTo: event.target.checked ? "" : undefined,
+                  allowedChildRelationTypeIds: event.target.checked ? undefined : draft.allowedChildRelationTypeIds });
+              }} />
+            {$tr(messages.nodeShortcutCreate)}
+          </label>}
+        {isShortcut && <div className="shortcut-target-field" role="group" aria-label={$tr(messages.nodeShortcutTarget)}>
+          <div>{$tr(messages.nodeShortcutTarget)}<RequiredMark /></div>
+          <ShortcutNodeMenu open={pickerOpen} onOpenChange={open => setTargetPicker(open ? draft.id : undefined)}
+            disabled={busy} label={$tr(messages.chooseShortcutOriginal)} nodes={shortcutTargets}
+            selected={draft.shortcutTo} onChoose={target => {
+              setDraft({ ...draft, shortcutTo: target.id, name: draft.name || target.name });
+            }}>
+            {original && !original.shortcutTo
+              ? <bdi>{translatedTreeText(original, original.name, activeLanguage, dataDictionary)}</bdi>
+              : $tr(draft.shortcutTo ? messages.nodeShortcutMissing : messages.chooseShortcutOriginal)}
+          </ShortcutNodeMenu>
+        </div>}
+        {shows("schema") && !isMetaTree(tree) && !!tree?.relationTypes?.length && <>
+          {draft.parentId && <label>{$tr(messages.relationToParent)}
+            <FieldMenu value={draft.relationTypeId ?? ""} disabled={busy} onValueChange={value => setDraft({ ...draft, relationTypeId: value || undefined })}>
+              <option value="">{$tr(messages.noRelationType)}</option>
+              {tree.relationTypes.filter(({ id }) => permitsParentRelation(draft, id, relationParent) ||
+                id === draft.relationTypeId).map(({ id, label }) => <option key={id} value={id}
+                  disabled={!permitsParentRelation(draft, id, relationParent)}>{label}</option>)}
+            </FieldMenu>
+          </label>}
+          <RelationAllowlistFields title={$tr(messages.allowedParentRelations)} restrict={$tr(messages.restrictParentRelations)}
+            types={tree.relationTypes} allowed={draft.allowedParentRelationTypeIds} disabled={busy}
+            onChange={allowedParentRelationTypeIds => setDraft({ ...draft, allowedParentRelationTypeIds })} />
+          {!isShortcut && <RelationAllowlistFields title={$tr(messages.allowedChildRelations)} restrict={$tr(messages.restrictChildRelations)}
+            types={tree.relationTypes} allowed={draft.allowedChildRelationTypeIds} disabled={busy}
+            onChange={allowedChildRelationTypeIds => setDraft({ ...draft, allowedChildRelationTypeIds })} />}
+        </>}
+        {nodeFormError && <p role="alert" className="form-error">{nodeFormError}</p>}
         {defaultError && (
           <p role="alert" className="form-error">
             {$tr(defaultError)}

@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { isMetaTree } from "../../domain/meta/meta-tree";
 import { children } from "../../domain/trees/model";
+import { mergeRelationTypes, type RelationType } from "../../domain/trees/node-relations";
 import type { Node, Tree } from "../../domain/trees/model";
 import type { NameVariants } from "../../domain/library/localized-library-name";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
@@ -28,14 +29,16 @@ type ImportWorkspace = {
   protect: () => boolean;
   run: (work: () => Promise<void>) => Promise<boolean>;
   requestLeave: (work: () => Promise<void>) => void;
-  openImportDialog: (dialog: "import" | "importPreview") => void;
+  openImportDialog: (dialog: "import" | "importPreview" | "importArchivePreview") => void;
   closeImportDialog: () => void;
   applyInsertion: (
     insertion: ImportInsertion,
     parent: string | null,
+    relations?: RelationType[],
   ) => boolean;
   refreshLibrary: () => Promise<unknown>;
   openImportedTree: (id: string) => Promise<unknown>;
+  refreshManagement: (id: string) => Promise<unknown>;
   setNotice: (message: string) => void;
 };
 
@@ -72,6 +75,7 @@ export function useImportWorkflow({
   applyInsertion,
   refreshLibrary,
   openImportedTree,
+  refreshManagement,
   setNotice,
 }: ImportWorkspace) {
   const [importSettings, setImportSettings] = useSavedState<ImportSettings>(
@@ -107,6 +111,9 @@ export function useImportWorkflow({
   const fileRef = useRef<HTMLInputElement>(null);
   const [importFormat, setImportFormat] = useState("auto");
   const [importTranslationsOpen, setImportTranslationsOpen] = useState(false);
+  const allowLibraryZip = isMetaTree(tree) && importTarget === "new";
+  const [archivePreview, setArchivePreview] = useState<Awaited<ReturnType<typeof import("./import-library").prepareLibraryImport>> | null>(null);
+
 
   const importNeedsPreview =
     !!importSource &&
@@ -120,6 +127,8 @@ export function useImportWorkflow({
     if (intoCurrent && (!tree || !owned)) return;
     setImportTarget(intoCurrent ? "current" : "new");
     setImportTranslationsOpen(false);
+    setArchivePreview(null);
+    setImportFormat(current => current === "zip" ? "auto" : current);
     importTreeId.current = intoCurrent ? tree!.id : null;
     const parent = intoCurrent ? scope || "" : "";
     setImportParent(parent);
@@ -174,6 +183,19 @@ export function useImportWorkflow({
         rtl: getLocale(language).direction === "rtl",
         mapping: null,
       };
+      const zip = !manual && (importFormat === "zip" || /\.zip$/i.test(file.name) || /^(application\/(x-zip-compressed|zip))$/i.test(file.type));
+      if (zip) {
+        if (!allowLibraryZip) throw Error(messages.libraryImportOnlyInManagement);
+        if (dirty) throw Error(messages.libraryArchiveSaveFirst);
+        if (file.size > 24 * 1024 * 1024) throw Error(messages.libraryArchiveTooLarge);
+        const { prepareLibraryImport } = await import("./import-library");
+        setArchivePreview(await prepareLibraryImport(file, { ...settings, mapping:importSettings.mapping }, {
+          ocrLanguage, forceOcr, progress:setImportProgress,
+        }, language, newTreeType));
+        setImportProgress("");
+        openImportDialog("importArchivePreview");
+        return;
+      }
       const source = await readImportSource(
         file,
         manual ? "txt" : importFormat,
@@ -267,7 +289,9 @@ export function useImportWorkflow({
         uploaded: importUploaded.current,
       });
       if (prepared.kind === "insertion") {
-        if (!applyInsertion(prepared.insertion, importParent || null)) return;
+        const relations = mergeRelationTypes(destination?.tree.relationTypes,
+          importSettings.useMetadata ? importSource?.relationTypes : undefined);
+        if (!applyInsertion(prepared.insertion, importParent || null, relations)) return;
         setImportNodes(null);
         closeImportDialog();
         setNotice(messages.nodesInsertedSaveToKeepTheChanges);
@@ -281,6 +305,9 @@ export function useImportWorkflow({
         nodes: prepared.nodes,
         propertyDefinitions: translations?.definitions ?? importDefinitions,
         color: importColor,
+        taskStages: importSettings.useMetadata ? importSource?.taskStages : undefined,
+        nodeLevels: importSettings.useMetadata ? importSource?.nodeLevels : undefined,
+        relationTypes: importSettings.useMetadata ? importSource?.relationTypes : undefined,
       });
       await refreshLibrary();
       setImportNodes(null);
@@ -289,8 +316,21 @@ export function useImportWorkflow({
       setNotice(messages.treeImportedAsAPrivateCopy);
     });
   }
+  async function confirmLibraryImport() {
+    if (busy || !archivePreview || !tree || !allowLibraryZip) return;
+    const id=tree.id;
+    const ok=await run(async ()=>{
+      if (dirty) throw Error(messages.libraryArchiveSaveFirst);
+      const {uploadLibraryArchive}=await import("../library/library-archive-client");
+      await uploadLibraryArchive(archivePreview.file,null);
+      setArchivePreview(null);
+      await refreshLibrary();
+    });
+    if(ok){closeImportDialog();await refreshManagement(id);setNotice(messages.libraryArchiveImported);}
+  }
   return {
     start,
+    allowLibraryZip, archivePreview, confirmLibraryImport,
     selectFile,
     refreshPreview,
     confirmImport,

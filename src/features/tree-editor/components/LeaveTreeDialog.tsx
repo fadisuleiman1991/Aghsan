@@ -1,8 +1,9 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import { Save, FileClock, Trash2, X } from "lucide-react";
+import { FileClock, Trash2 } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 import Dialog from "../../../shared/ui/Dialog";
+import ConfirmationContent from "../../../shared/ui/ConfirmationContent";
 import ActionButton from "../../../shared/ui/ActionButton";
 export default function LeaveTreeDialog() {
   const { $tr, leaveOpen, leaving, busy, cancelLeave, resolveLeave, error } =
@@ -16,33 +17,20 @@ export default function LeaveTreeDialog() {
       busy={disabled}
       onCloseRequest={cancelLeave}
     >
-      <p>{$tr(messages.whatWouldYouLikeToDoWith)}</p>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="operation-menu">
-        <ActionButton disabled={disabled} onClick={() => resolveLeave("save")}>
-          <Save size={17} />
-          {$tr(messages.save)}
-        </ActionButton>
-        <ActionButton disabled={disabled} onClick={() => resolveLeave("draft")}>
-          <FileClock size={17} />
-          {$tr(messages.saveAsDraft)}
-        </ActionButton>
-        <ActionButton disabled={disabled} onClick={cancelLeave}>
-          <X size={17} />
-          {$tr(messages.cancel)}
-        </ActionButton>
-        <ActionButton
-          disabled={disabled}
-          onClick={() => resolveLeave("discard")}
-        >
-          <Trash2 size={17} />
-          {$tr(messages.discardChanges)}
-        </ActionButton>
-      </div>
+      <ConfirmationContent
+        question={$tr(messages.whatWouldYouLikeToDoWith)}
+        details={error && <p className="form-error" role="alert">{error}</p>}
+        confirmLabel={$tr(messages.save)} cancelLabel={$tr(messages.cancel)}
+        busy={disabled} onConfirm={() => resolveLeave("save")} onCancel={cancelLeave}
+        alternatives={<>
+          <ActionButton className="button" disabled={disabled} onClick={() => resolveLeave("draft")}>
+            <FileClock size={17} aria-hidden="true" />{$tr(messages.saveAsDraft)}
+          </ActionButton>
+          <ActionButton className="button danger" disabled={disabled} onClick={() => resolveLeave("discard")}>
+            <Trash2 size={17} aria-hidden="true" />{$tr(messages.discardChanges)}
+          </ActionButton>
+        </>}
+      />
     </Dialog>
   );
 }

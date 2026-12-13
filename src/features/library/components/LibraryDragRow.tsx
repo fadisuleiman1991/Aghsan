@@ -2,7 +2,7 @@
 import { messages } from "../../../shared/i18n/translations";
 import { relocate } from "../../../domain/trees/node-movement";
 import { validateLibraryMovement } from "../../../domain/library/library-movement";
-import { libraryRowPlacement } from "../library-drop-placement";
+import { inspectLibraryRowPlacement } from "../library-drop-placement";
 import type { ComponentPropsWithoutRef } from "react";
 import { useRef } from "react";
 import type { LibraryDrag } from "../library-drag";
@@ -41,14 +41,17 @@ export default function LibraryDragRow({
     const id = element.getAttribute("data-library-item");
     if (id) {
       const rect = element.getBoundingClientRect();
-      return libraryRowPlacement(libraryNodeList, source, id, (point.clientY - rect.top) / rect.height);
+      return inspectLibraryRowPlacement(libraryNodeList, source, id, (point.clientY - rect.top) / rect.height);
     }
     if (element.getAttribute("data-library-folder") !== "root") return null;
     try {
+      const row = libraryNodeList.find(row => row.id === source);
+      if (row?.parentId === null) return { marker: { id: "library-root", zone: "inside" as const }, reason: messages.dropSamePosition };
       validateLibraryMovement(relocate(libraryNodeList, source, null));
       return { parent: null, before: undefined, marker: null };
-    } catch {
-      return null;
+    } catch (error) {
+      return { marker: { id: "library-root", zone: "inside" as const },
+        reason: error instanceof Error ? error.message : messages.dropActionRejected };
     }
   }
 
@@ -57,13 +60,16 @@ export default function LibraryDragRow({
       origin.current = point;
       setLibraryDrag(item);
     },
-    move: (point) => setLibraryZone(findDrop(point)?.marker ?? null),
+    move: (point) => {
+      const drop = findDrop(point);
+      setLibraryZone(drop?.marker ? ("reason" in drop && drop.reason ? { ...drop.marker, reason: drop.reason } : drop.marker) : null);
+    },
     end: (point) => {
       // The release point can differ from the last move (or leave the target).
       const drop = findDrop(point);
       origin.current = null;
       finishLibraryDrag();
-      if (drop) void performLibraryMove(source, undefined, drop.parent, drop.before);
+      if (drop && "parent" in drop) void performLibraryMove(source, undefined, drop.parent, drop.before);
     },
     cancel: () => {
       origin.current = null;

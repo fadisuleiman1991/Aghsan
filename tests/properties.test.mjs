@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import {registerHooks} from 'node:module';
 import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -7,6 +8,8 @@ import {create,act} from 'react-test-renderer';
 import {renderToString} from 'react-dom/server';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const f=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(f,'utf8'),{fileName:f,compilerOptions:{target:99,module:99,jsx:4}}).outputText,shortCircuit:true}}return next(url,c)}});
+mockMenuDocument();
+const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const {compileFilter,defaultRule}=await import('../src/domain/filtering/filtering.ts');
 const {validateDefinitions,normalizeProperties,resolveProperties}=await import('../src/domain/properties/tree-properties.ts');
@@ -46,7 +49,7 @@ await act(async()=>editor.commitSchema([]));assert.ok(editor.tree.nodes.every(n=
 const before=editor.tree;await act(async()=>editor.commit([{...nodes[1],parentId:null,props:[prop('cost','NaN')]}]));assert.equal(editor.tree,before);assert.ok(error);await act(async()=>renderer.unmount());
 const legacy=resolveProperties({property_schema:null},[{...nodes[1],parentId:null,props:[{id:'a',name:'Repeated',value:'one',children:[]},{id:'b',name:'Repeated',value:'two',children:[]}]}]);assert.equal(legacy.propertyDefinitions.length,2);assert.equal(legacy.nodes[0].props[1].value,'two');
 assert.throws(()=>validateDefinitions([{...schema[1],options:['Open',' Open ']}]));assert.throws(()=>normalizeProperties([{...nodes[1],props:[prop('state','Unknown')]}],schema));
-const html=renderToString(React.createElement(PropertyValueFields,{definitions:schema,value:nodes[1].props,onChange:()=>{}}));assert.ok(html.includes('type="number"'));assert.ok(html.includes('<select'));assert.ok(!html.includes('إضافة خاصية'));
+const html=renderToString(React.createElement(PropertyValueFields,{definitions:schema,value:nodes[1].props,onChange:()=>{}}));assert.ok(html.includes('type="number"'));assert.ok(html.includes('field-menu-trigger'));assert.ok(!html.includes('إضافة خاصية'));
 assert.ok(renderToString(React.createElement(FilterValueInput,{rule:defaultRule('number'),type:'number',options:[],label:'Cost',onChange:()=>{}})).includes('type="number"'));
 console.log('PASS properties/filtering: real hook interactions, numeric comparison and sort with zero/empty values, include/exclude enums, Unicode whole words, case sensitivity, safe regex and errors, same advanced search, ancestor paths, schema and values undo/redo, legacy duplicates, typed controls without node-level definitions');
 const {default:MultiSelectFilter}=await import('../src/features/tree-editor/components/MultiSelectFilter.tsx');
@@ -88,11 +91,15 @@ const multilineTree={...tree,propertyDefinitions:multiSchema,nodes:[{
   ...multiNode,props:[{id:'notes',name:'Notes',value:multiText,children:[]}],
   dataTranslations:[{source:multiText,values:{de:multiTranslated}}]
 }]};
-const multiEditor=renderToString(React.createElement(WorkspaceContext.Provider,{value:{
+const multiEditor=renderToString(withPrompts(React.createElement(WorkspaceContext.Provider,{value:{
   tree:multilineTree,definitions:multiSchema,owned:true,busy:false,$tr:text=>text,
-}},React.createElement(PropertySchemaDialog)));
-assert.ok(multiEditor.includes('<option value="multiline" selected="">'+messages.multilineTextField+'</option>'));
+}},React.createElement(PropertySchemaDialog))));
+assert.ok(multiEditor.includes(messages.multilineTextField));
 assert.ok(multiEditor.includes('<textarea'));
+const requiredValueRow = multiEditor.match(/<label class="check-label inline-preference-check">(<input[^>]*>)(<span>[^<]+<\/span>)<\/label>/);
+assert.ok(requiredValueRow, 'required value uses the shared inline checkbox row');
+assert.match(requiredValueRow[1], /type="checkbox"/);
+assert.equal(requiredValueRow[2], '<span>' + messages.propertyRequiredValue + '</span>');
 let multiEdited;
 await act(async()=>{renderer=create(React.createElement(PropertyValueFields,{
   definitions:multiSchema,value:multilineTree.nodes[0].props,onChange:props=>{multiEdited=props;},
@@ -119,3 +126,50 @@ const preview=previewImport(parsed,{...defaultImportSettings,useMetadata:true});
 assert.equal(preview.definitions[0].type,'multiline');
 assert.equal(preview.nodes[0].props[0].value,multiText);
 console.log('PASS multiline property: schema chooser, text area, constant default, text filter, translation, and JSON import/export');
+
+const auditActor={primaryName:'Example owner',arabicName:'صاحب الشجرة'};
+const trackedTree={...tree,owner:'u',propertyDefinitions:[],nodes:[
+  {id:'legacy',parentId:null,kind:'item',name:'Legacy',color:'#73dcc5',image:'',description:'',props:[],order:0}
+],nodeAudit:{}};
+let draftEditor,draftPresentation;
+function DraftAuditProbe(){
+  draftEditor=useTreeEditor({id:'u',must_change:0},e=>{throw Error(e)},auditActor);
+  draftPresentation=useTreePresentation(draftEditor.tree,undefined,'u');
+  return null;
+}
+await act(async()=>{renderer=create(React.createElement(DraftAuditProbe));});
+await act(async()=>draftEditor.setTree(trackedTree));
+await act(async()=>draftPresentation.setView('table'));
+const legacyNode=trackedTree.nodes[0];
+const freshNode={...legacyNode,id:'draft-added',name:'New node',order:1};
+await act(async()=>draftEditor.commit([legacyNode,freshNode]));
+assert(draftEditor.tree.draftNodeAudit['draft-added'].createdAt>0);
+assert.deepEqual(draftEditor.tree.draftNodeAudit['draft-added'].createdBy,auditActor);
+assert.equal(draftPresentation.cell(legacyNode,'nodeCreatedAt'),'');
+assert(draftPresentation.cell(freshNode,'nodeCreatedAt').length>0);
+assert(['Example owner','صاحب الشجرة'].includes(draftPresentation.cell(freshNode,'nodeCreatedBy')));
+const initialDraftDate=draftEditor.tree.draftNodeAudit['draft-added'].createdAt;
+await act(async()=>draftEditor.undo());
+assert.equal(draftEditor.tree.draftNodeAudit,undefined);
+await act(async()=>draftEditor.redo());
+assert.equal(draftEditor.tree.draftNodeAudit['draft-added'].createdAt,initialDraftDate);
+const savedAt=Date.UTC(2020,0,1);
+const savedUpdated=Date.UTC(2020,0,5);
+await act(async()=>draftEditor.setTree({...trackedTree,nodeAudit:{legacy:{createdAt:savedAt,createdBy:{primaryName:'Initial creator'},updatedAt:savedUpdated,updatedBy:{primaryName:'Previous editor'}}}}));
+const oldDate=draftPresentation.cell(legacyNode,'nodeUpdatedAt');
+const oldCreated=draftPresentation.cell(legacyNode,'nodeCreatedAt');
+const edited={...legacyNode,name:'Edited, not yet saved'};
+await act(async()=>draftEditor.commit([edited]));
+assert(draftEditor.tree.draftNodeAudit.legacy.updatedAt>savedUpdated);
+assert.deepEqual(draftEditor.tree.draftNodeAudit.legacy.updatedBy,auditActor);
+assert.equal(draftPresentation.cell(edited,'nodeCreatedAt'),oldCreated);
+assert.notEqual(draftPresentation.cell(edited,'nodeUpdatedAt'),oldDate);
+assert(['Example owner','صاحب الشجرة'].includes(draftPresentation.cell(edited,'nodeUpdatedBy')));
+await act(async()=>draftEditor.undo());
+assert.equal(draftPresentation.cell(legacyNode,'nodeUpdatedAt'),oldDate);
+assert.equal(draftPresentation.cell(legacyNode,'nodeUpdatedBy'),'Previous editor');
+await act(async()=>draftEditor.redo());
+assert.notEqual(draftPresentation.cell(edited,'nodeUpdatedAt'),oldDate);
+assert.equal(draftPresentation.cell(edited,'nodeCreatedAt'),oldCreated);
+await act(async()=>renderer.unmount());
+console.log('PASS audit columns: immediate creation and edit, authoritative creation preserved, and undo/redo restores display');

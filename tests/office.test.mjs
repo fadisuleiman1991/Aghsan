@@ -87,6 +87,7 @@ assert.equal(imported[1].props[0].name, property.name);
 assert.equal(imported[1].props[0].value, property.value);
 assert.equal(imported[1].props[0].children[0].value, "EUR");
 assert.equal(imported[1].description, "فقرة عربية");
+let preparedWord;
 await exportWord(tree, {
   pageColumns: 2,
   pageNumbers: true,
@@ -101,7 +102,9 @@ await exportWord(tree, {
   size: 12,
   rtl: true,
   sum: false,
-});
+}, file => { preparedWord = file; });
+assert.equal(preparedWord.blob, blob, "manual Word link must use the exact same document as the automatic download");
+assert.equal(preparedWord.name, tree.name + ".docx");
 assert.ok(blob.size > 1000);
 const mammoth = await import("mammoth");
 const result = await mammoth.extractRawText({

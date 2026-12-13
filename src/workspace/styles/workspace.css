@@ -128,7 +128,7 @@
   gap: var(--ui-space-7);
 }
 
-.welcome > .eyebrow {
+.welcome-intro > .eyebrow {
   display: block;
   color: var(--accent);
   margin-bottom: var(--ui-space-18);
@@ -144,7 +144,7 @@
   color: var(--accent);
 }
 
-.welcome > p {
+.welcome-intro > p {
   color: var(--muted);
   margin: var(--ui-space-22) 0;
   line-height: 1.9;
@@ -229,6 +229,8 @@
 }
 
 .view-tabs button {
+  flex: 1 1 0;
+  justify-content: center;
   font-size: 0.875rem;
   display: flex;
   gap: var(--ui-space-7);
@@ -320,6 +322,13 @@
   color: var(--text-secondary);
 }
 
+.workspace-visible-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-space-3);
+  white-space: nowrap;
+}
 .canvas-header span + span {
   font-size: 0.8rem;
   color: var(--muted);
@@ -333,6 +342,14 @@
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior: contain;
+}
+/* Keep the alert in its own row, outside the two-column landing layout. */
+.welcome-frame > .welcome-link-alert {
+  align-self: center;
+  flex: none;
+  max-inline-size: calc(100% - var(--ui-space-24));
+  margin-block: var(--ui-space-8) 0;
+  overflow-wrap: anywhere;
 }
 .welcome-frame > .welcome {
   flex: 0 0 auto;
@@ -357,11 +374,7 @@
   block-size: 28px;
   border-radius: 8px;
 }
-.workspace-header-actions > .language-shortcut {
-  position: relative;
-  align-self: center;
-}
-.language-shortcut > select {
+.language-shortcut > :is(select, .field-menu-trigger) {
   position: absolute;
   inset: 0;
   inline-size: 100%;
@@ -502,4 +515,180 @@
 .workspace-translation-audit-picker {
   position: relative;
   align-self: center;
+}
+
+.preference-menu {
+  z-index: 45;
+  inline-size: max-content;
+  min-inline-size: min(10rem, var(--radix-dropdown-menu-content-available-width));
+  max-inline-size: min(19rem, var(--radix-dropdown-menu-content-available-width));
+  max-block-size: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--modal-border);
+  border-radius: 0.75rem;
+  background: var(--modal-bg);
+  color: var(--text);
+  box-shadow: 0 8px 22px var(--shadow-strong);
+}
+.preference-menu-title {
+  padding: var(--ui-space-4) var(--ui-space-9);
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.preference-menu-option {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+  min-block-size: 2.5rem;
+  padding: var(--ui-space-4) var(--ui-space-9);
+  border-radius: 0.45rem;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.preference-menu-option bdi {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.preference-menu-option svg,
+.preference-menu-check {
+  flex: none;
+}
+.preference-menu-option[data-highlighted] {
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
+  background: var(--surface-button);
+}
+.preference-menu-check {
+  display: inline-flex;
+  inline-size: 1rem;
+  color: var(--accent);
+}
+.preference-menu-check > span {
+  display: inline-flex;
+}
+.preference-menu-divider {
+  border-block-start: 1px solid var(--border);
+  margin: var(--ui-space-4);
+}
+
+.grid-columns-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-3);
+  padding-inline: var(--ui-space-6);
+  font-variant-numeric: tabular-nums;
+}
+.grid-columns-control > span { font-size: .75rem; font-weight: 700; }
+@media (max-width: 760px) {
+  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control { inline-size: 2.75rem; }
+  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control > svg {
+    inline-size: 19px;
+    block-size: 19px;
+    flex: none;
+  }
+  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control > span {
+    font-size: .9rem;
+    line-height: 1;
+  }
+}
+.preference-menu.view-format-popover {
+  display: grid;
+  gap: var(--ui-space-6);
+  padding: var(--ui-space-8);
+  min-inline-size: min(13rem, var(--radix-popover-content-available-width, 90vw));
+  max-inline-size: min(19rem, var(--radix-popover-content-available-width, 90vw));
+  max-block-size: var(--radix-popover-content-available-height, 80vh);
+}
+.view-format-popover > label:not(.check-label) {
+  display: grid;
+  gap: var(--ui-space-4);
+  margin: 0;
+}
+.view-format-popover > .check-label { margin: 0; }
+.view-format-popover > .preference-menu-title { padding-inline: 0; }
+
+.fullscreen-more-actions .action-button { justify-content: flex-start; }
+.fullscreen-more-actions:dir(rtl) .action-button > .lucide-arrow-left { transform: scaleX(-1); }
+.preference-menu.table-format-popover {
+  inline-size: min(17rem, var(--radix-popover-content-available-width, 90vw));
+  min-inline-size: 0;
+  max-inline-size: calc(100vw - 1rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+.fullscreen-filter-options > .search-control { display: flex; inline-size: 100%; }
+.fullscreen-filter-options .workspace-search-field { flex: 1 1 0; min-inline-size: 0; }
+.fullscreen-filter-options .column-filter-options { flex: none; }
+
+/* Moving keyboard focus does not change the active or checkmarked node. */
+.canvas-scroll :is([data-node-id], .node-name):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.field-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-6);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.field-menu-trigger > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.field-menu-trigger > svg { flex: none; color: var(--muted); }
+.field-menu-trigger:disabled { cursor: default; opacity: .6; }
+.preference-menu.field-menu-options {
+  min-inline-size: min(var(--radix-dropdown-menu-trigger-width), var(--radix-dropdown-menu-content-available-width));
+  max-inline-size: min(28rem, var(--radix-dropdown-menu-content-available-width));
+}
+.field-menu-options .preference-menu-option > span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
+.field-menu-options [data-disabled] { opacity: .5; cursor: default; }
+.color-field-trigger { padding-block: var(--ui-space-5); }
+.preference-menu.color-field-options {
+  min-inline-size: 0;
+  max-inline-size: min(20rem, var(--radix-popover-content-available-width));
+  max-block-size: var(--radix-popover-content-available-height);
+  padding: var(--ui-space-8);
+}
+.color-field-palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ui-space-5); }
+.color-field-swatch { display: block; min-inline-size: 1.65rem; min-block-size: 1.65rem; border: 1px solid var(--border); border-radius: .35rem; }
+.color-field-swatch[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.color-field-trigger .color-field-swatch { flex: 1; }
+.color-field-custom { display: flex; gap: var(--ui-space-6); margin-block-start: var(--ui-space-8); }
+.color-field-custom .button { flex: none; }
+.export-info-sections { display: grid; gap: var(--ui-space-12); }
+.export-info-sections h3 { margin: 0 0 var(--ui-space-5); font-size: 1rem; }
+.export-info-sections ul { margin: 0; padding-inline-start: 1.25rem; line-height: 1.55; }
+.export-info-sections li + li { margin-block-start: var(--ui-space-4); }
+.export-info-sections section + section { padding-block-start: var(--ui-space-10); border-block-start: 1px solid var(--border); }
+
+/* These view selectors should not inherit the height of full-size form fields. */
+.preference-menu.outline-slide-format-popover {
+  gap: var(--ui-space-4);
+}
+.outline-slide-format-popover > label:not(.check-label) {
+  gap: var(--ui-space-2);
+  font-size: .875rem;
+  line-height: 1.3;
+}
+.outline-slide-format-popover > label > .field-menu-trigger {
+  box-sizing: border-box;
+  min-block-size: 30px;
+  padding: var(--ui-space-3) var(--ui-space-8);
+  line-height: 1.25;
+}
+.outline-slide-format-popover > label > .field-menu-trigger > svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+@media (pointer: coarse), (max-width: 580px) {
+  .outline-slide-format-popover > label > .field-menu-trigger {
+    min-block-size: 34px;
+  }
 }

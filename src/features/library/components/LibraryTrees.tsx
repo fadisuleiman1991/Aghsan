@@ -3,10 +3,11 @@ import { libraryName, matchesLibraryName } from "../../../domain/library/localiz
 import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
 import BranchMovement from "../../tree-editor/components/BranchMovement";
-import { Globe, Lock, Users } from "lucide-react";
+import { Archive, Globe, Lock, Users } from "lucide-react";
 import LibraryDragRow from "./LibraryDragRow";
 import { treeAudience } from "../library-view";
 import type { LibraryTree } from "../library-view";
+import { useShowArchivedLibrary } from "../hooks/useShowArchivedLibrary";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function LibraryTrees({
@@ -35,6 +36,7 @@ export default function LibraryTrees({
     finishLibraryDrag,
   } = useWorkspace();
   const { activeLanguage } = usePreferences();
+  const { showArchived } = useShowArchivedLibrary();
   const displayName = (item: LibraryTree) => libraryName(item, activeLanguage);
   return (
     items ||
@@ -42,6 +44,7 @@ export default function LibraryTrees({
       (t) =>
         (t.owner === user?.id || t.visibility === "public") &&
         t.folder === folder &&
+        (showArchived || t.archived !== 1) &&
         matchesLibraryName(t, activeLanguage, librarySearch),
     )
   )
@@ -61,20 +64,20 @@ export default function LibraryTrees({
         data-motion-parent={t.folder || ""}
         data-motion-item
         className="library-entry"
-        style={{ paddingInlineStart: movable ? 32 + level * 16 : 0 }}
+        style={{ paddingInlineStart: movable ? 32 + Math.min(level, 12) * 16 : 0 }}
         draggable={movable && !!user && !user.must_change && !busy}
-        onPointerDownCapture={(e) => {
+        onPointerDownCapture={!movable ? undefined : (e) => {
           // Native HTML dragging belongs to the mouse; touch uses the icon hold.
           e.currentTarget.draggable = e.pointerType === "mouse" && (movable && !!user && !user.must_change && !busy);
         }}
-        onDragStart={(e) => startLibraryDrag(e, { kind: "tree", id: t.id })}
-        onDragEnd={finishLibraryDrag}
+        onDragStart={!movable ? undefined : (e) => startLibraryDrag(e, { kind: "tree", id: t.id })}
+        onDragEnd={movable ? finishLibraryDrag : undefined}
       >
         {movable && <BranchMovement id={"tree:" + t.id} library />}
         <button
           data-drag-row-trigger
           className={"library-tree " + (tree?.id === t.id ? "active" : "")}
-          style={{ paddingInlineStart: movable ? 0 : 32 + level * 16 }}
+          style={{ paddingInlineStart: movable ? 0 : 32 + Math.min(level, 12) * 16 }}
           title={displayName(t)}
           aria-label={displayName(t)}
           onClick={() => openTree(t.id)}
@@ -90,6 +93,7 @@ export default function LibraryTrees({
           </span>
           <span>
             <bdi>{displayName(t)}</bdi>
+            {t.archived === 1 && <Archive size={13} className="library-archived-mark" role="img" aria-label={$tr(messages.libraryArchived)} />}
           </span>
           <span
             className="tree-audience"

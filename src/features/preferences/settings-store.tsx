@@ -11,12 +11,14 @@ import React, {
 type Values = Record<string, any>;
 const Context = createContext({
   provided: false,
+  isolated: false,
   owner: null as string | null,
   ready: false,
   values: {} as Values,
   error: "",
   load: async (_owner: string | null) => {},
   set: (_key: string, _value: any) => {},
+  adoptSaved: (_owner: string, _key: string, _value: unknown) => {},
   reset: async () => {},
   resetTree: async (_treeId: string) => {},
 });
@@ -88,25 +90,35 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
         Object.entries(migrated).filter(([k]) => values[k] === undefined),
       );
       Object.assign(values, imported, pending);
+      let syncError = "";
       if (owner) {
-        for (const [key, value] of Object.entries({
-          ...imported,
-          ...pending,
-        })) {
+        const outboxKey = "aghsan-outbox:" + owner;
+        for (const [key, value] of Object.entries({ ...imported, ...pending })) {
           if (gen !== generation.current) return;
-          const r = await fetch("/api/preferences", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ owner, key, value }),
-          });
-          if (!r.ok) throw Error();
+          try {
+            const response = await fetch("/api/preferences", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ owner, key, value }),
+            });
+            if (!response.ok) throw Error();
+            if (gen !== generation.current) return;
+            try {
+              const out = JSON.parse(localStorage.getItem(outboxKey) || "{}");
+              if (Object.hasOwn(out, key) && JSON.stringify(out[key]) === JSON.stringify(value)) {
+                delete out[key];
+                if (Object.keys(out).length) localStorage.setItem(outboxKey, JSON.stringify(out));
+                else localStorage.removeItem(outboxKey);
+              }
+            } catch {}
+          } catch {
+            // A rejected write must not hide valid cloud preferences or lock folder controls.
+            syncError = messages.unableToSyncPreferencesChangesAreSaved;
+          }
         }
-        try {
-          localStorage.removeItem("aghsan-outbox:" + owner);
-        } catch {}
       }
       if (gen === generation.current)
-        setState({ owner, ready: true, values, error: "" });
+        setState({ owner, ready: true, values, error: syncError });
     } catch {
       if (gen === generation.current)
         setState({
@@ -184,6 +196,24 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
           });
       }, 350),
     );
+  }, []);
+  // Reflect an acknowledged server write without sending a second request.
+  const adoptSaved = useCallback((owner: string, key: string, value: unknown) => {
+    const s = current.current;
+    if (!s.ready || s.owner !== owner) return;
+    clearTimeout(timers.current.get(key));
+    timers.current.delete(key);
+    const values = { ...s.values, [key]: value };
+    current.current = { ...s, values };
+    setState(current.current);
+    try {
+      localStorage.setItem("aghsan-settings:" + owner, JSON.stringify(values));
+      const outboxKey = "aghsan-outbox:" + owner;
+      const out = JSON.parse(localStorage.getItem(outboxKey) || "{}");
+      delete out[key];
+      if (Object.keys(out).length) localStorage.setItem(outboxKey, JSON.stringify(out));
+      else localStorage.removeItem(outboxKey);
+    } catch {}
   }, []);
   const resetTree = useCallback(async (treeId: string) => {
     if (!/^[a-zA-Z0-9_-]+$/.test(treeId) || !current.current.ready) return;
@@ -276,11 +306,26 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new Event("aghsan-settings-reset"));
   }, []);
   return (
-    <Context.Provider value={{ ...state, provided: true, load, set, reset, resetTree }}>
+    <Context.Provider value={{ ...state, provided: true, isolated: false, load, set, adoptSaved, reset, resetTree }}>
       {children}
     </Context.Provider>
   );
 }
+/** A scoped preferences store for demonstrations: no network or disk writes. */
+export function TransientSettings({ owner, children }: { owner: string; children: React.ReactNode }) {
+  const [values, setValues] = useState<Values>({});
+  return <Context.Provider value={{
+    provided: true, isolated: true, owner, ready: true, values, error: "",
+    load: async () => {},
+    set: (key, value) => setValues(old => ({ ...old, [key]: typeof value === "function" ? value(old[key]) : value })),
+    adoptSaved: (_owner, key, value) => setValues(old => ({ ...old, [key]: value })),
+    reset: async () => { setValues({}); },
+    resetTree: async (id) => {
+      setValues(old => Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith("tree:" + id + ":"))));
+    },
+  }}>{children}</Context.Provider>;
+}
+
 export const useSettings = () => useContext(Context);
 export function useSavedState<T>(
   key: string,
@@ -320,7 +365,7 @@ export function useSavedState<T>(
     });
   // Legacy values are read only as a fallback; the next edit migrates them to the account.
   let result = value;
-  if (settings.ready && settings.values[key] === undefined && legacyKey) {
+  if (settings.ready && !settings.isolated && settings.values[key] === undefined && legacyKey) {
     try {
       const raw = localStorage.getItem(legacyKey);
       if (raw) result = JSON.parse(raw);

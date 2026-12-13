@@ -1,36 +1,107 @@
 .tree-workspace .workspace-tree-summary {
+  justify-content: flex-start;
   flex-wrap: nowrap;
   min-inline-size: 0;
-  gap: var(--ui-space-12);
+  gap: var(--ui-space-4) var(--ui-space-8);
   padding-block: var(--ui-space-8);
 }
 
+.workspace-tree-identity {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--ui-space-6);
+  min-inline-size: 0;
+}
+.workspace-tree-identity[hidden] { display: none; }
+.workspace-tree-audience {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
 .tree-workspace .workspace-tree-summary > h1 {
-  flex: 1;
-  max-inline-size: none;
+  flex: 0 1 auto;
+  max-inline-size: 100%;
   min-inline-size: 0;
   margin: 0;
   font-size: clamp(1.05rem, 3cqi, 1.65rem);
   line-height: 1.3;
 }
+.workspace-tree-summary > h1 > bdi { display: inline-block; }
 .workspace-tree-meta {
   display: flex;
+  position: relative;
+  flex: none;
   align-items: center;
-  min-inline-size: 0;
-  max-inline-size: 56%;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: 0.875rem;
   white-space: nowrap;
 }
+.workspace-full-counts,
+.workspace-count-trigger {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  inline-size: max-content;
+}
+.workspace-count-trigger {
+  gap: var(--ui-space-4);
+  color: inherit;
+  font-size: inherit;
+  padding: var(--ui-space-2) var(--ui-space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-space-6);
+}
+.workspace-count-trigger:hover { background: var(--surface-button); }
+[data-heading-fit]:not([data-heading-fit="compact"]) .workspace-count-trigger,
+[data-heading-fit="compact"] .workspace-full-counts {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tree-workspace .workspace-tree-summary:is([data-heading-fit="stacked"], [data-heading-fit="scroll"]) {
+  flex-wrap: wrap;
+}
+.tree-workspace .workspace-tree-summary:is([data-heading-fit="stacked"], [data-heading-fit="scroll"]) > h1 {
+  flex: 0 0 100%;
+}
+.tree-workspace .workspace-tree-summary[data-heading-fit="scroll"] > h1 {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  text-overflow: clip;
+}
+.workspace-count-details {
+  display: grid;
+  gap: var(--ui-space-6);
+  padding: var(--ui-space-8) var(--ui-space-12);
+}
+.workspace-count-details > .preference-menu-title { padding-inline: 0; }
+.workspace-count-details > .workspace-visible-count { display: grid; gap: var(--ui-space-6); }
+.workspace-count-details > .workspace-visible-count > .separator { display: none; }
 .workspace-tree-type {
   display: flex;
+  max-inline-size: 12rem;
+  flex: 0 1 auto;
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
   align-items: center;
   min-inline-size: 0;
   gap: var(--ui-space-4);
 }
+.workspace-tree-type > span { flex: none; }
 .workspace-tree-type > bdi {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.workspace-tree-meta > .tree-share-button,
+.canvas-header > .tree-share-button {
+  flex: none;
+  inline-size: 24px;
+  block-size: 24px;
+  padding: 3px;
 }
 .workspace-tree-meta > .count-label {
   display: inline;
@@ -84,7 +155,7 @@
 }
 
 @container tree-workspace (max-width: 720px) {
-  .workspace-tree-meta {
+  :is(.workspace-tree-meta, .workspace-tree-type) {
     font-size: 0.75rem;
   }
   .workspace-tree-actions {
@@ -151,7 +222,7 @@
 
 @container tree-workspace (max-width: 520px) {
   .workspace-view-row .view-tabs > button {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-inline-size: 28px;
     gap: var(--ui-space-3);
     padding-inline: var(--ui-space-4);
@@ -164,13 +235,37 @@
     block-size: 14px;
   }
 }
-@container tree-workspace (max-width: 410px) {
-  .workspace-view-row:not(:lang(ar)) .view-tabs > button > span {
-    display: none;
-  }
+
+
+/* Measure whole names against the real compact view row, not a locale/width guess. */
+.app-shell:not([data-desktop-workspace]) .workspace-view-row > .view-tabs {
+  flex: none;
 }
-@container tree-workspace (max-width: 350px) {
-  .workspace-view-row .view-tabs > button > span {
-    display: none;
+.app-shell:not([data-desktop-workspace]) .workspace-view-row .view-tabs > button {
+  flex: none;
+}
+.app-shell:not([data-desktop-workspace]) .workspace-view-row .view-tabs > button > span {
+  display: none;
+  flex: none;
+}
+.app-shell:not([data-desktop-workspace]) .workspace-view-row[data-show-labels="views"] .view-tabs > button > span {
+  display: inline;
+}
+
+[data-node-shortcuts-toggle].active { color: var(--accent); background: var(--selected-bg); }
+
+.workspace-additional-view-control { display: inline-flex; flex: none; }
+.shortcut-visibility-options { display: grid; gap: .15rem; }
+.shortcut-visibility-options > .action-button { justify-content: flex-start; }
+
+@container tree-workspace (max-width: 430px) {
+  .app-shell:not([data-desktop-workspace]) .workspace-view-row {
+    flex-wrap: wrap;
+    row-gap: var(--ui-space-2);
+  }
+  .app-shell:not([data-desktop-workspace]) .workspace-view-row > .workspace-view-shortcuts {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
   }
 }

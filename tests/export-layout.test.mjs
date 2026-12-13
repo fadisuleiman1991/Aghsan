@@ -371,3 +371,43 @@ assert.match(
 console.log(
   "PASS Word headings and contents: depth styles/sizes, Word palette/custom color, separate matching-column sections, continuous footer numbering, plain entries and zero first-heading spacing",
 );
+
+const shortcut = { ...node('alias', 'root', 'item', 'Shortcut label', 2), shortcutTo: 'one' };
+const linkedTree = { ...tree, nodes: [...tree.nodes, shortcut] };
+const docXml = async t => (await JSZip.loadAsync(await (await createWord(t, o)).arrayBuffer())).file('word/document.xml').async('string');
+const linkedXml = await docXml(linkedTree);
+assert.match(linkedXml, /<w:bookmarkStart[^>]*w:name="AghsanNode1"[^>]*>/);
+assert.match(linkedXml, /<w:hyperlink[^>]*w:anchor="AghsanNode1"[^>]*>[\s\S]*?Shortcut label[\s\S]*?<\/w:hyperlink>/);
+const unlinkedXml = await docXml({ ...tree, nodes: [{ ...shortcut, parentId: null }] });
+assert.doesNotMatch(unlinkedXml, /w:hyperlink/);
+assert.match(unlinkedXml, /الأصل غير موجود/);
+const { projectExportScope, exportRows } = await import('../src/features/export/export-scope.ts');
+const basis = { matches: n => n.id === 'one', visible: [{...shortcut,parentId:'one'},tree.nodes[2]], favorites: new Set(['sub','one']), selected: new Set(['one','alias']) };
+assert.equal(projectExportScope(linkedTree,'all',basis).tree,linkedTree);
+assert.deepEqual(projectExportScope(linkedTree,'filtered',basis).tree.nodes.map(n => [n.id,n.parentId]),[['one',null]]);
+assert.deepEqual(projectExportScope(linkedTree,'favorites',basis).tree.nodes.map(n => [n.id,n.parentId]),[['sub',null],['one','sub']]);
+assert.deepEqual(projectExportScope(linkedTree,'selected',basis).tree.nodes.map(n => n.id),['one','alias']);
+const visible = projectExportScope(linkedTree,'view',basis);
+assert.deepEqual(visible.tree.nodes.map(n => [n.id,n.parentId]),[['alias',null],['one',null]]);
+assert.deepEqual(exportRows(visible.tree.nodes,visible.ordered).map(r=>r.node.id),['alias','one']);
+const sorted = projectExportScope(linkedTree,'all',{...basis,compare:(a,b)=>a.id.localeCompare(b.id)});
+assert.deepEqual(exportObject(sorted.tree,exportFields,window.location.origin,sorted.ordered).nodes.map(n=>n.id), ['alias','one','other','root','sub','two']);
+assert.equal(sorted.tree.nodes.find(n=>n.id==='one').parentId,'sub');
+assert.ok(toTxt(sorted.tree,{...o,orderedRows:true},window.location.origin).indexOf('Shortcut label') < toTxt(sorted.tree,{...o,orderedRows:true},window.location.origin).indexOf('First'));
+printTree(sorted.tree,{...o,orderedRows:true},popup);
+assert.ok(html.indexOf('Shortcut label') < html.indexOf('<li>First'));
+await exportExcel(sorted.tree,['name'],false,'en',{...o,orderedRows:true});
+const sortedBook = new ExcelJS.Workbook(); await sortedBook.xlsx.load(await blob.arrayBuffer());
+assert.equal(sortedBook.worksheets[0].getCell('A2').value,'Shortcut label');
+assert.equal(sortedBook.worksheets[0].getCell('A3').value,'First');
+const withoutAliases = { ...basis, visible: linkedTree.nodes, favorites: new Set(['one','alias']), includeShortcuts: false };
+for (const scope of ['all','filtered','view','favorites','selected']) {
+  const clean = projectExportScope(linkedTree,scope,{...withoutAliases,matches:()=>true});
+  assert.ok(clean.tree.nodes.every(n=>!n.shortcutTo),scope);
+  assert.ok(clean.tree.nodes.some(n=>n.id==='one'),scope);
+}
+assert.equal(projectExportScope(linkedTree,'all',basis).tree.nodes.find(n=>n.id==='alias').shortcutTo,'one');
+assert.ok(linkedTree.nodes.some(n=>n.shortcutTo),'export must not mutate the source tree');
+
+const typedExport=exportObject({...tree,relationTypes:[{id:'p',label:'Part'}],nodes:tree.nodes.map(n=>n.id==='one'?{...n,relationTypeId:'p',allowedParentRelationTypeIds:['p']}:n)});
+assert.deepEqual(typedExport.nodes.find(n=>n.id==='one').allowedParentRelationTypeIds,['p']);

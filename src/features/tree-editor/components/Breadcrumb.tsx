@@ -25,7 +25,7 @@ export default function Breadcrumb() {
       : id);
   }
   return (
-    <nav className="breadcrumb" aria-label={$tr(messages.currentNodePath)}>
+    <nav className="breadcrumb" data-focus-group="path" aria-label={$tr(messages.currentNodePath)}>
       <button
         type="button"
         onClick={() => goTo(null)}

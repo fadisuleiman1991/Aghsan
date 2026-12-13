@@ -1,0 +1,210 @@
+.training-workspace {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+  padding: clamp(0.45rem, 2vw, 1.25rem);
+  gap: 0.6rem;
+  inline-size: min(100%, 92rem);
+  margin-inline: auto;
+  overflow: hidden;
+}
+.training-header, .training-editor-toolbar, .training-edit-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.training-header { flex: none; justify-content: space-between; }
+.training-header h1, .training-instructions h2, .training-editor-toolbar h2 { margin: 0; font-size: 1.08rem; }
+.training-header h1 { display: flex; align-items: center; gap: 0.4rem; }
+.training-instructions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ui-space-8);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  flex: 0 0 auto;
+}
+.training-instructions p { margin: 0.2rem 0 0; font-size: 0.95rem; }
+.training-progress { display: block; font-size: 0.875rem; opacity: 0.8; margin-block-end: 0.16rem; }
+
+.training-editor {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.training-editor-toolbar { flex: none; padding: 0.35rem 0; }
+.training-editor-toolbar h2 { padding-inline-end: 0.25rem; }
+.training-search { min-inline-size: 9rem; flex: 1; }
+.training-editor {
+  --workspace-gutter: 0px;
+}
+.training-editor .canvas-layout {
+  flex: 1 1 0;
+  min-block-size: 0;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0;
+}
+.training-workspace:not([data-desktop-workspace]) .training-editor .inspector { display: none; }
+.training-workspace[data-desktop-workspace] .training-editor .canvas-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, clamp(10rem, 25cqi, 24rem));
+}
+.training-workspace[data-desktop-workspace] .training-editor .canvas-layout.inspector-collapsed {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.training-workspace[data-tour-step="add"] .training-add,
+.training-workspace[data-tour-step="expand"] [data-node-id="training-trail"] .disclosure,
+.training-workspace[data-tour-step="move"] [data-node-id="training-camera"],
+.training-workspace[data-tour-step="move"] [data-node-id="training-packing"],
+.training-workspace[data-tour-step="views"] .training-views,
+.training-workspace[data-tour-step="search"] .training-search {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 0.4rem;
+}
+.training-loading { padding: 1rem; }
+@media (max-width: 760px) {
+  .training-editor-toolbar h2 { flex-basis: 100%; }
+  .training-views { inline-size: 100%; }
+  .training-views .view-tabs { max-inline-size: 100%; }
+  .training-workspace .training-instructions { padding: 0.45rem 0.6rem; }
+  .training-editor-toolbar { gap: 0.35rem; }
+}
+
+.training-progress { display: flex; flex-wrap: wrap; gap: 0.3rem 0.7rem; }
+.training-lesson-reserve {
+  position: relative;
+  min-inline-size: 0;
+  max-block-size: min(12rem, 26dvh);
+  overflow: hidden;
+}
+.training-lesson-measurements {
+  display: grid;
+  visibility: hidden;
+  pointer-events: none;
+}
+.training-lesson-measure { grid-area: 1 / 1; min-inline-size: 0; }
+.training-lesson {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.training-guide-actions {
+  display: grid;
+  grid-template-columns: repeat(5, 2.75rem);
+  gap: var(--ui-space-4);
+  justify-self: start;
+}
+.training-guide-actions .training-navigation-button {
+  inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0;
+  justify-content: center;
+}
+.training-guide-actions [data-tour-placeholder] { visibility: hidden; }
+[dir="rtl"] .training-navigation-directional { transform: scaleX(-1); }
+.training-utility-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.training-review { color: var(--muted); font-size: 0.85rem; }
+.training-workspace[data-tour-step="table"] :is(.training-views, .data-table thead),
+.training-workspace[data-tour-step="grid"] :is(.training-views, .card-face-indicator),
+.training-workspace[data-tour-step="slides"] :is(.training-views, .slide-controls),
+.training-workspace[data-tour-step="selection"] .outline-row input[type="checkbox"],
+.training-workspace[data-tour-step="edit"] .outline-row .node-buttons,
+.training-workspace[data-tour-step="history"] .training-edit-actions,
+.training-workspace[data-tour-step="favorite"] .training-favorite,
+.training-workspace[data-tour-step="saved"] .training-saved {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 0.4rem;
+}
+@media (max-width: 760px) {
+  .training-instructions { grid-template-columns: minmax(0, 1fr); }
+  .training-lesson-reserve { max-block-size: min(7rem, 18dvh); }
+}
+
+.training-inline-practice {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  min-block-size: 0;
+  gap: var(--ui-space-12);
+  overflow: auto;
+  padding: clamp(.55rem, 2vw, 1.15rem);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+}
+.training-inline-practice h2 { margin: 0; font-size: 1rem; }
+.training-practice-form {
+  display: grid;
+  gap: var(--ui-space-8);
+}
+.training-practice-form label { min-inline-size: 0; }
+// Use the original desktop/mobile library controls in this inline panel.
+.training-library-practice {
+  align-items: stretch;
+  gap: .2rem;
+  overflow: hidden;
+  padding: .35rem;
+}
+.training-library-practice .library-tools {
+  margin: 0;
+  flex: none;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.training-library-practice .library-tools .library-search { flex: 1 1 6rem; }
+.training-library-practice .library-tools > .field-menu-trigger {
+  inline-size: auto;
+  max-inline-size: min(100%, 12rem);
+  min-inline-size: 0;
+  block-size: 36px;
+  min-block-size: 36px;
+  padding-block: 0;
+}
+.training-library-practice .library-tools > .field-menu-trigger > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.training-library-practice .main-library-label {
+  flex: none;
+  padding: .15rem var(--ui-space-6);
+}
+.training-library-practice .library {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding-block-end: .25rem;
+  scrollbar-width: thin;
+}
+.training-library-practice .library:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: .3rem;
+}
+.training-library-practice[data-training-library-step="types"] .new-tree {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
+.training-practice-list {
+  margin: 0;
+  padding: 0;
+  inline-size: 100%;
+  list-style: none;
+}
+.training-practice-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-8);
+  border-block-end: 1px solid var(--border);
+}
+.training-practice-list li small { margin-inline-start: auto; }

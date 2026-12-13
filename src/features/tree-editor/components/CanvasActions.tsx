@@ -1,98 +1,114 @@
 "use client";
+import { useManagementConfig } from "../../app-management/useManagementConfig";
+import { managedShortcutProps } from "../editor-shortcuts";
+import { branchIds, hierarchyExpansionBlock } from "../branch-expansion";
 import { messages } from "../../../shared/i18n/translations";
 import { useEffect, useRef } from "react";
-import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { ChevronUp, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { nodeIndex } from "../../../domain/trees/model";
+import { useInterfaceProfile } from "../../preferences/hooks/useInterfaceProfile";
+import ViewFormatControl from "./ViewFormatControl";
 import { useWorkspace } from "../../../workspace/context";
 
-export default function CanvasActions() {
+export default function CanvasActions({ labeled = false, part = "all", fullscreen = false }: {
+  labeled?: boolean;
+  fullscreen?: boolean;
+  part?: "all" | "selection" | "view";
+} = {}) {
+  const { shows } = useInterfaceProfile();
+  const { config: { shortcuts } } = useManagementConfig();
   const {
-    gridColumns = 0,
-    setGridColumns,
     sortActive,
     favoritesOnly,
+    flatShortcutView, groupedShortcutView, shortcutGroupParents, closedShortcutGroups, showAllShortcutGroups,
     searchActive,
     owned,
     multiIds,
     setMultiIds,
     view,
+    scope,
+    setScope,
+    setSelected,
     levelNodes,
     visibleRows,
     outlineRows,
-    displayLimit,
-    slide,
     tree,
     expanded,
     setExpanded,
     $tr,
   } = useWorkspace();
   const checkbox = useRef<HTMLInputElement>(null);
-  const available = view === "tree"
-    ? outlineRows.slice(0, displayLimit).map(({ node }) => node)
+  const showSelection = owned && part !== "view";
+  const showViewTools = part !== "selection";
+  const showParent = !flatShortcutView && showViewTools && (view === "grid" || view === "slides");
+  const parent = showParent && scope && tree ? nodeIndex(tree.nodes).byId.get(scope) : null;
+  const showExpansion = (!flatShortcutView || groupedShortcutView) && showViewTools && (view === "tree" || view === "table");
+  const available = !showSelection ? [] : view === "tree"
+    ? outlineRows.map(({ node }) => node)
     : view === "table"
-      ? visibleRows.slice(0, displayLimit).map(({ node }) => node)
-      : view === "slides"
-        ? levelNodes.slice(Math.min(slide, Math.max(0, levelNodes.length - 1)), Math.min(slide, Math.max(0, levelNodes.length - 1)) + 1)
-        : levelNodes.slice(0, displayLimit);
+      ? visibleRows.map(({ node }) => node)
+      : levelNodes;
   const selectedCount = available.filter((n) => multiIds.has(n.id)).length;
   const allSelected =
     available.length > 0 && selectedCount === available.length;
-  const parentIds = new Set(tree?.nodes.map((n) => n.parentId));
-  const branches = tree?.nodes.filter((n) => parentIds.has(n.id)) || [];
-  const allExpanded =
-    branches.length > 0 && branches.every((n) => expanded.has(n.id));
+  const branches = groupedShortcutView ? shortcutGroupParents : branchIds(showExpansion ? tree?.nodes ?? [] : []);
+  const allExpanded = branches.size > 0 && [...branches].every(id => groupedShortcutView ? !closedShortcutGroups?.has(id) : expanded.has(id));
+  const expansionBlock = groupedShortcutView ? null : hierarchyExpansionBlock(view, favoritesOnly, sortActive, searchActive);
+  const expansionBlockReason = expansionBlock === "favorites" ? messages.expandUnavailableInFavorites
+    : expansionBlock === "flat-table" ? messages.columnSortingOrFilteringIsActiveAll : null;
+  const levelActionLabel = $tr(showParent ? messages.previousLevel
+    : allExpanded ? messages.collapseAll : messages.expandAll);
+  const LevelIcon = showParent ? ChevronUp : allExpanded ? ChevronsDownUp : ChevronsUpDown;
+  function changeLevel() {
+    if (showParent) {
+      if (!parent) return;
+      setScope(parent.parentId);
+      setSelected(parent.id);
+    } else if (groupedShortcutView) {
+      showAllShortcutGroups(!allExpanded);
+    } else if (!expansionBlockReason) {
+      setExpanded(allExpanded ? new Set() : branches);
+    }
+  }
+
   useEffect(() => {
     if (checkbox.current)
       checkbox.current.indeterminate = selectedCount > 0 && !allSelected;
   }, [selectedCount, allSelected]);
+  const selectAll = (
+    <input
+      ref={checkbox}
+      type="checkbox"
+      aria-label={$tr(messages.selectAll)}
+      {...managedShortcutProps($tr(messages.selectAll), "selectAll", shortcuts)}
+      data-tree-select-all
+      checked={allSelected}
+      disabled={!available.length}
+      onChange={() => setMultiIds(allSelected ? new Set() : new Set(available.map((node) => node.id)))}
+    />
+  );
   return (
     <div className="canvas-selection-actions">
-      {owned && (
-        <input
-          ref={checkbox}
-          type="checkbox"
-          aria-label={$tr(messages.selectAll)}
-          title={$tr(messages.selectAll)}
-          checked={allSelected}
-          disabled={!available.length}
-          onChange={() =>
-            setMultiIds(new Set(allSelected ? [] : available.map((n) => n.id)))
-          }
-        />
-      )}
-      {view === "grid" && (
-        <label className="grid-columns-control">
-          <select title={$tr(messages.cardsPerRow)} aria-label={$tr(messages.cardsPerRow)} value={gridColumns} onChange={(e) => setGridColumns(Number(e.target.value))}>
-            <option value={0}>{$tr(messages.automatic)}</option>
-            {[1,2,3,4,5,6,7,8].map((count) => <option key={count} value={count}>{count}</option>)}
-          </select>
+      {showSelection && (labeled ? (
+        <label className="workspace-select-all-label">
+          {selectAll}
+          <span className="workspace-action-label">{$tr(messages.selectAll)}</span>
         </label>
-      )}
-      {!favoritesOnly && (view === "tree" || view === "table") && (
-        <button
-          disabled={view === "table" && (sortActive || searchActive)}
-          className="icon-button"
-          title={
-            view === "table" && (sortActive || searchActive)
-              ? $tr(
-                  messages.columnSortingOrFilteringIsActiveAll,
-                )
-              : $tr(allExpanded ? messages.collapseAll : messages.expandAll)
-          }
-          aria-expanded={allExpanded}
-          aria-label={$tr(allExpanded ? messages.collapseAll : messages.expandAll)}
-          onClick={() =>
-            setExpanded(
-              allExpanded ? new Set() : new Set(branches.map((n) => n.id)),
-            )
-          }
-        >
-          {allExpanded ? (
-            <ChevronsDownUp size={18} />
-          ) : (
-            <ChevronsUpDown size={18} />
-          )}
+      ) : selectAll)}
+      {fullscreen && !showSelection && <span className="fullscreen-selection-spacer" aria-hidden="true" />}
+      {(showParent || showExpansion) && (
+        <button type="button" className="icon-button" data-level-action={showParent ? "parent" : "expand"}
+          disabled={showParent ? !parent : !!expansionBlockReason}
+          title={!showParent && expansionBlockReason ? $tr(expansionBlockReason) : levelActionLabel}
+          aria-expanded={showParent ? undefined : allExpanded}
+          aria-label={levelActionLabel}
+          onClick={changeLevel}>
+          <LevelIcon size={18} aria-hidden="true" />
+          {labeled && <span className="workspace-action-label">{levelActionLabel}</span>}
         </button>
       )}
+      {fullscreen && !showParent && !showExpansion && <span className="fullscreen-level-spacer" aria-hidden="true" />}
+      {showViewTools && shows("formatting") && <ViewFormatControl labeled={labeled} />}
     </div>
   );
 }

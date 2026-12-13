@@ -49,3 +49,11 @@ assert.deepEqual(normalizeColumnWidths({name: 240.8, status: -5, image: Infinity
 const sized = normalizeColumns({ widths: {name: 180, description: 260} }, keys);
 assert.deepEqual(moveColumn(sized, 'description', 'image', keys, false).widths, sized.widths);
 assert.deepEqual(toggleColumn(sized, 'description', keys, false).widths, sized.widths);
+
+const auditKeys = ['nodeCreatedAt', 'nodeUpdatedAt', 'nodeCreatedBy', 'nodeUpdatedBy'];
+const auditTableKeys = [...keys, ...auditKeys];
+const auditDefaults = normalizeColumns({ hidden: ['image'] }, auditTableKeys, auditKeys);
+assert.deepEqual(auditDefaults.hidden, ['image', ...auditKeys]);
+const shownAuditDate = normalizeColumns({ ...auditDefaults, hidden: auditDefaults.hidden.filter(k => k !== 'nodeCreatedAt') }, auditTableKeys, auditKeys);
+assert(columnRegions(shownAuditDate, auditTableKeys, false).free.includes('nodeCreatedAt'));
+assert(!columnRegions(shownAuditDate, auditTableKeys, false).free.includes('nodeCreatedBy'));

@@ -9,6 +9,7 @@ export type LibraryFolder = {
   localizedName?: LocalizedLibraryName;
   color: string;
   sort_order: number;
+  archived?: number;
 };
 export const folderColor = dataColors.node;
 export const folderSiblings = (

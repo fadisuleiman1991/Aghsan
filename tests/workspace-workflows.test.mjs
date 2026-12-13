@@ -1,3 +1,4 @@
+import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import { registerHooks } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,8 @@ registerHooks({
   },
 });
 
+mockMenuDocument();
+const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.window = new EventTarget();
 globalThis.location = { hash: "" };
@@ -68,7 +71,7 @@ function Probe() {
   workspace = useWorkspaceController();
   return null;
 }
-await act(async () => { app = create(React.createElement(Probe)); });
+await act(async () => { app = create(withPrompts(React.createElement(Probe))); });
 assert.equal(workspace.loading, false);
 await act(async () => workspace.protect());
 assert.equal(workspace.modal, "auth");

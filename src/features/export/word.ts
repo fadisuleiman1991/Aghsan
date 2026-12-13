@@ -1,12 +1,13 @@
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
-import { getLocale } from "../../shared/i18n/locales";
+import { translateText } from "../../shared/i18n/i18n";
+import { getLocale, isLanguage } from "../../shared/i18n/locales";
 import { download } from "../../infrastructure/browser/download";
 import { iconData } from "../../infrastructure/browser/export-image";
 import type { ExportSettings as Options } from "./export-data";
 
-import type { Node, Tree } from "../../domain/trees/model";
-import { children, flatten } from "../../domain/trees/model";
+import type { Tree } from "../../domain/trees/model";
+import { exportRows } from "./export-scope";
 import { formatNode, imageUrl } from "./export-data";
 
 export async function createWord(tree: Tree, o: Options) {
@@ -27,42 +28,40 @@ export async function createWord(tree: Tree, o: Options) {
       rightToLeft: o.rtl,
     });
   const blocks: any[] = [];
+  const rows = exportRows(tree.nodes, o.orderedRows);
+  const originals = new Set(rows.filter(({ node }) => !node.shortcutTo).map(({ node }) => node.id));
+  const bookmarks = new Map<string, string>();
+  for (const { node } of rows) if (node.shortcutTo && originals.has(node.shortcutTo) && !bookmarks.has(node.shortcutTo))
+    bookmarks.set(node.shortcutTo, "AghsanNode" + (bookmarks.size + 1));
+  const unavailable = translateText(messages.shortcutOriginalUnavailable, isLanguage(o.language) ? o.language : "ar");
+  const nameToken = "\0aghsan-node-name\0";
   let firstHeading = true;
-  for (const { node: n, depth } of flatten(tree.nodes)) {
+  for (const { node: n, depth } of rows) {
     const embedded =
       o.imageMode === "icon" &&
       /\{\{\s*image\s*\}\}/.test(o.template) &&
       n.image;
-    const text = formatNode(
-      n,
-      o.template,
-      depth,
-      window.location.origin,
-      embedded ? "" : undefined,
-    );
+    const anchor = n.shortcutTo ? bookmarks.get(n.shortcutTo) : undefined;
+    const heading = n.kind === "category";
+    let text = formatNode(n, o.template, depth, window.location.origin,
+      embedded ? "" : undefined, anchor ? nameToken : undefined);
+    if (anchor && !text.includes(nameToken)) text = nameToken + (text ? "\n" + text : "");
+    if (n.shortcutTo && !anchor) text += (text ? " " : "") + "(" + unavailable + ")";
+    const imageLink = o.imageMode === "link" && n.image ? imageUrl(n.image, window.location.origin) : "";
+    const parts = (value: string) => imageLink
+      ? value.split(imageLink).flatMap((part, i) => i ? [
+          new d.ExternalHyperlink({ link: imageLink, children: [run(imageLink, heading)] }), run(part, heading),
+        ] : [run(part, heading)])
+      : [run(value, heading)];
+    const inline = anchor ? text.split(nameToken).flatMap((part, i) => i ? [
+      new d.InternalHyperlink({ anchor, children: [new d.TextRun({
+        text: n.name, style: "Hyperlink", rightToLeft: o.rtl,
+      })] }), ...parts(part),
+    ] : parts(part)) : parts(text);
+    const bookmark = bookmarks.get(n.id);
     blocks.push(
       new d.Paragraph({
-        children:
-          o.imageMode === "link" && n.image
-            ? text
-                .split(imageUrl(n.image, window.location.origin))
-                .flatMap((part, index) =>
-                  index
-                    ? [
-                        new d.ExternalHyperlink({
-                          link: imageUrl(n.image, window.location.origin),
-                          children: [
-                            run(
-                              imageUrl(n.image, window.location.origin),
-                              n.kind === "category",
-                            ),
-                          ],
-                        }),
-                        run(part, n.kind === "category"),
-                      ]
-                    : [run(part, n.kind === "category")],
-                )
-            : [run(text, n.kind === "category")],
+        children: bookmark ? [new d.Bookmark({ id: bookmark, children: inline })] : inline,
         bidirectional: o.rtl,
         spacing: {
           before: n.kind === "category" ? (firstHeading ? 0 : 240) : 0,
@@ -212,6 +211,11 @@ export async function createWord(tree: Tree, o: Options) {
   });
   return d.Packer.toBlob(doc);
 }
-export async function exportWord(tree: Tree, o: Options) {
-  download(await createWord(tree, o), tree.name + ".docx");
+export type PreparedWord = { blob: Blob; name: string };
+
+export async function exportWord(tree: Tree, o: Options, onReady?: (file: PreparedWord) => void) {
+  const blob = await createWord(tree, o);
+  const name = tree.name + ".docx";
+  onReady?.({ blob, name });
+  download(blob, name);
 }

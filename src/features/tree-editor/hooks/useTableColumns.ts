@@ -9,6 +9,8 @@ import {
   toggleColumn,
 } from "../table-columns";
 import type { TableColumns } from "../table-columns";
+import { isNodeAuditColumn } from "../../../domain/trees/node-audit-columns";
+import { isCapabilityColumn } from "../../app-management/interface-capabilities";
 import { isQuizColumn } from "../../../domain/trees/quiz-columns";
 
 export function useTableColumns(keys: string[], identity: string, required: string[] = []) {
@@ -26,13 +28,16 @@ export function useTableColumns(keys: string[], identity: string, required: stri
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const state = normalizeColumns(saved, keys);
+  const state = normalizeColumns(saved, keys, keys.filter(key => isNodeAuditColumn(key) || (treeId === "system-interface" && isCapabilityColumn(key))));
   // Older quiz layouts pre-populated hidden fields. Show them on first use
   // of the new layout, then honor any visibility choices the user saves.
   if (!state.quizVisibilityVersion && keys.some(isQuizColumn)) {
     state.hidden = state.hidden.filter((key) => !isQuizColumn(key));
     state.quizVisibilityVersion = 1;
   }
+  // Show the unified enum in the interface tree; replace the retired capability columns.
+  if(treeId==="system-interface" && !(saved?.freeOrder??[]).some(isCapabilityColumn))
+    state.hidden = state.hidden.filter(key=>!isCapabilityColumn(key));
   state.hidden = state.hidden.filter((key) => !required.includes(key));
   const persist = (value: TableColumns) => setSaved(value);
   const regions = columnRegions(state, keys, mobile);

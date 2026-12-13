@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "./FieldMenu";
 import { useContext } from "react";
 import { createPortal } from "react-dom";
 import { Languages } from "lucide-react";
@@ -18,16 +19,16 @@ export default function DataLanguagePicker({label, placeholder, value, onChange,
 }) {
   const heading = useContext(DialogHeadingSlot);
   const languages = useDataLanguages();
-  const picker = <label className="icon-button language-shortcut data-translation-picker"
+  const picker = <span className="icon-button language-shortcut data-translation-picker"
     data-active={!!value || undefined} aria-disabled={disabled || undefined}
     title={label}>
     <Languages size={18} aria-hidden="true" />
-    <select aria-label={label} aria-controls={controls} value={value} disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}>
+    <FieldMenu aria-label={label} aria-controls={controls} value={value} disabled={disabled}
+      onValueChange={fieldValue => onChange(fieldValue)}>
       <option value="">{placeholder}</option>
       {languages.map((language) => <option key={language.code} value={language.code} lang={language.code}>{language.name}</option>)}
-    </select>
-  </label>;
+    </FieldMenu>
+  </span>;
   return heading ? createPortal(picker, heading) : picker;
 }
 

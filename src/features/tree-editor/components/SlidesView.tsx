@@ -1,27 +1,22 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight, ChevronUp, GitBranch, Maximize, Minimize, Plus, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, GitBranch, Plus, Star } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 import NodeCard from "./NodeCard";
 import NodeActions from "./NodeActions";
 import CountLabel from "../../../shared/ui/CountLabel";
 import { useSlideSwipe } from "../hooks/useSlideSwipe";
-import { useSlideFullscreen } from "../hooks/useSlideFullscreen";
 import { usePreferences } from "../../preferences/preferences";
-import { nodeIndex } from "../../../domain/trees/model";
+import type { Node } from "../../../domain/trees/model";
 import { getLocale } from "../../../shared/i18n/locales";
-export default function SlidesView() {
-  const { view, $tr, levelNodes, slide, setSlide, drag, setNodeDropTarget, tree, scope, setScope, setSelected, owned, addNode, favoritesOnly } =
+export default function SlidesView({ onShowDetails }: { onShowDetails?: (node: Node) => void } = {}) {
+  const { view, $tr, levelNodes, slide, setSlide, drag, setNodeDropTarget, finishNodeDrag, scope, owned, addNode, favoritesOnly, flatShortcutView, slideFormat } =
     useWorkspace();
   const { language } = usePreferences();
   const frame = useRef<HTMLDivElement>(null);
-  const slides = useRef<HTMLDivElement>(null);
-  const parentBranch = scope && tree ? nodeIndex(tree.nodes).byId.get(scope) : null;
   const presentationActive = view === "slides";
-  const { fullscreen, toggleFullscreen, exitFullscreen } = useSlideFullscreen(slides, presentationActive);
   const currentSlide = levelNodes[Math.max(0, Math.min(slide, levelNodes.length - 1))];
-  const fullscreenLabel = $tr(fullscreen ? messages.exitSlideFullscreen : messages.enterSlideFullscreen);
 
   const suppressSwipeClick = useSlideSwipe(frame, presentationActive && !!currentSlide, getLocale(language).direction === "rtl", levelNodes.length, setSlide, drag);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null),
@@ -88,37 +83,15 @@ export default function SlidesView() {
       e.preventDefault();
       e.stopPropagation();
       stop();
-      drag.current = null;
-      setNodeDropTarget(null);
+      finishNodeDrag();
     },
   });
-  const previousLevel = parentBranch && (
-    <button
-      type="button"
-      className="icon-button"
-      aria-label={$tr(messages.previousLevel)}
-      title={$tr(messages.previousLevel)}
-      onClick={() => {
-        setScope(parentBranch.parentId);
-        setSelected(parentBranch.id);
-      }}
-    >
-      <ChevronUp aria-hidden="true" />
-    </button>
-  );
   return (
     view === "slides" && (
       <div
         className="slides"
-        ref={slides}
-        data-slide-fullscreen={fullscreen || undefined}
+        data-slide-image-fit={slideFormat?.image}
         onKeyDown={(e) => {
-          if (e.key === "Escape" && fullscreen === "viewport") {
-            e.preventDefault();
-            e.stopPropagation();
-            exitFullscreen();
-            return;
-          }
           if (
             currentSlide && drag.current &&
             (e.key === "ArrowLeft" || e.key === "ArrowRight")
@@ -137,10 +110,10 @@ export default function SlidesView() {
         }}
       >
         <div className="slide-frame" ref={frame} onClickCapture={currentSlide ? suppressSwipeClick : undefined}>
-          {currentSlide ? <NodeCard node={currentSlide} inspector={false} /> : (
+          {currentSlide ? <NodeCard node={currentSlide} onShowDetails={onShowDetails} onOpenFullDetails={onShowDetails} inspector={false} /> : (
             <div className="node-card slide-empty-card">
               <div className="empty-canvas slide-empty-content ui-scroll-region" role="status">
-                {favoritesOnly ? (
+                {flatShortcutView ? <p>{$tr(messages.shortcutNoMatches)}</p> : favoritesOnly ? (
                   <><Star size={27} aria-hidden="true" /><p>{$tr(messages.noFavoriteNodes)}</p></>
                 ) : (
                   <>
@@ -152,7 +125,7 @@ export default function SlidesView() {
               </div>
               <div className="card-footer ui-fixed-region">
                 <span className="muted"><CountLabel count={0} label={$tr(messages.branches)} /></span>
-                {owned && !favoritesOnly && (
+                {owned && !favoritesOnly && !flatShortcutView && (
                   <button type="button" className="button" onClick={() => addNode(scope)}>
                     <Plus size={16} aria-hidden="true" />
                     {$tr(messages.addNode)}
@@ -164,7 +137,6 @@ export default function SlidesView() {
           )}
         </div>
         <div className="slide-controls ui-fixed-region">
-          {previousLevel}
           <span {...dragProps(-1)}>
             <button
               type="button"
@@ -177,9 +149,9 @@ export default function SlidesView() {
               <ChevronRight />
             </button>
           </span>
-          <span>
+          {slideFormat?.counter !== false && <span className="slide-position-count">
             {Math.min(slide + 1, levelNodes.length)} / {levelNodes.length}
-          </span>
+          </span>}
           <span {...dragProps(1)}>
             <button
               type="button"
@@ -192,16 +164,6 @@ export default function SlidesView() {
               <ChevronLeft />
             </button>
           </span>
-          <button
-            type="button"
-            className="icon-button slide-fullscreen-toggle"
-            aria-label={fullscreenLabel}
-            title={fullscreenLabel}
-            onClick={toggleFullscreen}
-            disabled={!currentSlide && !fullscreen}
-          >
-            {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
-          </button>
         </div>
       </div>
     )

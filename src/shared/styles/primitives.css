@@ -29,6 +29,10 @@
 .app-dialog.node-operations-dialog {
   --ui-dialog-width: 23rem;
 }
+.app-dialog.card-sized-operations-dialog {
+  --ui-card-source-width: 20rem;
+  --ui-dialog-width: clamp(17rem, calc(var(--ui-card-source-width) + 2.5rem), 32rem);
+}
 .app-dialog.column-visibility-dialog {
   --ui-dialog-width: 22rem;
 }
@@ -64,7 +68,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: var(--ui-dialog-padding);
-  scrollbar-gutter: stable;
+  scrollbar-gutter: auto;
 }
 .dialog-body > :first-child {
   margin-block-start: 0;
@@ -85,7 +89,7 @@
   margin-block: var(--ui-space-4);
 }
 .dialog-body input:not([type="checkbox"]):not([type="radio"]),
-.dialog-body select,
+.dialog-body :is(select, .field-menu-trigger),
 .dialog-body textarea {
   max-width: 100%;
   min-width: 0;
@@ -216,7 +220,7 @@ input[type="radio"] {
   align-items: stretch;
   gap: var(--ui-space-8);
 }
-.folder-picker-controls > select {
+.folder-picker-controls > :is(select, .field-menu-trigger) {
   flex: 1 1 0;
   min-block-size: var(--ui-control-height-touch);
 }
@@ -227,4 +231,14 @@ input[type="radio"] {
   inline-size: var(--ui-control-height-touch);
   min-block-size: var(--ui-control-height-touch);
   padding: 0;
+}
+
+.bulk-edit-fields {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.bulk-edit-fields > details {
+  margin-block: var(--ui-space-12);
 }

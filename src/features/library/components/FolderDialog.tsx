@@ -1,4 +1,5 @@
 "use client";
+import ColorField from "../../../shared/ui/ColorField";
 import FolderPickerField from "./FolderPickerField";
 import NameTranslationFields from "./NameTranslationFields";
 import { usePreferences } from "../../preferences/preferences";
@@ -83,20 +84,17 @@ export default function FolderDialog() {
       <div className="form-grid">
         <label>
           {$tr(messages.folderColor)}
-          <input
-            type="color"
+          <ColorField
             value={folderForm.color}
-            onChange={(e) =>
-              setFolderForm({ ...folderForm, color: e.target.value })
-            }
+            onValueChange={fieldValue => setFolderForm({ ...folderForm, color: fieldValue })}
           />
         </label>
       </div>
       <FolderPickerField label={$tr(messages.parentFolder)} createLabel={$tr(messages.createNewFolder)}
         onCreate={folderForm.id ? undefined : () => newFolder(folderForm.parent, true)}
         value={folderForm.parent} disabled={busy}
-        onChange={(e) => {
-          const parent = e.target.value;
+        onValueChange={(fieldValue) => {
+          const parent = fieldValue;
           setFolderForm({
             ...folderForm, parent,
             position: folderSiblings(folders, parent || null).filter((f) => f.id !== folderForm.id).length,

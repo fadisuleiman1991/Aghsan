@@ -1,4 +1,6 @@
 "use client";
+import RequiredMark from "../../../shared/ui/RequiredMark";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import type { Property } from "../../../domain/trees/model";
 import type { PropertyDefinition } from "../../../domain/properties/tree-properties";
@@ -40,7 +42,7 @@ export function PropertyValueFields({
             disabled={locked(d)}
           >
             <label>
-              {d.name}
+              {d.name}{d.required && <RequiredMark />}
               <span className="muted property-type">
                 {$tr(
                   d.type === "number"
@@ -53,10 +55,11 @@ export function PropertyValueFields({
                 )}
               </span>
               {d.type === "select" ? (
-                <select
+                <FieldMenu
                   aria-label={d.name}
+                  aria-required={!!d.required}
                   value={p?.value || ""}
-                  onChange={(e) => update(d, { value: e.target.value })}
+                  onValueChange={fieldValue => update(d, { value: fieldValue })}
                 >
                   <option value="">{$tr(messages.noValue)}</option>
                   {d.options.map((v) => (
@@ -64,14 +67,15 @@ export function PropertyValueFields({
                       {v}
                     </option>
                   ))}
-                </select>
+                </FieldMenu>
               ) : d.type === "multiline" ? (
-                <textarea aria-label={d.name} rows={4} maxLength={10000}
+                <textarea aria-label={d.name} aria-required={!!d.required} rows={4} maxLength={10000}
                   value={p?.value || ""}
                   onChange={(e) => update(d, { value: e.target.value })} />
               ) : (
                 <input
                   aria-label={d.name}
+                  aria-required={!!d.required}
                   type={d.type === "number" ? "number" : "text"}
                   step={d.type === "number" ? "any" : undefined}
                   maxLength={d.type === "number" ? undefined : 10000}

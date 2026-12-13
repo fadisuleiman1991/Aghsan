@@ -5,6 +5,7 @@ import type { RefObject } from "react";
 export function useCanvasDrag(
   source: RefObject<string | null>,
   onOutside: () => void,
+  onGlobalMove?: (event: DragEvent) => void,
 ) {
   const canvasRef = useRef<HTMLDivElement>(null),
     frame = useRef<number | null>(null),
@@ -60,6 +61,7 @@ export function useCanvasDrag(
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener) return;
     const move = (e: DragEvent) => {
+      onGlobalMove?.(e);
       trackNodeDrag(e);
       if (!(e.target as Element | null)?.closest?.("[data-node-id]")) outside.current();
     };

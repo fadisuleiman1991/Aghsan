@@ -1,0 +1,178 @@
+# Aghsan User Guide
+
+Organize information and tasks in one tree. View the same data as a tree, table, cards, or slides without entering it again.
+
+### Think in trees
+- The library holds your trees and folders. A folder organizes trees; a branch organizes nodes within a tree.
+- A node is anything you save: a section heading, task, file, question, or piece of information. A node can have other nodes below it.
+
+### Try it in five minutes
+1. Open Aghsan. To try the tools without changing your data, go to Settings > Guided tour. You can go back, skip ahead, or finish the tour.
+2. To create your own tree, sign in and choose Add tree in the library. Enter a name, choose a type, and include the example if you want sample data to work with.
+3. Add a node called “Plan,” then use Add child to put “Set the date” under it. Use Add sibling to add another node at the same level.
+4. Save your changes and switch from Tree to Table. The same nodes are there.
+
+> Try a “Weekend trip” tree with “Plan” and “Packing” branches. Under “Packing,” add “Map” and “Water.”
+[Open Aghsan](https://quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site/)
+
+### In this guide
+- 2 Library and trees · 3 Views · 4 Editing nodes · 5 Search and filters
+- 6 Properties and relations · 7 Tasks, quizzes, and languages · 8 Sharing and files · 9 Account and help
+
+## 2. Library and trees
+Before you open a tree, you are in the library. After you open one, the editing and view tools apply to that tree.
+
+### Organize your library
+- Open the sidebar to see the library. Add folders to keep work trees together, for example, or to separate them from study trees.
+- Use library search to find a tree or folder by name. Searching within a tree is separate.
+- Group the library by folder, visibility, or type depending on what you want to find.
+- On desktop, use File > Open to browse trees, or the recent trees submenu to reopen one. You can also adjust the sidebar width.
+
+### Archive items you no longer need to see
+- In a folder or tree's actions, choose **Archive**. The item and any contents remain in your library but are hidden from the normal view.
+- Open **Settings > Show archived** to browse or search archived trees. The dialog also lets you show archived items in the sidebar.
+- In **Advanced management trees > Main Library**, the **Archive status** column shows each item's status. Archiving is not deletion and does not change sharing permissions.
+
+### Choose a tree type
+- **Content:** Notes, files, a procedure guide, or an ordered list.
+- **Tasks:** Work that moves through stages, such as planning a trip or running a project.
+- **Quizzes:** Questions, answers, and scores for practice or review.
+- **Knowledge:** Related information, such as a glossary or topic summaries. Start with broad sections, then add detail.
+
+### Change a tree's settings
+- In Tree operations, you can change the name, type, color, or folder, depending on your permissions. Switching views does not change the tree type.
+- To reorganize several folders and trees at once, use Advanced management trees > Main Library. Changes saved there apply to the actual library.
+
+## 3. Choose a view
+The four views show the same data. Pick the one that suits what you are doing.
+
+### Tree
+- Best for seeing where each node belongs. Open and close branches to move between the big picture and detail.
+- In view settings, adjust row density, spacing between levels, or guide lines.
+
+### Table
+- Best for comparing values across nodes. Show the property columns you need, hide the rest, and reorder, pin, or resize columns.
+- Click a column heading to sort where supported, or use the filter options. Hiding a column does not delete its values.
+
+### Grid
+- Best for images and short items. Change the number of cards per row in the view options. In a task tree, the task board appears when you reach the task level.
+- Use the flip button or the face label to turn a card over. To open details, double-click or double-tap the card body, or use the details action, depending on your device and view.
+
+### Slides
+- Best for reading step by step or presenting content and questions. Move through slides at the current level and go up a level when needed.
+- Enter full screen from the view toolbar. You can still switch views, and the three-dot menu gives you more actions. Use the exit full-screen button to return.
+
+> In Card face settings, choose the image, description, or properties for each face. Additional node details can show relations, the original on a shortcut card, and creation or edit details if you own the tree. These display options do not change the node itself.
+
+## 4. Edit nodes and save
+### Add and edit
+- Add child creates a node under the current node. Add sibling creates one at the same level.
+- Open node details or its actions menu to edit the name, description, color, properties, or file. Click or tap the image itself to open it.
+- Checking a box selects a node for an operation. It is not the same as opening that node's details. Check one or more boxes for a bulk operation and confirm the selection count.
+
+### Move and arrange
+- On desktop, drag the item. On a phone, press and hold, then drag when moving is supported. Watch the drop marker before releasing.
+- Drop inside a node to turn the moved item into its child. Drop between rows to place the item at the position and level shown by the marker. A red marker means the move is not allowed.
+- Indent moves a node down a level. Outdent moves it up a level, when the tree structure allows it. Check the result before saving.
+- Use the Edit menu to copy, cut, paste, or duplicate. If an action is missing, check your permissions, the node type, and the view.
+
+### Save and undo
+- Save applies your data edits. Save view saves how you look at the data, including filters and formatting. It does not replace Save for node edits.
+- Use Undo and Redo to review editing changes. Before confirming a deletion, check the selected nodes and their branches.
+
+> After moving many nodes, open the destination branch before continuing. The moved nodes may be hidden in a collapsed branch or by an active filter.
+
+## 5. Find what you need
+### Search, filter, and sort
+- Enter text in the search box inside the tree. To narrow results further, open the filter options and select a field or column.
+- For example, search for “booking,” then show only nodes with the status “In Progress.” Clear filters to see the tree again.
+- Sorting changes the order you see, or the order of your export if you enable sorting there. It does not necessarily move nodes within the tree.
+- Filtering or hiding columns does not delete any data. If a node disappears, clear the filter and open its branch.
+
+### Favorites and saved views
+- Star an important node, then use the Favorites view to focus on starred nodes. Removing the star does not delete the node.
+- Give the view a name when saving it, such as “This week's tasks.” Reopen it later to restore the view, search, filters, and supported sort settings.
+- On desktop, you can also search from the Edit menu if you prefer menus to icons.
+
+### Keyboard shortcuts
+- Save: `Ctrl+S`. Search: `Ctrl+F`. Select all: `Ctrl+A`.
+- Copy, cut, and paste: `Ctrl+C`, `Ctrl+X`, and `Ctrl+V`. Undo and redo: `Ctrl+Z` and `Ctrl+Y`.
+- On Mac, use `Cmd` instead of `Ctrl` when applicable, and `Cmd+Shift+Z` to redo. Use the shortcut shown in the app menu.
+- Move between groups of buttons with `Tab`, and use the arrow keys to navigate within a group where supported. When typing, text-editing shortcuts apply to the field.
+
+## 6. Adapt your data to your work
+### Custom properties
+- Open Tree properties in Tree operations. Add “Budget” as a number, “Priority” as a list choice, or “Notes” as multiline text.
+- Required value means a node must have a value when you save it if the property applies to that node. You can limit a property to specific node representations.
+- You can add a default value, make a property translatable, or set it to read-only when supported. Then choose whether to show it as a table column or on a card face.
+
+### Node levels
+- Trees often start with “Category” and “Item.” Rename them or add ordered levels, such as “System,” then “Project,” then “Task.”
+- A higher level cannot go under a lower one. If a drop position is rejected, check the node's representation and the destination.
+
+### Relations and shortcuts: what's the difference?
+- **A relation to the parent** explains why the node sits under that parent, for example, “Part of.” Define relation types in Tree operations and choose one when editing the node. You can limit the types allowed for the parent or children.
+- **A shortcut** points to an original node in the same tree. When adding a node, choose to add it as a shortcut, then search for the original. Deleting a shortcut does not delete the original. A shortcut cannot have children.
+- Show shortcuts with other nodes, hide them, show only shortcuts, or group shortcuts with their originals. Grouping changes only the display, not where the shortcuts are stored.
+
+> Suppose “Packing” contains a shortcut to “Route map.” Its parent relation describes how the shortcut fits under “Packing,” while Original node opens the map wherever it is in the same tree.
+
+## 7. Tasks, quizzes, and languages
+### Task board
+- Open a task tree and choose Grid. If you see project cards only, open a project to reach the task level.
+- Change a task's status using the status icon at the bottom of its card, or drag it to another stage. Reorder cards within a stage where the view allows it.
+- In task board formatting, rename stages, add stages, or reorder the stages you added. Try stages as rows on a phone, or as columns on a wider screen.
+
+### Quizzes
+- Create a quiz tree. Add a question and set its type, points, and correct answer. Add choices or an explanation if you need them.
+- Use Slides to answer questions in order, and open Results to review answers and scores. The answer controls vary by question type.
+- To try quizzes without writing your own questions, include a ready-made example when you create the tree.
+
+### Interface language and data language are separate
+- Changing the app language translates the buttons and menus, not the names or descriptions you entered.
+- To translate data, use the translation icon in the add or edit dialog. Choose your languages, enter the translations, and save.
+- Use the Translation tool in the workspace to review one language. In Table view, untranslated content is lightly shaded. The original text is not deleted.
+- Choose the export language when you want a document in another language. Automatic translation, when shown, depends on whether the service is enabled.
+
+## 8. Share, import, and export
+### Share a tree
+- Use Share to copy the tree link or to choose a sharing app on supported phones.
+- Copying a link does not give anyone access. If the recipient does not have permission, they cannot open the tree. Check the visibility status next to its name.
+- Make a tree public only if you want others to read it. Public publication may require approval from an administrator. Review the content and attached files before requesting it.
+
+### Import and export a single tree
+- Import: Choose the file, review the preview, and adjust column mapping if necessary. Check the result before working on the tree.
+- Export: Choose what to include, such as the whole tree, filtered results, the current view, favorites, or selected nodes. You can include or exclude shortcuts.
+- Choose **Word or PDF** for reading and sharing, **Excel** for table data, or **JSON/YAML** if you plan to re-import as much of the tree structure as possible. Document formats may not preserve every detail.
+- A shortcut exported to Word links to the original node within the document if that node is also exported. If the original is not included, there is nothing for the link to open in that file.
+
+### Export or import several trees or the entire library
+- In Advanced management trees > Main Library, choose Export, then Selected trees or All. Selecting a folder includes its contents. Apply the usual export settings to the group.
+- The archive file includes a library folder and its subfolders. Each tree is stored in a file of the selected format.
+- To restore the files, import the ZIP archive from advanced management. Review the trees and folders in the preview. The app creates new private trees rather than overwriting existing ones.
+
+> For a copy you can import into Aghsan later, choose a structured format and keep the node IDs, especially if the tree uses shortcuts.
+
+## 9. Account and help
+### Customize the app
+- Click or tap your name or picture at the bottom of the sidebar to open account settings. Edit your name or email in the appropriate section.
+- Change the language, appearance, or animations in Settings. Interface mode lets you switch between Simple and Advanced and choose what appears in each. It does not change your data or permissions.
+- Sign out after using a shared device. If you forget your password, use the recovery option and follow the instructions.
+
+### Profile photo and user search
+- At the top of **Account settings**, choose or remove your optional profile photo. The change only takes effect when you choose **Save changes**.
+- Choose whether signed-in users can find you by name, then select **Save changes**. Search does not show your sign-in email.
+- Open **People and messages** from account settings. Turn on your own visibility to send a request. Messaging opens after the other person accepts.
+
+### Advanced management, when you need it
+- The Main Library tree manages your actual folders and trees. The Interface, Operations, Settings, and Code trees help you explore how the app is built or adjust what is available to your account.
+- You do not need admin permissions to create and use your own trees. Each account sees only the options its permissions allow.
+
+### If you get stuck
+- **My trees are missing:** Check the account, clear library search, and review how the library is grouped.
+- **A node is missing:** Open its branches, clear search and filters, and check that you are not showing only favorites or shortcuts.
+- **A button is missing:** Check the interface mode, three-dot menu, view, and your permissions. Some buttons appear only when their action can be used.
+- **An export did not download:** Check your browser downloads. If a Download button appears in the app after the file is prepared, use it.
+- **Want to try a feature?** Start with the Guided tour or create a tree with sample data before changing your own.
+
+> This guide covers the web version. Some buttons are in different places on a phone. Desktop menus include File, Edit, and View.

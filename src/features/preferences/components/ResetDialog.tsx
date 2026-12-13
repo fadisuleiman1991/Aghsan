@@ -1,5 +1,6 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import ActionButton from "../../../shared/ui/ActionButton";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import PasswordInput from "../../../shared/ui/PasswordInput";
 import { api } from "../../../infrastructure/browser/workspace-api";
@@ -22,6 +23,8 @@ export default function ResetDialog() {
   return (
     modal === "reset" && (
       <form
+        className="account-recovery-form"
+        aria-busy={busy}
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
@@ -49,10 +52,13 @@ export default function ResetDialog() {
             required
             autoComplete="new-password"
           />
+          <small>{$tr(messages.passwordLength)}</small>
         </label>
-        <button className="button primary full" disabled={busy}>
-          {$tr(messages.setNewPassword)}
-        </button>
+        <div className="account-recovery-actions">
+          <ActionButton type="submit" className="button primary" disabled={busy}>
+            {$tr(busy ? messages.working : messages.setNewPassword)}
+          </ActionButton>
+        </div>
       </form>
     )
   );

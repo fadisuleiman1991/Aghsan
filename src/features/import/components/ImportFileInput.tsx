@@ -2,6 +2,7 @@
 import { useWorkspace } from "../../../workspace/context";
 
 const acceptedFiles: Record<string, string> = {
+  zip: ".zip,application/zip",
   yaml: ".yaml,.yml",
   word: ".docx",
   excel: ".xlsx",

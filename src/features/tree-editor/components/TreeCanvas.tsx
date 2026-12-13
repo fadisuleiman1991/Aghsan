@@ -1,37 +1,51 @@
 "use client";
+import { nodeLevelName } from "../../../domain/trees/node-levels";
 import { messages } from "../../../shared/i18n/translations";
-import CountLabel from "../../../shared/ui/CountLabel";
+import ShareTreeButton from "./ShareTreeButton";
+import { isMetaTree } from "../../../domain/meta/meta-tree";
 import Dialog from "../../../shared/ui/Dialog";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCanvasKeyboardNavigation } from "../hooks/useCanvasKeyboardNavigation";
 import CanvasActions from "./CanvasActions";
-import BulkActions from "./BulkActions";
 import {
   Box,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   GitBranch,
+  Link2,
   Maximize2,
   Pencil,
   Plus,
   Star,
 } from "lucide-react";
-import { children } from "../../../domain/trees/model";
+import { children, type Node } from "../../../domain/trees/model";
 import { useWorkspace } from "../../../workspace/context";
 import GridView from "./GridView";
+import DropFeedback from "../../../shared/ui/DropFeedback";
 import NodeCard from "./NodeCard";
+import ShortcutInspector from "./ShortcutInspector";
 import SlidesView from "./SlidesView";
 import TableView from "./TableView";
 import TreeView from "./TreeView";
 
-export default function TreeCanvas() {
-  const detailDialog = useRef<HTMLDialogElement>(null);
+export default function TreeCanvas({ desktop = false, hideShare = false, inspectorActions }: { desktop?: boolean; hideShare?: boolean; inspectorActions?: ReactNode }) {
+  const { navigate, resetKeyboardRange } = useCanvasKeyboardNavigation();
+  const [detailNodeId, setDetailNodeId] = useState<string | null>(null);
+  const openNodeDetails = (node: Node) => setDetailNodeId(node.id);
+  const consumedReveal = useRef<object | null>(null);
   const {
+    propsFor,
     canvasRef,
+    nodeDropTarget,
     inspectorSize,
-    inspectorCollapsed,
-    setInspectorCollapsed,
+    inspectorCollapsed: mobileInspectorCollapsed,
+    setInspectorCollapsed: setMobileInspectorCollapsed,
+    desktopInspectorCollapsed,
+    setDesktopInspectorCollapsed,
     filterErrors,
     favoritesOnly,
+    flatShortcutView,
     view,
     $tr,
     levelNodes,
@@ -45,24 +59,44 @@ export default function TreeCanvas() {
     setDisplayLimit,
     current,
     selected,
+    setSelected,
+    nodeReveal,
+    recentBranchMove,
     editNode,
   } = useWorkspace();
+  const inspectorCollapsed = desktop ? desktopInspectorCollapsed : mobileInspectorCollapsed;
+  const setInspectorCollapsed = desktop ? setDesktopInspectorCollapsed : setMobileInspectorCollapsed;
   const selectedIndex = !selected || view === "slides" ? -1 : view === "grid"
     ? levelNodes.findIndex((node) => node.id === selected)
     : (view === "tree" ? outlineRows : visibleRows).findIndex(({ node }) => node.id === selected);
+  // Ordinary selection, expansion, and edits must not move the viewport.
+  // Only an explicit "go to this node" action asks to reveal a row.
   useEffect(() => {
-    if (selectedIndex < 0 || !selected || !canvasRef.current) return;
+    if (!nodeReveal || consumedReveal.current === nodeReveal ||
+      nodeReveal.treeId !== tree?.id || nodeReveal.id !== selected ||
+      selectedIndex < 0 || !canvasRef.current) return;
     if (selectedIndex >= displayLimit) {
-      // Let the view's pagination reset settle before revealing a distant row.
       const frame = requestAnimationFrame(() => {
-        setDisplayLimit((limit) => Math.max(limit, Math.ceil((selectedIndex + 1) / 200) * 200));
+        setDisplayLimit(limit => Math.max(limit, Math.ceil((selectedIndex + 1) / 200) * 200));
       });
       return () => cancelAnimationFrame(frame);
     }
-    const element = canvasRef.current.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(selected)}"]`);
-    element?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  }, [canvasRef, displayLimit, scope, selected, selectedIndex, setDisplayLimit, tree?.id, view]);
+    const element = canvasRef.current.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(nodeReveal.id)}"]`);
+    if (!element) return;
+    consumedReveal.current = nodeReveal;
+    element.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [canvasRef, displayLimit, nodeReveal, selected, selectedIndex, setDisplayLimit, tree?.id, view]);
+  useLayoutEffect(() => {
+    if (!recentBranchMove || !canvasRef.current) return;
+    const elements = recentBranchMove.affectedIds.flatMap(id => {
+      const element = canvasRef.current?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`);
+      return element ? [element] : [];
+    });
+    elements.forEach(element => element.setAttribute("data-branch-move-highlight", ""));
+    return () => elements.forEach(element => element.removeAttribute("data-branch-move-highlight"));
+  }, [canvasRef, recentBranchMove, scope, selectedIndex, displayLimit, view]);
   if (!tree) return null;
+  const detailNode = detailNodeId ? tree.nodes.find(node => node.id === detailNodeId) : undefined;
   return (
     <div
       style={
@@ -70,6 +104,8 @@ export default function TreeCanvas() {
           ? ({
               "--ui-inspector-size":
                 Math.max(15, Math.min(45, inspectorSize)) + "dvh",
+              "--ui-desktop-object-preferred-width":
+                Math.max(15, Math.min(45, inspectorSize)) + "cqi",
             } as React.CSSProperties)
           : undefined
       }
@@ -79,30 +115,18 @@ export default function TreeCanvas() {
       }
     >
       <section className="canvas ui-viewport-column">
-        <div className="canvas-header ui-fixed-region">
+        {!desktop && <div className="canvas-header ui-fixed-region" data-focus-group="view-actions">
           <CanvasActions />
-          {view !== "grid" && <span>
-            {view === "tree"
-              ? $tr(messages.treeStructure)
-              : view === "table"
-                  ? $tr(messages.dataTable)
-                  : $tr(messages.currentLevelSlides)}
-          </span>}
-          <span>
-            <CountLabel
-              count={
-                view === "grid" || view === "slides"
-                  ? levelNodes.length
-                  : visibleRows.length
-              }
-              label={$tr(messages.visibleNodes)}
-            />
-          </span>
-          {owned && <BulkActions />}
-        </div>
+          {!hideShare && !isMetaTree(tree) && <ShareTreeButton key={tree.id} tree={tree} />}
+        </div>}
         <div
           ref={canvasRef}
+          onKeyDown={navigate}
+          onPointerDown={resetKeyboardRange}
+          data-focus-group="canvas" data-focus-entry=""
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight Control+ArrowLeft Control+ArrowRight Enter F2 Delete Escape"
           data-motion-key="canvas-stage"
+          data-motion-branch-move={recentBranchMove?.sequence}
           className={
             "canvas-scroll ui-scroll-region" +
             (view === "slides" ? " slides-viewport" : "")
@@ -115,18 +139,20 @@ export default function TreeCanvas() {
               {message}
             </p>
           ))}
+          <DropFeedback surface={canvasRef} target="[data-drop-invalid=true]"
+            text={nodeDropTarget?.reason ? $tr(nodeDropTarget.reason) : undefined} />
           <TreeView />
-          <GridView />
+          <GridView onShowDetails={node => setSelected(node.id, false)} onOpenFullDetails={openNodeDetails} />
           <TableView />
-          <SlidesView />
-          {view !== "slides" && favoritesOnly &&
+          <SlidesView onShowDetails={openNodeDetails} />
+          {view !== "slides" && (favoritesOnly || flatShortcutView) &&
             !(view === "tree" ? outlineRows.length : view === "table" ? visibleRows.length : levelNodes.length) && (
               <div className="empty-canvas" role="status">
-                <Star size={27} />
-                <p>{$tr(messages.noFavoriteNodes)}</p>
+                {flatShortcutView ? <Link2 size={27} /> : <Star size={27} />}
+                <p>{$tr(flatShortcutView ? messages.shortcutNoMatches : messages.noFavoriteNodes)}</p>
               </div>
             )}
-          {!favoritesOnly && ((view === "tree" && !tree.nodes.length) ||
+          {!favoritesOnly && !flatShortcutView && ((view === "tree" && !tree.nodes.length) ||
             (view === "grid" && !levelNodes.length)) && (
             <div className="empty-canvas">
               <GitBranch size={32} />
@@ -156,7 +182,7 @@ export default function TreeCanvas() {
           )}
         </div>
       </section>
-      <aside className="inspector" data-motion-key="inspector" data-motion-content={current?.id||""}>
+      <aside className="inspector" data-focus-group="inspector" data-motion-key="inspector" data-motion-content={current?.id||""}>
         <div className="inspector-title ui-fixed-region">
           <button
             type="button"
@@ -171,27 +197,28 @@ export default function TreeCanvas() {
             }
             onClick={() => setInspectorCollapsed((value) => !value)}
           >
-            {inspectorCollapsed ? (
+            {desktop ? <ChevronRight className="desktop-inspector-chevron" size={17} /> : inspectorCollapsed ? (
               <ChevronUp size={17} />
             ) : (
               <ChevronDown size={17} />
             )}
             <span>{$tr(messages.currentObject)}</span>
           </button>
-          {current && (
+          {current && (!desktop || !inspectorCollapsed) && (
             <button
               className="icon-button"
               aria-label={$tr(messages.fullDetails)}
               title={$tr(messages.fullDetails)}
               onClick={() => {
                 setInspectorCollapsed(false);
-                detailDialog.current?.showModal();
+                openNodeDetails(current);
               }}
             >
               <Maximize2 size={17} />
             </button>
           )}
-          {current && owned && (
+          {current && (!desktop || !inspectorCollapsed) && inspectorActions}
+          {current && owned && (!desktop || !inspectorCollapsed) && (
             <button
               className="icon-button"
               title={$tr(messages.editObject)}
@@ -203,12 +230,12 @@ export default function TreeCanvas() {
         </div>
         <div
           id="current-object-panel"
-          className="inspector-body"
+          className={"inspector-body" + (current?.shortcutTo ? " inspector-body-shortcut" : "")}
           hidden={inspectorCollapsed}
           aria-label={$tr(messages.currentObjectDetails)}
         >
           {current ? (
-            <NodeCard node={current} inspector={true} />
+            current.shortcutTo ? <ShortcutInspector node={current} /> : <NodeCard node={current} inspector />
           ) : (
             <div className="inspector-empty">
               <Box size={28} />
@@ -216,12 +243,12 @@ export default function TreeCanvas() {
               <p>{$tr(messages.selectANodeToSeeItsImage)}</p>
             </div>
           )}
-          {current && (
+          {current && !current.shortcutTo && (
             <div className="inspector-meta">
               <span>
                 {$tr(messages.representation)}
                 <strong>
-                  {current.kind === "category" ? $tr(messages.category) : $tr(messages.item)}
+                  {nodeLevelName(current, tree?.nodeLevels, $tr)}
                 </strong>
               </span>
               <span>
@@ -230,19 +257,20 @@ export default function TreeCanvas() {
               </span>
               <span>
                 {$tr(messages.customProperties2)}
-                <strong>{current.props.length}</strong>
+                <strong>{propsFor(current).length}</strong>
               </span>
             </div>
           )}
         </div>
       </aside>
       <Dialog
-        ref={detailDialog}
+        open={!!detailNode}
+        onCloseRequest={() => setDetailNodeId(null)}
         className="bulk-dialog full-node-dialog"
         aria-label={$tr(messages.fullDetails)}
         title={$tr(messages.fullDetails)}
       >
-        {current && <NodeCard node={current} inspector={true} />}
+        {detailNode && <NodeCard node={detailNode} inspector staticDetails onOpenFullDetails={openNodeDetails} />}
       </Dialog>
     </div>
   );

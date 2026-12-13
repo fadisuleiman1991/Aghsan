@@ -24,7 +24,7 @@ function useNodeTypes() {
   const results = useMemo(() => quizResults(quiz ? nodes : noNodes, answers, answerDictionaries), [quiz, nodes, answers, answerDictionaries]);
   const counts = useMemo(() => {
     const next = { todo: 0, inProgress: 0, done: 0, blocked: 0 };
-    if (tasks) for (const n of nodes) if (n.kind === "item") next[taskStatus(n)]++;
+    if (tasks) for (const n of nodes) if (!n.shortcutTo && n.kind === "item") next[taskStatus(n)]++;
     return next;
   }, [tasks, nodes]);
   return {

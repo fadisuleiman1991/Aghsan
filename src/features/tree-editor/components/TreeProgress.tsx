@@ -1,4 +1,6 @@
 "use client";
+import { useManagementConfig } from "../../app-management/useManagementConfig";
+import { shortcutControlProps } from "../editor-shortcuts";
 import { useState, type CSSProperties } from "react";
 import { ChartNoAxesColumnIncreasing } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
@@ -7,16 +9,18 @@ import { usePreferences } from "../../preferences/preferences";
 import { flatten } from "../../../domain/trees/model";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { meetsQuizPassMinimum } from "../../../domain/trees/quiz";
-import { taskLabels, taskStates } from "../../../domain/trees/tasks";
+import { groupTaskStages, orderedTaskStages, taskStageTitle } from "../../../domain/trees/task-stages";
 import { useNodeTypeState } from "./NodeTypeProvider";
 import Dialog from "../../../shared/ui/Dialog";
+import ConfirmationContent from "../../../shared/ui/ConfirmationContent";
 import ActionButton from "../../../shared/ui/ActionButton";
 
-export default function TreeProgress() {
+export default function TreeProgress({ labeled = false, onClose }: { labeled?: boolean; onClose?: () => void } = {}) {
+  const { config: { shortcuts } } = useManagementConfig();
   const { $tr, modal, tree } = useWorkspace();
   const { language, dataDictionary } = usePreferences();
   const state = useNodeTypeState();
-  const [dialog, setDialog] = useState<"progress" | "confirm" | null>(null);
+  const [dialog, setDialog] = useState<"progress" | "confirm" | null>(onClose ? "progress" : null);
   if (!state || (!state.quiz && !state.tasks)) return null;
   const label = $tr(state.quiz ? messages.quizResult : messages.taskProgress);
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 4 });
@@ -37,26 +41,26 @@ export default function TreeProgress() {
       {$tr(passed ? messages.quizPassed : messages.quizFailed)}
     </strong>;
   }
+  const taskStages = state.tasks && dialog === "progress"
+    ? groupTaskStages(tree?.nodes ?? [], orderedTaskStages(tree?.taskStages), 0) : [];
   const taskTotal = Object.values(state.counts).reduce((total, count) => total + count, 0);
-  const close = () => setDialog(null);
+  const close = onClose ?? (() => setDialog(null));
   return (
     <>
-      <button type="button" className="icon-button" aria-label={label} title={label}
+      {!onClose && <button type="button" className="icon-button" aria-label={label} {...shortcutControlProps(label, "results", shortcuts)}
         aria-haspopup="dialog" onClick={() => setDialog("progress")}>
         <ChartNoAxesColumnIncreasing size={17} />
-      </button>
+          {labeled && <span className="workspace-action-label">{label}</span>}
+      </button>}
       {dialog && (
         <Dialog className="modal" open={!modal} title={dialog === "confirm" ? $tr(messages.quizReset) : label}
           onCloseRequest={dialog === "confirm" ? () => setDialog("progress") : close}>
           {dialog === "confirm" ? (
-            <>
-              <p>{$tr(messages.quizResetConfirm)}</p>
-              <div className="inline">
-                <ActionButton type="button" className="button danger" disabled={!state.ready}
-                  onClick={() => { state.reset(); setDialog("progress"); }}>{$tr(messages.quizReset)}</ActionButton>
-                <ActionButton type="button" className="button" onClick={() => setDialog("progress")}>{$tr(messages.cancel)}</ActionButton>
-              </div>
-            </>
+            <ConfirmationContent question={$tr(messages.quizResetConfirm)}
+              confirmLabel={$tr(messages.quizReset)} cancelLabel={$tr(messages.cancel)}
+              tone="danger" confirmDisabled={!state.ready}
+              onConfirm={() => { state.reset(); setDialog("progress"); }}
+              onCancel={() => setDialog("progress")} />
           ) : state.quiz ? (
             <>
               {result.questions ? (
@@ -95,7 +99,7 @@ export default function TreeProgress() {
             <>
               <progress max={Math.max(taskTotal, 1)} value={state.counts.done} aria-label={label} />
               <dl className="progress-stats">
-                {taskStates.map((status) => <div key={status}><dt>{$tr(taskLabels[status])}</dt><dd>{number.format(state.counts[status])}</dd></div>)}
+                {taskStages.map(({ stage, total }) => <div key={stage.id}><dt>{taskStageTitle(stage, $tr)}</dt><dd>{number.format(total)}</dd></div>)}
               </dl>
               <label className="check-label">
                 <input type="checkbox" checked={state.effects.strikeDone} disabled={!state.ready}

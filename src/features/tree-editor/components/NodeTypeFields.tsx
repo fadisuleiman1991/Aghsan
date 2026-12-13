@@ -1,4 +1,5 @@
 "use client";
+import FieldMenu from "../../../shared/ui/FieldMenu";
 import { useId } from "react";
 import { Trash2 } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
@@ -7,7 +8,7 @@ import {
   maxChoices, maxAnswerLength, maxQuizPassMinimum, configuredQuiz, type Quiz,
 } from "../../../domain/trees/quiz";
 import { quizKindLabel } from "../../../domain/trees/quiz-columns";
-import { taskLabels, taskStates, taskStatus, type TaskStatus } from "../../../domain/trees/tasks";
+import { assignTaskStage, currentTaskStage, orderedTaskStages, taskStageTitle } from "../../../domain/trees/task-stages";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { getLocale } from "../../../shared/i18n/locales";
 import { usePreferences } from "../../preferences/preferences";
@@ -20,17 +21,19 @@ export default function NodeTypeFields({ draft, setDraft }: { draft: Node; setDr
   const { language } = usePreferences();
   const { direction } = getLocale(language);
   if (isMetaTree(tree)) return null;
-  if (activeType?.semantics === "tasks") return (
-    <label>
+  if (activeType?.semantics === "tasks") {
+    if (draft.kind !== "item") return null;
+    const stages = orderedTaskStages(tree?.taskStages);
+    return <label>
       {$tr(messages.taskStatusLabel)}
-      <select value={taskStatus(draft)} onChange={(event) => {
-        const status = event.target.value as TaskStatus;
-        setDraft({ ...draft, status, done: status === "done" });
+      <FieldMenu value={currentTaskStage(draft, stages).id} onValueChange={id => {
+        const stage = stages.find(candidate => candidate.id === id);
+        if (stage) setDraft(assignTaskStage(draft, stage));
       }}>
-        {taskStates.map((status) => <option key={status} value={status}>{$tr(taskLabels[status])}</option>)}
-      </select>
-    </label>
-  );
+        {stages.map(stage => <option key={stage.id} value={stage.id}>{taskStageTitle(stage, $tr)}</option>)}
+      </FieldMenu>
+    </label>;
+  }
   if (activeType?.semantics !== "quiz") return null;
   if (draft.kind === "category") return (
     <fieldset className="quiz-editor">
@@ -57,14 +60,14 @@ export default function NodeTypeFields({ draft, setDraft }: { draft: Node; setDr
       <div className="form-grid">
         <label>{$tr(messages.quizPoints)}<input type="number" min={0} max={100000} step="any"
           value={q.points} onChange={(event) => update({ points: Number(event.target.value) })} /></label>
-        <label>{$tr(messages.quizKind)}<select value={q.kind} onChange={(event) => {
-          const kind = event.target.value as Quiz["kind"];
+        <label>{$tr(messages.quizKind)}<FieldMenu value={q.kind} onValueChange={fieldValue => {
+          const kind = fieldValue as Quiz["kind"];
           const compatible = hasQuizOptions(q.kind) && hasQuizOptions(kind) &&
             (kind !== "singleChoice" || correctIndices.size === 1);
           update({ kind, correct: compatible ? q.correct : "" });
         }}>
           {quizKinds.map((kind) => <option key={kind} value={kind}>{quizKindLabel(kind, $tr)}</option>)}
-        </select></label>
+        </FieldMenu></label>
       </div>
       <label>{$tr(messages.quizPrompt)}<textarea rows={2} maxLength={4000} value={q.prompt}
         onChange={(event) => update({ prompt: event.target.value })} /></label>

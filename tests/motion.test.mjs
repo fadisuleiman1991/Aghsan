@@ -13,7 +13,8 @@ assert(navigationMotion(base,{...base,scope:'child',depth:1},true).x<0);
 assert(navigationMotion({...base,scope:'child',depth:1},base,true).x>0);
 assert(navigationMotion(base,{...base,scope:'child',depth:1},false).x>0);
 assert.equal(navigationMotion(base,{...base,view:'slides'},true).kind,'view');
-assert.equal(navigationMotion(base,{...base,slide:1},true).kind,'slide');
+assert.equal(navigationMotion({...base,view:'slides'},{...base,view:'slides',slide:1},true).kind,'slide');
+assert.equal(navigationMotion({...base,view:'grid'},{...base,view:'grid',slide:1},true),null);
 assert.equal(navigationMotion(base,{...base,tree:'other'},true).kind,'tree');assert.equal(navigationMotion(base,{...base},true),null);
 assert.equal(movementFrames(-60,10)[0].transform,'translate(-60px, 10px)');
 const animations=[],frames=new Map();let sequence=0,observe;
@@ -143,10 +144,11 @@ const {messages} = await import('../src/shared/i18n/translations.ts');
 const {renderToStaticMarkup} = await import('react-dom/server');
 for (const view of ["tree", "table", "grid", "slides"]) {
   const html = renderToStaticMarkup(React.createElement(WorkspaceContext.Provider, {value: {view, $tr: value => value}},
-    React.createElement(NodeActions, {node: {id:"branch", name:"Branch"}})));
+    React.createElement(NodeActions, {node: {id:"branch", name:"Branch"}, onShowDetails() {}})));
   const cardView = view === "grid" || view === "slides";
   assert.equal(html.includes(messages.enterTheNextLevel), cardView);
   assert.equal(html.includes(messages.viewItemDetails), cardView);
   assert(html.includes(messages.nodeOperations), "operations remain available in every view");
+  assert.doesNotMatch(html, /branch-movement-trigger/, "movement has no duplicate in the general node actions");
 }
 console.log("PASS branch transitions: centered expansion and reverse collapse, inert overlay cleanup, and actions per view");

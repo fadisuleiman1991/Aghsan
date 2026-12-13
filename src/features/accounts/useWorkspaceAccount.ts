@@ -54,7 +54,7 @@ export function useWorkspaceAccount({
     const params = new URLSearchParams(location.hash.slice(1));
     const token = params.get("reset") || params.get("verify");
     if (token) {
-      history.replaceState(null, "", location.pathname);
+      history.replaceState(null, "", location.pathname + (location.search || ""));
       if (params.has("reset")) {
         setRecoveryToken(token);
         setModal("reset");

@@ -50,3 +50,18 @@ Folder mode exposes native desktop drag/drop plus a pointer-based touch handle t
 Shared trees now live directly in the folder hierarchy. shared_tree_placements stores only viewer/tree/folder, with a composite primary key and deletion cascades; the public tree remains unchanged. Workspace listing overlays the viewer's personal location. Writes share the library revision guard and verify public visibility and folder ownership inside the transaction. Folder deletion lifts personal placements to its parent. Backups include the new organization metadata. Owned tree moves keep the existing versioned metadata-only path. Existing folder/type icons provide the touch-drag surface; no extra dot handle is rendered.
 
 FilterRule.values represents OR selection for categorical fields and observed node colors; an empty selection disables the filter. MultiSelectFilter supplies a compact dialog picker with checkboxes and color swatches, used by both table filters and field-specific search. Table select/color filters omit the comparison-settings button. Text/numeric filters keep their existing operators. The operation header is top-aligned independently of neighboring filter fields.
+
+## Keyboard commands and app-owned controls
+
+- `src/features/tree-editor/editor-shortcuts.ts` defines editing shortcuts, accessible labels and key matching. `hooks/useTreeKeyboardShortcuts.ts` dispatches those commands.
+- `src/shared/ui/spatial-focus.ts` coordinates Tab groups; `focus-lanes.ts` calculates directional moves. `operation-key-navigation.ts` handles ungrouped dialogs. Use `focus-field-exit.ts` to move forward from a field on Escape without dismissing its dialog.
+- `FieldMenu` renders choices with the same Radix menu as the preference toolbar, including keyboard movement and selected-state indicators. `ColorField` provides presets and exact hexadecimal input. Sidebar resize is pointer-only; collapsing always has a separate accessible button.
+- `AppPrompts` uses the common `Dialog` to await confirmation or text. Do not call browser alert/confirm/prompt. The file picker and printing still need browser/system UI, and the browser owns the final warning on leaving an unsaved page.
+
+App full-screen covers the viewport rather than requesting browser fullscreen, so Escape belongs to the active editor surface. The shared five-second toast explains how to leave. Filter fields give Escape to the next control before the filter panel can close; submenu Escape returns to the preceding screen. Plain choice menus use their native-to-the-app Radix arrow navigation and Escape restores the trigger. `KeyboardPopover` provides spatial arrows and a Tab cycle to form-like panels; `operation-key-navigation.ts` covers controls, checkboxes, and links in ungrouped dialogs.
+
+## Interface tree layout
+
+The Interface Tree is a projection of stored layout preferences, not a mutable tree of arbitrary DOM nodes. Its layout editor can stage changes to known controls only. It must keep account/Settings navigation recoverable; compatible toolbar tool placements are allowlisted. Render the saved order in the workspace itself, not just in the editor. Restore resets layout and visibility, not shortcut bindings or tree data. Keep settings operations inside the existing dialog, field and navigation components.
+
+The library group in the tour uses an isolated practice catalog with its own scrolling area. Opening an add/edit form in the tour changes practice state only. Task-card status is a footer action; table status remains an editable table field. Leave drag pickup on the card body and exclude interactive footer controls.

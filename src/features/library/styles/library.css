@@ -124,6 +124,12 @@
   font-size: 0.875rem;
 }
 
+/* Compact dialog defaults must not place the text under the search glyph. */
+.modal .library-search > input:not([type="checkbox"]) {
+  padding-block: 0;
+  padding-inline-start: var(--ui-space-30);
+}
+
 .library-search[data-has-value="true"] > input {
   padding-inline-end: var(--ui-space-35);
 }
@@ -325,7 +331,7 @@
   padding: var(--ui-space-8) var(--ui-space-20);
   font-size: 0.875rem;
 }
-.library-view-select select {
+.library-view-select :is(select, .field-menu-trigger) {
   flex: 1;
   min-width: 0;
   padding-block: var(--ui-space-5);
@@ -457,3 +463,39 @@
 .name-translation-fields[open] > summary::after { content: "−"; }
 .name-translation-fields .muted { margin-block: .5rem; }
 .name-translation-fields .button { margin-block-start: .5rem; }
+
+.library-archived-mark {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-start: var(--ui-space-4);
+  color: var(--muted);
+}
+
+.archived-trees-content {
+  display: grid;
+  gap: var(--ui-space-12);
+}
+.archived-trees-list {
+  display: grid;
+  gap: var(--ui-space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.archived-trees-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-8);
+  padding-block: var(--ui-space-3);
+  border-block-end: 1px solid var(--border);
+}
+.archived-trees-entry {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.archived-trees-entry small {
+  color: var(--muted);
+  padding-inline-start: var(--ui-space-8);
+}

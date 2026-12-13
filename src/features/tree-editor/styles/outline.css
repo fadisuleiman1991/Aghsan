@@ -21,6 +21,13 @@
   border-inline-start-color: var(--accent);
 }
 
+.outline-row.multi-selected {
+  background: var(--multi-selected-bg);
+  border-inline-start-color: var(--multi-selected-border);
+}
+.outline-row.selected.multi-selected { border-inline-start-color: var(--accent); }
+input.node-selection { accent-color: var(--purple); }
+
 .disclosure {
   display: inline-flex;
   align-items: center;
@@ -86,3 +93,76 @@
 [data-drop-zone="before"]::before, [data-drop-zone="after"]::after { content: ""; position: absolute; inset-inline: 0; height: 3px; background: var(--accent); z-index: 4; pointer-events: none; }
 [data-drop-zone="before"]::before { inset-block-start: 0; }
 [data-drop-zone="after"]::after { inset-block-end: 0; }
+
+[data-drop-invalid="true"][data-drop-zone="inside"] {
+  outline-color: var(--error-text);
+  background: var(--error-bg);
+}
+[data-drop-invalid="true"][data-drop-zone="before"]::before,
+[data-drop-invalid="true"][data-drop-zone="after"]::after,
+.data-table tr[data-drop-invalid="true"][data-drop-zone="before"] > [data-column-key="name"]::before,
+.data-table tr[data-drop-invalid="true"][data-drop-zone="after"] > [data-column-key="name"]::after {
+  background: var(--error-text);
+}
+
+/* Match the insertion line to the destination depth, in both writing directions. */
+.outline-row {
+  --ui-node-indent: 16px;
+  --ui-tree-guide-step: 22px;
+  --ui-drop-indent: var(--ui-node-indent);
+  padding-inline-start: var(--ui-node-indent);
+}
+.data-table tbody tr {
+  --ui-node-indent: 0px;
+  --ui-drop-indent: var(--ui-node-indent);
+}
+.outline-row[data-drop-zone="before"]::before,
+.outline-row[data-drop-zone="after"]::after { inset-inline-start: var(--ui-drop-indent); }
+.data-table tr[data-drop-zone="before"]::before,
+.data-table tr[data-drop-zone="after"]::after { content: none; }
+.data-table tr[data-drop-zone="before"] > [data-column-key="name"]::before,
+.data-table tr[data-drop-zone="after"] > [data-column-key="name"]::after {
+  content: ""; position: absolute; inset-inline: var(--ui-drop-indent) 0;
+  height: 3px; background: var(--accent); z-index: 4; pointer-events: none;
+}
+.data-table tr[data-drop-zone="before"] > [data-column-key="name"]::before { inset-block-start: 0; }
+.data-table tr[data-drop-zone="after"] > [data-column-key="name"]::after { inset-block-end: 0; }
+.data-table tr:is([data-drop-zone="before"],[data-drop-zone="after"]) > [data-column-key="name"]:not(.table-pinned) { position: relative; }
+
+/* The thin dashed guide is the other valid depth at an outdent boundary. */
+.outline-row[data-drop-option] { position: relative; }
+.outline-row[data-drop-option="before"]::before,
+.outline-row[data-drop-option="after"]::after,
+.data-table tr[data-drop-option="before"] > [data-column-key="name"]::before,
+.data-table tr[data-drop-option="after"] > [data-column-key="name"]::after {
+  content: ""; position: absolute; inset-inline: var(--ui-node-indent) 0;
+  border-block-start: 2px dashed var(--accent); opacity: .46; z-index: 4; pointer-events: none;
+}
+.outline-row[data-drop-option="before"]::before,
+.data-table tr[data-drop-option="before"] > [data-column-key="name"]::before { inset-block-start: 3px; }
+.outline-row[data-drop-option="after"]::after,
+.data-table tr[data-drop-option="after"] > [data-column-key="name"]::after { inset-block-end: 3px; }
+.data-table tr[data-drop-option] > [data-column-key="name"]:not(.table-pinned) { position: relative; }
+
+.outline[data-outline-density="compact"] > .outline-row {
+  min-block-size: 32px;
+  min-height: 32px;
+  padding-block: var(--ui-space-2);
+}
+.outline[data-outline-density="roomy"] > .outline-row {
+  min-block-size: 54px;
+  min-height: 54px;
+  padding-block: var(--ui-space-9);
+}
+.outline[data-outline-guides] > .outline-row { position: relative; }
+.outline-depth-guides {
+  position: absolute;
+  pointer-events: none;
+  inset-block: 0;
+  inset-inline-start: 16px;
+  inline-size: calc(var(--ui-node-indent) - 16px);
+  --ui-tree-guide-direction: to right;
+  background: repeating-linear-gradient(var(--ui-tree-guide-direction),
+    transparent 0 5px, var(--border) 5px 6px, transparent 6px var(--ui-tree-guide-step, 22px));
+}
+.outline-depth-guides:dir(rtl) { --ui-tree-guide-direction: to left; }

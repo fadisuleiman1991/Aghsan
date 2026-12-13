@@ -1,9 +1,10 @@
 "use client";
+import { keyboardPopoverProps } from "../../../shared/ui/KeyboardPopover";
 import { messages } from "../../../shared/i18n/translations";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Popover } from "radix-ui";
 import { ArrowLeftRight, IndentIncrease, IndentDecrease } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
-import Dialog from "../../../shared/ui/Dialog";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { branchMove } from "../../../domain/trees/node-movement";
 import {
@@ -24,7 +25,6 @@ export default function BranchMovement({
     movementNode,
     setMovementNode,
     performBranchMove,
-    tree,
     libraryMovement,
     setLibraryMovement,
     performLibraryMove,
@@ -35,6 +35,7 @@ export default function BranchMovement({
     libraryOrder,
   } = useWorkspace();
   const [adapt, setAdapt] = useState(true);
+  const trigger = useRef<HTMLButtonElement>(null);
   const active = library ? libraryMovement : movementNode,
     setActive = library ? setLibraryMovement : setMovementNode;
   const available = (mode: BranchMove) => {
@@ -59,70 +60,67 @@ export default function BranchMovement({
       return false;
     }
   };
-  const name = library
-    ? (id.startsWith("folder:") ? folders : trees).find(
-        (n) => n.id === id.slice(id.indexOf(":") + 1),
-      )?.name
-    : tree?.nodes.find((n) => n.id === id)?.name;
   const choices: [BranchMove, string, typeof IndentIncrease][] = [
-    [adapt ? "indent" : "indentOnly", messages.indent, IndentIncrease],
+    [!adapt ? "indentOnly" : "indent", messages.indent, IndentIncrease],
     [adapt ? "outdentMerge" : "outdent", messages.outdent, IndentDecrease],
   ];
   return (
-    <>
-      <button
+    <Popover.Root open={active === id} onOpenChange={open => {
+      if (open) setActive(id);
+      else if (active === id) setActive(null);
+    }}>
+      <Popover.Trigger
+        ref={trigger}
         type="button"
         className="icon-button branch-movement-trigger"
-        disabled={
-          library ? !user || !!user.must_change || busy : !owned || busy
-        }
+        disabled={library ? !user || !!user.must_change || busy : !owned || busy}
         aria-label={$tr(messages.indentAndOutdent)}
         title={$tr(messages.indentAndOutdent)}
-        onClick={(e) => {
-          e.stopPropagation();
-          setActive(id);
-        }}
+        onClick={event => event.stopPropagation()}
       >
         <ArrowLeftRight size={16} />
-      </button>
-      {active === id && (
-        <Dialog
-          open
-          busy={busy}
-          title={$tr(messages.indentAndOutdent) + " — " + name}
-          onCloseRequest={() => setActive(null)}
-          dismissOnBackdrop
+      </Popover.Trigger>
+      {active === id && <Popover.Portal container={
+        trigger.current?.closest<HTMLElement>(":fullscreen, [data-workspace-fullscreen], dialog[open]") ?? undefined
+      }>
+        <Popover.Content
+          align="start"
+          sideOffset={5}
+          collisionPadding={8}
+          hideWhenDetached
+          className="operation-menu branch-movement-menu"
+          aria-label={$tr(messages.indentAndOutdent)}
+          onCloseAutoFocus={event => {
+            // The trigger itself can move. Do not scroll back to its old position.
+            event.preventDefault();
+          }}
+          {...keyboardPopoverProps({ onEscapeKeyDown: () => trigger.current?.focus({ preventScroll: true }) })}
+          onPointerDown={event => event.stopPropagation()}
+          onClick={event => event.stopPropagation()}
         >
-          <div
-            className="operation-menu embedded branch-movement-menu"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={adapt}
-                disabled={busy}
-                onChange={(e) => setAdapt(e.target.checked)}
-              />
-              {$tr(messages.adaptChildOrSiblingNodes)}
-            </label>
-            {choices.map(([mode, label, Icon]) => (
-              <ActionButton
-                key={label}
-                disabled={!available(mode)}
-                onClick={() =>
-                  library
-                    ? void performLibraryMove(id, mode)
-                    : performBranchMove(id, mode)
-                }
-              >
-                <Icon size={18} />
-                {$tr(label)}
-              </ActionButton>
-            ))}
-          </div>
-        </Dialog>
-      )}
-    </>
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={adapt}
+              disabled={busy}
+              onChange={(e) => setAdapt(e.target.checked)}
+            />
+            {$tr(messages.adaptChildOrSiblingNodes)}
+          </label>
+          {choices.map(([mode, label, Icon]) => (
+            <ActionButton
+              key={mode}
+              disabled={!available(mode)}
+              onClick={() =>
+                library ? void performLibraryMove(id, mode) : performBranchMove(id, mode)
+              }
+            >
+              <Icon size={18} />
+              {$tr(label)}
+            </ActionButton>
+          ))}
+        </Popover.Content>
+      </Popover.Portal>}
+    </Popover.Root>
   );
 }

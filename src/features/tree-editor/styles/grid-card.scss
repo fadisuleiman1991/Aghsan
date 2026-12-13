@@ -1,0 +1,106 @@
+/* A predictable card footprint, regardless of the longer of its two faces. */
+.grid-view {
+  align-items: start;
+}
+.grid-view:not(.task-board-cards) { --ui-grid-card-count: 1; }
+.grid-view > .node-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  aspect-ratio: 5 / 6;
+  min-block-size: 8.5rem;
+  max-block-size: 22rem;
+}
+.grid-view .card-fixed-faces {
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.grid-view .card-live-face {
+  min-block-size: 0;
+}
+.grid-view .grid-card-scroll {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow: auto;
+  /* Override ui-scroll-region containment: at either edge, continue in the grid. */
+  overscroll-behavior-y: auto;
+}
+.grid-card-scroll:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.grid-card-scroll > .muted {
+  margin-inline: var(--ui-space-12);
+}
+.grid-card-scroll :is(.node-image, .node-cover) {
+  inline-size: calc(100% - var(--ui-space-24));
+  block-size: 6rem;
+  block-size: min(45cqi, 8rem);
+  margin: var(--ui-space-8) var(--ui-space-12);
+  box-sizing: border-box;
+  padding: var(--ui-space-4);
+}
+.grid-card-scroll .node-cover svg {
+  max-block-size: 55%;
+}
+.grid-card-scroll .card-body {
+  padding: var(--ui-space-4) var(--ui-space-12);
+}
+.grid-view .card-live-face > .card-footer {
+  flex: none;
+  margin: 0;
+  padding: var(--ui-space-4) var(--ui-space-12);
+}
+@container (max-width: 10rem) {
+  .grid-view :is(.card-preview-header, .card-live-face > .card-footer) {
+    padding-inline: var(--ui-space-6);
+  }
+  .grid-view .card-face-indicator > span {
+    display: none;
+  }
+}
+
+
+/* Hidden shortcuts stay measurable, but are out of layout and keyboard order. */
+.card-live-face > .card-action-footer {
+  position: relative;
+  min-inline-size: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.card-action-footer > :is(.icon-button, .card-branch-count) { flex: none; }
+.card-action-footer .card-branch-count {
+  inline-size: max-content;
+  white-space: nowrap;
+  margin-inline-end: auto;
+}
+.card-action-footer > .card-action-menu {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: 0;
+}
+.card-action-footer > [data-overflowed] {
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.card-operations-branch-count { color: var(--muted); white-space: nowrap; }
+.card-operation-extras { margin-block-end: var(--ui-space-8); }
+
+.card-action-footer > .card-task-status[data-task-status="inProgress"] { color: var(--accent); }
+.card-action-footer > .card-task-status[data-task-status="done"] { color: var(--success-text); }
+.card-action-footer > .card-task-status[data-task-status="blocked"] { color: var(--error-text); }
+
+.card-action-footer[data-task-status-action] > :is(.card-task-status, .card-action-menu) {
+  min-inline-size: 0;
+  max-inline-size: calc((100% - var(--ui-space-3)) / 2);
+  padding-inline: 0;
+}
+.card-action-footer[data-task-status-action] > :is(.card-task-status, .card-action-menu) > svg {
+  max-inline-size: 100%;
+}

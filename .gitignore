@@ -51,3 +51,6 @@ yarn-error.log*
 /apps/android/.signing/
 /apps/android/*.jks
 /apps/android/*.keystore
+
+# Generated server-only source browser archive
+/src/infrastructure/cloudflare/generated-code-files.server.mjs

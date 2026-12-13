@@ -35,7 +35,9 @@ export default function ColumnFilterOptions({
   optionLabels,
   onChange,
   children,
+  focusPartner = false,
 }: {
+  focusPartner?: boolean;
   children?: React.ReactNode;
   rule: FilterRule;
   type: FilterType;
@@ -67,6 +69,7 @@ export default function ColumnFilterOptions({
         className={
           "column-filter-options" + (filterActive(rule) ? " active" : "")
         }
+        data-focus-pair-options={focusPartner ? "" : undefined}
         aria-label={summary}
         title={summary}
         aria-haspopup="dialog"

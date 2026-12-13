@@ -26,7 +26,7 @@ export function navigationMotion(
     };
   }
   if (old.view !== next.view) return { x: 0, scale: 1, kind: "view" };
-  if (old.slide !== next.slide)
+  if (next.view === "slides" && old.slide !== next.slide)
     return {
       x: (next.slide > old.slide ? 36 : -36) * sign,
       scale: 1,

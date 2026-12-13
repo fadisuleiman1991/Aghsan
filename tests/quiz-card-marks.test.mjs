@@ -114,12 +114,12 @@ test('grid and slides show just the max or earned/max in the controls, with an a
           assert.equal(renderer.root.findByType('article').props['data-card-face'], 'front');
           assert.equal(marks(visible(renderer), 'Question points: ' + number.format(6)), number.format(6));
           assert.equal(visible(renderer).findAllByType('h3').length, 1);
-          await act(async () => renderer.root.findByType('article').props.onClick());
+          await act(async () => renderer.root.findByProps({className:'card-face-indicator'}).props.onClick({stopPropagation(){}}));
           assert.equal(renderer.root.findByType('article').props['data-card-face'], 'back');
           assert.equal(marks(visible(renderer), 'Score: ' + number.format(2.5) + '. Question points: ' + number.format(6)),
             number.format(2.5) + '/' + number.format(6));
           assert.equal(visible(renderer).findAllByType('h3').length, showBackTitle ? 1 : 0);
-          await act(async () => renderer.root.findByType('article').props.onClick());
+          await act(async () => renderer.root.findByProps({className:'card-face-indicator'}).props.onClick({stopPropagation(){}}));
           assert.equal(marks(visible(renderer), 'Question points: ' + number.format(6)), number.format(6));
         } finally {
           if (renderer) await act(async () => renderer.unmount());
@@ -136,7 +136,7 @@ test('item cards, the inspector and generic tree badges preserve their distinct 
       await act(async () => { renderer = create(card('grid', { node: second })); });
       assert.equal(marks(visible(renderer), 'Question points: ' + number.format(3.5)),
         number.format(3.5));
-      await act(async () => renderer.root.findByType('article').props.onClick());
+      await act(async () => renderer.root.findByProps({className:'card-face-indicator'}).props.onClick({stopPropagation(){}}));
       assert.equal(marks(visible(renderer), 'Score: ' + number.format(0) + '. Question points: ' + number.format(3.5)),
         number.format(0) + '/' + number.format(3.5));
       for (const options of [{ inspector: true, node: second }, { standalone: true, node: second }]) {

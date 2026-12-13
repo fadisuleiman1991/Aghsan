@@ -1,5 +1,10 @@
+import { readTaskStages } from "../../domain/trees/task-stages";
+import { attachNodeAudit, separateNodeAudit, stampNodeAudit } from "../../domain/trees/node-audit";
+import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
 import { resolveProperties } from "../../domain/properties/tree-properties";
-import { config, db, hex, readNodes, storeNodes } from "../../infrastructure/cloudflare/server";
+import { config, db, hex, readAuditedNodes, readNodeLevels, readRelationTypes, storeNodes } from "../../infrastructure/cloudflare/server";
+import { normalizeRelationTypes, validateNodeRelations } from "../../domain/trees/node-relations";
+import { normalizeNodeLevels, validateRankedTree } from "../../domain/trees/node-levels";
 import { validateNodes } from "../../domain/trees/model";
 
 const DAY = 86400000;
@@ -152,9 +157,10 @@ async function createUnlocked(token: string) {
   };
   for (const t of trees) {
     await renew(token);
-    const nodes = validateNodes(await readNodes(t));
+    const { nodes: content, nodeAudit } = separateNodeAudit(await readAuditedNodes(t));
+    const nodes = validateNodes(content);
     const file = prefix + "trees/" + t.id + ".json";
-    const sha256 = await jsonFile(file, { ...t, nodes, data: undefined });
+    const sha256 = await jsonFile(file, { ...t, nodes: attachNodeAudit(nodes, nodeAudit), nodeLevels: await readNodeLevels(t), relationTypes: await readRelationTypes(t), data: undefined });
     manifest.trees.push({
       id: t.id,
       name: t.name,
@@ -199,7 +205,7 @@ export async function maintenance() {
     await renew(token);
     const result = await db()
       .prepare(
-        "DELETE FROM tree_chunks WHERE created<? AND NOT EXISTS (SELECT 1 FROM trees WHERE trees.id=tree_chunks.tree_id AND trees.data='@chunks:'||tree_chunks.revision)",
+        "DELETE FROM tree_chunks WHERE created<? AND NOT EXISTS (SELECT 1 FROM trees WHERE trees.id=tree_chunks.tree_id AND (trees.data='@chunks:'||tree_chunks.revision OR (tree_chunks.revision IN ('audit:'||substr(trees.data,9), 'levels:'||substr(trees.data,9), 'relations:'||substr(trees.data,9)) AND trees.data LIKE '@chunks:%')))",
       )
       .bind(backup.created - DAY)
       .run();
@@ -246,6 +252,8 @@ export async function inspectTreeBackup(backupId: string, treeId: string) {
     throw Error("Backup checksum mismatch");
   const tree = JSON.parse(text);
   Object.assign(tree, resolveProperties(tree, validateNodes(tree.nodes)));
+  validateRankedTree(tree.nodes, normalizeNodeLevels(tree.nodeLevels));
+  validateNodeRelations(tree.nodes, normalizeRelationTypes(tree.relationTypes));
   return { manifest: m, tree };
 }
 // Restore is additive: never overwrite current trees, users, passwords or permissions.
@@ -287,7 +295,7 @@ export async function restoreTree(
         : n.image,
     }));
     const id = crypto.randomUUID(),
-      stored = await storeNodes(id, nodes);
+      stored = await storeNodes(id, stampNodeAudit(nodes, [], {}, Date.now(), await readAuditActor(owner)), normalizeNodeLevels(tree.nodeLevels), normalizeRelationTypes(tree.relationTypes));
     // Missing custom types fall back to content; never mutate somebody else's type or folder.
     const custom = await db()
       .prepare("SELECT id FROM tree_types WHERE id=? AND owner=?")
@@ -300,7 +308,7 @@ export async function restoreTree(
         : "content";
     await db()
       .prepare(
-        "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,version,last_op,media_refs,property_schema,updated) VALUES (?,?,NULL,?,?,?,'private',0,?,1,NULL,?,?,?)",
+        "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,version,last_op,media_refs,property_schema,task_stages,archived,updated) VALUES (?,?,NULL,?,?,?,'private',0,?,1,NULL,?,?,?,?,?)",
       )
       .bind(
         id,
@@ -311,6 +319,8 @@ export async function restoreTree(
         stored.data,
         stored.mediaRefs,
         JSON.stringify(tree.propertyDefinitions),
+        JSON.stringify(readTaskStages(tree.task_stages) ?? null),
+        tree.archived === 1 ? 1 : 0,
         Date.now(),
       )
       .run();

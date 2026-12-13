@@ -4,20 +4,18 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { transientBackStep } from "../../../shared/navigation/transientBackStep";
 
 type Mode = "native" | "viewport" | null;
-function slideFullscreenHistory(host: Window, onBack: () => void) {
-  return transientBackStep(host, {
-    markerKey: "__aghsanSlideFullscreen",
-    baseKey: "__aghsanSlideFullscreenBase",
-  }, onBack);
-}
+const historyKeys = {
+  markerKey: "__aghsanWorkspaceFullscreen",
+  baseKey: "__aghsanWorkspaceFullscreenBase",
+};
 
-export function useSlideFullscreen(slides: RefObject<HTMLDivElement | null>, active: boolean) {
+export function useViewFullscreen(surface: RefObject<HTMLElement | null>, presentation: "browser" | "app" = "browser") {
   const [fullscreen, setFullscreen] = useState<Mode>(null);
   const mode = useRef<Mode>(null);
   const intended = useRef(false);
   const pending = useRef(false);
   const exiting = useRef(false);
-  const history = useRef<ReturnType<typeof slideFullscreenHistory> | null>(null);
+  const history = useRef<ReturnType<typeof transientBackStep> | null>(null);
   function setMode(next: Mode) {
     mode.current = next;
     setFullscreen(next);
@@ -26,13 +24,13 @@ export function useSlideFullscreen(slides: RefObject<HTMLDivElement | null>, act
     intended.current = false;
     if (exiting.current) return;
     if (typeof document !== "undefined" && document.fullscreenElement &&
-        document.fullscreenElement === slides.current) {
+        document.fullscreenElement === surface.current) {
       exiting.current = true;
       void document.exitFullscreen().then(() => {
         setMode(null);
         if (releaseHistory) history.current?.leave();
       }).catch(() => {
-        if (document.fullscreenElement && document.fullscreenElement === slides.current) {
+        if (document.fullscreenElement && document.fullscreenElement === surface.current) {
           // On denial, the browser is still fullscreen. Keep the control and
           // its same-route entry available instead of changing pages.
           intended.current = true;
@@ -48,20 +46,17 @@ export function useSlideFullscreen(slides: RefObject<HTMLDivElement | null>, act
     if (typeof window !== "undefined" && window.location &&
         typeof window.history?.pushState === "function" &&
         typeof window.history?.back === "function") {
-      history.current = slideFullscreenHistory(window, () => leave(false));
+      history.current = transientBackStep(window, historyKeys, () => leave(false));
       return () => {
+        intended.current = false;
         history.current?.dispose();
         history.current = null;
       };
     }
   }, []);
   useEffect(() => {
-    if (!active) {
-      leave();
-      return;
-    }
     function syncFullscreen() {
-      if (slides.current && document.fullscreenElement === slides.current) {
+      if (surface.current && document.fullscreenElement === surface.current) {
         if (intended.current) setMode("native");
         else void document.exitFullscreen().catch(() => {});
       } else if (mode.current === "native") {
@@ -78,9 +73,9 @@ export function useSlideFullscreen(slides: RefObject<HTMLDivElement | null>, act
       if (timer !== null) clearTimeout(timer);
       document.removeEventListener("fullscreenchange", syncFullscreen);
     };
-  }, [active, slides]);
+  }, [surface]);
   async function toggleFullscreen() {
-    const target = slides.current;
+    const target = surface.current;
     if (!target || pending.current || exiting.current) return;
     if (mode.current || document.fullscreenElement === target) {
       leave();
@@ -88,20 +83,20 @@ export function useSlideFullscreen(slides: RefObject<HTMLDivElement | null>, act
     }
     if (history.current && !history.current.enter()) return;
     intended.current = true;
-    if (!document.fullscreenEnabled || !target.requestFullscreen) {
+    if (presentation === "app" || !document.fullscreenEnabled || !target.requestFullscreen) {
       setMode("viewport");
       return;
     }
     pending.current = true;
     try {
       await target.requestFullscreen();
-      if (intended.current && slides.current === target && document.fullscreenElement === target)
+      if (intended.current && surface.current === target && document.fullscreenElement === target)
         setMode("native");
       else if (document.fullscreenElement === target)
         await document.exitFullscreen();
       else if (intended.current) leave();
     } catch {
-      if (intended.current && slides.current === target) setMode("viewport");
+      if (intended.current && surface.current === target) setMode("viewport");
     } finally {
       pending.current = false;
     }

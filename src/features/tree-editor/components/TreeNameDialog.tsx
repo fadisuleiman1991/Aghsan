@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useWorkspace } from "../../../workspace/context";
 import { messages } from "../../../shared/i18n/translations";
-import RequiredMark from "../../../shared/ui/RequiredMark";
+import NameField from "../../../shared/ui/NameField";
 import NameTranslationFields from "../../library/components/NameTranslationFields";
 import type { LocalizedLibraryName } from "../../../domain/library/localized-library-name";
 
@@ -24,9 +24,7 @@ export default function TreeNameDialog() {
       onChange={(language, value) => setTranslation((prior) => ({ source: name.trim(), variants: {
         ...(prior?.source === name.trim() ? prior.variants : {}), [language]: value,
       }}))}>
-      <label><span>{$tr(messages.treeName)}<RequiredMark /></span>
-        <input required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
-      </label>
+      <NameField label={$tr(messages.treeName)} value={name} onChange={event => setName(event.target.value)} />
       <button className="button primary full" disabled={busy}>{$tr(messages.saveChanges)}</button>
     </NameTranslationFields>
   </form>;

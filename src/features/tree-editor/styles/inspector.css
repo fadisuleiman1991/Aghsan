@@ -46,3 +46,48 @@
 .inspector-empty p {
   font-size: 0.875rem;
 }
+
+/* Shortcut details need neither the empty image column nor node statistics. */
+.inspector-shortcut {
+  display: grid;
+  align-content: start;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-10) var(--ui-space-16);
+  overflow-wrap: anywhere;
+}
+.inspector-shortcut-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-8);
+}
+.inspector-shortcut-heading > svg,
+.shortcut-original-icon > svg { flex: 0 0 auto; color: var(--accent); }
+.inspector-shortcut-heading > div { min-inline-size: 0; }
+.inspector-shortcut-heading h3,
+.inspector-shortcut p { margin: 0; }
+.inspector-shortcut-heading h3 { font-size: 1rem; line-height: 1.35; }
+.inspector-shortcut :is(.muted, small) { font-size: .875rem; }
+.inspector-shortcut-origin {
+  display: grid;
+  justify-items: start;
+  gap: var(--ui-space-2);
+  min-inline-size: 0;
+  padding-block-start: var(--ui-space-6);
+  border-block-start: 1px solid var(--border);
+}
+.inspector-shortcut-origin-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.inspector-shortcut-origin-row > bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.shortcut-original-icon { flex: 0 0 auto; justify-content: center; }
+.inspector-body.inspector-body-shortcut:not([hidden]) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { Download, FileUp, Languages, Trash2 } from "lucide-react";
 import { usePreferences } from "../preferences";
@@ -10,8 +10,10 @@ import {
   languagePackTemplate,
   readLanguagePackFile,
 } from "../language-pack-file";
+import FileField from "../../../shared/ui/FileField";
 import ActionButton from "../../../shared/ui/ActionButton";
 import Dialog from "../../../shared/ui/Dialog";
+import ConfirmationContent from "../../../shared/ui/ConfirmationContent";
 import SettingsField from "./SettingsField";
 import LanguageSelect from "./LanguageSelect";
 
@@ -38,7 +40,6 @@ export default function LanguagePacksDialog({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState<PendingAction | null>(null);
-  const fileInput = useRef<HTMLInputElement | null>(null);
 
   async function doAction(
     action: () => Promise<void | false>,
@@ -65,7 +66,6 @@ export default function LanguagePacksDialog({
     await installLanguagePack(pack);
     setReplacement(null);
     setFile(null);
-    if (fileInput.current) fileInput.current.value = "";
   }
 
   function downloadTemplate() {
@@ -123,20 +123,17 @@ export default function LanguagePacksDialog({
               }, messages.languagePackInstalled);
             }}
           >
-            <label>
-              <span>{$tr(messages.languagePackChoose)}<RequiredMark /></span>
-              <input
-                ref={fileInput}
-                type="file"
-                aria-required="true"
-                accept=".json,application/json"
-                onChange={(event) => {
+            <div className="section-gap">
+              <p>{$tr(messages.languagePackChoose)}<RequiredMark /></p>
+              <FileField t={$tr} label={$tr(messages.languagePackChoose)}
+                accept=".json,application/json" fileName={file?.name}
+                onSelect={(chosen) => {
                   setReplacement(null);
-                  setFile(event.target.files?.[0] ?? null);
+                  setFile(chosen);
                 }}
                 disabled={busy || workspaceBusy}
               />
-            </label>
+            </div>
             <div className="export-actions">
               <ActionButton
                 type="submit"
@@ -159,46 +156,22 @@ export default function LanguagePacksDialog({
               {$tr(messages.languagePackTemplateHelp, "{0}")}
             </p>
             {replacement && (
-              <div className="language-pack-confirmation">
-                <p>{$tr(messages.languagePackReplaceConfirm)}</p>
-                <div className="export-actions">
-                  <ActionButton
-                    className="button primary"
-                    disabled={busy || workspaceBusy}
-                    onClick={() => {
-                      const previous = languagePacks.find(
-                        (pack) => pack.code === replacement.code,
-                      );
-                      void doAction(
-                        () =>
-                          install({
-                            ...replacement,
-                            ...(previous?.data
-                              ? {
-                                  data: {
-                                    ...previous.data,
-                                    ...replacement.data,
-                                  },
-                                }
-                              : {}),
-                          }),
-                        messages.languagePackInstalled,
-                      );
-                    }}
-                  >
-                    <FileUp size={16} aria-hidden="true" />
-                    {$tr(messages.languagePackReplace)}
-                  </ActionButton>
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy}
-                    onClick={() => setReplacement(null)}
-                  >
-                    {$tr(messages.cancel)}
-                  </button>
-                </div>
-              </div>
+              <ConfirmationContent
+                question={$tr(messages.languagePackReplaceConfirm)}
+                confirmLabel={$tr(messages.languagePackReplace)} cancelLabel={$tr(messages.cancel)}
+                tone="warning" busy={busy || workspaceBusy}
+                onConfirm={() => {
+                  const previous = languagePacks.find(pack => pack.code === replacement.code);
+                  void doAction(
+                    () => install({
+                      ...replacement,
+                      ...(previous?.data ? { data: { ...previous.data, ...replacement.data } } : {}),
+                    }),
+                    messages.languagePackInstalled,
+                  );
+                }}
+                onCancel={() => setReplacement(null)}
+              />
             )}
           </form>
           {languagePacks.length ? (
@@ -240,19 +213,13 @@ export default function LanguagePacksDialog({
                     </ActionButton>
                   </div>
                   {confirmation?.code === pack.code && (
-                    <div className="language-pack-confirmation">
-                      <p>{$tr(messages.languagePackRemoveConfirm)}</p>
-                      <div className="export-actions">
-                        <ActionButton className="button danger" disabled={busy || workspaceBusy}
-                          onClick={() => void doAction(() => removeLanguagePack(pack.code), messages.languagePackRemoved)}>
-                          <Trash2 size={16} aria-hidden="true" />
-                          {$tr(messages.languagePackRemove)}
-                        </ActionButton>
-                        <button type="button" className="button" disabled={busy} onClick={() => setConfirmation(null)}>
-                          {$tr(messages.cancel)}
-                        </button>
-                      </div>
-                    </div>
+                    <ConfirmationContent
+                      question={$tr(messages.languagePackRemoveConfirm)}
+                      confirmLabel={$tr(messages.languagePackRemove)} cancelLabel={$tr(messages.cancel)}
+                      tone="danger" busy={busy || workspaceBusy}
+                      onConfirm={() => void doAction(() => removeLanguagePack(pack.code), messages.languagePackRemoved)}
+                      onCancel={() => setConfirmation(null)}
+                    />
                   )}
                 </section>
               ))}
