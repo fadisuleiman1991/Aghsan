@@ -197,3 +197,34 @@ await act(async()=>instance.root.findAllByType('input').find(input=>typeof input
 assert.equal(instance.root.findAllByProps({className:'archived-trees-list'}).length,0);
 await act(async()=>instance.unmount());
 console.log('PASS Archive dialog opens direct and inherited trees, scopes restore, and independently toggles the sidebar');
+
+{
+const { default: LibrarySearch } = await import('../src/features/library/components/LibrarySearch.tsx');
+let search; let clearFocus = false; let searchField;
+await act(async () => {
+  searchField = create(React.createElement(LibrarySearch, {
+    value: 'Deutsch', t: s => s, onValueChange: value => { search = value; },
+  }), { createNodeMock: element => element.type === 'input' ? { focus: () => { clearFocus = true; } } : null });
+});
+assert.equal(searchField.root.findByType('input').props.value, 'Deutsch');
+await act(async () => searchField.root.findByType('input').props.onChange({ target: { value: 'عربي' } }));
+assert.equal(search, 'عربي');
+await act(async () => searchField.root.findByType('button').props.onClick());
+assert.equal(search, '');
+assert.equal(clearFocus, true);
+await act(async () => searchField.unmount());
+
+const { canBrowseLibraryTree, selectLibraryTrees } = await import('../src/domain/library/library-tree-selection.ts');
+const activeTree = { owner: 'owner', visibility: 'private', name: 'Root', folder: null,
+  localizedName: { source: 'Root', variants: { ar: 'الجذر' } } };
+const directArchive = { ...activeTree, archived: 1 };
+const inheritedArchive = { ...activeTree, visibility: 'public', owner: 'another', folder: 'archived-folder' };
+const inaccessibleTree = { ...directArchive, owner: 'another' };
+const entries = [activeTree, directArchive, inheritedArchive, inaccessibleTree];
+const scope = tree => canBrowseLibraryTree(tree, 'owner');
+const folders = new Set(['archived-folder']);
+assert.deepEqual(selectLibraryTrees(entries, { scope, language: 'ar', search: 'الجذر', archive: { mode: 'archived', folders } }), [directArchive, inheritedArchive]);
+assert.deepEqual(selectLibraryTrees(entries, { scope, language: 'ar', search: 'ROOT', archive: { mode: 'active', folders } }), [activeTree]);
+assert.deepEqual(selectLibraryTrees(entries, { scope, language: 'ar', search: '', archive: { mode: 'active' } }), [activeTree, inheritedArchive]);
+console.log('PASS controlled library search, title matching and direct/inherited archive scopes');
+}

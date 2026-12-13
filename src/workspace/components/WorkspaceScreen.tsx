@@ -4,7 +4,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "../../shared/i18n/translations";
 import CardFacesInfo from "../../features/tree-editor/components/CardFacesInfo";
-import CardFacesEditor, { cardFaceKeyboardGroups } from "../../features/tree-editor/components/CardFacesEditor";
+import CardFacesEditor from "../../features/tree-editor/components/CardFacesEditor";
 import LeaveTreeDialog from "../../features/tree-editor/components/LeaveTreeDialog";
 import DraftsDialog from "../../features/drafts/components/DraftsDialog";
 import Dialog from "../../shared/ui/Dialog";
@@ -39,6 +39,7 @@ import HelpDialog from "./HelpDialog";
 import ImportDialog from "../../features/import/components/ImportDialog";
 import ImportPreviewDialog from "../../features/import/components/ImportPreviewDialog";
 import LibraryTransferScope from "../../features/library/components/LibraryTransferScope";
+import { resolveWorkspaceDialog } from "../workspace-dialogs";
 import { libraryArchiveMode } from "../../features/library/archive-dialog-mode";
 import type { SystemTreeDestination } from "../../features/app-management/system-tree-options";
 import type { SystemTreeKind } from "../../features/app-management/system-tree-model";
@@ -62,12 +63,6 @@ import WorkspaceContent from "./WorkspaceContent";
 import { WorkspaceTranslationAuditProvider } from "./WorkspaceTranslationAudit";
 import WorkspaceHeader from "./WorkspaceHeader";
 import DesktopApplicationMenu, { type DesktopApplicationRoutes } from "./DesktopApplicationMenu";
-
-const focusGroups: Record<string, readonly string[]> = {
-  treeOps: ["tree-data", "tree-save", "tree-transfer", "tree-management"],
-  export: ["export-word", "export-excel", "export-data", "export-other"],
-  cardFaces: cardFaceKeyboardGroups,
-};
 
 const SystemTreePicker = lazy(() => import("../../features/app-management/SystemTreePicker"));
 const SystemTreeWorkspace = lazy(() => import("../../features/app-management/SystemTreeWorkspace"));
@@ -107,6 +102,7 @@ export default function WorkspaceScreen() {
     importFlow,
   } = workspace;
   const archive = libraryArchiveMode(modal);
+  const dialog = resolveWorkspaceDialog(modal, { authMode, editId, folderId: folderForm.id, user });
   const motionRoot = useMotion();
   useSpatialFocus(motionRoot, workspaceFocusOrder);
   const desktop = useDesktopWorkspace();
@@ -175,68 +171,9 @@ export default function WorkspaceScreen() {
           open
           allowChild
           navigationKey={modal + ":" + dialogDepth}
-          keyboardGroups={focusGroups[archive?.operation ?? modal]}
-          title={
-            (
-              {
-                settings: $tr(messages.workspaceSettings),
-                archivedTrees: $tr(messages.libraryArchivedTrees),
-                openTreePicker: $tr(messages.openTree),
-                appManagement: $tr(messages.advancedManagementTrees),
-                confirmLogout: $tr(messages.logOut),
-                confirmMetaTree: $tr(messages.advancedManagement),
-                properties: $tr(messages.treeProperties),
-                nodeLevels: $tr(messages.nodeLevels),
-                relationTypes: $tr(messages.relationTypes),
-                interfaceModes: $tr(messages.interfaceMode),
-                exportScope: $tr(messages.export),
-                backups: $tr(messages.backupAndRestore),
-                adminUsers: $tr(messages.adminManageUsers),
-                auth:
-                  authMode === "login" ? $tr(messages.welcomeBack) : $tr(messages.newAccount),
-                password: $tr(messages.changePassword),
-                tree: $tr(messages.newTree),
-                node: editId ? $tr(messages.editNode) : $tr(messages.newNode),
-                cardFaces: $tr(messages.slideAndGridCardFaces),
-                treeName: $tr(messages.rename),
-                treeOps: $tr(messages.treeOperations),
-                export: $tr(messages.export),
-                types: $tr(messages.treeTypes),
-                folder: folderForm.id ? $tr(messages.editFolder) : $tr(messages.newFolder),
-                folderFromTree: $tr(messages.newFolder),
-                folderParent: $tr(messages.newFolder),
-                folderOps: $tr(messages.folderOperations),
-                approvals: $tr(messages.treePublicationRequests),
-                drafts: $tr(messages.draftsOnThisDevice),
-                account: $tr(messages.accountSettings),
-                community: $tr(messages.communityTitle),
-                chat: $tr(messages.dataManagementAssistant),
-                importPreview: $tr(messages.previewImportedData),
-                importArchivePreview: $tr(messages.previewImportedData),
-                reset: $tr(messages.setANewPassword),
-                forgot: $tr(messages.passwordRecovery),
-                import: $tr(messages.import),
-                help: $tr(messages.aboutAghsanTitle),
-              } as any
-            )[archive?.operation ?? modal]
-          }
-          className={
-            modal === "adminUsers" ? "modal admin-users-dialog" : modal === "appManagement" ? "modal wide app-management-dialog" : [
-
-              "node",
-              "export",
-              "help",
-              "chat",
-              "import",
-              "importPreview",
-              "properties",
-              "exportLibrarySelected",
-              "exportLibraryAll",
-              "importArchivePreview",
-            ].includes(modal)
-              ? "modal wide"
-              : "modal"
-          }
+          keyboardGroups={dialog?.keyboardGroups}
+          title={dialog && $tr(dialog.title)}
+          className={dialog?.className ?? "modal"}
           busy={busy}
           onCloseRequest={closeModal}
           headingActions={
@@ -252,16 +189,16 @@ export default function WorkspaceScreen() {
               {error}
             </p>
           )}
-          {modal === "archivedTrees" && user && <ArchivedTreesDialog onOpen={openFromLibrary} />}
+          {modal === "archivedTrees" && dialog?.canRender && <ArchivedTreesDialog onOpen={openFromLibrary} />}
           {modal === "openTreePicker" && <OpenTreePicker onOpen={openFromLibrary} />}
           {modal === "cardFaces" && <CardFacesEditor key={tree?.id} />}
           {modal === "properties" && <PropertySchemaDialog key={tree?.id} />}
           {modal === "interfaceModes" && <InterfaceProfileSettings />}
           {modal === "nodeLevels" && <NodeLevelsDialog key={tree?.id} />}
           {modal === "relationTypes" && <NodeRelationsDialog key={tree?.id} />}
-          {modal === "adminUsers" && user?.role === "admin" && !user.must_change && <AdminUsersDialog desktop={desktop} onRecoveryChange={refreshRecoveryRequests} />}
+          {modal === "adminUsers" && dialog?.canRender && <AdminUsersDialog desktop={desktop} onRecoveryChange={refreshRecoveryRequests} />}
           {user && !user.must_change && <LibraryTransferScope />}
-          {modal === "backups" && user?.role === "admin" && <BackupsDialog />}
+          {modal === "backups" && dialog?.canRender && <BackupsDialog />}
           {<AuthenticationDialog />}
           {(modal === "tree" || modal === "folderFromTree" || modal === "folderParent") && <TreeDialog />}
           {<NodeDialog />}
@@ -281,7 +218,7 @@ export default function WorkspaceScreen() {
           {modal === "settings" && <LibrarySettings recoveryRequests={recoveryRequests} onTraining={startTraining} />}
           <WorkspaceActionConfirmation />
           {<AccountDialog />}
-          {modal === "community" && user && !user.must_change && <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
+          {modal === "community" && dialog?.canRender && <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
             <CommunityDirectory />
           </Suspense>}
           {modal === "drafts" && <DraftsDialog />}

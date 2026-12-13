@@ -160,3 +160,21 @@ count. Review broadly, but change only code with a concrete reason to change it.
 - v250 review: shared the ancestor-path calculation between the outline and
   filtered export, preserving both the current scope and its enclosing levels.
 - Added focused tests for the three paths above. The next milestone is **260**.
+
+## Milestone 290
+
+- Published rollback checkpoint: web v290, source
+  `fe8cebbdb510b223bec8b42441814a9a33ab49d0`. Keep that release intact.
+- Reviewed the repository inventory across the workspace, UI, API, domain,
+  infrastructure, database, Android wrapper and tests. The domain inventory
+  has no runtime imports into higher layers.
+- Made library search a controlled field; archive and open-tree browsing own
+  their search state without changing library sorting, visibility or selection.
+- Colocated workspace dialog metadata (title, size, access and keyboard groups)
+  while retaining the existing native dialog, callers and rollback paths.
+- Consolidated archive, relation and original-node column definitions. Existing
+  IDs, ordering, translated labels, raw filter values and export scope remain
+  separate and unchanged. Pending larger projection and shortcut changes are
+  out of scope for this pass.
+- Backup and restore changes are prepared separately; this refactor does not
+  modify the backup format, retention, recovery permissions or live records.

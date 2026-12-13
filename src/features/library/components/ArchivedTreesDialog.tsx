@@ -1,35 +1,36 @@
 "use client";
 import { useMemo, useState } from "react";
 import { ArchiveRestore, FolderOpen } from "lucide-react";
-import { archivedLibraryFolders, treeArchivedInLibrary } from "../../../domain/library/archive-state";
+import { archivedLibraryFolders } from "../../../domain/library/archive-state";
 import { folderPath } from "../../../domain/library/library-folders";
-import { libraryName, matchesLibraryName } from "../../../domain/library/localized-library-name";
+import { canBrowseLibraryTree, selectLibraryTrees } from "../../../domain/library/library-tree-selection";
+import { libraryName } from "../../../domain/library/localized-library-name";
 import { messages as m } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
-import { WorkspaceContext, useWorkspace } from "../../../workspace/context";
+import { useWorkspace } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 import { useShowArchivedLibrary } from "../hooks/useShowArchivedLibrary";
 import LibrarySearch from "./LibrarySearch";
 
 export default function ArchivedTreesDialog({ onOpen }: { onOpen: (id: string) => void }) {
-  const workspace = useWorkspace();
-  const { $tr, user, trees, folders, busy, run, folderRequest } = workspace;
+  const { $tr, user, trees, folders, busy, run, folderRequest } = useWorkspace();
   const { activeLanguage } = usePreferences();
   const { showArchived, setShowArchived } = useShowArchivedLibrary();
   const [librarySearch, setLibrarySearch] = useState("");
   const hidden = useMemo(() => archivedLibraryFolders(folders), [folders]);
-  const archived = trees.filter(tree => (tree.owner === user?.id || tree.visibility === "public") &&
-    treeArchivedInLibrary(tree, hidden));
-  const results = archived.filter(tree => matchesLibraryName(tree, activeLanguage, librarySearch));
+  const archived = selectLibraryTrees(trees, {
+    language: activeLanguage, search: "",
+    scope: tree => canBrowseLibraryTree(tree, user?.id),
+    archive: { mode: "archived", folders: hidden },
+  });
+  const results = selectLibraryTrees(archived, { language: activeLanguage, search: librarySearch });
 
   return <section className="archived-trees-content">
     <label className="inline-preference-check">
       <input type="checkbox" checked={showArchived} onChange={event => setShowArchived(event.currentTarget.checked)} />
       <span>{$tr(m.libraryShowArchivedInSidebar)}</span>
     </label>
-    {!!archived.length && <WorkspaceContext.Provider value={{ ...workspace, librarySearch, setLibrarySearch }}>
-      <LibrarySearch />
-    </WorkspaceContext.Provider>}
+    {!!archived.length && <LibrarySearch value={librarySearch} onValueChange={setLibrarySearch} t={$tr} />}
     {results.length ? <ul className="archived-trees-list">
       {results.map(tree => {
         const name = libraryName(tree, activeLanguage);

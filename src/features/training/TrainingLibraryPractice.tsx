@@ -74,7 +74,7 @@ export default function TrainingLibraryPractice({ treeName, step }: { treeName: 
     <section className="training-inline-practice training-library-practice ui-scroll-region" aria-label={t(messages.mainLibrary)} data-training-library data-training-library-step={step}>
       <div className="library-tools">
         <button type="button" className="new-tree primary" aria-label={t(messages.newTree)} title={t(messages.newTree)} onClick={() => begin("tree")}><Plus size={18} /></button>
-        <LibrarySearch />
+        <LibrarySearch value={query} onValueChange={setQuery} t={t} />
         <FieldMenu aria-label={t(messages.groupTreesBy)} value={mode} onValueChange={value => {
           setMode(value as LibraryView);
           setOpen(true);

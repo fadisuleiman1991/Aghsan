@@ -1,31 +1,33 @@
 "use client";
 import { useRef } from "react";
 import { Search, X } from "lucide-react";
-import { useWorkspace } from "../../../workspace/context";
 import { messages } from "../../../shared/i18n/translations";
 
-export default function LibrarySearch() {
-  const { $tr, librarySearch, setLibrarySearch } = useWorkspace();
+export default function LibrarySearch({ value, onValueChange, t }: {
+  value: string;
+  onValueChange: (value: string) => void;
+  t: (key: string) => string;
+}) {
   const field = useRef<HTMLInputElement>(null);
-  const clearLabel = $tr(messages.clearLibrarySearch);
+  const clearLabel = t(messages.clearLibrarySearch);
   return (
-    <div className="library-search" data-has-value={!!librarySearch}>
+    <div className="library-search" data-has-value={!!value}>
       <Search className="library-search-icon" size={15} aria-hidden="true" />
       <input
         ref={field}
-        aria-label={$tr(messages.searchLibrary)}
-        placeholder={$tr(messages.searchTheLibrary)}
-        value={librarySearch}
-        onChange={(event) => setLibrarySearch(event.target.value)}
+        aria-label={t(messages.searchLibrary)}
+        placeholder={t(messages.searchTheLibrary)}
+        value={value}
+        onChange={(event) => onValueChange(event.target.value)}
       />
-      {librarySearch && (
+      {value && (
         <button
           type="button"
           className="library-search-clear"
           aria-label={clearLabel}
           title={clearLabel}
           onClick={() => {
-            setLibrarySearch("");
+            onValueChange("");
             field.current?.focus();
           }}
         >

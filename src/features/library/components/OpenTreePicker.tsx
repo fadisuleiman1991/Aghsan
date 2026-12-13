@@ -3,7 +3,7 @@ import { useState } from "react";
 import { WorkspaceContext, useWorkspace } from "../../../workspace/context";
 import { messages as m } from "../../../shared/i18n/translations";
 import { usePreferences } from "../../preferences/preferences";
-import { matchesLibraryName } from "../../../domain/library/localized-library-name";
+import { selectLibraryTrees } from "../../../domain/library/library-tree-selection";
 import { useLibraryView } from "../hooks/useLibraryView";
 import LibraryCatalog from "./LibraryCatalog";
 import LibrarySearch from "./LibrarySearch";
@@ -17,8 +17,7 @@ export default function OpenTreePicker({ onOpen }: { onOpen: (id: string) => voi
   const folderExpanded = new Set(expanded);
   if (librarySearch.trim() && libraryView === "folders") {
     const parents = new Map(workspace.folders.map(folder => [folder.id, folder.parent]));
-    for (const tree of workspace.trees) {
-      if (!matchesLibraryName(tree, activeLanguage, librarySearch)) continue;
+    for (const tree of selectLibraryTrees(workspace.trees, { language: activeLanguage, search: librarySearch })) {
       const visited = new Set<string>();
       for (let folder = tree.folder; folder && !visited.has(folder); folder = parents.get(folder)) {
         visited.add(folder);
@@ -31,7 +30,7 @@ export default function OpenTreePicker({ onOpen }: { onOpen: (id: string) => voi
     openTree: async id => { if (!workspace.busy) onOpen(id); },
   }}>
     <div className="open-tree-picker">
-      <LibrarySearch />
+      <LibrarySearch value={librarySearch} onValueChange={setLibrarySearch} t={workspace.$tr} />
       <nav className="library ui-scroll-region" aria-label={workspace.$tr(m.mainLibrary)}>
         <LibraryCatalog view={libraryView} browse />
       </nav>

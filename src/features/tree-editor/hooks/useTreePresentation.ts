@@ -2,7 +2,7 @@
 import { visibleNodeAudit } from "../../../domain/trees/node-audit";
 import { isNodeAuditColumn, nodeAuditColumns, nodeAuditColumnValue, nodeAuditLabels } from "../../../domain/trees/node-audit-columns";
 import { currentTaskStage, orderedTaskStages, taskStageTitle } from "../../../domain/trees/task-stages";
-import { allowedParentRelationsColumn, childRelationsColumn, parentRelationColumn, relationCellText } from "../../../domain/trees/node-relations";
+import { presentationMetadataColumns, type PresentationField } from "../../../domain/trees/presentation-columns";
 import { defaultNodeLevels, levelIdFor } from "../../../domain/trees/node-levels";
 import { propertyApplies, visibleProperties } from "../../../domain/properties/property-applicability";
 import { messages } from "../../../shared/i18n/translations";
@@ -11,7 +11,7 @@ import { useSavedState, useSettings } from "../../preferences/settings-store";
 import { quizKinds, quizResults } from "../../../domain/trees/quiz";
 import { isQuizColumn, quizColumns, quizColumnLabels, quizColumnValue, quizKindLabel } from "../../../domain/trees/quiz-columns";
 import { useEffect, useMemo, useState } from "react";
-import type { FilterRule, FilterType } from "../../../domain/filtering/filtering";
+import type { FilterRule } from "../../../domain/filtering/filtering";
 import { defaultRule, filterActive } from "../../../domain/filtering/filtering";
 import type { Node, Property, Tree } from "../../../domain/trees/model";
 import { baseTypes, children, displayTreeTypeName, flatten, nodeIndex, nodePath, visibleOutline } from "../../../domain/trees/model";
@@ -129,35 +129,36 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
   const builtInCardFields = useMemo(() => cardMetadataFields({
     audit: canReadAudit, relations: hasRelations, shortcuts: hasNodeShortcuts,
   }), [canReadAudit, hasRelations, hasNodeShortcuts]);
+  const metadataColumns = presentationMetadataColumns({
+    meta: isMetaTree(tree), showShortcutOriginal: hasShortcutOriginalColumn,
+    relationLabels, typeIds: types.map(type => type.id), typeNames, translate: $tr,
+    originalName: node => {
+      const original = shortcutTarget(node);
+      return original ? translatedTreeText(original, original.name, language, dataDictionary) : $tr(messages.shortcutOriginalUnavailable);
+    },
+  });
   const keys = [
     "name",
-    ...(hasShortcutOriginalColumn ? [shortcutOriginalColumn] : []),
-    ...(relationLabels.size ? [parentRelationColumn, allowedParentRelationsColumn, childRelationsColumn] : []),
+    ...metadataColumns.leadingKeys,
     ...(hasTaskStatus ? ["status"] : []),
     ...(hasQuizColumns ? quizColumns : []),
     "kind",
-    ...(isMetaTree(tree) ? ["metaVisibility", "metaType", "metaArchived"] : ["description"]),
+    ...metadataColumns.afterKindKeys,
     "color",
     ...(!isMetaTree(tree) ? ["image", ...propertyColumns.map((c) => c.key)] : []),
     ...(hasAuditColumns ? nodeAuditColumns : []),
   ];
   const sort = savedSort && keys.includes(savedSort.key) ? savedSort : null;
   const label = (k: string) => isNodeAuditColumn(k) ? $tr(nodeAuditLabels[k]) : isQuizColumn(k) ? $tr(quizColumnLabels[k]) :
+    metadataColumns.byKey.get(k)?.label ||
     (
       ({
         name: $tr(messages.name),
-        [allowedParentRelationsColumn]: $tr(messages.allowedParentRelations),
-        [childRelationsColumn]: $tr(messages.allowedChildRelations),
-        [parentRelationColumn]: $tr(messages.relationToParent),
-        [shortcutOriginalColumn]: $tr(messages.nodeShortcutTarget),
         status: $tr(messages.taskStatusLabel),
         kind: $tr(messages.representation),
         description: $tr(messages.description),
         color: $tr(messages.color),
         image: $tr(messages.nodeAttachment),
-        metaVisibility: $tr(messages.visibility),
-        metaType: $tr(messages.type),
-        metaArchived: $tr(messages.libraryArchiveColumn),
       }) as Record<string, string>
     )[k] ||
     propertyColumns.find((c) => c.key === k)?.label ||
@@ -165,15 +166,9 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
   const levelLabels = Object.fromEntries((tree?.nodeLevels ?? defaultNodeLevels).map(({ id, label }) => [
     id, label || $tr(id === "category" ? messages.category : messages.item),
   ]));
-  const fieldInfo = (
-    k: string,
-  ): {
-    type: FilterType;
-    options: string[];
-    optionLabels?: Record<string, string>;
-    swatches?: boolean;
-  } => {
-    if (k === parentRelationColumn) return { type: "select", options: [...relationLabels.keys()], optionLabels: Object.fromEntries(relationLabels) };
+  const fieldInfo = (k: string): PresentationField => {
+    const field = metadataColumns.byKey.get(k)?.field;
+    if (field) return field;
     const propertyType = propertyDefinitionsById.get(k.slice(2))?.type;
     return k === "quizPoints" || k === "quizGrade" || k === "quizPassMinimum" ? { type: "number", options: [] }
       : k === "quizKind" ? {
@@ -182,7 +177,7 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
       } : k === "status" ? {
       type: "select", options: taskStages.map(stage => stage.id),
       optionLabels: Object.fromEntries(taskStages.map(stage => [stage.id, taskStageTitle(stage, $tr)])),
-    } : k === "metaArchived" ? { type:"select", options:["archived","active"], optionLabels:{archived:$tr(messages.libraryArchived),active:$tr(messages.libraryNotArchived)} } : k === "metaType" ? {type:"select",options:types.map(t=>t.id),optionLabels:Object.fromEntries(typeNames)} : k === "metaVisibility" ? {type:"select", options:["private","public","requestPublic"],optionLabels:{private:$tr(messages.private),public:$tr(messages.public),requestPublic:$tr(messages.awaitingAdministratorApproval)}} : k === "color"
+    } : k === "color"
       ? {
           type: "select",
           options: [...new Set((tree?.nodes || []).map((n) => n.color))].sort(),
@@ -202,8 +197,8 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
             ])),
           };
   };
-  const appliesTo = (node: Node, key: string) => key === shortcutOriginalColumn ? !!node.shortcutTo
-    : !key.startsWith("p:") || propertyApplies(propertyDefinitionsById.get(key.slice(2)), node);
+  const appliesTo = (node: Node, key: string) => metadataColumns.byKey.get(key)?.appliesTo?.(node)
+    ?? (!key.startsWith("p:") || propertyApplies(propertyDefinitionsById.get(key.slice(2)), node));
   const propsFor = (node: Node) => visibleProperties(node.props, propertyDefinitionsById, node);
   function propEntries(props: Property[], prefix = "", node?: Node): [string, string][] {
     return props.flatMap((p) => {
@@ -216,11 +211,8 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
   }
   function cell(n: Node, k: string) {
     if (!appliesTo(n, k)) return "";
-    if (k === parentRelationColumn || k === allowedParentRelationsColumn || k === childRelationsColumn) return relationCellText(n, k, relationLabels, $tr);
-    if (k === shortcutOriginalColumn) {
-      const original = shortcutTarget(n);
-      return original ? translatedTreeText(original, original.name, language, dataDictionary) : $tr(messages.shortcutOriginalUnavailable);
-    }
+    const column = metadataColumns.byKey.get(k);
+    if (column) return column.text(n);
     if(tree?.id==="system-interface"&&isCapabilityColumn(k)){
       const selected=new Set(capabilityValues(propertyValue(n.props,k.slice(2))));
       return interfaceCapabilities.filter(({id})=>selected.has(id)).map(({label})=>$tr(label)).join(" · ");
@@ -232,8 +224,7 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
         $tr, quizSummary?.minimums.get(n.id), (source) => translatedTreeText(n, source, language, dataDictionary),
       ) : "";
     if (k === "status") return n.shortcutTo ? "" : taskStageTitle(currentTaskStage(n, taskStages), $tr);
-    if (k === "metaArchived") return $tr(n.metaArchived ? messages.libraryArchived : messages.libraryNotArchived);
-    return k === "metaVisibility" ? (n.kind === "category" ? "" : $tr(n.metaVisibility === "public" ? messages.public : n.metaVisibility === "requestPublic" ? messages.awaitingAdministratorApproval : messages.private)) : k === "metaType" ? (typeNames.get(n.metaType || "") || n.metaType || "") : k === "kind"
+    return k === "kind"
       ? levelLabels[levelIdFor(n)] ?? levelLabels[n.kind]
       : cardValue(n, k, language, propertyTypes, dataDictionary, propertyDefinitionsById);
   }
@@ -270,14 +261,12 @@ export function useTreePresentation(tree: Tree | null, types: (import("../../../
     };
   }, [filters, search, searchOptions, searchField, hasTaskStatus, hasQuizColumns, hasAuditColumns, hasShortcutOriginalColumn, relationLabels, definitions, language, dataDictionary, tree?.id]);
   function filterValue(n: Node, key: string) {
+    const raw = metadataColumns.byKey.get(key)?.filterValue;
+    if (raw) return raw(n);
     switch (key) {
       case "status": return n.shortcutTo ? "" : currentTaskStage(n, taskStages).id;
       case "quizKind": return n.kind === "item" ? n.quiz?.kind ?? "" : "";
       case "kind": return levelIdFor(n);
-      case "metaVisibility": return n.metaVisibility || "";
-      case "metaArchived": return n.metaArchived ? "archived" : "active";
-      case "metaType": return n.metaType || "";
-      case parentRelationColumn: return n.relationTypeId ?? "";
       default: {
         const id = key.startsWith("p:") ? key.slice(2) : "";
         const type = propertyTypes.get(id);

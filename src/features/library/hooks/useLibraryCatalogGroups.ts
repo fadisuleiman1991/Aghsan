@@ -1,9 +1,9 @@
 "use client";
 import { useMemo } from "react";
-import { archivedLibraryFolders, treeArchivedInLibrary } from "../../../domain/library/archive-state";
+import { archivedLibraryFolders } from "../../../domain/library/archive-state";
 import { useShowArchivedLibrary } from "./useShowArchivedLibrary";
 import { useWorkspace } from "../../../workspace/context";
-import { matchesLibraryName } from "../../../domain/library/localized-library-name";
+import { selectLibraryTrees } from "../../../domain/library/library-tree-selection";
 import { usePreferences } from "../../preferences/preferences";
 import { libraryGroups, type LibraryView } from "../library-view";
 
@@ -12,10 +12,10 @@ export function useLibraryCatalogGroups(view: LibraryView, includeEmpty = false)
   const { activeLanguage } = usePreferences();
   const { showArchived } = useShowArchivedLibrary();
   const hidden = useMemo(() => archivedLibraryFolders(folders ?? []), [folders]);
-  const matching = trees.filter((tree) =>
-    (showArchived || !treeArchivedInLibrary(tree, hidden)) &&
-    matchesLibraryName(tree, activeLanguage, librarySearch),
-  );
+  const matching = selectLibraryTrees(trees, {
+    language: activeLanguage, search: librarySearch,
+    archive: showArchived ? undefined : { mode: "active", folders: hidden },
+  });
   const groups = view === "folders" ? [] : libraryGroups(matching, view, types, user?.id, includeEmpty);
   return {
     matching,

@@ -35,6 +35,8 @@ export default function LibrarySidebar({ desktop = false, recoveryRequests = 0, 
     libraryDropProps,
     libraryDropTarget,
     libraryZone,
+    librarySearch,
+    setLibrarySearch,
     sidebar,
     $tr,
     setSidebar,
@@ -133,7 +135,7 @@ export default function LibrarySidebar({ desktop = false, recoveryRequests = 0, 
             >
               <Plus size={18} />
             </button>
-            <LibrarySearch />
+            <LibrarySearch value={librarySearch} onValueChange={setLibrarySearch} t={$tr} />
           </div>
           {(libraryView === "folders" || compact) && (
             <div

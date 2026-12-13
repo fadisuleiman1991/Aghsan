@@ -1,5 +1,6 @@
 "use client";
-import { libraryName, matchesLibraryName } from "../../../domain/library/localized-library-name";
+import { canBrowseLibraryTree, selectLibraryTrees } from "../../../domain/library/library-tree-selection";
+import { libraryName } from "../../../domain/library/localized-library-name";
 import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
 import BranchMovement from "../../tree-editor/components/BranchMovement";
@@ -40,13 +41,11 @@ export default function LibraryTrees({
   const displayName = (item: LibraryTree) => libraryName(item, activeLanguage);
   return (
     items ||
-    trees.filter(
-      (t) =>
-        (t.owner === user?.id || t.visibility === "public") &&
-        t.folder === folder &&
-        (showArchived || t.archived !== 1) &&
-        matchesLibraryName(t, activeLanguage, librarySearch),
-    )
+    selectLibraryTrees(trees, {
+      language: activeLanguage, search: librarySearch,
+      scope: tree => canBrowseLibraryTree(tree, user?.id) && tree.folder === folder,
+      archive: showArchived ? undefined : { mode: "active" },
+    })
   )
     .slice()
     .sort(
