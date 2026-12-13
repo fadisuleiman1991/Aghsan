@@ -20,9 +20,56 @@ sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,media_refs,updated) VA
 sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,updated) VALUES ('legacy','owner','Inline','content',?,1)").run(JSON.stringify([{...node,id:'inline',image:''}]));
 sqlite.prepare("UPDATE trees SET color='#123456',archived=1 WHERE id='tree-1'").run();
 sqlite.prepare("INSERT INTO shared_tree_placements(owner,tree_id,folder) VALUES (?,?,NULL)").run("admin","tree-1");
-const point=await backups.createBackup();assert.equal(point.metadata.sharedPlacements.length,1);assert.equal(point.trees.length,2);assert.equal(point.media.length,1);assert.equal(point.metadata.users.length,2);assert.equal('sessions' in point.metadata,false);assert.equal((await backups.listBackups()).length,1);assert.equal(backups.backupSummary(point).users,2);assert.equal('metadata' in backups.backupSummary(point),false);
+const orphanMedia=crypto.randomUUID();
+await BUCKET.put(orphanMedia,'orphan-private-fixture');
+sqlite.prepare('INSERT INTO media VALUES (?,?,?)').run(orphanMedia,'owner','image/png');
+const privateRows=[
+  ['internal:community-contact:admin','private-chat-fixture'],
+  ['internal:community-photo','private-avatar-fixture'],
+  ['internal:recovery-request','private-recovery-fixture'],
+  ['account:displayProfile','private-profile-fixture'],
+];
+for(const [key,value] of privateRows)sqlite.prepare('INSERT INTO user_preferences VALUES (?,?,?,?)').run('owner',key,JSON.stringify(value),1);
+const point=await backups.createBackup();
+assert.equal(point.version,2);assert.equal(point.trees.length,2);assert.equal(point.media.length,1);
+assert.deepEqual(Object.keys(point).sort(),['created','format','id','media','trees','version']);
+assert.equal((await backups.listBackups()).length,1);
+assert.deepEqual(Object.keys(backups.backupSummary(point)).sort(),['created','id','media','trees']);
+assert.equal(files.has('backups/v1/'+point.id+'/media/'+orphanMedia),false);
+const decoder=new TextDecoder();
+const written=[...files].filter(([key])=>key.startsWith('backups/v1/'+point.id+'/'));
+for(const [key,value] of written){
+  if(!key.endsWith('.json'))continue;
+  const json=decoder.decode(value);
+  for(const secret of ['owner@example.test','admin@example.test','"salt"','"hash"','"owner"','user_preferences',...privateRows.flat()])
+    assert.equal(json.includes(secret),false,secret+' leaked in '+key);
+}
+assert.equal(sqlite.prepare('SELECT count(*) AS n FROM user_preferences WHERE owner=?').get('owner').n,privateRows.length);
 const preview=await backups.inspectTreeBackup(point.id,'tree-1');assert.equal(preview.tree.nodes[0].name,node.name);
 const result=await backups.restoreTree(point.id,'tree-1','admin');const restored=sqlite.prepare('SELECT * FROM trees WHERE id=?').get(result.id);assert.equal(restored.color,'#123456');assert.equal(restored.archived,1);assert.equal(restored.owner,'admin');assert.equal(restored.visibility,'private');assert.equal(restored.folder,null);const nodes=await readNodes(restored);assert.equal(nodes[0].description,node.description);assert.notEqual(nodes[0].image,node.image);const newImage=nodes[0].image.split('=')[1];assert.deepEqual(files.get(newImage),files.get(image));assert.equal(sqlite.prepare('SELECT owner FROM media WHERE id=?').get(newImage).owner,'admin');assert.equal(sqlite.prepare("SELECT name FROM trees WHERE id='tree-1'").get().name,'Original');
+// A v1 recovery point still restores; none of its old account data is returned or mutated.
+const legacyId=crypto.randomUUID(),oldPrefix='backups/v1/'+legacyId+'/';
+const treeEntry=point.trees.find(t=>t.id==='tree-1'),imageEntry=point.media[0];
+const legacyTree={...JSON.parse(decoder.decode(files.get(treeEntry.file))),owner:'owner',visibility:'public',folder:'legacy-folder'};
+const v1TreeJson=JSON.stringify(legacyTree);
+const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v1TreeJson)))].map(n=>n.toString(16).padStart(2,'0')).join('');
+const legacyManifest={format:'aghsan-backup',version:1,id:legacyId,created:Date.now(),
+  trees:[{...treeEntry,owner:'owner',file:oldPrefix+'trees/tree-1.json',sha256:digest}],
+  media:[{...imageEntry,owner:'owner',file:oldPrefix+'media/'+imageEntry.id}],
+  metadata:{users:[{email:'legacy-account@example.test',salt:'old-salt',hash:'old-hash'}],preferences:privateRows},
+};
+await BUCKET.put(oldPrefix+'manifest.json',JSON.stringify(legacyManifest));
+await BUCKET.put(oldPrefix+'trees/tree-1.json',v1TreeJson);
+await BUCKET.put(legacyManifest.media[0].file,files.get(imageEntry.file));
+assert.ok((await backups.listBackups()).some(point=>point.id===legacyId));
+const historical=await backups.inspectTreeBackup(legacyId,'tree-1');
+assert.equal(historical.manifest.version,1);
+assert.equal('metadata' in historical.manifest,false);
+assert.equal('owner' in historical.manifest.trees[0],false);
+assert.equal('visibility' in historical.tree,false);
+const oldRestored=await backups.restoreTree(legacyId,'tree-1','admin');
+assert.deepEqual({...sqlite.prepare('SELECT owner,visibility,folder FROM trees WHERE id=?').get(oldRestored.id)},{owner:'admin',visibility:'private',folder:null});
+assert.equal(decoder.decode(files.get(oldPrefix+'manifest.json')),JSON.stringify(legacyManifest));
 const path=point.trees[0].file,original=files.get(path);await BUCKET.put(path,'[]');await assert.rejects(backups.inspectTreeBackup(point.id,point.trees[0].id),/checksum/);files.set(path,original);
 const old=Date.now()-3*86400000;
 sqlite.prepare('UPDATE tree_chunks SET created=?').run(old);
@@ -30,7 +77,7 @@ for(const [id,created]of [['orphan-old',old],['orphan-new',Date.now()]])sqlite.p
 const cleanup=await backups.maintenance();assert.equal(cleanup.removedChunks,1);assert.ok(sqlite.prepare("SELECT id FROM tree_chunks WHERE id='orphan-new'").get());assert.ok(sqlite.prepare("SELECT id FROM tree_chunks WHERE tree_id='tree-1'").get());assert.equal((await readNodes(sqlite.prepare("SELECT * FROM trees WHERE id='tree-1'").get()))[0].name,node.name);assert.deepEqual((await readTreeNodeAudit(sqlite.prepare("SELECT * FROM trees WHERE id='tree-1'").get()))[node.id],{createdAt:100,createdBy:{primaryName:'Backup fixture'}});
 sqlite.prepare('INSERT INTO tree_chunks VALUES (?,?,?,?,?,?)').run('failure-orphan','absent','failure-orphan',0,'[]',old);failWrites=true;await assert.rejects(backups.maintenance(),/Storage unavailable/);failWrites=false;assert.ok(sqlite.prepare("SELECT id FROM tree_chunks WHERE id='failure-orphan'").get());assert.equal(sqlite.prepare('SELECT count(*) AS n FROM maintenance_locks').get().n,0);
 // Recovery-point retention uses paginated R2 listing; keeps both minimum count and recent points.
-for(let i=0;i<17;i++){const id=crypto.randomUUID();await BUCKET.put('backups/v1/'+id+'/manifest.json',JSON.stringify({...point,id,created:Date.now()-(30+i)*86400000,trees:[],media:[]}));await BUCKET.put('backups/v1/'+id+'/obsolete','old');}
+for(let i=0;i<17;i++){const id=crypto.randomUUID();await BUCKET.put('backups/v1/'+id+'/manifest.json',JSON.stringify({...point,version:i%2?1:2,id,created:Date.now()-(30+i)*86400000,trees:[],media:[]}));await BUCKET.put('backups/v1/'+id+'/obsolete','old');}
 const retained=await backups.maintenance();assert.ok(retained.removedBackups>0);const remaining=await backups.listBackups();assert.equal(remaining.length,14);assert.ok(remaining.some(b=>b.id===point.id));
 sqlite.prepare("INSERT INTO maintenance_locks VALUES ('backups','other',?)").run(Date.now()+10000);await assert.rejects(backups.createBackup(),/already running/);sqlite.exec('DELETE FROM maintenance_locks');
 const adminCookie=(await session('admin')).split(';')[0],ownerCookie=(await session('owner')).split(';')[0];
@@ -39,4 +86,4 @@ assert.equal((await call('GET','')).status,403);assert.equal((await call('POST',
 const external=new Request('https://test.example/api/backups',{method:'POST',headers:{Origin:'https://evil.example','Content-Type':'application/json',Cookie:adminCookie},body:JSON.stringify({action:'create'})});assert.equal((await route.POST(external)).status,400);
 const rpc=(email,id)=>mcp.POST(new Request('https://test.example/mcp',{method:'POST',headers:{'Content-Type':'application/json',...(email?{'oai-authenticated-user-email':email,'oai-authenticated-user-id':id}: {})},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'backup_status',arguments:{}}})}));
 assert.equal((await rpc()).status,403);assert.equal((await rpc('other@example.test','other')).status,403);const status=await (await rpc('admin@example.test','verified-owner')).json();assert.ok(JSON.parse(status.result.content[0].text).backups.length);assert.equal(JSON.stringify(status).includes('owner@example.test'),false);
-console.log('PASS backups: complete database metadata and image snapshots, legacy/chunk data, verified UTF-8 restore as private copy, image remapping, checksum rejection, active/recent chunk protection, failed-backup cleanup prevention, paginated retention, lease locking, admin and origin checks, owner-only MCP');
+console.log('PASS backups: private tree-only snapshots of referenced media, v1 compatibility, legacy/chunk data, verified UTF-8 restore as private copy, image remapping, checksum rejection, active/recent chunk protection, failed-backup cleanup prevention, paginated retention, lease locking, admin and origin checks, owner-only MCP');

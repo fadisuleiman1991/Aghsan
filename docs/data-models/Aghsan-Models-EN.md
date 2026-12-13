@@ -326,15 +326,15 @@ ID, File name, File format.
 
 **55. Backup manifest**
 
-Format, Version, ID, Creation time, Trees, Attachments, Account, folder, type, shared placement, and preference data.
+Format, Version, ID, Creation time, Trees, Attachments.
 
 **56. Tree in backup**
 
-ID, Name, Owner, Node count, Tree file, File hash.
+ID, Name, Node count, Tree file, File hash.
 
 **57. Attachment in backup**
 
-ID, File name, File format, Owner, File location, File hash.
+ID, File name, File format, File location, File hash.
 
 **58. Data assistant plan**
 

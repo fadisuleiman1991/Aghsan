@@ -326,15 +326,15 @@ ID, Dateiname, Dateiformat.
 
 **55. Sicherungsverzeichnis**
 
-Format, Version, ID, Erstellungszeit, Bäume, Anhänge, Angaben zu Konten, Ordnern, Typen, Positionen geteilter Bäume und Einstellungen.
+Format, Version, ID, Erstellungszeit, Bäume, Anhänge.
 
 **56. Baum in der Sicherung**
 
-ID, Name, Eigentümer, Anzahl der Knoten, Baumdatei, Prüfsumme der Datei.
+ID, Name, Anzahl der Knoten, Baumdatei, Prüfsumme der Datei.
 
 **57. Anhang in der Sicherung**
 
-ID, Dateiname, Dateiformat, Eigentümer, Dateipfad, Prüfsumme der Datei.
+ID, Dateiname, Dateiformat, Dateipfad, Prüfsumme der Datei.
 
 **58. Plan des Datenassistenten**
 

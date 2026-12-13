@@ -14,7 +14,6 @@ type Backup = {
   created: number;
   trees: { id: string; name: string; nodes: number }[];
   media: number;
-  users: number;
 };
 export default function BackupsDialog() {
   const { confirmAction } = useAppPrompts();

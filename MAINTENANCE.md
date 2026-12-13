@@ -7,13 +7,15 @@ The linked daily task should call `backup_maintenance` once, then `backup_status
 A successful maintenance run:
 
 1. Acquires a renewable, expiring D1 lease shared with manual backup/restore operations.
-2. Captures users, folders, custom types, tree metadata and image metadata in one D1 batch. Immutable active tree revisions are copied individually and checked with SHA-256 after R2 write. Legacy inline trees are supported.
-3. Copies all registered image binaries and verifies their checksums.
+2. Captures only the allowlisted tree metadata, revision pointers and minimal media index in one D1 batch. Immutable active tree revisions are copied individually and checked with SHA-256 after R2 write. Legacy inline trees are supported.
+3. Copies only media binaries referenced by the backed-up nodes and verifies their checksums. Unused uploads are not backed up.
 4. Writes the manifest last. Only complete backups appear in the recovery-point list.
 5. Deletes only chunk rows older than 24 hours that are no longer referenced by any current tree. A failed backup prevents this step.
 6. Retains at least fourteen complete recovery points, and every recovery point younger than fourteen days. Retirement removes its manifest before its files, so an incomplete retired point is not offered for restore.
 
-Backups live under the private R2 prefix `backups/v1/<UUID>/`. Only media IDs registered in D1 can be served through `/api/media`; backup files are never public media. The manifest contains password salts/hashes for disaster recovery, so it must remain private. Sessions, reset/verification tokens, provider keys and runtime secrets are excluded.
+Backups live under the private R2 prefix `backups/v1/<UUID>/`. Only media IDs registered in D1 can be served through `/api/media`; backup files are never public media. New version 2 manifests contain only tree and referenced media entries, not accounts, credential hashes/salts, reset or verification data, preferences, community profiles/messages, folders, or permissions. Tree content, including its saved audit trail, may itself contain sensitive information; the storage must remain private.
+
+Existing version 1 manifests stay unchanged and remain restorable under the same retention rules. They may contain historical user records (including password hashes/salts) and settings; the read path ignores and does not return that metadata. This change does not purge or rewrite historical points. There is no account restore or independent account backup workflow.
 
 ## Restore
 
