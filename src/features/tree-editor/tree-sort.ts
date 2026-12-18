@@ -46,13 +46,15 @@ function columnComparator(
       ? fixedValueOrder(field.options, sort.valueOrder)
       : [];
   const ranks = new Map(order.map((value, index) => [value, index]));
+  // Older saved sorts never contained the empty choice and always put blanks last.
+  const ranksEmpty = sort.valueOrder?.includes("") ?? false;
   const dir = sort.dir < 0 ? -1 : 1;
 
   if (ranks.size) {
     return (a: Node, b: Node) => {
       const x = filterValue(a, column);
       const y = filterValue(b, column);
-      if (!x || !y) return !x ? (!y ? 0 : 1) : -1;
+      if (!ranksEmpty && (!x || !y)) return !x ? (!y ? 0 : 1) : -1;
       const left = ranks.get(x);
       const right = ranks.get(y);
       if (left !== undefined && right !== undefined) return dir * (left - right);

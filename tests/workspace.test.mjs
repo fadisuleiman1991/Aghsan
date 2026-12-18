@@ -1567,5 +1567,9 @@ await act(async()=>{
 });
 const moveSecond=instance.root.findAllByType('button').find(button=>button.props['aria-label']==='تقديم القيمة second');
 await act(async()=>moveSecond.props.onClick());
-assert.deepEqual(movedOrder,["second","first"]);
+assert.deepEqual(movedOrder,["second","first",""]);
+const moveEmpty = instance.root.findAllByType('button').find(button => button.props['aria-label'] === 'تقديم القيمة بدون قيمة');
+assert.ok(moveEmpty);
+await act(async()=>moveEmpty.props.onClick());
+assert.deepEqual(movedOrder,["first","","second"]);
 await act(async()=>instance.unmount());

@@ -15,8 +15,10 @@ const { createTreeNodeComparator } = await import("../src/features/tree-editor/t
 
 test("enum order respects existing options and reconciles renamed or newly added values", () => {
   const values = fixedValueOrder(["todo", "doing", "done", "", "doing"], ["done", "unknown", "done", null]);
-  assert.deepEqual(values, ["done", "todo", "doing"]);
-  assert.deepEqual(moveFixedValue(values, "doing", -1), ["done", "doing", "todo"]);
+  assert.deepEqual(values, ["done", "todo", "doing", ""]);
+  assert.deepEqual(moveFixedValue(values, "doing", -1), ["done", "doing", "todo", ""]);
+  assert.deepEqual(moveFixedValue(values, "", -1), ["done", "todo", "", "doing"]);
+  assert.deepEqual(fixedValueOrder(["todo", "done"], ["", "done"]), ["", "done", "todo"]);
   assert.deepEqual(moveFixedValue(values, "done", -1), values);
   assert.deepEqual(moveFixedValue(values, "missing", 1), values);
   const a = cycleTreeSort(null, "status", values);
@@ -52,6 +54,8 @@ test("table and export use raw option IDs, reverse known ranks and keep blank va
   };
   assert.deepEqual(order(1, ["done", "todo"], "ar"), ["2", "5", "1", "4", "3"]);
   assert.deepEqual(order(-1, ["done", "todo"], "de"), ["1", "2", "5", "4", "3"]);
+  assert.deepEqual(order(1, ["done", "", "todo"], "ar"), ["2", "5", "3", "1", "4"]);
+  assert.deepEqual(order(-1, ["done", "", "todo"], "de"), ["1", "3", "2", "5", "4"]);
   assert.deepEqual(order(1, undefined, "en"), ["3", "1", "4", "2", "5"]);
 });
 

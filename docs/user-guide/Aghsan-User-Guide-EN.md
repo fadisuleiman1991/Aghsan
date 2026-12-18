@@ -93,7 +93,7 @@ The four views show the same data. Pick the one that suits what you are doing.
 - For example, search for “booking,” then show only nodes with the status “In Progress.” Clear filters to see the tree again.
 - Sorting changes the order you see, or the order of your export if you enable sorting there. It does not necessarily move nodes within the tree.
 - Long-press a table heading to pin its sort, then choose its priority. Column 1 sorts first, and column 2 breaks ties. Long-press again to unpin, or click the number to reorder. A short click switches direction. With a keyboard, use Shift+Enter to pin or unpin.
-- In the table, open the value picker for a column with fixed options. Use the up and down arrows to set the row sort order. Checkboxes still only filter; resetting the order does not change the data.
+- In the table, open the value picker for a column with fixed options. Use the up and down arrows to set the row sort order. Checkboxes still only filter; resetting the order does not change the data. You can also move the No value entry.
 - Filtering or hiding columns does not delete any data. If a node disappears, clear the filter and open its branch.
 
 ### Favorites and saved views

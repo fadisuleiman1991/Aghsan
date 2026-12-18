@@ -3,7 +3,8 @@ export type SortColumn = { key: string; dir: number; valueOrder?: readonly strin
 export type TreeSort = SortColumn & { pinned?: readonly SortColumn[] };
 
 export function fixedValueOrder(options: readonly string[], saved: unknown): string[] {
-  const available = new Set(options.filter(Boolean));
+  // The same empty string used by the filter represents an unset value.
+  const available = new Set([...options.filter(Boolean), ""]);
   const ordered: string[] = [];
   if (Array.isArray(saved)) {
     for (const value of saved)
