@@ -104,9 +104,9 @@ mockMenuDocument();
 const { default: FieldMenu } = await import("../src/shared/ui/FieldMenu.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const { WorkspaceContext } = await import('../src/workspace/context.tsx');
-const { default: NodeTypeFields } = await import('../src/features/tree-editor/components/NodeTypeFields.tsx');
-const { default: QuizFace } = await import('../src/features/tree-editor/components/QuizFace.tsx');
-const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
+const { default: NodeTypeFields } = await import('../src/features/tree-editor/components/fields/NodeTypeFields.tsx');
+const { default: QuizFace } = await import('../src/features/tree-editor/components/cards/QuizFace.tsx');
+const { NodeTypeProvider } = await import('../src/features/tree-editor/components/fields/NodeTypeProvider.tsx');
 const { SettingsStore, useSettings } = await import('../src/features/preferences/settings-store.tsx');
 const { translateText } = await import('../src/shared/i18n/i18n.ts');
 const activeType=baseTypes.find(type=>type.id==='quiz');
@@ -208,7 +208,7 @@ test('category minimums roll up without double-counting a branch covered by its 
 });
 
 test('the category editor saves or clears the minimum; results show pass/fail with color at the boundary', async () => {
-  const TreeProgress=(await import('../src/features/tree-editor/components/TreeProgress.tsx')).default;
+  const TreeProgress=(await import('../src/features/tree-editor/components/toolbar/TreeProgress.tsx')).default;
   const root=make('root',null,'category');
   const section=make('section','root','category');
   const cat={...make('cat','section','category'),quizPassMinimum:1};
@@ -278,7 +278,7 @@ test('the optional example seeds eighteen localized, gradeable questions in two 
 });
 
 test('all tree types offer optional examples and preserve opt-in while switching types', async () => {
-  const TreeDialog=(await import('../src/features/tree-editor/components/TreeDialog.tsx')).default;
+  const TreeDialog=(await import('../src/features/tree-editor/components/tree-settings/TreeDialog.tsx')).default;
   let received,renderer;
   const types=[...baseTypes,{id:'my-tasks',semantics:'tasks',name:'Custom tasks'}];
   function Probe(){
@@ -581,8 +581,8 @@ test('deleting a stage and returning its tasks is one editor undo/redo operation
 });
 
 test('task status is an icon inside editable card footers and stays a labeled field in the table', async () => {
-  const { default: CardActionFooter } = await import('../src/features/tree-editor/components/CardActionFooter.tsx');
-  const { default: TaskStatusField } = await import('../src/features/tree-editor/components/TaskStatusField.tsx');
+  const { default: CardActionFooter } = await import('../src/features/tree-editor/components/cards/CardActionFooter.tsx');
+  const { default: TaskStatusField } = await import('../src/features/tree-editor/components/tasks/TaskStatusField.tsx');
   const item = { ...make('Task', null), status: 'done' };
   const ctx = { $tr, tree:{id:'task-status', type:'tasks', nodes:[item]}, activeType:{semantics:'tasks'},
     owned:true, user:null, busy:false, multiIds:new Set() };

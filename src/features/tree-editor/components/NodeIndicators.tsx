@@ -7,7 +7,7 @@ import type { Node } from "../../../domain/trees/model";
 import { taskStatus } from "../../../domain/trees/tasks";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { useWorkspace } from "../../../workspace/context";
-import { useNodeTypeState } from "./NodeTypeProvider";
+import { useNodeTypeState } from "./fields/NodeTypeProvider";
 
 export function StyledNodeName({ node }: { node: Node }) {
   const { $tr } = useWorkspace();
@@ -15,11 +15,23 @@ export function StyledNodeName({ node }: { node: Node }) {
   const state = useNodeTypeState();
   const { activeLanguage, dataDictionary } = usePreferences();
   const status = state?.tasks && !node.shortcutTo ? taskStatus(node) : undefined;
-  const effect = status === "done" && state?.effects.strikeDone ? "done" :
-    status === "blocked" && state?.effects.redBlocked ? "blocked" : undefined;
-  return <bdi data-task-effect={effect}>{node.shortcutTo && <span title={$tr(messages.nodeShortcut)}>
-    <Link2 className="system-node-icon" size={15} aria-label={$tr(messages.nodeShortcut)} />
-  </span>}{Icon && <Icon className="system-node-icon" size={15} aria-hidden="true" />}{translatedTreeText(node, node.name, activeLanguage, dataDictionary)}</bdi>;
+  const effect =
+    status === "done" && state?.effects.strikeDone
+      ? "done"
+      : status === "blocked" && state?.effects.redBlocked
+        ? "blocked"
+        : undefined;
+  return (
+    <bdi data-task-effect={effect}>
+      {node.shortcutTo && (
+        <span title={$tr(messages.nodeShortcut)}>
+          <Link2 className="system-node-icon" size={15} aria-label={$tr(messages.nodeShortcut)} />
+        </span>
+      )}
+      {Icon && <Icon className="system-node-icon" size={15} aria-hidden="true" />}
+      {translatedTreeText(node, node.name, activeLanguage, dataDictionary)}
+    </bdi>
+  );
 }
 
 export default function NodeIndicators({
@@ -45,13 +57,18 @@ export default function NodeIndicators({
     return (
       <span className="node-score node-score-card" title={label}>
         <span className="node-score-reading">{label}</span>
-        <bdi dir="ltr" aria-hidden="true">{back ? earned + "/" + possible : possible}</bdi>
+        <bdi dir="ltr" aria-hidden="true">
+          {back ? earned + "/" + possible : possible}
+        </bdi>
       </span>
     );
   }
   return (
     <span className="node-score" title={$tr(messages.quizGrade) + " / " + $tr(messages.quizPoints)}>
-      <span>{$tr(messages.quizGrade)}</span> <bdi>{format.format(result.score)} / {format.format(result.possible)}</bdi>
+      <span>{$tr(messages.quizGrade)}</span>{" "}
+      <bdi>
+        {format.format(result.score)} / {format.format(result.possible)}
+      </bdi>
     </span>
   );
 }

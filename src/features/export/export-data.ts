@@ -62,9 +62,7 @@ export function formatNode(
         const { p, path } = pending.pop()!;
         const name = path ? path + " / " + p.name : p.name;
         values.push(name + ": " + p.value);
-        pending.push(
-          ...p.children.map((child) => ({ p: child, path: name })).reverse(),
-        );
+        pending.push(...p.children.map((child) => ({ p: child, path: name })).reverse());
       }
       return values.join("، ");
     }
@@ -87,12 +85,24 @@ export function exportObject(
     ...(tree.relationTypes && fields.includes("id") ? { relationTypes: tree.relationTypes } : {}),
     ...(tree.nodeLevels && fields.includes("kind") ? { nodeLevels: tree.nodeLevels } : {}),
     ...(tree.taskStages && fields.includes("status") ? { taskStages: tree.taskStages } : {}),
-    ...(fields.includes("props")
-      ? { propertyDefinitions: tree.propertyDefinitions }
-      : {}),
+    ...(fields.includes("props") ? { propertyDefinitions: tree.propertyDefinitions } : {}),
     nodes: exportRows(tree.nodes, orderedRows).map(({ node }) =>
       Object.fromEntries(
-        [...new Set([...fields, ...(fields.includes("status") && node.taskStageId ? ["taskStageId"] : []), ...(fields.includes("kind") && node.levelId ? ["levelId"] : []), ...(fields.includes("id") && node.shortcutTo ? ["shortcutTo"] : []), ...(fields.includes("id") && node.relationTypeId ? ["relationTypeId"] : []), ...(fields.includes("id") && node.allowedChildRelationTypeIds ? ["allowedChildRelationTypeIds"] : []), ...(fields.includes("id") && node.allowedParentRelationTypeIds ? ["allowedParentRelationTypeIds"] : [])])]
+        [
+          ...new Set([
+            ...fields,
+            ...(fields.includes("status") && node.taskStageId ? ["taskStageId"] : []),
+            ...(fields.includes("kind") && node.levelId ? ["levelId"] : []),
+            ...(fields.includes("id") && node.shortcutTo ? ["shortcutTo"] : []),
+            ...(fields.includes("id") && node.relationTypeId ? ["relationTypeId"] : []),
+            ...(fields.includes("id") && node.allowedChildRelationTypeIds
+              ? ["allowedChildRelationTypeIds"]
+              : []),
+            ...(fields.includes("id") && node.allowedParentRelationTypeIds
+              ? ["allowedParentRelationTypeIds"]
+              : []),
+          ]),
+        ]
           .map((key) => [
             key,
             key === "image"
@@ -128,9 +138,7 @@ export function toYaml(value: unknown, level = 0): string {
             pad +
             scalar(k) +
             ":" +
-            (v !== null && typeof v === "object"
-              ? "\n" + toYaml(v, level + 1)
-              : " " + scalar(v)),
+            (v !== null && typeof v === "object" ? "\n" + toYaml(v, level + 1) : " " + scalar(v)),
         )
         .join("\n") || pad + "{}"
     );

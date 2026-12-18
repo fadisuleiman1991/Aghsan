@@ -42,11 +42,7 @@ type ImportWorkspace = {
   setNotice: (message: string) => void;
 };
 
-function importReadOptionsKey(
-  settings: ImportSettings,
-  ocrLanguage: string,
-  forceOcr: boolean,
-) {
+function importReadOptionsKey(settings: ImportSettings, ocrLanguage: string, forceOcr: boolean) {
   return JSON.stringify([
     settings.headerRow,
     settings.documentColumns,
@@ -96,30 +92,27 @@ export function useImportWorkflow({
   const [importPosition, setImportPosition] = useState(0);
   const importTreeId = useRef<string | null>(null);
   const [importColor, setImportColor] = useState<string | null>(null);
-  const [importDefinitions, setImportDefinitions] = useState<
-    PropertyDefinition[] | undefined
-  >(undefined);
+  const [importDefinitions, setImportDefinitions] = useState<PropertyDefinition[] | undefined>(
+    undefined,
+  );
   const [importText, setImportText] = useState(""),
     [importName, setImportName] = useState(""),
     [importNodes, setImportNodes] = useState<Node[] | null>(null),
     [importProgress, setImportProgress] = useState(""),
     [forceOcr, setForceOcr] = useSavedState("account:ocrForce", false),
-    [ocrLanguage, setOcrLanguage] = useSavedState(
-      "account:ocrLanguage",
-      "ara+eng",
-    );
+    [ocrLanguage, setOcrLanguage] = useSavedState("account:ocrLanguage", "ara+eng");
   const fileRef = useRef<HTMLInputElement>(null);
   const [importFormat, setImportFormat] = useState("auto");
   const [importTranslationsOpen, setImportTranslationsOpen] = useState(false);
   const allowLibraryZip = isMetaTree(tree) && importTarget === "new";
-  const [archivePreview, setArchivePreview] = useState<Awaited<ReturnType<typeof import("./import-library").prepareLibraryImport>> | null>(null);
-
+  const [archivePreview, setArchivePreview] = useState<Awaited<
+    ReturnType<typeof import("./import-library").prepareLibraryImport>
+  > | null>(null);
 
   const importNeedsPreview =
     !!importSource &&
     (JSON.stringify(importSettings) !== importPreviewSettings ||
-      importReadOptionsKey(importSettings, ocrLanguage, forceOcr) !==
-        importPreviewReadKey.current);
+      importReadOptionsKey(importSettings, ocrLanguage, forceOcr) !== importPreviewReadKey.current);
 
   function start(intoCurrent = false) {
     if (intoCurrent && isMetaTree(tree)) return;
@@ -128,13 +121,11 @@ export function useImportWorkflow({
     setImportTarget(intoCurrent ? "current" : "new");
     setImportTranslationsOpen(false);
     setArchivePreview(null);
-    setImportFormat(current => current === "zip" ? "auto" : current);
+    setImportFormat((current) => (current === "zip" ? "auto" : current));
     importTreeId.current = intoCurrent ? tree!.id : null;
     const parent = intoCurrent ? scope || "" : "";
     setImportParent(parent);
-    setImportPosition(
-      intoCurrent ? children(tree!.nodes, parent || null).length : 0,
-    );
+    setImportPosition(intoCurrent ? children(tree!.nodes, parent || null).length : 0);
     setImportNodes(null);
     setImportSource(null);
     setImportWarnings([]);
@@ -142,17 +133,12 @@ export function useImportWorkflow({
     setImportPreviewSettings("");
     openImportDialog("import");
   }
-  async function showImportPreview(
-    source: ImportSource,
-    settings: ImportSettings,
-  ) {
+  async function showImportPreview(source: ImportSource, settings: ImportSettings) {
     const { previewImport } = await import("./import-source");
     const result = previewImport(
       source,
       settings,
-      importTarget === "current" && tree?.id === importTreeId.current
-        ? definitions
-        : undefined,
+      importTarget === "current" && tree?.id === importTreeId.current ? definitions : undefined,
     );
     setImportNodes(result.nodes);
     setImportDefinitions(result.definitions);
@@ -183,33 +169,41 @@ export function useImportWorkflow({
         rtl: getLocale(language).direction === "rtl",
         mapping: null,
       };
-      const zip = !manual && (importFormat === "zip" || /\.zip$/i.test(file.name) || /^(application\/(x-zip-compressed|zip))$/i.test(file.type));
+      const zip =
+        !manual &&
+        (importFormat === "zip" ||
+          /\.zip$/i.test(file.name) ||
+          /^(application\/(x-zip-compressed|zip))$/i.test(file.type));
       if (zip) {
         if (!allowLibraryZip) throw Error(messages.libraryImportOnlyInManagement);
         if (dirty) throw Error(messages.libraryArchiveSaveFirst);
         if (file.size > 24 * 1024 * 1024) throw Error(messages.libraryArchiveTooLarge);
         const { prepareLibraryImport } = await import("./import-library");
-        setArchivePreview(await prepareLibraryImport(file, { ...settings, mapping:importSettings.mapping }, {
-          ocrLanguage, forceOcr, progress:setImportProgress,
-        }, language, newTreeType));
+        setArchivePreview(
+          await prepareLibraryImport(
+            file,
+            { ...settings, mapping: importSettings.mapping },
+            {
+              ocrLanguage,
+              forceOcr,
+              progress: setImportProgress,
+            },
+            language,
+            newTreeType,
+          ),
+        );
         setImportProgress("");
         openImportDialog("importArchivePreview");
         return;
       }
-      const source = await readImportSource(
-        file,
-        manual ? "txt" : importFormat,
-        settings,
-        { ocrLanguage, forceOcr, progress: setImportProgress },
-      );
-      if (source.columns.length)
-        settings.mapping = detectMapping(source.columns);
-      importFileRef.current = file;
-      importReadKey.current = importReadOptionsKey(
-        settings,
+      const source = await readImportSource(file, manual ? "txt" : importFormat, settings, {
         ocrLanguage,
         forceOcr,
-      );
+        progress: setImportProgress,
+      });
+      if (source.columns.length) settings.mapping = detectMapping(source.columns);
+      importFileRef.current = file;
+      importReadKey.current = importReadOptionsKey(settings, ocrLanguage, forceOcr);
       setImportSource(source);
       setImportSettings(settings);
       setImportName(file.name.replace(/\.[^.]+$/, ""));
@@ -226,18 +220,14 @@ export function useImportWorkflow({
       const readKey = importReadOptionsKey(settings, ocrLanguage, forceOcr);
       if (readKey !== importReadKey.current) {
         const { readImportSource } = await import("./import-source");
-        source = await readImportSource(
-          importFileRef.current!,
-          source.format,
-          settings,
-          { ocrLanguage, forceOcr, progress: setImportProgress },
-        );
+        source = await readImportSource(importFileRef.current!, source.format, settings, {
+          ocrLanguage,
+          forceOcr,
+          progress: setImportProgress,
+        });
         importReadKey.current = readKey;
         setImportSource(source);
-        if (
-          source.columns.length &&
-          !source.columns.includes(settings.mapping?.name || "")
-        ) {
+        if (source.columns.length && !source.columns.includes(settings.mapping?.name || "")) {
           settings = { ...settings, mapping: detectMapping(source.columns) };
           setImportSettings(settings);
         }
@@ -245,7 +235,11 @@ export function useImportWorkflow({
       await showImportPreview(source, settings);
     });
   }
-  async function confirmImport(translations?: { nodes: Node[]; definitions: PropertyDefinition[]; nameVariants?: NameVariants }) {
+  async function confirmImport(translations?: {
+    nodes: Node[];
+    definitions: PropertyDefinition[];
+    nameVariants?: NameVariants;
+  }) {
     if (busy) return;
     if (dirty && importTarget === "new") {
       requestLeave(() => performAcceptImport(translations));
@@ -269,16 +263,15 @@ export function useImportWorkflow({
     };
   }
 
-  async function performAcceptImport(translations?: { nodes: Node[]; definitions: PropertyDefinition[]; nameVariants?: NameVariants }) {
-    if (
-      !importNodes ||
-      (importTarget !== "current" && !importName.trim()) ||
-      importNeedsPreview
-    )
+  async function performAcceptImport(translations?: {
+    nodes: Node[];
+    definitions: PropertyDefinition[];
+    nameVariants?: NameVariants;
+  }) {
+    if (!importNodes || (importTarget !== "current" && !importName.trim()) || importNeedsPreview)
       return;
     await run(async () => {
-      const destination =
-        importTarget === "current" ? currentDestination() : null;
+      const destination = importTarget === "current" ? currentDestination() : null;
       const { prepareImport } = await import("./prepare-import");
       const prepared = await prepareImport({
         previewNodes: translations?.nodes ?? importNodes,
@@ -289,8 +282,10 @@ export function useImportWorkflow({
         uploaded: importUploaded.current,
       });
       if (prepared.kind === "insertion") {
-        const relations = mergeRelationTypes(destination?.tree.relationTypes,
-          importSettings.useMetadata ? importSource?.relationTypes : undefined);
+        const relations = mergeRelationTypes(
+          destination?.tree.relationTypes,
+          importSettings.useMetadata ? importSource?.relationTypes : undefined,
+        );
         if (!applyInsertion(prepared.insertion, importParent || null, relations)) return;
         setImportNodes(null);
         closeImportDialog();
@@ -318,19 +313,25 @@ export function useImportWorkflow({
   }
   async function confirmLibraryImport() {
     if (busy || !archivePreview || !tree || !allowLibraryZip) return;
-    const id=tree.id;
-    const ok=await run(async ()=>{
+    const id = tree.id;
+    const ok = await run(async () => {
       if (dirty) throw Error(messages.libraryArchiveSaveFirst);
-      const {uploadLibraryArchive}=await import("../library/library-archive-client");
-      await uploadLibraryArchive(archivePreview.file,null);
+      const { uploadLibraryArchive } = await import("../library/library-archive-client");
+      await uploadLibraryArchive(archivePreview.file, null);
       setArchivePreview(null);
       await refreshLibrary();
     });
-    if(ok){closeImportDialog();await refreshManagement(id);setNotice(messages.libraryArchiveImported);}
+    if (ok) {
+      closeImportDialog();
+      await refreshManagement(id);
+      setNotice(messages.libraryArchiveImported);
+    }
   }
   return {
     start,
-    allowLibraryZip, archivePreview, confirmLibraryImport,
+    allowLibraryZip,
+    archivePreview,
+    confirmLibraryImport,
     selectFile,
     refreshPreview,
     confirmImport,

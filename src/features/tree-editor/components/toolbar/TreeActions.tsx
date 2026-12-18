@@ -1,0 +1,92 @@
+"use client";
+import type { ReactNode } from "react";
+import { useManagementConfig } from "../../../app-management/useManagementConfig";
+import { Ellipsis, Save, Plus, Undo2, Redo2 } from "lucide-react";
+import { messages } from "../../../../shared/i18n/translations";
+import ActionButton from "../../../../shared/ui/ActionButton";
+import { managedShortcutProps } from "../../editor-shortcuts";
+import { useTreeCommandActions } from "../../hooks/useTreeCommandActions";
+import { useWorkspace } from "../../../../workspace/context";
+
+export default function TreeActions({
+  labeled = false,
+  layoutOptions,
+}: { labeled?: boolean; layoutOptions?: ReactNode } = {}) {
+  const {
+    config: { shortcuts },
+  } = useManagementConfig();
+  const { $tr, tree, setModal, canEdit, proposesEdits, busy, layoutHistory } = useWorkspace();
+  const commands = useTreeCommandActions();
+  if (!tree) return null;
+  const saveLabel = proposesEdits ? messages.collaborationSubmit : messages.saveChanges;
+  return (
+    <div className="tree-heading-actions workspace-tree-actions" data-focus-group="edit-actions">
+      {canEdit && (
+        <ActionButton
+          className="button accent add-node-action"
+          aria-label={$tr(labeled ? messages.addNode : messages.addBranch)}
+          {...managedShortcutProps(
+            $tr(labeled ? messages.addNode : messages.addBranch),
+            "add",
+            shortcuts,
+          )}
+          disabled={commands.add.disabled}
+          onClick={commands.add.run}
+        >
+          <Plus size={17} />
+          <span>{labeled ? $tr(messages.addNode) : $tr(messages.nodes)}</span>
+        </ActionButton>
+      )}
+      {(canEdit || layoutHistory) && (
+        <ActionButton
+          className="button primary tree-save-action"
+          aria-label={busy ? $tr(messages.saving) : $tr(saveLabel)}
+          {...managedShortcutProps($tr(saveLabel), "save", shortcuts)}
+          disabled={commands.save.disabled}
+          onClick={commands.save.run}
+        >
+          <Save size={17} />{" "}
+          <span>
+            {busy
+              ? $tr(messages.saving)
+              : $tr(labeled && !proposesEdits ? messages.save : saveLabel)}
+          </span>
+        </ActionButton>
+      )}
+      <button
+        className="icon-button"
+        aria-label={$tr(messages.undo)}
+        {...managedShortcutProps($tr(messages.undo), "undo", shortcuts)}
+        disabled={commands.undo.disabled}
+        onClick={commands.undo.run}
+      >
+        <Undo2 size={18} />
+        {labeled && <span className="workspace-action-label">{$tr(messages.undo)}</span>}
+      </button>
+      <button
+        className="icon-button"
+        aria-label={$tr(messages.redo)}
+        {...managedShortcutProps($tr(messages.redo), "redo", shortcuts)}
+        disabled={commands.redo.disabled}
+        onClick={commands.redo.run}
+      >
+        <Redo2 size={18} />
+        {labeled && <span className="workspace-action-label">{$tr(messages.redo)}</span>}
+      </button>
+      {layoutHistory ? (
+        layoutOptions
+      ) : (
+        <button
+          className="button tree-operations-action"
+          aria-label={$tr(messages.treeOperations)}
+          title={$tr(messages.treeOperations)}
+          disabled={busy}
+          onClick={() => setModal("treeOps")}
+        >
+          <Ellipsis size={18} />
+          <span>{$tr(messages.treeOperations)}</span>
+        </button>
+      )}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { messages } from "../../shared/i18n/translations";
-import type { User } from "../../infrastructure/cloudflare/server";
+import type { User } from "../../shared/accounts/user";
 import type { Run, Setter } from "../../workspace/contracts";
 import type { LibraryFolder } from "../../domain/library/library-folders";
 import { libraryNodes, validateLibraryMovement } from "../../domain/library/library-movement";
@@ -84,7 +84,9 @@ export function useLibraryMovement({
           treeVersions: Object.fromEntries(
             trees.map((t) => [
               t.id,
-              latestTree.current && latestTree.current.id === t.id ? latestTree.current.version : t.version,
+              latestTree.current && latestTree.current.id === t.id
+                ? latestTree.current.version
+                : t.version,
             ]),
           ),
         });
@@ -109,17 +111,22 @@ export function useLibraryMovement({
     return {
       "data-library-item": id,
       onDragLeave: (e: React.DragEvent) => {
-        if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null)) setLibraryZone(null);
+        if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null))
+          setLibraryZone(null);
       },
-      "data-drop-invalid": libraryZone?.id === id && !!libraryZone.reason || undefined,
+      "data-drop-invalid": (libraryZone?.id === id && !!libraryZone.reason) || undefined,
       "data-drop-zone": libraryZone?.id === id ? libraryZone.zone : undefined,
       onDragOver: (e: React.DragEvent) => {
         if (!libraryDrag || busy) return;
         e.preventDefault();
         e.stopPropagation();
         const rect = e.currentTarget.getBoundingClientRect();
-        const placement = inspectLibraryRowPlacement(libraryNodeList, libraryDrag.kind + ":" + libraryDrag.id,
-          id, (e.clientY - rect.top) / rect.height);
+        const placement = inspectLibraryRowPlacement(
+          libraryNodeList,
+          libraryDrag.kind + ":" + libraryDrag.id,
+          id,
+          (e.clientY - rect.top) / rect.height,
+        );
         e.dataTransfer.dropEffect = placement && "parent" in placement ? "move" : "none";
         setLibraryDropTarget(undefined);
         setLibraryZone(placement ? { ...placement.marker, reason: placement.reason } : null);
@@ -131,8 +138,16 @@ export function useLibraryMovement({
         e.stopPropagation();
         const rect = e.currentTarget.getBoundingClientRect();
         const key = source.kind + ":" + source.id;
-        const placement = inspectLibraryRowPlacement(libraryNodeList, key, id, (e.clientY - rect.top) / rect.height);
-        if (!placement || !("parent" in placement)) { finishLibraryDrag(); return; }
+        const placement = inspectLibraryRowPlacement(
+          libraryNodeList,
+          key,
+          id,
+          (e.clientY - rect.top) / rect.height,
+        );
+        if (!placement || !("parent" in placement)) {
+          finishLibraryDrag();
+          return;
+        }
         void performLibraryMove(key, undefined, placement.parent, placement.before);
       },
     };
@@ -154,24 +169,36 @@ export function useLibraryMovement({
     setLibraryDrag(item);
   }
   async function moveLibraryItem(item: LibraryDrag, target: string | null) {
-    await performLibraryMove(item.kind + ":" + item.id, undefined, target ? "folder:" + target : null);
+    await performLibraryMove(
+      item.kind + ":" + item.id,
+      undefined,
+      target ? "folder:" + target : null,
+    );
   }
   function libraryDropProps(target: string | null) {
     return {
       "data-library-folder": target || "root",
-      "data-drop-invalid": libraryZone?.id === "library-root" && !!libraryZone.reason || undefined,
+      "data-drop-invalid":
+        (libraryZone?.id === "library-root" && !!libraryZone.reason) || undefined,
       "data-drop-zone": libraryZone?.id === "library-root" ? libraryZone.zone : undefined,
       onDragOver: (e: React.DragEvent) => {
         if (!libraryDrag || busy || !user) return;
         try {
           if (!planLibraryDrop(libraryDrag, target, folders, trees, user.id)) {
-            setLibraryZone({ id: "library-root", zone: "inside", reason: messages.dropSamePosition });
+            setLibraryZone({
+              id: "library-root",
+              zone: "inside",
+              reason: messages.dropSamePosition,
+            });
             setLibraryDropTarget(undefined);
             return;
           }
         } catch (error) {
-          setLibraryZone({ id: "library-root", zone: "inside",
-            reason: error instanceof Error ? error.message : messages.dropActionRejected });
+          setLibraryZone({
+            id: "library-root",
+            zone: "inside",
+            reason: error instanceof Error ? error.message : messages.dropActionRejected,
+          });
           setLibraryDropTarget(undefined);
           return;
         }

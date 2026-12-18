@@ -3,7 +3,7 @@ import { messages } from "../../shared/i18n/translations";
 import { GitBranch, LogIn, Plus } from "lucide-react";
 import { baseTypes, selectableTreeTypes } from "../../domain/trees/model";
 import { useWorkspace } from "../context";
-import { NodeTypeProvider } from "../../features/tree-editor/components/NodeTypeProvider";
+import { NodeTypeProvider } from "../../features/tree-editor/components/fields/NodeTypeProvider";
 import Breadcrumb from "../../features/tree-editor/components/Breadcrumb";
 import TreeCanvas from "../../features/tree-editor/components/TreeCanvas";
 import TreeHeading from "../../features/tree-editor/components/TreeHeading";
@@ -33,16 +33,16 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
   ) : !tree ? (
     <div className="welcome-frame" data-focus-group="home">
       {linkedTreeUnavailable && (
-        <p className="form-error welcome-link-alert" role="alert">{$tr(messages.treeLinkUnavailable)}</p>
+        <p className="form-error welcome-link-alert" role="alert">
+          {$tr(messages.treeLinkUnavailable)}
+        </p>
       )}
       <div className="welcome">
         <div className="welcome-intro">
           <div className="welcome-symbol">
             <GitBranch size={62} />
           </div>
-          <span className="eyebrow">
-            {$tr(messages.everyIdeaStartsWithABranch)}
-          </span>
+          <span className="eyebrow">{$tr(messages.everyIdeaStartsWithABranch)}</span>
           <h1>
             {$tr(messages.giveYourIdeas)}
             <br />
@@ -63,11 +63,7 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
               }}
             >
               <Plus size={18} />
-              {$tr(
-                hasOwnTrees
-                  ? messages.createNewTree
-                  : messages.createYourFirstTree,
-              )}
+              {$tr(hasOwnTrees ? messages.createNewTree : messages.createYourFirstTree)}
             </button>
             {!user && (
               <button className="button" onClick={() => setModal("auth")}>
@@ -78,39 +74,40 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
           </div>
         </div>
         <div className="type-showcase">
-          {selectableTreeTypes(baseTypes)
-            .map((t) => (
-              <div key={t.id}>
-                <span style={{ color: t.color, background: t.color + "15" }}>
-                  {t.icon}
-                </span>
-                <strong>{typeName(t)}</strong>
-                <p>
-                  {
-                    (
-                      {
-                        tasks: $tr(messages.turnGoalsIntoSteps),
-                        content: $tr(messages.putEveryItemInItsPlace),
-                        quiz: $tr(messages.quizShowcase),
-                        knowledge: $tr(messages.connectYourKnowledge),
-                      } as any
-                    )[t.id]
-                  }
-                </p>
-              </div>
-            ))}
+          {selectableTreeTypes(baseTypes).map((t) => (
+            <div key={t.id}>
+              <span style={{ color: t.color, background: t.color + "15" }}>{t.icon}</span>
+              <strong>{typeName(t)}</strong>
+              <p>
+                {
+                  (
+                    {
+                      tasks: $tr(messages.turnGoalsIntoSteps),
+                      content: $tr(messages.putEveryItemInItsPlace),
+                      quiz: $tr(messages.quizShowcase),
+                      knowledge: $tr(messages.connectYourKnowledge),
+                    } as any
+                  )[t.id]
+                }
+              </p>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   ) : (
     <NodeTypeProvider key={tree.id}>
-      <TreeFullscreen>{control => <>
-        <TreeHeading desktop={desktop} />
-        <WorkspaceToolbar desktop={desktop} fullscreenControl={control} />
-        <Breadcrumb />
-        <TreeCanvas desktop={desktop} />
-        <WorkspaceFooter />
-      </>}</TreeFullscreen>
+      <TreeFullscreen>
+        {(control) => (
+          <>
+            <TreeHeading desktop={desktop} />
+            <WorkspaceToolbar desktop={desktop} fullscreenControl={control} />
+            <Breadcrumb />
+            <TreeCanvas desktop={desktop} />
+            <WorkspaceFooter />
+          </>
+        )}
+      </TreeFullscreen>
     </NodeTypeProvider>
   );
 }

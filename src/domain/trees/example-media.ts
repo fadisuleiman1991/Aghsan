@@ -1,7 +1,15 @@
 const dayTripSceneNames = [
-  "train", "arrival", "old-town", "river", "museum", "lunch", "garden", "lookout", "return",
+  "train",
+  "arrival",
+  "old-town",
+  "river",
+  "museum",
+  "lunch",
+  "garden",
+  "lookout",
+  "return",
 ] as const;
-type DayTripScene = typeof dayTripSceneNames[number];
+type DayTripScene = (typeof dayTripSceneNames)[number];
 
 export function dayTripImage(scene: DayTripScene) {
   return `/examples/day-trip-v1/${scene}.webp`;

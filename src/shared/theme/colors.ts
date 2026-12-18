@@ -1,5 +1,9 @@
 // All interface and built-in content colors are configured here. User-picked colors remain user data.
+export const documentPreviewColors = { paper: "#ffffff", ink: "#202631", rule: "#687480" } as const;
 const semanticRoles = {
+  "document-paper": documentPreviewColors.paper,
+  "document-ink": documentPreviewColors.ink,
+  "document-rule": documentPreviewColors.rule,
   "surface-sidebar": "var(--panel)",
   "surface-header": "var(--panel)",
   "surface-input": "var(--bg)",
@@ -147,10 +151,7 @@ const themeColors = {
     "shadow-strong": "#000c0880",
   },
 } as const;
-export const themePalettes: Record<
-  keyof typeof themeColors,
-  Record<string, string>
-> = {
+export const themePalettes: Record<keyof typeof themeColors, Record<string, string>> = {
   dark: { ...semanticRoles, ...themeColors.dark },
   light: { ...semanticRoles, ...themeColors.light },
   forest: { ...semanticRoles, ...themeColors.forest },
@@ -165,8 +166,7 @@ export const dataColors = {
   wordHeading: "#2e74b5",
   wordHeadingDeep: "#1f4d78",
   documentText: "#182d38",
-  excelHeadingText:
-    "FF" + themeColors.light["primary-text"].slice(1).toUpperCase(),
+  excelHeadingText: "FF" + themeColors.light["primary-text"].slice(1).toUpperCase(),
   excelHeadingFill: "FF" + themeColors.light.accent.slice(1).toUpperCase(),
   excelStripe: "FF" + themeColors.light.raised.slice(1).toUpperCase(),
 };

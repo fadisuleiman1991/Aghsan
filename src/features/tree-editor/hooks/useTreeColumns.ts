@@ -1,0 +1,362 @@
+"use client";
+import { useMemo } from "react";
+import type { LibraryNameItem } from "../../../domain/library/localized-library-name";
+import type { useSavedTreeNavigation } from "./useSavedTreeNavigation";
+import { visibleNodeAudit } from "../../../domain/trees/node-audit";
+import {
+  isNodeAuditColumn,
+  nodeAuditColumns,
+  nodeAuditColumnValue,
+  nodeAuditLabels,
+} from "../../../domain/trees/node-audit-columns";
+import { relationTypeLabel } from "../../../domain/trees/node-relations";
+import {
+  currentTaskStage,
+  orderedTaskStages,
+  taskStageTitle,
+} from "../../../domain/trees/task-stages";
+import {
+  presentationMetadataColumns,
+  type PresentationField,
+} from "../../../domain/trees/presentation-columns";
+import { defaultNodeLevels, levelIdFor, nodeLevelLabel } from "../../../domain/trees/node-levels";
+import {
+  propertyApplies,
+  visibleProperties,
+} from "../../../domain/properties/property-applicability";
+import { messages } from "../../../shared/i18n/translations";
+import { isMetaTree } from "../../../domain/meta/meta-tree";
+import { useSavedState } from "../../preferences/settings-store";
+import { quizKinds, quizResults } from "../../../domain/trees/quiz";
+import {
+  isQuizColumn,
+  quizColumns,
+  quizColumnLabels,
+  quizColumnValue,
+  quizKindLabel,
+} from "../../../domain/trees/quiz-columns";
+import type { Node, Property, Tree } from "../../../domain/trees/model";
+import { displayTreeTypeName } from "../../../domain/trees/model";
+import {
+  definitionColumns,
+  inferDefinitions,
+  propertyValue,
+} from "../../../domain/properties/tree-properties";
+import { findTranslation } from "../../../domain/trees/manual-data-translations";
+import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
+import { localizedPropertyValue } from "../../../domain/properties/localized-tree-properties";
+import {
+  capabilityValues,
+  interfaceCapabilities,
+  isCapabilityColumn,
+} from "../../app-management/interface-capabilities";
+import { cardMetadataFields, cardValue } from "../../../domain/trees/card-faces";
+import type { ShortcutDisplayMode } from "../../../domain/trees/node-shortcuts";
+import { isAssignableTask, taskAssigneeColumn } from "../../../domain/trees/tasks";
+
+export type TreePresentationType = LibraryNameItem & { id: string; semantics?: string };
+type TreeColumnsOptions = {
+  tree: Tree | null;
+  types: readonly TreePresentationType[];
+  view: ReturnType<typeof useSavedTreeNavigation>["view"];
+  viewerId: string | null;
+  language: string;
+  dataDictionary?: Readonly<Record<string, string>>;
+  answerDictionaries: readonly Readonly<Record<string, string>>[];
+  $tr: (message: string) => string;
+  settingsReady: boolean;
+  settingsOwner: string | null;
+  hasNodeShortcuts: boolean;
+  shortcutMode: ShortcutDisplayMode;
+  shortcutTarget: (node: Node) => Node | undefined;
+  taskAssignee?: (node: Node, t: (s: string) => string) => string;
+};
+
+const noQuizAnswers: Record<string, string> = {};
+
+/** Derive available columns, labels and display/raw values for the active view. */
+export function useTreeColumns({
+  tree,
+  types,
+  view,
+  viewerId,
+  language,
+  dataDictionary,
+  answerDictionaries,
+  $tr,
+  settingsReady,
+  settingsOwner,
+  hasNodeShortcuts,
+  shortcutMode,
+  shortcutTarget,
+  taskAssignee,
+}: TreeColumnsOptions) {
+  const displayType = (type: (typeof types)[number]) => displayTreeTypeName(type, language, $tr);
+  const typeNames = new Map(types.map((type) => [type.id, displayType(type)]));
+  const definitions = useMemo(
+    () => tree?.propertyDefinitions || inferDefinitions(tree?.nodes || []),
+    [tree?.propertyDefinitions, tree?.nodes],
+  );
+  const propertyColumns = useMemo(
+    () => definitionColumns(definitions, "", language),
+    [definitions, language],
+  );
+  const customKeys = propertyColumns.map((c) => c.key.slice(2));
+  const propertyDefinitionsById = useMemo(
+    () => new Map(propertyColumns.map(({ definition }) => [definition.id, definition])),
+    [propertyColumns],
+  );
+  const propertyTypes = useMemo(
+    () => new Map(propertyColumns.map(({ definition }) => [definition.id, definition.type])),
+    [propertyColumns],
+  );
+  const hasTaskStatus =
+    !!tree &&
+    !isMetaTree(tree) &&
+    (types.find((t) => t.id === tree.type)?.semantics ?? tree.type) === "tasks";
+  const hasTaskAssignee = view === "table" && hasTaskStatus && !!taskAssignee;
+  const taskStages = useMemo(() => orderedTaskStages(tree?.taskStages), [tree?.taskStages]);
+  const quizTree =
+    !!tree &&
+    !isMetaTree(tree) &&
+    (types.find((t) => t.id === tree.type)?.semantics ?? tree.type) === "quiz";
+  const hasQuizColumns = view === "table" && quizTree;
+  const canReadAudit = !!viewerId && !!tree && tree.owner === viewerId && !isMetaTree(tree);
+  const hasAuditColumns = view === "table" && canReadAudit;
+  const auditDates = useMemo(
+    () => new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }),
+    [language],
+  );
+  const auditFor = (id: string) => visibleNodeAudit(id, tree?.nodeAudit, tree?.draftNodeAudit);
+  const [storedQuizAnswers] = useSavedState(
+    "tree:" + (tree?.id ?? "none") + ":quizAnswers",
+    noQuizAnswers,
+  );
+  const quizAnswers =
+    settingsReady && settingsOwner === viewerId ? storedQuizAnswers : noQuizAnswers;
+  const quizSummary = useMemo(
+    () =>
+      hasQuizColumns && tree ? quizResults(tree.nodes, quizAnswers, answerDictionaries) : undefined,
+    [hasQuizColumns, tree?.nodes, quizAnswers, answerDictionaries],
+  );
+  const quizScores = quizSummary?.scores;
+  const hasShortcutOriginalColumn =
+    view === "table" && hasNodeShortcuts && shortcutMode !== "without";
+  const relationLabels = useMemo(
+    () => new Map(tree?.relationTypes?.map((type) => [type.id, relationTypeLabel(type, language)])),
+    [tree?.relationTypes, language],
+  );
+  const hasRelations = relationLabels.size > 0;
+  const builtInCardFields = useMemo(
+    () =>
+      cardMetadataFields({
+        audit: canReadAudit,
+        relations: hasRelations,
+        shortcuts: hasNodeShortcuts,
+      }),
+    [canReadAudit, hasRelations, hasNodeShortcuts],
+  );
+  const metadataColumns = presentationMetadataColumns({
+    meta: isMetaTree(tree),
+    showShortcutOriginal: hasShortcutOriginalColumn,
+    relationLabels,
+    typeIds: types.map((type) => type.id),
+    typeNames,
+    translate: $tr,
+    originalName: (node) => {
+      const original = shortcutTarget(node);
+      return original
+        ? translatedTreeText(original, original.name, language, dataDictionary)
+        : $tr(messages.shortcutOriginalUnavailable);
+    },
+  });
+  const keys = [
+    "name",
+    ...metadataColumns.leadingKeys,
+    ...(hasTaskStatus ? ["status"] : []),
+    ...(hasTaskAssignee ? [taskAssigneeColumn] : []),
+    ...(hasQuizColumns ? quizColumns : []),
+    "kind",
+    ...metadataColumns.afterKindKeys,
+    "color",
+    ...(!isMetaTree(tree) ? ["image", ...propertyColumns.map((c) => c.key)] : []),
+    ...(hasAuditColumns ? nodeAuditColumns : []),
+  ];
+  const label = (k: string) =>
+    isNodeAuditColumn(k)
+      ? $tr(nodeAuditLabels[k])
+      : isQuizColumn(k)
+        ? $tr(quizColumnLabels[k])
+        : metadataColumns.byKey.get(k)?.label ||
+          (
+            {
+              name: $tr(messages.name),
+              status: $tr(messages.taskStatusLabel),
+              [taskAssigneeColumn]: $tr(messages.taskAssigneeColumnLabel),
+              kind: $tr(messages.representation),
+              description: $tr(messages.description),
+              color: $tr(messages.color),
+              image: $tr(messages.nodeAttachment),
+            } as Record<string, string>
+          )[k] ||
+          propertyColumns.find((c) => c.key === k)?.label ||
+          k.replace(/^p:/, "");
+  const levelLabels = Object.fromEntries(
+    (tree?.nodeLevels ?? defaultNodeLevels).map((level) => [
+      level.id,
+      nodeLevelLabel(level, language) ||
+        $tr(level.id === "category" ? messages.category : messages.item),
+    ]),
+  );
+  const fieldInfo = (k: string): PresentationField => {
+    const field = metadataColumns.byKey.get(k)?.field;
+    if (field) return field;
+    const propertyType = propertyDefinitionsById.get(k.slice(2))?.type;
+    return k === "quizPoints" || k === "quizGrade" || k === "quizPassMinimum"
+      ? { type: "number", options: [] }
+      : k === "quizKind"
+        ? {
+            type: "select",
+            options: [...quizKinds],
+            optionLabels: Object.fromEntries(
+              quizKinds.map((kind) => [kind, quizKindLabel(kind, $tr)]),
+            ),
+          }
+        : k === "status"
+          ? {
+              type: "select",
+              options: taskStages.map((stage) => stage.id),
+              optionLabels: Object.fromEntries(
+                taskStages.map((stage) => [stage.id, taskStageTitle(stage, $tr, language)]),
+              ),
+            }
+          : k === "color"
+            ? {
+                type: "select",
+                options: [...new Set((tree?.nodes || []).map((n) => n.color))].sort(),
+                swatches: true,
+              }
+            : k === "kind"
+              ? {
+                  type: "select",
+                  options: Object.keys(levelLabels),
+                  optionLabels: levelLabels,
+                }
+              : {
+                  type: propertyType === "multiline" ? "text" : propertyType || "text",
+                  options: propertyDefinitionsById.get(k.slice(2))?.options || [],
+                  optionLabels: Object.fromEntries(
+                    (propertyDefinitionsById.get(k.slice(2))?.options || []).map((option) => [
+                      option,
+                      findTranslation(
+                        propertyDefinitionsById.get(k.slice(2))?.dataTranslations,
+                        option,
+                        language,
+                      ) || option,
+                    ]),
+                  ),
+                };
+  };
+  const appliesTo = (node: Node, key: string) =>
+    key === taskAssigneeColumn
+      ? isAssignableTask(node)
+      : (metadataColumns.byKey.get(key)?.appliesTo?.(node) ??
+        (!key.startsWith("p:") ||
+          propertyApplies(propertyDefinitionsById.get(key.slice(2)), node)));
+  const propsFor = (node: Node) => visibleProperties(node.props, propertyDefinitionsById, node);
+  function propEntries(props: Property[], prefix = "", node?: Node): [string, string][] {
+    return props.flatMap((p) => {
+      const key = prefix ? prefix + " / " + p.name : p.name;
+      return [
+        [
+          key,
+          node
+            ? localizedPropertyValue(
+                node,
+                p,
+                language,
+                propertyTypes.get(p.id),
+                dataDictionary,
+                propertyDefinitionsById.get(p.id),
+              )
+            : p.value,
+        ] as [string, string],
+        ...propEntries(p.children, key, node),
+      ];
+    });
+  }
+  function cell(n: Node, k: string) {
+    if (!appliesTo(n, k)) return "";
+    const column = metadataColumns.byKey.get(k);
+    if (column) return column.text(n);
+    if (tree?.id === "system-interface" && isCapabilityColumn(k)) {
+      const selected = new Set(capabilityValues(propertyValue(n.props, k.slice(2))));
+      return interfaceCapabilities
+        .filter(({ id }) => selected.has(id))
+        .map(({ label }) => $tr(label))
+        .join(" · ");
+    }
+    if (isNodeAuditColumn(k))
+      return canReadAudit ? nodeAuditColumnValue(auditFor(n.id), k, language, auditDates) : "";
+    if (isQuizColumn(k))
+      return hasQuizColumns
+        ? quizColumnValue(
+            n,
+            k,
+            quizScores?.get(n.id),
+            Object.hasOwn(quizAnswers, n.id) ? quizAnswers[n.id] : undefined,
+            $tr,
+            quizSummary?.minimums.get(n.id),
+            (source) => translatedTreeText(n, source, language, dataDictionary),
+          )
+        : "";
+    if (k === taskAssigneeColumn) return hasTaskAssignee ? taskAssignee?.(n, $tr) || "" : "";
+    if (k === "status")
+      return n.shortcutTo ? "" : taskStageTitle(currentTaskStage(n, taskStages), $tr, language);
+    return k === "kind"
+      ? (levelLabels[levelIdFor(n)] ?? levelLabels[n.kind])
+      : cardValue(n, k, language, propertyTypes, dataDictionary, propertyDefinitionsById);
+  }
+  function filterValue(n: Node, key: string) {
+    const raw = metadataColumns.byKey.get(key)?.filterValue;
+    if (raw) return raw(n);
+    switch (key) {
+      case "status":
+        return n.shortcutTo ? "" : currentTaskStage(n, taskStages).id;
+      case "quizKind":
+        return n.kind === "item" ? (n.quiz?.kind ?? "") : "";
+      case "kind":
+        return levelIdFor(n);
+      default: {
+        const id = key.startsWith("p:") ? key.slice(2) : "";
+        const type = propertyTypes.get(id);
+        return type === "number" || type === "select" ? propertyValue(n.props, id) : cell(n, key);
+      }
+    }
+  }
+  return {
+    keys,
+    label,
+    fieldInfo,
+    cell,
+    filterValue,
+    appliesTo,
+    propsFor,
+    propEntries,
+    auditFor,
+    definitions,
+    propertyDefinitionsById,
+    customKeys,
+    builtInCardFields,
+    hasTaskStatus,
+    hasTaskAssignee,
+    taskStages,
+    quizTree,
+    hasQuizColumns,
+    hasAuditColumns,
+    quizAnswers,
+    quizScores,
+    hasShortcutOriginalColumn,
+    relationLabels,
+  };
+}

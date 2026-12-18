@@ -178,3 +178,89 @@ count. Review broadly, but change only code with a concrete reason to change it.
   out of scope for this pass.
 - Backup and restore changes are prepared separately; this refactor does not
   modify the backup format, retention, recovery permissions or live records.
+
+### Workspace command bar and dialog layout
+
+- `WorkspaceToolbar` keeps the order of its groups. Its layout rules live in
+  `workspace-command-bar.scss`: the workspace provides the outer gutter, a row
+  provides its own gaps, and desktop groups wrap as units when captions do not
+  fit. Check the actual translated widths before showing captions. The bar is
+  not a scroll or clipping container, so menus and focus rings stay visible.
+- `Dialog` owns its viewport inset, padding and header/body split in the shared
+  primitives. Header controls stay together on the logical trailing edge and
+  do not compete with wrapped title text. The body, not the header or page,
+  grows to the viewport limit and scrolls. A feature that needs its own table or
+  list scroll must explicitly constrain that region.
+- When adding a control, reuse the owning module's spacing and minimum sizes
+  rather than adding margins in a global responsive sheet. Test at a narrow
+  width in Arabic (RTL) and German (LTR) with long labels and a wrapped title.
+
+The shared advanced disclosure is only visible when the dialog contains
+advanced controls. A form with no advanced fields (for example, New tree) does
+not render the disclosure at all; conditional dialogs have a shared guard
+against displaying an empty switch.
+
+### Card frame and table scroll boundaries
+
+- Grid and slide cards share the title/action frame, caption rules, and shrinkable
+  body in `card-layout.scss`. The specific view still decides the footprint,
+  title position, media size, and whether a swipe chains to the grid or lane.
+  When a shortcut is added or removed, re-measure the current controls even if
+  the footer itself did not resize. Reserve the operations menu before hiding
+  lower-priority shortcuts.
+- `table-tools.css` owns the table shell, header, and sticky cells. Keep the
+  wrapper non-scrolling: the shared canvas is the only scroll container on
+  both axes so sticky headers and pinned columns use the same reference.
+  Do not disable native pan on table cells: long-press pickup has its own
+  gesture controller. Sparse tables fill the desktop width only until the
+  user fixes column widths.
+
+### Sidebar and current-item panel
+
+- `sidebar-layout.css` owns the expanded and compact sidebar, the mobile drawer,
+  and the drag-to-resize geometry. Its top and bottom controls stay stationary;
+  the ordinary catalog or compact list scrolls. A compact flyout remains outside
+  the list's clip. Keep movement and keyboard behavior in their existing owners.
+- `inspector.scss` owns title/actions, body scroll, and preview sizing. The title
+  does not scroll with the body; long attachments can still wrap. The outer
+  workspace grid decides how much room the panel gets and how it collapses.
+
+## Catch-up: milestones 260, 270, 280, 300 and 310
+
+- Confirmed successful web checkpoints: v260 (`08155af5a25c`), v270
+  (`29f2e07a82ad`), v280 (`0b71e25fb0fc`), v300 (`f81d0b7848cc`)
+  and v310 (`a82b817f5804`). The latest known-good release, v311
+  (`0f946068a11660e8dc40e0a5de55203db3167cb7`), is the rollback point.
+- Re-ran the source inventory across the workspace, UI, application/API,
+  domain, infrastructure, bindings, worker, Android wrapper and tests. The
+  domain has no runtime imports into higher layers. The older 260–280
+  checkpoints were reviewed together on current source: system-tree
+  navigation stays in the existing workspace; tree operation menus retain
+  their ordering; relation validation and transfer formats remain unchanged.
+- The 300–310 review extracted pure tree row projections from
+  `useTreePresentation`. Favorites retain their nearest visible ancestor,
+  shortcut groups remain display-only, and a scoped outline and filtered
+  export preserve their different ancestry rules. Existing sorting, selection,
+  saved settings and task-column access decisions stay in their owners.
+- Kept tree-write transactions, media storage and document rendering outside
+  the refactor. The 84 model references already document the latest persisted
+  additions; no schema, transfer format or user-facing workflow changed here.
+- Regression tests cover the pure projections, including hidden parents,
+  shortcuts to missing originals and export from inside a branch. Next web
+  milestone: **320**.
+
+## Milestone 320
+
+- Confirmed web v320 (`c9280f61fddf`) and kept v321
+  (`f7286c3b1e47`) as the rollback checkpoint.
+- Re-ran the source inventory across app routes, workspace, features, domain,
+  infrastructure, database bindings, scripts, worker, Android wrapper and tests.
+  No domain modules import higher-layer runtime code.
+- Moved branch disclosure scrolling, focus and motion out of the workspace
+  controller and into its own tree-editor hook. Only the clicked branch still
+  opens or closes; selection and explicit bulk operations keep their existing
+  behavior. Existing motion timing and scroll anchoring are unchanged.
+- Kept the write transactions, permission rules, and named model count unchanged.
+  Synchronized the references for the optional saved column-filter join and the
+  practical user guides for the AND/OR controls added in v321.
+- Next web milestone: **330**.

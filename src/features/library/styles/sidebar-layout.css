@@ -1,0 +1,393 @@
+/* Sidebar shell and responsive states. Header and account actions stay fixed; the catalog or compact list scrolls. */
+
+.sidebar {
+  inline-size: 274px;
+  flex-shrink: 0;
+  background: var(--surface-sidebar);
+  border-inline-end: 1px solid var(--border);
+  block-size: 100vh;
+  block-size: 100dvh;
+  min-block-size: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  position: relative;
+  flex-shrink: 0;
+  padding-block: var(--ui-space-18);
+}
+.new-tree,
+.library-search,
+.main-library-label {
+  flex-shrink: 0;
+}
+.library {
+  min-block-size: 0;
+  overscroll-behavior: contain;
+}
+.sidebar-bottom {
+  /* Keep the account at the bottom even when the library list is hidden. */
+  margin-block-start: auto;
+  flex-shrink: 0;
+  max-height: none;
+  overflow: visible;
+}
+.main-library-label {
+  justify-content: flex-start;
+  gap: var(--ui-space-8);
+}
+.main-library-label > .library-root-name {
+  flex: 1;
+}
+.library-label svg {
+  width: 18px;
+  flex-shrink: 0;
+}
+.library-add {
+  width: 18px;
+  height: 26px;
+  padding: 0;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.brand .sidebar-close {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 20px;
+  margin: 0;
+}
+
+@media (max-width: 1250px) {
+  .sidebar {
+    inline-size: 235px;
+  }
+  .brand {
+    padding-inline: var(--ui-space-18);
+  }
+  .brand .brand-subtitle {
+    font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    display: flex;
+    position: fixed;
+    z-index: 90;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 285px;
+    max-inline-size: 100vw;
+    visibility: hidden;
+    pointer-events: none;
+    interactivity: inert;
+    transform: translateX(-100%);
+    box-shadow: var(--sidebar-shadow-offset) 0 60px var(--shadow-strong);
+  }
+  html[dir="rtl"] .sidebar {
+    transform: translateX(100%);
+  }
+  html .sidebar.mobile-open,
+  html[dir="rtl"] .sidebar.mobile-open {
+    visibility: visible;
+    pointer-events: auto;
+    interactivity: auto;
+    transform: translateX(0);
+  }
+  .brand {
+    padding-inline-end: var(--ui-space-52);
+  }
+}
+
+.sidebar-collapse-toggle {
+  display: none;
+}
+@media (min-width: 761px) {
+  .sidebar-collapse-toggle {
+    display: inline-flex;
+    position: absolute;
+    inset-block-start: var(--ui-space-8);
+    inset-inline-end: var(--ui-space-4);
+    z-index: 5;
+  }
+  .sidebar .brand {
+    padding-inline-end: var(--ui-space-40);
+  }
+  .sidebar-collapsed {
+    inline-size: var(--ui-sidebar-collapsed);
+  }
+  .sidebar-collapsed .brand {
+    padding: var(--ui-space-40) var(--ui-space-8) var(--ui-space-12);
+    justify-content: center;
+  }
+  .sidebar-collapsed .brand .brand-copy,
+  .sidebar-collapsed .library-search,
+  .sidebar-collapsed .library-view-select,
+  .sidebar-collapsed > :is(.library, .sidebar-top) .library-label,
+  .sidebar-collapsed > .library .sidebar-empty,
+  .sidebar-collapsed .sidebar-action-label,
+  .sidebar-collapsed .account-placeholder,
+  .sidebar-collapsed .account-copy,
+  .sidebar-collapsed > .library .badge,
+  .sidebar-collapsed > .library .tree-audience,
+  .sidebar-collapsed > .library .library-entry > :not(.library-tree),
+  .sidebar-collapsed > .library .library-folder > :not(.library-folder-name),
+  .sidebar-collapsed > .library .library-tree > span:not(:first-child),
+  .sidebar-collapsed > .library .library-folder-name > span {
+    display: none;
+  }
+  .sidebar-collapsed .library-tools {
+    justify-content: center;
+    padding-inline: var(--ui-space-8);
+  }
+  .sidebar-collapsed > .library,
+  .sidebar-collapsed .sidebar-top,
+  .sidebar-collapsed .sidebar-bottom {
+    padding-inline: var(--ui-space-8);
+  }
+  .sidebar-collapsed > .library .library-entry,
+  .sidebar-collapsed > .library .library-folder,
+  .sidebar-collapsed > .library .library-tree {
+    padding-inline: 0 !important;
+  }
+  .sidebar-collapsed > .library .library-tree,
+  .sidebar-collapsed > .library .library-folder-name,
+  .sidebar-collapsed .sidebar-bottom > button {
+    justify-content: center;
+    inline-size: 100%;
+  }
+  .sidebar-collapsed .account {
+    flex-direction: column;
+    gap: var(--ui-space-8);
+  }
+  .sidebar-collapsed .sidebar-collapse-toggle svg {
+    transform: rotate(180deg);
+  }
+  html[dir="rtl"] .sidebar-collapse-toggle svg {
+    transform: rotate(180deg);
+  }
+  html[dir="rtl"] .sidebar-collapsed .sidebar-collapse-toggle svg {
+    transform: none;
+  }
+}
+
+.app-shell[data-desktop-workspace] .sidebar {
+  --ui-library-drag-width: initial;
+}
+.app-shell[data-desktop-workspace] .sidebar:not(.sidebar-collapsed) {
+  --ui-library-default-width: 274px;
+  --ui-library-user-width: initial;
+  inline-size: clamp(
+    180px,
+    var(--ui-library-drag-width, var(--ui-library-user-width, var(--ui-library-default-width))),
+    min(520px, 48vw)
+  );
+}
+@media (max-width: 1250px) {
+  .app-shell[data-desktop-workspace] .sidebar:not(.sidebar-collapsed) {
+    --ui-library-default-width: 235px;
+  }
+}
+.library-resize-handle {
+  position: absolute;
+  z-index: 6;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.library-resize-handle:hover,
+.sidebar[data-resizing] .library-resize-handle {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+html[data-motion="on"] .sidebar[data-resizing] {
+  transition: none;
+}
+
+/* Only the variable library list scrolls, even on short landscape screens. */
+@media (max-height: 650px) {
+  .sidebar .brand {
+    padding-block: var(--ui-space-8);
+    gap: var(--ui-space-8);
+  }
+  .sidebar .brand strong {
+    font-size: 1.15rem;
+  }
+  .sidebar .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .sidebar .brand .brand-subtitle {
+    display: none;
+  }
+  .sidebar .sidebar-close {
+    top: 8px;
+  }
+  .library-tools {
+    margin-block-end: var(--ui-space-6);
+  }
+  .main-library-label {
+    padding-bottom: var(--ui-space-4);
+  }
+  .sidebar-bottom {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--ui-space-6) var(--ui-space-10);
+    gap: var(--ui-space-2) var(--ui-space-6);
+  }
+  .sidebar-bottom > button {
+    min-width: 0;
+    padding: var(--ui-space-4);
+    gap: var(--ui-space-5);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .sidebar-bottom > button svg {
+    flex-shrink: 0;
+  }
+  .sidebar-bottom .account {
+    grid-column: 1 / -1;
+    order: 1;
+    margin-top: var(--ui-space-4);
+    padding-top: var(--ui-space-6);
+  }
+}
+@media (max-width: 760px) {
+  .operation-menu.tree-operations-menu > .import-section {
+    display: block;
+  }
+  .tree-operations-menu .import-section button {
+    width: 100%;
+    text-align: start;
+  }
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+@media (max-width: 760px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 89;
+    border: 0;
+    border-radius: 0;
+    background: var(--overlay);
+    opacity: 0.48;
+    padding: 0;
+  }
+  .sidebar-backdrop:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.app-shell[data-desktop-workspace] .sidebar[data-desktop-compact] {
+  overflow: visible;
+  z-index: 20;
+}
+
+.app-shell[data-desktop-workspace] .sidebar[data-desktop-compact] > .library,
+.app-shell[data-desktop-workspace] .sidebar[data-desktop-compact] .sidebar-top :is(.brand, .library-search, .library-root-name) {
+  display: none;
+}
+
+.app-shell[data-desktop-workspace] .sidebar[data-desktop-compact] .sidebar-top {
+  padding-block-start: calc(var(--ui-space-40) + var(--ui-space-12));
+}
+
+.app-shell[data-desktop-workspace] .sidebar[data-desktop-compact] .library-tools {
+  margin-inline: 0;
+}
+
+.app-shell[data-desktop-workspace] .sidebar[data-desktop-compact] .main-library-label {
+  display: flex;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.compact-library {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.compact-library-groups {
+  display: grid;
+  gap: var(--ui-space-4);
+  min-block-size: 0;
+  overflow: auto;
+  padding-inline: var(--ui-space-4);
+}
+
+.compact-library-group {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.compact-library-group + .compact-library-group {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--ui-space-4);
+}
+
+.compact-library-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: 33px;
+  padding: var(--ui-space-4) var(--ui-space-2);
+  border-radius: 6px;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+.compact-library-trigger:hover,
+.compact-library-trigger[aria-expanded="true"] {
+  background: var(--selected-bg);
+  color: var(--accent);
+}
+
+.compact-library-panel {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(100% + var(--ui-space-4));
+  inline-size: min(19rem, 78vw);
+  max-block-size: calc(100dvh - 3.5rem);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 8px 26px var(--shadow);
+}
+
+.compact-library-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-4);
+  padding: var(--ui-space-4) var(--ui-space-8);
+  border-block-end: 1px solid var(--border);
+}
+
+.compact-library .compact-library-scroll {
+  padding: var(--ui-space-4);
+}
+
+/* The suspended shell remains mounted, but the mobile drawer explicitly
+   sets visibility on its own surface when open. Never let it paint above
+   a system tree or the guided tour, even during its transition. */
+html .app-shell[inert] > :is(aside.sidebar, button.sidebar-backdrop) {
+  visibility: hidden;
+  pointer-events: none;
+  interactivity: inert;
+  transition: none;
+}

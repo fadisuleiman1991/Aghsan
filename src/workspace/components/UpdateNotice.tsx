@@ -16,11 +16,7 @@ export default function UpdateNotice() {
   useEffect(() => {
     let alive = true;
     const check = async () => {
-      if (
-        document.visibilityState === "hidden" ||
-        Date.now() - last.current < 60_000
-      )
-        return;
+      if (document.visibilityState === "hidden" || Date.now() - last.current < 60_000) return;
       last.current = Date.now();
       try {
         const response = await fetch("/api/release", { cache: "no-store" });
@@ -76,10 +72,7 @@ export default function UpdateNotice() {
         title={$tr(messages.later24Hours)}
         onClick={() => {
           try {
-            localStorage.setItem(
-              "aghsan-update-snooze",
-              String(Date.now() + UPDATE_SNOOZE),
-            );
+            localStorage.setItem("aghsan-update-snooze", String(Date.now() + UPDATE_SNOOZE));
           } catch {}
           setAvailable(false);
         }}

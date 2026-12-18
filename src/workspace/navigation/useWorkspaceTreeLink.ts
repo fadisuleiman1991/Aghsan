@@ -2,7 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { replaceTreeAddress, validTreeAddressId } from "./tree-address";
 
-export function useWorkspaceTreeLink({ treeId, ready, viewerId, openLinkedTree }: {
+export function useWorkspaceTreeLink({
+  treeId,
+  ready,
+  viewerId,
+  openLinkedTree,
+}: {
   treeId: string | null;
   ready: boolean;
   viewerId: string | null;
@@ -50,7 +55,7 @@ export function useWorkspaceTreeLink({ treeId, ready, viewerId, openLinkedTree }
     const id = incoming.current;
     if (!id || attemptedViewer.current === viewerId) return;
     attemptedViewer.current = viewerId;
-    void openLinkedTree(id).then(result => {
+    void openLinkedTree(id).then((result) => {
       if (incoming.current === id && attemptedViewer.current === viewerId)
         setUnavailable(result === "unavailable");
     });

@@ -35,9 +35,9 @@ registerHooks({
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const { WorkspaceContext } = await import('../src/workspace/context.tsx');
-const { default: NodeCard } = await import('../src/features/tree-editor/components/NodeCard.tsx');
+const { default: NodeCard } = await import('../src/features/tree-editor/components/cards/NodeCard.tsx');
 const { default: Breadcrumb } = await import('../src/features/tree-editor/components/Breadcrumb.tsx');
-const { NodeTypeProvider } = await import('../src/features/tree-editor/components/NodeTypeProvider.tsx');
+const { NodeTypeProvider } = await import('../src/features/tree-editor/components/fields/NodeTypeProvider.tsx');
 const { useTreePresentation } = await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
 const { Preferences, usePreferences } = await import('../src/features/preferences/preferences.tsx');
 const { useSettings } = await import('../src/features/preferences/settings-store.tsx');

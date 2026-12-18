@@ -10,10 +10,7 @@ function indexDefinitions(definitions: PropertyDefinition[]) {
   function walk(defs: PropertyDefinition[], prefix = "") {
     for (const d of defs) {
       byId.set(d.id, d);
-      for (const key of new Set([
-        d.name,
-        prefix ? prefix + " / " + d.name : d.name,
-      ]))
+      for (const key of new Set([d.name, prefix ? prefix + " / " + d.name : d.name]))
         byName.set(key, [...(byName.get(key) || []), d]);
       walk(d.children, prefix ? prefix + " / " + d.name : d.name);
     }
@@ -24,8 +21,7 @@ function indexDefinitions(definitions: PropertyDefinition[]) {
     const matches = key.startsWith("p:")
       ? [byId.get(key.slice(2))].filter(Boolean)
       : byName.get(key) || [];
-    if (matches.length !== 1)
-      throw Error(messages.aPropertyReferenceIsMissingOrAmbiguous);
+    if (matches.length !== 1) throw Error(messages.aPropertyReferenceIsMissingOrAmbiguous);
     return matches[0]!;
   };
   return { byId, resolve };
@@ -95,17 +91,16 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
     const existing = new Map<string, Property>();
     const applicable = new Set<string>();
     function visit(defs: PropertyDefinition[]) {
-      for (const d of defs) if (propertyApplies(d, node)) {
-        applicable.add(d.id);
-        visit(d.children);
-      }
+      for (const d of defs)
+        if (propertyApplies(d, node)) {
+          applicable.add(d.id);
+          visit(d.children);
+        }
     }
     visit(definitions);
     function collect(props: Property[], defs: PropertyDefinition[]) {
       for (const p of props) {
-        const d =
-          defs.find((d) => d.id === p.id) ||
-          defs.find((d) => d.name === p.name);
+        const d = defs.find((d) => d.id === p.id) || defs.find((d) => d.name === p.name);
         if (d) {
           existing.set(d.id, p);
           collect(p.children, d.children);
@@ -124,8 +119,18 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       let result = stored?.value || "";
       if (d.defaultMode === "childrenSum")
         result = childNodes.length
-          ? String(childNodes.reduce((sum, child) => sum + (!child.shortcutTo && scopes.get(d.id)?.every(def => propertyApplies(def, child)) ? Number(childValue(child.props, d.id) || 0) : 0), 0))
-          : stored?.manualValue ?? result;
+          ? String(
+              childNodes.reduce(
+                (sum, child) =>
+                  sum +
+                  (!child.shortcutTo &&
+                  scopes.get(d.id)?.every((def) => propertyApplies(def, child))
+                    ? Number(childValue(child.props, d.id) || 0)
+                    : 0),
+                0,
+              ),
+            )
+          : (stored?.manualValue ?? result);
       else if (d.defaultMode && (d.readOnly || !stored))
         result =
           d.defaultMode === "constant"
@@ -145,16 +150,13 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
     }
     function fill(defs: PropertyDefinition[], props: Property[]): Property[] {
       const result = props.map((p) => {
-        const d =
-          defs.find((d) => d.id === p.id) ||
-          defs.find((d) => d.name === p.name);
+        const d = defs.find((d) => d.id === p.id) || defs.find((d) => d.name === p.name);
         return d && applicable.has(d.id)
           ? {
               ...p,
               value: value(d),
-              manualValue: d.defaultMode === "childrenSum" && childNodes.length
-                ? manualNumber(p)
-                : undefined,
+              manualValue:
+                d.defaultMode === "childrenSum" && childNodes.length ? manualNumber(p) : undefined,
               children: fill(d.children, p.children),
             }
           : p;

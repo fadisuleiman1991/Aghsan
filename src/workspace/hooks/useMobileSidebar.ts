@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { transientBackStep } from "../../shared/navigation/transientBackStep";
+import { desktopWorkspaceMediaQuery } from "./useDesktopWorkspace";
 
 export function useMobileSidebar() {
   const [sidebar, setOpen] = useState(false);
@@ -8,17 +9,26 @@ export function useMobileSidebar() {
   const backStep = useRef<ReturnType<typeof transientBackStep> | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.location || typeof window.history?.pushState !== "function" ||
-        typeof window.history?.back !== "function") return;
-    const step = transientBackStep(window, {
-      markerKey: "__aghsanMobileSidebar",
-      baseKey: "__aghsanMobileSidebarBase",
-    }, () => {
-      isOpen.current = false;
-      setOpen(false);
-    });
+    if (
+      typeof window === "undefined" ||
+      !window.location ||
+      typeof window.history?.pushState !== "function" ||
+      typeof window.history?.back !== "function"
+    )
+      return;
+    const step = transientBackStep(
+      window,
+      {
+        markerKey: "__aghsanMobileSidebar",
+        baseKey: "__aghsanMobileSidebarBase",
+      },
+      () => {
+        isOpen.current = false;
+        setOpen(false);
+      },
+    );
     backStep.current = step;
-    const desktop = window.matchMedia?.("(min-width: 761px)");
+    const desktop = window.matchMedia?.(desktopWorkspaceMediaQuery);
     function resetOnDesktop(event: MediaQueryListEvent) {
       if (!event.matches || !isOpen.current) return;
       isOpen.current = false;

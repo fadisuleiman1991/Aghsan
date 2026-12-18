@@ -1,16 +1,26 @@
 "use client";
 import { useLayoutEffect, type RefObject } from "react";
-import { closedMenuTrigger, directionKey, navigationRegion, typingControls } from "./focus-controls";
+import {
+  closedMenuTrigger,
+  directionKey,
+  navigationRegion,
+  typingControls,
+} from "./focus-controls";
 import { spatialWrappedTarget, type Direction } from "./focus-lanes";
 import { collectOperationGroups } from "./operation-groups";
 
 export function operationArrowStep(key: string, rtl: boolean) {
   switch (key) {
-    case "ArrowDown": return 1;
-    case "ArrowUp": return -1;
-    case "ArrowRight": return rtl ? -1 : 1;
-    case "ArrowLeft": return rtl ? 1 : -1;
-    default: return 0;
+    case "ArrowDown":
+      return 1;
+    case "ArrowUp":
+      return -1;
+    case "ArrowRight":
+      return rtl ? -1 : 1;
+    case "ArrowLeft":
+      return rtl ? 1 : -1;
+    default:
+      return 0;
   }
 }
 
@@ -38,8 +48,12 @@ export function bindOperationKeys(root: HTMLElement, inDialog = false) {
       if (controls.length === 1 && !original.has(controls[0])) continue;
       const active = root.ownerDocument.activeElement as HTMLElement | null;
       const previous = last.get(group);
-      const stop = active && controls.includes(active) ? active
-        : previous && controls.includes(previous) ? previous : controls[0];
+      const stop =
+        active && controls.includes(active)
+          ? active
+          : previous && controls.includes(previous)
+            ? previous
+            : controls[0];
       for (const control of controls) {
         if (!original.has(control)) original.set(control, control.getAttribute("tabindex"));
         const index = control === stop ? "0" : "-1";
@@ -57,15 +71,30 @@ export function bindOperationKeys(root: HTMLElement, inDialog = false) {
   }
 
   function keydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
     const element = event.target as HTMLElement;
     const group = membership.get(element);
     if (!group || element.matches?.(typingControls)) return;
     const controls = groups.get(group)!;
     if (inDialog && typeof element.getBoundingClientRect === "function") {
       if (!operationArrowStep(event.key, false)) return;
-      const next = spatialWrappedTarget(element, [...groups.values()].flat(), event.key as Direction);
-      if (next) { event.preventDefault(); next.focus(); }
+      const next = spatialWrappedTarget(
+        element,
+        [...groups.values()].flat(),
+        event.key as Direction,
+      );
+      if (next) {
+        event.preventDefault();
+        next.focus();
+      }
       return;
     }
     if (controls.length < 2) return;
@@ -77,15 +106,34 @@ export function bindOperationKeys(root: HTMLElement, inDialog = false) {
 
   function captureMenuArrows(event: KeyboardEvent) {
     const trigger = event.target as HTMLElement;
-    if (!inDialog || !directionKey(event.key) || !trigger?.matches?.(closedMenuTrigger) ||
-        trigger.closest("dialog") !== root || trigger.closest(navigationRegion)) return;
+    if (
+      !inDialog ||
+      !directionKey(event.key) ||
+      !trigger?.matches?.(closedMenuTrigger) ||
+      trigger.closest("dialog") !== root ||
+      trigger.closest(navigationRegion)
+    )
+      return;
     keydown(event);
     if (event.defaultPrevented) event.stopPropagation();
   }
   gather();
   const observer = new MutationObserver(gather);
-  observer.observe(root, { subtree: true, childList: true, attributes: true,
-    attributeFilter: ["disabled", "hidden", "aria-disabled", "aria-hidden", "inert", "open", "class", "style"] });
+  observer.observe(root, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: [
+      "disabled",
+      "hidden",
+      "aria-disabled",
+      "aria-hidden",
+      "inert",
+      "open",
+      "class",
+      "style",
+    ],
+  });
   root.addEventListener("focusin", focusin);
   root.addEventListener("keydown", keydown);
   if (inDialog) root.addEventListener("keydown", captureMenuArrows, true);
@@ -100,7 +148,11 @@ export function bindOperationKeys(root: HTMLElement, inDialog = false) {
   };
 }
 
-export function useOperationKeys(ref: RefObject<HTMLElement | null>, inDialog = false, enabled = true) {
+export function useOperationKeys(
+  ref: RefObject<HTMLElement | null>,
+  inDialog = false,
+  enabled = true,
+) {
   useLayoutEffect(() => {
     const root = ref.current;
     if (root?.ownerDocument?.defaultView && enabled) return bindOperationKeys(root, inDialog);

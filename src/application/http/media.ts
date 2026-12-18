@@ -1,7 +1,18 @@
 import { messages } from "../../shared/i18n/translations";
 import { env } from "cloudflare:workers";
 import { db, user, canWrite, fail, reply } from "../../infrastructure/cloudflare/server";
-import { identifyMedia, maxMediaBytes, mediaDisposition, mediaFilename, mediaKind, mediaRange } from "../../infrastructure/cloudflare/media-files";
+import {
+  mediaReadableInTreeSql,
+  treeMediaReferenceSql,
+} from "../../infrastructure/cloudflare/tree-media-access";
+import {
+  identifyMedia,
+  maxMediaBytes,
+  mediaDisposition,
+  mediaFilename,
+  mediaKind,
+  mediaRange,
+} from "../../infrastructure/cloudflare/media-files";
 
 export async function POST(r: Request) {
   const u = await user(r);
@@ -10,50 +21,104 @@ export async function POST(r: Request) {
   if (Number(r.headers.get("content-length") || 0) > maxMediaBytes + 65536)
     return fail(messages.attachmentTooLarge, 413);
   let file: FormDataEntryValue | null;
-  try { file = (await r.formData()).get("file"); }
-  catch { return fail(messages.chooseAttachment); }
+  try {
+    file = (await r.formData()).get("file");
+  } catch {
+    return fail(messages.chooseAttachment);
+  }
   if (!(file instanceof File) || !file.size) return fail(messages.chooseAttachment);
   if (file.size > maxMediaBytes) return fail(messages.attachmentTooLarge, 413);
-  const mime = identifyMedia(new Uint8Array(await file.slice(0, 128).arrayBuffer()), file.type);
+  const bucket = env.BUCKET;
+  if (!bucket) {
+    console.error("[media] attachment storage binding missing");
+    return fail(messages.nodeAttachmentStorageNotConfigured, 503);
+  }
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return fail(messages.chooseAttachment);
+  }
+  const mime = identifyMedia(bytes.subarray(0, 128), file.type);
   const id = crypto.randomUUID();
-  await env.BUCKET!.put(id, file, {
-    httpMetadata: { contentType: mime },
-    customMetadata: { filename: mediaFilename(file.name, mime) },
-  });
-  await db().prepare("INSERT INTO media(id,owner,mime) VALUES (?,?,?)").bind(id, u!.id, mime).run();
+  try {
+    // Match the explicit byte uploads used by ZIP import and restore. The
+    // file returned by the multipart parser need not be a storage-safe body.
+    await bucket.put(id, bytes, {
+      httpMetadata: { contentType: mime },
+      customMetadata: { filename: mediaFilename(file.name, mime) },
+    });
+  } catch {
+    console.error("[media] attachment object write failed");
+    return fail(messages.nodeAttachmentStorageUnavailable, 503);
+  }
+  try {
+    await db()
+      .prepare("INSERT INTO media(id,owner,mime) VALUES (?,?,?)")
+      .bind(id, u!.id, mime)
+      .run();
+  } catch {
+    // Don't delete here: an ambiguous database failure may have committed the
+    // metadata already. The backup/cleanup workflow can identify orphans.
+    console.error("[media] attachment metadata write failed");
+    return fail(messages.nodeAttachmentRecordUnavailable, 503);
+  }
   return reply({ url: "/api/media?id=" + id });
 }
 
 async function serve(r: Request, head: boolean) {
-  const url = new URL(r.url), id = url.searchParams.get("id") || "";
+  const url = new URL(r.url),
+    id = url.searchParams.get("id") || "";
   if (!/^[a-f0-9-]{36}$/.test(id)) return fail(messages.notFound, 404);
-  const m = await db().prepare("SELECT * FROM media WHERE id=?").bind(id).first<{ owner: string; mime: string }>();
+  const m = await db()
+    .prepare("SELECT * FROM media WHERE id=?")
+    .bind(id)
+    .first<{ owner: string; mime: string }>();
   if (!m) return fail(messages.notFound, 404);
   const u = await user(r);
   if (u?.id !== m.owner) {
-    const publicRef = await db().prepare("SELECT id FROM trees WHERE (visibility='public' OR owner=?) AND (instr(media_refs,?)>0 OR (data NOT LIKE '@chunks:%' AND instr(data,?)>0)) LIMIT 1")
-      .bind(u?.id || "", id, "/api/media?id=" + id).first();
-    if (!publicRef) return fail(messages.notAllowed, 403);
+    const readableRef = await db()
+      .prepare(
+        `SELECT t.id FROM trees t
+      WHERE ${mediaReadableInTreeSql("t", "?1")} AND ${treeMediaReferenceSql("t", "?2", "?3")}
+      UNION ALL SELECT t.id FROM trees t JOIN tree_edit_proposals p ON p.tree_id=t.id
+      WHERE t.owner=?1 AND instr(p.media_refs,?2)>0 LIMIT 1`,
+      )
+      .bind(u?.id || "", id, "/api/media?id=" + id)
+      .first();
+    if (!readableRef) return fail(messages.notAllowed, 403);
   }
-  const bucket = env.BUCKET!, rangeHeader = head ? null : r.headers.get("range");
+  const bucket = env.BUCKET!,
+    rangeHeader = head ? null : r.headers.get("range");
   const metadata = head || rangeHeader ? await bucket.head(id) : null;
   if ((head || rangeHeader) && !metadata) return fail(messages.notFound, 404);
   const range = metadata && rangeHeader ? mediaRange(rangeHeader, metadata.size) : null;
   if (rangeHeader && !range)
-    return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + metadata!.size } });
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": "bytes */" + metadata!.size },
+    });
   const file = head ? null : await bucket.get(id, range ? { range } : undefined);
   const info = metadata || file;
   if (!info || (!head && !file)) return fail(messages.notFound, 404);
-  const kind = mediaKind(m.mime), mime = kind === "file" ? "application/octet-stream" : m.mime;
+  const kind = mediaKind(m.mime),
+    mime = kind === "file" ? "application/octet-stream" : m.mime;
   const headers = new Headers({
     "Content-Type": mime,
-    "Content-Disposition": mediaDisposition(mediaFilename(info.customMetadata?.filename, mime), kind !== "file" && !url.searchParams.has("download")),
+    "Content-Disposition": mediaDisposition(
+      mediaFilename(info.customMetadata?.filename, mime),
+      kind !== "file" && !url.searchParams.has("download"),
+    ),
     "Content-Length": String(range?.length ?? info.size),
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, max-age=300",
   });
-  if (range) headers.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${info.size}`);
+  if (range)
+    headers.set(
+      "Content-Range",
+      `bytes ${range.offset}-${range.offset + range.length - 1}/${info.size}`,
+    );
   return new Response(file?.body || null, { status: range ? 206 : 200, headers });
 }
 export const GET = (r: Request) => serve(r, false);

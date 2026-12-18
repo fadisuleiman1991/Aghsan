@@ -6,7 +6,11 @@ import { definitionColumns } from "../properties/tree-properties";
 import { translatedTreeText } from "./translated-tree-text";
 import { findNodeProperty, localizedPropertyValue } from "../properties/localized-tree-properties";
 import { nodeAuditLabels } from "./node-audit-columns";
-import { allowedParentRelationsColumn, childRelationsColumn, parentRelationColumn } from "./node-relations";
+import {
+  allowedParentRelationsColumn,
+  childRelationsColumn,
+  parentRelationColumn,
+} from "./node-relations";
 import { shortcutOriginalColumn } from "./node-shortcuts";
 
 const relationFieldLabels = {
@@ -17,7 +21,11 @@ const relationFieldLabels = {
 const shortcutFieldLabels = { [shortcutOriginalColumn]: messages.nodeShortcutTarget };
 const cardMetadataLabels = { ...nodeAuditLabels, ...relationFieldLabels, ...shortcutFieldLabels };
 export const isCardMetadataField = (key: string) => Object.hasOwn(cardMetadataLabels, key);
-export function cardMetadataFields(available: { audit: boolean; relations: boolean; shortcuts: boolean }) {
+export function cardMetadataFields(available: {
+  audit: boolean;
+  relations: boolean;
+  shortcuts: boolean;
+}) {
   return Object.entries({
     ...(available.audit && nodeAuditLabels),
     ...(available.relations && relationFieldLabels),
@@ -51,25 +59,42 @@ export function cardFields(definitions: PropertyDefinition[], language?: string)
   ];
 }
 export function cardValue(
-  node: Node, key: string, language: string, propertyTypes?: ReadonlyMap<string, PropertyType>,
+  node: Node,
+  key: string,
+  language: string,
+  propertyTypes?: ReadonlyMap<string, PropertyType>,
   dataDictionary?: Readonly<Record<string, string>>,
   definitions?: ReadonlyMap<string, PropertyDefinition>,
 ) {
-  if (key === "name" || key === "description") return translatedTreeText(node, node[key], language, dataDictionary);
+  if (key === "name" || key === "description")
+    return translatedTreeText(node, node[key], language, dataDictionary);
   if (!key.startsWith("p:")) return String((node as any)[key] ?? "");
   const id = key.slice(2);
   if (!propertyApplies(definitions?.get(id), node)) return "";
   const p = findNodeProperty(node.props, id);
-  return p ? localizedPropertyValue(node, p, language, propertyTypes?.get(id), dataDictionary, definitions?.get(id)) : "";
+  return p
+    ? localizedPropertyValue(
+        node,
+        p,
+        language,
+        propertyTypes?.get(id),
+        dataDictionary,
+        definitions?.get(id),
+      )
+    : "";
 }
 export function cardExpression(
-  source: string, node: Node, language: string, propertyTypes?: ReadonlyMap<string, PropertyType>,
+  source: string,
+  node: Node,
+  language: string,
+  propertyTypes?: ReadonlyMap<string, PropertyType>,
   dataDictionary?: Readonly<Record<string, string>>,
   definitions?: ReadonlyMap<string, PropertyDefinition>,
   resolveMetadata?: (key: string) => string,
 ) {
   return source.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_, key: string) =>
-    isCardMetadataField(key) ? resolveMetadata?.(key) ?? "" :
-      cardValue(node, key, language, propertyTypes, dataDictionary, definitions),
+    isCardMetadataField(key)
+      ? (resolveMetadata?.(key) ?? "")
+      : cardValue(node, key, language, propertyTypes, dataDictionary, definitions),
   );
 }

@@ -9,19 +9,34 @@ export const targetFolderId = "training-packing";
 export const closedBranchId = "training-trail";
 export const tourGroups = [
   { title: messages.trainingGroupLibrary, steps: ["library", "types", "workspace", "expand"] },
-  { title: messages.trainingGroupEditing, steps: ["selection", "add", "edit", "move", "history", "branches"] },
-  { title: messages.trainingGroupDisplay, steps: ["views", "table", "grid", "slides", "search", "favorite", "saved", "format"] },
+  {
+    title: messages.trainingGroupEditing,
+    steps: ["selection", "add", "edit", "move", "history", "branches"],
+  },
+  {
+    title: messages.trainingGroupDisplay,
+    steps: ["views", "table", "grid", "slides", "search", "favorite", "saved", "format"],
+  },
   { title: messages.trainingGroupSpecial, steps: ["tasks", "quiz", "media", "translations"] },
   { title: messages.trainingGroupData, steps: ["import", "export", "sharing"] },
-  { title: messages.trainingGroupAccount, steps: ["account", "preferences", "advanced", "system", "privacy"] },
+  {
+    title: messages.trainingGroupAccount,
+    steps: ["account", "preferences", "advanced", "system", "privacy"],
+  },
 ] as const;
-export type Lesson = typeof tourGroups[number]["steps"][number];
+export type Lesson = (typeof tourGroups)[number]["steps"][number];
 export type TourStep = "intro" | Lesson | "done";
-export const tourSteps: readonly TourStep[] = ["intro", ...tourGroups.flatMap(group => [...group.steps]), "done"];
+export const tourSteps: readonly TourStep[] = [
+  "intro",
+  ...tourGroups.flatMap((group) => [...group.steps]),
+  "done",
+];
 export const requiredViews = ["table", "grid", "slides"] as const;
 
 export function tourPosition(step: TourStep) {
-  const groupIndex = tourGroups.findIndex(group => (group.steps as readonly TourStep[]).includes(step));
+  const groupIndex = tourGroups.findIndex((group) =>
+    (group.steps as readonly TourStep[]).includes(step),
+  );
   const group = tourGroups[groupIndex];
   const steps: readonly TourStep[] = group?.steps ?? [];
   return { group, groupIndex, stepIndex: steps.indexOf(step) };
@@ -29,8 +44,11 @@ export function tourPosition(step: TourStep) {
 
 export function previousGroupStep(step: TourStep): TourStep {
   const { groupIndex } = tourPosition(step);
-  return step === "done" ? tourGroups.at(-1)!.steps[0] :
-    groupIndex > 0 ? tourGroups[groupIndex - 1].steps[0] : "intro";
+  return step === "done"
+    ? tourGroups.at(-1)!.steps[0]
+    : groupIndex > 0
+      ? tourGroups[groupIndex - 1].steps[0]
+      : "intro";
 }
 
 export function nextGroupStep(step: TourStep): TourStep {
@@ -79,21 +97,44 @@ export function lessonCopy(t: Translate, step: TourStep): readonly [string, stri
     done: [messages.trainingDone, messages.trainingDoneHint],
   };
   const hints: Partial<Record<TourStep, string[]>> = {
-    expand: [t(messages.trainingTrail)], add: [t(messages.applyNode)],
+    expand: [t(messages.trainingTrail)],
+    add: [t(messages.applyNode)],
     edit: [t(messages.editNode), t(messages.applyNode)],
-    move: [t(messages.trainingCamera), t(messages.trainingPacking)], search: [t(messages.trainingWater)],
+    move: [t(messages.trainingCamera), t(messages.trainingPacking)],
+    search: [t(messages.trainingWater)],
   };
   return [t(pairs[step][0]), t(pairs[step][1], ...(hints[step] ?? []))];
 }
 
 export function makeTrainingTree(t: Translate): Tree {
-  const node = (id: string, parentId: string | null, kind: Node["kind"], name: string, order: number): Node => ({
-    id, parentId, kind, name: t(name), order,
-    color: baseTypes[0].color, image: "", description: kind === "item" ? t(messages.trainingDemoNote) : "", props: [],
+  const node = (
+    id: string,
+    parentId: string | null,
+    kind: Node["kind"],
+    name: string,
+    order: number,
+  ): Node => ({
+    id,
+    parentId,
+    kind,
+    name: t(name),
+    order,
+    color: baseTypes[0].color,
+    image: "",
+    description: kind === "item" ? t(messages.trainingDemoNote) : "",
+    props: [],
   });
   return {
-    id: trainingTreeId, name: t(messages.trainingDemoTitle), type: "content", owner: trainingOwner,
-    folder: null, visibility: "private", pending: 0, version: 0, updated: 0, propertyDefinitions: [],
+    id: trainingTreeId,
+    name: t(messages.trainingDemoTitle),
+    type: "content",
+    owner: trainingOwner,
+    folder: null,
+    visibility: "private",
+    pending: 0,
+    version: 0,
+    updated: 0,
+    propertyDefinitions: [],
     nodes: [
       node("training-plan", null, "category", messages.trainingPlan, 0),
       node(targetFolderId, null, "category", messages.trainingPacking, 1),

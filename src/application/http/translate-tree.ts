@@ -1,8 +1,22 @@
 import { messages } from "../../shared/i18n/translations";
-import { canWrite, config, db, fail, ownerTree, reply, safe, user } from "../../infrastructure/cloudflare/server";
-import { languagePackKeyPrefix } from "../../features/preferences/language-packs";
-import { throttle } from "../../application/accounts/account";
-import { boundedJSON, translateTexts, translationInput, translationLimits } from "../../infrastructure/ai/tree-translation";
+import {
+  canWrite,
+  config,
+  db,
+  fail,
+  ownerTree,
+  reply,
+  safe,
+  user,
+} from "../../infrastructure/cloudflare/server";
+import { languagePackKeyPrefix } from "../../shared/i18n/language-packs";
+import { throttle } from "../accounts/account";
+import {
+  boundedJSON,
+  translateTexts,
+  translationInput,
+  translationLimits,
+} from "../../infrastructure/ai/tree-translation";
 
 function providerConfig() {
   const env = config();
@@ -39,11 +53,16 @@ export async function POST(request: Request) {
       return fail(messages.treeTranslateInvalid, 400);
     }
     if (!input) return fail(messages.treeTranslateInvalid, 400);
-    if (input.treeId !== undefined && !await ownerTree(input.treeId, account))
+    if (input.treeId !== undefined && !(await ownerTree(input.treeId, account)))
       return fail(messages.onlyTheOwnerCanEditThisTree, 403);
 
-    if (input.target && !await db().prepare("SELECT 1 FROM user_preferences WHERE owner=? AND key=?")
-      .bind(account.id, languagePackKeyPrefix + input.target).first())
+    if (
+      input.target &&
+      !(await db()
+        .prepare("SELECT 1 FROM user_preferences WHERE owner=? AND key=?")
+        .bind(account.id, languagePackKeyPrefix + input.target)
+        .first())
+    )
       return fail(messages.languagePackFailed, 404);
 
     const provider = providerConfig();
@@ -51,7 +70,12 @@ export async function POST(request: Request) {
     await throttle("tree-translation:" + account.id, 30, 60);
 
     try {
-      const translations = await translateTexts(input.texts, provider, request.signal, input.target);
+      const translations = await translateTexts(
+        input.texts,
+        provider,
+        request.signal,
+        input.target,
+      );
       return reply({ translations });
     } catch {
       // Do not surface provider responses, submitted text, or credentials.

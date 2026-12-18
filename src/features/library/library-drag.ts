@@ -25,15 +25,10 @@ export function planLibraryDrop(
   trees: LibraryTree[],
   userId: string,
 ) {
-  if (
-    target &&
-    !folders.some((f) => f.id === target && (!f.owner || f.owner === userId))
-  )
+  if (target && !folders.some((f) => f.id === target && (!f.owner || f.owner === userId)))
     throw Error(messages.invalidFolder);
   if (item.kind === "folder") {
-    const source = folders.find(
-      (f) => f.id === item.id && (!f.owner || f.owner === userId),
-    );
+    const source = folders.find((f) => f.id === item.id && (!f.owner || f.owner === userId));
     if (!source) throw Error(messages.folderNotFound);
     if (target && folderDescendants(folders, source.id).has(target))
       throw Error(messages.aFolderCannotBeMovedIntoItself);
@@ -44,22 +39,16 @@ export function planLibraryDrop(
       name: source.name,
       color: source.color,
       parent: target,
-      position: folderSiblings(folders, target).filter(
-        (f) => f.id !== source.id,
-      ).length,
+      position: folderSiblings(folders, target).filter((f) => f.id !== source.id).length,
     };
   }
   const source = trees.find(
-    (t) =>
-      t.id === item.id && (t.owner === userId || t.visibility === "public"),
+    (t) => t.id === item.id && (t.owner === userId || t.visibility === "public"),
   );
   if (!source) throw Error(messages.onlyTheOwnerCanEditThisTree);
   if (source.folder === target) return null;
   return {
-    action:
-      source.owner === userId
-        ? ("moveFolder" as const)
-        : ("placeSharedTree" as const),
+    action: source.owner === userId ? ("moveFolder" as const) : ("placeSharedTree" as const),
     id: source.id,
     folder: target,
   };

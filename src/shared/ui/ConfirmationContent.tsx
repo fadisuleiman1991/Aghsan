@@ -20,15 +20,28 @@ type Props = {
 
 /** The first action is always the intended action, at the reading start in either direction. */
 export default function ConfirmationContent({
-  question, details, confirmLabel, cancelLabel, tone = "primary", busy = false,
-  confirmDisabled = false, onConfirm, onCancel, alternatives,
+  question,
+  details,
+  confirmLabel,
+  cancelLabel,
+  tone = "primary",
+  busy = false,
+  confirmDisabled = false,
+  onConfirm,
+  onCancel,
+  alternatives,
 }: Props) {
   return (
     <div className="confirmation-content">
       <p className="confirmation-question">{question}</p>
       {details}
       <div className="confirmation-actions" data-operation-group="">
-        <ActionButton type="button" className={"button " + tone} disabled={busy || confirmDisabled} onClick={onConfirm}>
+        <ActionButton
+          type="button"
+          className={"button " + tone}
+          disabled={busy || confirmDisabled}
+          onClick={onConfirm}
+        >
           {confirmLabel}
         </ActionButton>
         {alternatives}

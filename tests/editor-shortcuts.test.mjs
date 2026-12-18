@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 registerHooks({resolve(specifier, context, next) {
-  return next(specifier === "../app-management/config" ? specifier + ".ts" : specifier, context);
+  return next(specifier === "../../shared/preferences/management-config" ? specifier + ".ts" : specifier, context);
 }});
 const { treeKeyCommand, addRelationKeyCommand, isShortcutTextControl, managedShortcutHint, managedShortcutProps, managedKeyCommand, platformTreeShortcut } = await import("../src/features/tree-editor/editor-shortcuts.ts");
 import { messages } from "../src/shared/i18n/translations.ts";

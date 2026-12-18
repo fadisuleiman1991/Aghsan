@@ -65,12 +65,6 @@
   .tree-heading-actions .button span {
     display: none;
   }
-  .workspace-toolbar {
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: var(--ui-space-6);
-    padding-block: var(--ui-space-4);
-  }
   .view-tabs {
     width: auto;
     flex: 0 0 auto;
@@ -85,12 +79,6 @@
   }
   .view-tabs button span {
     display: none;
-  }
-  .workspace-toolbar > .toolbar-actions {
-    width: auto;
-    flex: 1;
-    gap: var(--ui-space-3);
-    justify-content: flex-end;
   }
   .toolbar-actions .divider {
     display: none;
@@ -219,8 +207,7 @@
   .breadcrumb > * {
     flex-shrink: 0;
   }
-  .canvas-header,
-  .inspector-title {
+  .canvas-header {
     min-height: 28px;
     padding: var(--ui-space-3) var(--ui-space-8);
   }
@@ -338,65 +325,6 @@
   }
 }
 
-/* Only the variable library list scrolls, even on short landscape screens. */
-@media (max-height: 650px) {
-  .sidebar .brand {
-    padding-block: var(--ui-space-8);
-    gap: var(--ui-space-8);
-  }
-  .sidebar .brand strong {
-    font-size: 1.15rem;
-  }
-  .sidebar .brand-mark {
-    width: 32px;
-    height: 32px;
-  }
-  .sidebar .brand .brand-subtitle {
-    display: none;
-  }
-  .sidebar .sidebar-close {
-    top: 8px;
-  }
-  .library-tools {
-    margin-block-end: var(--ui-space-6);
-  }
-  .main-library-label {
-    padding-bottom: var(--ui-space-4);
-  }
-  .sidebar-bottom {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: var(--ui-space-6) var(--ui-space-10);
-    gap: var(--ui-space-2) var(--ui-space-6);
-  }
-  .sidebar-bottom > button {
-    min-width: 0;
-    padding: var(--ui-space-4);
-    gap: var(--ui-space-5);
-    font-size: 0.875rem;
-    line-height: 1.4;
-    overflow-wrap: anywhere;
-  }
-  .sidebar-bottom > button svg {
-    flex-shrink: 0;
-  }
-  .sidebar-bottom .account {
-    grid-column: 1 / -1;
-    order: 1;
-    margin-top: var(--ui-space-4);
-    padding-top: var(--ui-space-6);
-  }
-}
-@media (max-width: 760px) {
-  .operation-menu.tree-operations-menu > .import-section {
-    display: block;
-  }
-  .tree-operations-menu .import-section button {
-    width: 100%;
-    text-align: start;
-  }
-}
-
 .card-selection {
   position: absolute;
   inset-block-start: 10px;
@@ -405,28 +333,6 @@
   background: var(--panel);
   border-radius: 6px;
   z-index: 1;
-}
-.inspector-body {
-  overflow: hidden;
-}
-.inspector .card-body {
-  min-height: 0;
-}
-.inspector .description {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.inspector .node-card details {
-  display: none;
-}
-.inspector-body > .node-card {
-  align-self: stretch;
-}
-.inspector-title > .button {
-  margin-inline-start: auto;
-  padding-block: var(--ui-space-3);
 }
 .bulk-dialog form {
   display: grid;
@@ -440,20 +346,8 @@
   display: none;
 }
 @media (max-width: 760px) {
-  .workspace-toolbar {
-    flex-wrap: wrap;
-  }
   .toolbar-actions {
     flex-wrap: wrap;
-  }
-  .inspector-meta {
-    display: none;
-  }
-  .inspector-body > .node-card {
-    height: 100%;
-  }
-  .inspector .description {
-    -webkit-line-clamp: 1;
   }
 }
 
@@ -473,8 +367,8 @@
 }
 @media (max-width: 760px) {
   .welcome {
-    padding: clamp(var(--ui-space-8), 2dvh, var(--ui-space-18))
-      var(--ui-space-16) var(--ui-space-10);
+    padding: clamp(var(--ui-space-8), 2dvh, var(--ui-space-18)) var(--ui-space-16)
+      var(--ui-space-10);
   }
   .welcome-symbol {
     width: 58px;
@@ -569,27 +463,6 @@
   height: 64px;
 }
 
-/* On phones, let the name/actions column leave the viewport horizontally.
-   Keep table headers sticky vertically and preserve desktop frozen columns. */
-@media (max-width: 760px) {
-  .data-table .sticky-name {
-    inset-inline: auto;
-  }
-  .data-table td.sticky-name {
-    position: static;
-    z-index: auto;
-  }
-  .data-table th.sticky-name {
-    z-index: 2;
-  }
-}
-
-/* Physical groups requested by the workspace: views left, search right. */
-.workspace-toolbar {
-  flex-wrap: nowrap;
-  justify-content: space-between;
-}
-html[dir="rtl"] .workspace-toolbar { flex-direction: row-reverse; }
 .view-tools {
   display: flex;
   align-items: center;
@@ -597,13 +470,9 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row-reverse; }
   gap: var(--ui-space-4);
   min-width: 0;
 }
-.workspace-toolbar > .toolbar-actions {
-  flex: 0 1 24rem;
+.tree-heading-actions {
   flex-wrap: nowrap;
-  min-width: 0;
 }
-.workspace-toolbar .search-control { flex: 1; min-width: 0; }
-.tree-heading-actions { flex-wrap: nowrap; }
 .card-selection {
   inset-block-start: var(--ui-space-8);
   inset-inline-start: var(--ui-space-8);
@@ -614,32 +483,13 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row-reverse; }
   display: grid;
   place-items: center;
 }
-.card-selection input { margin: 0; }
+.card-selection input {
+  margin: 0;
+}
 @include slides.viewport-and-scroll;
 /* Keep the same space around images and placeholders in both card views. */
 @include slides.card-content-and-footer;
-.sidebar-backdrop { display: none; }
-@media (max-width: 760px) {
-  .sidebar-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 89;
-    border: 0;
-    border-radius: 0;
-    background: var(--overlay);
-    opacity: .48;
-    padding: 0;
-  }
-  .sidebar-backdrop:disabled {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
 @include slides.title-margin;
-/* View tools precede search in the interface reading direction. */
-html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
-.workspace-toolbar { justify-content: flex-start; }
 .workspace-tools-separator {
   flex: none;
   align-self: stretch;
@@ -648,141 +498,89 @@ html[dir="rtl"] .workspace-toolbar { flex-direction: row; }
   margin-inline: var(--ui-space-6);
   margin-block: var(--ui-space-4);
 }
-.view-tools-separator { margin-inline: var(--ui-space-2); }
-.workspace-toolbar > .toolbar-actions { flex: 1; }
-.compact-node-card {
-  background: color-mix(in srgb, var(--node-color) 18%, var(--node-bg));
+.view-tools-separator {
+  margin-inline: var(--ui-space-2);
 }
-.compact-node-card .node-cover {
-  background: color-mix(in srgb, var(--node-color) 25%, var(--node-cover-base));
+.touch-node-drag {
+  touch-action: none;
 }
-.card-preview-header {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-8);
-  padding: var(--ui-space-8) var(--ui-space-12);
+.node-drag-surface {
+  display: inline-flex;
   flex: none;
-  min-inline-size: 0;
 }
-.card-preview-header .card-selection {
-  position: static;
-  flex: none;
-  margin: 0;
-}
-.card-preview-header .card-title { flex: 1; min-inline-size: 0; }
-.card-preview-header h3 {
-  flex: 1;
-  min-inline-size: 0;
-  margin: 0;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.card-preview-header .task-check { flex: none; }
-.card-preview-header { align-items: flex-start; }
-.card-preview-header .card-selection { align-self: flex-start; padding-block-start: var(--ui-space-6); }
-.touch-node-drag { touch-action: none; }
-.node-drag-surface { display: inline-flex; flex: none; }
 [data-touch-drag-row]:not(tr) {
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* Let the same native canvas viewport scroll in both axes from all table cells. */
-tr[data-touch-drag-row] > td {
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+.library-folder > .library-folder-name {
+  flex: 1;
+  min-inline-size: 0;
 }
-tr[data-touch-row-pickup] > td { background: var(--selected-bg); }
-
-.library-folder > .library-folder-name { flex: 1; min-inline-size: 0; }
-.card-preview-header .card-selection { background: transparent; padding: 0; inline-size: 24px; block-size: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 0; }
-.card-preview-header .card-title { align-self: flex-start; }
-.card-face-indicator { display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-space-4); flex: none; margin-inline-start: auto; padding: var(--ui-space-4) var(--ui-space-6); border: 1px solid var(--border); border-radius: var(--ui-dialog-radius); background: transparent; color: var(--muted); font-size: 0.75rem; white-space: nowrap; }
-.compact-node-card { transform-origin: center; backface-visibility: hidden; }
-.card-fixed-faces.card-flip-out { animation: card-turn-out 160ms ease-in both; }
-.card-fixed-faces.card-flip-in { animation: card-turn-in 160ms ease-out both; }
-@keyframes card-turn-out { from { transform: perspective(1000px) rotateY(0); } to { transform: perspective(1000px) rotateY(90deg); } }
-@keyframes card-turn-in { from { transform: perspective(1000px) rotateY(-90deg); } to { transform: perspective(1000px) rotateY(0); } }
-@media (prefers-reduced-motion: reduce) { .card-fixed-faces.card-flip-out, .card-fixed-faces.card-flip-in { animation-duration: 1ms; } }
-.card-fixed-faces { display: grid; flex: 1 1 auto; min-inline-size: 0; }
-.card-live-face { grid-area: 1 / 1; min-inline-size: 0; display: flex; flex-direction: column; }
-.card-preview-header { flex-direction: column; align-items: stretch; }
-.card-preview-controls { display: flex; align-items: center; gap: var(--ui-space-8); min-block-size: 28px; inline-size: 100%; }
-.card-preview-header .card-title { inline-size: 100%; align-self: stretch; }
-@include slides.title-alignment;
-@include slides.card-faces-and-frame;
-
-/* Keep the layout box stable while only the faces rotate. */
-.card-fixed-faces { transform-origin: center; backface-visibility: hidden; }
-.card-preview-header .card-title h3,
-.card-preview-header .card-title h3 > bdi {
-  display: block; min-inline-size: 0; max-inline-size: 100%;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-}
-
 /* Card headings scroll normally until an intentional hold starts a node move. */
-.hold-node-drag { touch-action: auto; -webkit-touch-callout: none; user-select: none; }
+.hold-node-drag {
+  touch-action: auto;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
 @include slides.vertical-swipe-surface;
 
-.node-card:has(.touch-pickup-active) { outline: 2px solid var(--accent); outline-offset: -2px; opacity: .75; cursor: grabbing; }
+.node-card:has(.touch-pickup-active) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  opacity: 0.75;
+  cursor: grabbing;
+}
 
 /* Grid insertion follows the inline axis, including its neighbouring card. */
 .grid-view > [data-drop-zone="before"]::before,
 .grid-view > [data-drop-zone="after"]::after,
 .grid-view > [data-drop-edge="after"]::after,
 .grid-view > [data-drop-edge="before"]::before {
-  content: ""; position: absolute; inset-block: 0; inset-inline: auto;
-  inline-size: 3px; block-size: auto; height: auto;
-  background: var(--accent); z-index: 4; pointer-events: none;
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: auto;
+  inline-size: 3px;
+  block-size: auto;
+  height: auto;
+  background: var(--accent);
+  z-index: 4;
+  pointer-events: none;
 }
 .grid-view > [data-drop-zone="before"]::before,
-.grid-view > [data-drop-edge="before"]::before { inset-inline-start: 0; }
+.grid-view > [data-drop-edge="before"]::before {
+  inset-inline-start: 0;
+}
 .grid-view > [data-drop-zone="after"]::after,
-.grid-view > [data-drop-edge="after"]::after { inset-inline-end: 0; }
+.grid-view > [data-drop-edge="after"]::after {
+  inset-inline-end: 0;
+}
 .grid-view > [data-drop-invalid="true"][data-drop-zone="before"]::before,
-.grid-view > [data-drop-invalid="true"][data-drop-zone="after"]::after { background: var(--error-text); }
+.grid-view > [data-drop-invalid="true"][data-drop-zone="after"]::after {
+  background: var(--error-text);
+}
 
 @include slides.fullscreen-and-controls;
 
 /* One uncropped image policy across cards, previews and current-item details. */
-.node-image, .table-image, .draft-image img { object-fit: contain; object-position: center; }
-.inspector-body > .node-card {
-  padding: var(--ui-space-8);
-  cursor: default;
+.node-image,
+.table-image {
+  object-fit: contain;
+  object-position: center;
 }
-.inspector-body > .node-card:has(.node-image) {
-  grid-template-columns: minmax(0, var(--ui-detail-image-width)) minmax(0, 1fr);
-}
-.inspector > .inspector-body .media-image-preview-trigger {
-  inline-size: max-content;
-  max-inline-size: 100%;
-  cursor: zoom-in;
-  justify-self: center;
-  align-self: start;
-}
-.inspector .media-image-preview-trigger > .node-image {
-  display: block;
-  inline-size: auto;
-  block-size: auto;
-  min-block-size: 0;
-  max-inline-size: 100%;
-  max-block-size: max(64px, calc(var(--ui-inspector-size) - 3rem));
-  padding: 0;
-  border: 0;
-}
-.draft-image img { inline-size: min(45%, 18rem); block-size: clamp(7rem, 22vw, 12rem); }
-
-.node-cover { display: flex; align-items: center; justify-content: center; }
-.inspector-body > .node-card:has(.node-cover) { grid-template-columns: minmax(0, var(--ui-detail-image-width)) minmax(0, 1fr); }
-.inspector .node-cover { inline-size: 100%; block-size: 100%; min-block-size: 0; max-block-size: max(64px, calc(var(--ui-inspector-size) - 3rem)); align-self: stretch; padding: var(--ui-space-8); box-sizing: border-box; }
 /* Drag feedback belongs only to validated drop targets, never ordinary hover/focus. */
-.app-shell[data-dragging="true"] :is(.outline-row,.library-tree):not([data-drop-zone]):not(.selected):hover { background: transparent; }
-.app-shell[data-dragging="true"] :is(button,.icon-button,.operation-menu .action-button):hover { background: transparent !important; color: inherit; }
-.app-shell[data-dragging="true"] :is(.canvas-scroll,.compact-select):focus-visible,
-.app-shell[data-dragging="true"] .compact-select:focus-within { outline: none; }
+.app-shell[data-dragging="true"]
+  :is(.outline-row, .library-tree):not([data-drop-zone]):not(.selected):hover {
+  background: transparent;
+}
+.app-shell[data-dragging="true"] :is(button, .icon-button, .operation-menu .action-button):hover {
+  background: transparent !important;
+  color: inherit;
+}
+.app-shell[data-dragging="true"] :is(.canvas-scroll, .compact-select):focus-visible,
+.app-shell[data-dragging="true"] .compact-select:focus-within {
+  outline: none;
+}
 
 @include slides.empty-state;

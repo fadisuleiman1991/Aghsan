@@ -24,9 +24,7 @@ export default function BackupsDialog() {
     [notice, setNotice] = useState(""),
     [selected, setSelected] = useState(""),
     [treeId, setTreeId] = useState(""),
-    [preview, setPreview] = useState<{ name: string; nodes: number } | null>(
-      null,
-    );
+    [preview, setPreview] = useState<{ name: string; nodes: number } | null>(null);
   async function load() {
     const result = await api("/api/backups");
     setBackups(result.backups);
@@ -49,16 +47,8 @@ export default function BackupsDialog() {
   const backup = backups.find((b) => b.id === selected);
   return (
     <div className="backups-panel">
-      <p>
-        {$tr(
-          messages.backupsArePrivateToTheAdminAnd,
-        )}
-      </p>
-      <p className="service-note">
-        {$tr(
-          messages.atLeast14BackupsAreRetainedPlus,
-        )}
-      </p>
+      <p className="action-hint">{$tr(messages.backupsArePrivateToTheAdminAnd)}</p>
+      <p className="service-note">{$tr(messages.atLeast14BackupsAreRetainedPlus)}</p>
       {error && (
         <p role="alert" className="form-error">
           {$tr(error)}
@@ -73,31 +63,28 @@ export default function BackupsDialog() {
             run(async () => {
               await api("/api/backups", { action: "create" });
               await load();
-              setNotice(
-                messages.backupCreatedAndVerifiedOldRevisionsSafely,
-              );
+              setNotice(messages.backupCreatedAndVerifiedOldRevisionsSafely);
             })
           }
         >
           <DatabaseBackup size={17} />
           {$tr(messages.backUpNow)}
         </ActionButton>
-        <ActionButton
-          className="button"
-          disabled={busy}
-          onClick={() => run(load)}
-        >
+        <ActionButton className="button" disabled={busy} onClick={() => run(load)}>
           <RefreshCw size={17} />
           {$tr(messages.refreshList)}
         </ActionButton>
       </div>
       <label>
-        <span>{$tr(messages.recoveryPoint)}<RequiredMark /></span>
+        <span>
+          {$tr(messages.recoveryPoint)}
+          <RequiredMark />
+        </span>
         <FieldMenu
           disabled={busy}
           aria-required="true"
           value={selected}
-          onValueChange={fieldValue => {
+          onValueChange={(fieldValue) => {
             setSelected(fieldValue);
             setTreeId("");
             setPreview(null);
@@ -116,12 +103,15 @@ export default function BackupsDialog() {
       {backup && (
         <>
           <label>
-            <span>{$tr(messages.treeToRestore)}<RequiredMark /></span>
+            <span>
+              {$tr(messages.treeToRestore)}
+              <RequiredMark />
+            </span>
             <FieldMenu
               disabled={busy}
               aria-required="true"
               value={treeId}
-              onValueChange={fieldValue => {
+              onValueChange={(fieldValue) => {
                 setTreeId(fieldValue);
                 setPreview(null);
               }}
@@ -129,8 +119,7 @@ export default function BackupsDialog() {
               <option value="">{$tr(messages.chooseATree)}</option>
               {backup.trees.map((t) => (
                 <option key={t.id} value={t.id}>
-                  <bdi>{t.name}</bdi> ·{" "}
-                  <CountLabel count={t.nodes} label={$tr(messages.nodes)} />
+                  <bdi>{t.name}</bdi> · <CountLabel count={t.nodes} label={$tr(messages.nodes)} />
                 </option>
               ))}
             </FieldMenu>
@@ -171,10 +160,9 @@ export default function BackupsDialog() {
                 return;
               }
               if (
-                !(await confirmAction(
-                  $tr(messages.createANewPrivateCopyOfThis), false,
-                  { submitLabel: $tr(messages.restoreAsAPrivateCopy) },
-                ))
+                !(await confirmAction($tr(messages.createANewPrivateCopyOfThis), false, {
+                  submitLabel: $tr(messages.restoreAsAPrivateCopy),
+                }))
               )
                 return;
               void run(async () => {

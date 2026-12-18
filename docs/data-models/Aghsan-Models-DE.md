@@ -98,6 +98,15 @@
 77. Position eines geteilten Baums
 78. Einstellungsdatensatz
 
+### Tabellen zur Zusammenarbeit
+
+79. Einzelne Baumberechtigung
+80. Änderungsvorschlag für einen Baum
+81. Abschnitt eines Änderungsvorschlags
+82. Aufgabenart
+83. Zusammenarbeit an einer Aufgabe
+84. Meldung zur Aufgabenzuweisung
+
 ## 2. Felder je Modell
 
 ### Bibliothek und Bäume
@@ -124,7 +133,7 @@ ID, Übergeordneter Knoten, Kategorie oder Element, Ebene, Name, Farbe, Datei od
 
 **6. Knotenebene**
 
-ID, Name.
+ID, Name, Übersetzter Name.
 
 **7. Baumübersicht in der Bibliothek**
 
@@ -132,7 +141,7 @@ ID, Eigentümer, Ordner, Typ, Name, Übersetzter Name, Sichtbarkeit, Farbe, Arch
 
 **8. Beziehungstyp**
 
-ID, Name.
+ID, Name, Übersetzter Name.
 
 **9. Eigenschaftsdefinition**
 
@@ -162,7 +171,7 @@ Originalname, Übersetzte Namen nach Sprache.
 
 **15. Einstellungen für Aufgabenphasen**
 
-Namen der Grundstatus, Zusätzliche Phasen vor „In Bearbeitung“, Zusätzliche Phasen danach, Reihenfolge der Phasen.
+Namen der Grundstatus, Zusätzliche Phasen vor „In Bearbeitung“, Zusätzliche Phasen danach, Reihenfolge der Phasen, Übersetzte Namen je Phase.
 
 **16. Zusätzliche Aufgabenphase**
 
@@ -170,7 +179,7 @@ ID, Name.
 
 **17. Angezeigte Aufgabenphase**
 
-ID, Name, Grundstatus.
+ID, Name, Grundstatus, Übersetzter Name.
 
 **18. Testfrage**
 
@@ -220,7 +229,7 @@ Ansicht, Kartenseite, Ausgewählter Knoten, Aktueller Zweig, Aufgeklappte Knoten
 
 **29. Gespeicherte Ansicht**
 
-ID, Name, Ansicht, Suchtext, Suchoptionen, Filter, Sortierung, Spalteneinstellungen, Layout der Aufgabentafel.
+ID, Name, Ansicht, Suchtext, Suchoptionen, Filter, Sortierung (Spalte, Richtung, optionale Reihenfolge fester Werte und Priorität der fixierten Sortierspalten), Spalteneinstellungen, Layout der Aufgabentafel, Übersetzter Name.
 
 **30. Einstellungen für Tabellenspalten**
 
@@ -228,11 +237,11 @@ Fixierte Spalten, Ausgeblendete Spalten, Reihenfolge der fixierten Spalten, Reih
 
 **31. Filterregel**
 
-Art der Übereinstimmung, Wert, Mehrere Werte, Ausschluss, Groß- und Kleinschreibung beachten.
+Art der Übereinstimmung, Wert, Mehrere Werte, Ausschluss, Groß- und Kleinschreibung beachten, Verknüpfung (UND/ODER; optional).
 
 **32. Suchoptionen**
 
-Zu durchsuchendes Feld, Art der Übereinstimmung, Wert, Mehrere Werte, Ausschluss, Groß- und Kleinschreibung beachten.
+Zu durchsuchendes Feld, Art der Übereinstimmung, Wert, Mehrere Werte, Ausschluss, Groß- und Kleinschreibung beachten. Optional: Logikfilter mit geordneten Paaren (Name, Ausdruck) und einem Ergebnisausdruck.
 
 **33. Sortierung**
 
@@ -423,3 +432,29 @@ Benutzerkonto, Baum-ID, Ordner des Benutzers.
 **78. Einstellungsdatensatz**
 
 Eigentümer, Name der Einstellung, Wert, Letzte Aktualisierung.
+
+### Tabellen zur Zusammenarbeit
+
+**79. Einzelne Baumberechtigung**
+
+Baum-ID, Konto-ID, Rolle, Letzte Änderung.
+
+**80. Änderungsvorschlag für einen Baum**
+
+ID, Baum-ID, Verfasserkonto, Ausgangsrevision, Erstellungszeit, Anzahl der Knoten, Anhangsreferenzen.
+
+**81. Abschnitt eines Änderungsvorschlags**
+
+Vorschlags-ID, Position, Inhalt.
+
+**82. Aufgabenart**
+
+ID, Baum-ID, Name, Farbe, Übersetzter Name.
+
+**83. Zusammenarbeit an einer Aufgabe**
+
+Baum-ID, Knoten-ID, ID der Aufgabenart, Konto der zuständigen Person, Aufgabenname, Letzte Änderung.
+
+**84. Meldung zur Aufgabenzuweisung**
+
+ID, Empfängerkonto, Baum-ID, Knoten-ID, Art der Meldung, Aufgabenname, Erstellungszeit, Lesezeit.

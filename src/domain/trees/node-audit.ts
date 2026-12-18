@@ -32,13 +32,16 @@ export function stampNodeAudit(
     const old = oldById.get(node.id);
     const audit = old && Object.hasOwn(history, node.id) ? history[node.id] : undefined;
     if (!old) return { ...node, _audit: { createdAt: at, createdBy: actor } };
-    if (JSON.stringify(old) === JSON.stringify(node)) return audit ? { ...node, _audit: audit } : node;
+    if (JSON.stringify(old) === JSON.stringify(node))
+      return audit ? { ...node, _audit: audit } : node;
     return { ...node, _audit: { ...audit, updatedAt: at, updatedBy: actor } };
   });
 }
 
 export function attachNodeAudit(nodes: Node[], history: NodeAuditIndex): StoredNode[] {
-  return nodes.map((node) => Object.hasOwn(history, node.id) ? { ...node, _audit: history[node.id] } : node);
+  return nodes.map((node) =>
+    Object.hasOwn(history, node.id) ? { ...node, _audit: history[node.id] } : node,
+  );
 }
 
 // Draft provenance is local UI feedback. The server independently stamps the
@@ -51,7 +54,7 @@ export function draftAuditChanges(
   at: number,
   actor?: AuditActor,
 ): NodeAuditIndex | undefined {
-  const priorById = new Map(previous.map(node => [node.id, node]));
+  const priorById = new Map(previous.map((node) => [node.id, node]));
   const pending = nodes.flatMap((node): [string, NodeAudit][] => {
     const { id } = node;
     const old = priorById.get(id);
@@ -64,12 +67,20 @@ export function draftAuditChanges(
   return pending.length ? Object.fromEntries(pending) : undefined;
 }
 
-export function visibleNodeAudit(id: string, saved?: NodeAuditIndex, drafts?: NodeAuditIndex): NodeAudit | undefined {
+export function visibleNodeAudit(
+  id: string,
+  saved?: NodeAuditIndex,
+  drafts?: NodeAuditIndex,
+): NodeAudit | undefined {
   const record = saved && Object.hasOwn(saved, id) ? saved[id] : undefined;
   const draft = drafts && Object.hasOwn(drafts, id) ? drafts[id] : undefined;
   if (!draft) return record;
-  return { ...record, ...draft,
+  return {
+    ...record,
+    ...draft,
     // A redo after a save cannot override the already-confirmed creation.
-    ...(record?.createdAt !== undefined ? { createdAt: record.createdAt, createdBy: record.createdBy } : {}),
+    ...(record?.createdAt !== undefined
+      ? { createdAt: record.createdAt, createdBy: record.createdBy }
+      : {}),
   };
 }

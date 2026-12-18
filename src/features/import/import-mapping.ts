@@ -49,31 +49,9 @@ export const importFields = [
 const aliases: Record<(typeof importFields)[number], string[]> = {
   name: ["__name", "name", "الاسم", "اسم", "Name", "Titel"],
   id: ["__id", "id", "المعرف", "المعرّف", "ID"],
-  parentId: [
-    "__parent",
-    "parentId",
-    "parent",
-    "الأصل",
-    "الاصل",
-    "Parent",
-    "Übergeordnet",
-  ],
-  kind: [
-    "__kind",
-    "kind",
-    "التمثيل",
-    "نوع",
-    "type",
-    "Representation",
-    "Darstellung",
-  ],
-  description: [
-    "__description",
-    "description",
-    "الوصف",
-    "Description",
-    "Beschreibung",
-  ],
+  parentId: ["__parent", "parentId", "parent", "الأصل", "الاصل", "Parent", "Übergeordnet"],
+  kind: ["__kind", "kind", "التمثيل", "نوع", "type", "Representation", "Darstellung"],
+  description: ["__description", "description", "الوصف", "Description", "Beschreibung"],
   color: ["__color", "color", "اللون", "Color", "Farbe"],
   image: ["__image", "image", "الصورة", "Image", "Bild"],
   depth: ["depth", "level", "العمق", "المستوى", "Tiefe", "Ebene"],
@@ -81,26 +59,19 @@ const aliases: Record<(typeof importFields)[number], string[]> = {
 export function detectMapping(columns: string[]): ImportMapping {
   const match = (field: (typeof importFields)[number]) =>
     aliases[field]
-      .map((a) =>
-        columns.find((c) => c.toLocaleLowerCase() === a.toLocaleLowerCase()),
-      )
+      .map((a) => columns.find((c) => c.toLocaleLowerCase() === a.toLocaleLowerCase()))
       .find(Boolean) || "";
   const result = Object.fromEntries(
     importFields.map((k) => [k, match(k)]),
   ) as unknown as ImportMapping;
-  if (!result.name)
-    result.name =
-      columns.find((c) => !c.startsWith("__") && c !== "props") || "";
+  if (!result.name) result.name = columns.find((c) => !c.startsWith("__") && c !== "props") || "";
   const used = new Set(importFields.map((k) => result[k]));
   return {
     ...result,
     categoryValue: "category",
     itemValue: "item",
     properties: columns.filter(
-      (c) =>
-        !used.has(c) &&
-        !c.startsWith("__") &&
-        !["props", "order", "done"].includes(c),
+      (c) => !used.has(c) && !c.startsWith("__") && !["props", "order", "done"].includes(c),
     ),
   };
 }
@@ -108,10 +79,7 @@ export function normalizeImage(raw: string, origin: string) {
   if (!raw) return "";
   try {
     const url = new URL(raw, origin);
-    if (
-      url.origin === origin &&
-      isValidNodeMediaReference(url.pathname + url.search)
-    )
+    if (url.origin === origin && isValidNodeMediaReference(url.pathname + url.search))
       return url.pathname + url.search;
   } catch {}
   return "";
@@ -130,8 +98,7 @@ export function recordsToNodes(
         : String(row[key])
       : "";
   const rows = records.filter((r) => text(r, mapping.name).trim());
-  if (!rows.length)
-    throw Error(messages.importNameFieldRequired);
+  if (!rows.length) throw Error(messages.importNameFieldRequired);
   const ids = new Map<string, string>(),
     names = new Map<string, string | null>();
   const nodes: Node[] = rows.map((r, i) => {
@@ -182,9 +149,10 @@ export function recordsToNodes(
       parentId: null,
       kind: category ? "category" : "item",
       name: name.slice(0, 200),
-      description: (
-        text(r, mapping.description) || (name.length > 200 ? name : "")
-      ).slice(0, 20000),
+      description: (text(r, mapping.description) || (name.length > 200 ? name : "")).slice(
+        0,
+        20000,
+      ),
       color: /^#[0-9a-f]{6}$/i.test(text(r, mapping.color))
         ? text(r, mapping.color)
         : dataColors.node,
@@ -203,10 +171,7 @@ export function recordsToNodes(
       if (parent) {
         const found = ids.get(parent) || names.get(parent);
         if (found) n.parentId = found;
-        else
-          warnings.push(
-            messages.importParentMissingOrAmbiguous + n.name,
-          );
+        else warnings.push(messages.importParentMissingOrAmbiguous + n.name);
       }
     } else if (mapping.depth) {
       const raw = Number(text(r, mapping.depth));
@@ -248,13 +213,9 @@ export function recordsToNodes(
   return validateNodes(nodes);
 }
 // Delimiter-based templates, never executable expressions or user-supplied regex.
-export function parseTemplate(
-  text: string,
-  template: string,
-): Record<string, string> {
+export function parseTemplate(text: string, template: string): Record<string, string> {
   const matches = [...template.matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)];
-  if (!matches.length || matches.length > 30)
-    throw Error(messages.importUseSeparatedFields);
+  if (!matches.length || matches.length > 30) throw Error(messages.importUseSeparatedFields);
   const result: Record<string, string> = {};
   let cursor = 0;
   const prefix = template.slice(0, matches[0].index);
@@ -267,8 +228,7 @@ export function parseTemplate(
       end,
       i + 1 < matches.length ? matches[i + 1].index : undefined,
     );
-    if (i + 1 < matches.length && !delimiter)
-      throw Error(messages.importSeparateProperties);
+    if (i + 1 < matches.length && !delimiter) throw Error(messages.importSeparateProperties);
     const next = delimiter ? text.indexOf(delimiter, cursor) : text.length;
     if (next < 0) return { name: text };
     result[match[1]] = text.slice(cursor, next);

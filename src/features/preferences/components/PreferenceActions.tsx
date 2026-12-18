@@ -10,10 +10,7 @@ import SettingsChoiceRow from "./SettingsChoiceRow";
 
 export function WorkspaceViewPreferences() {
   const { $tr, inspectorSize, setInspectorSize } = useWorkspace();
-  const [motion, setMotion] = useSavedState<MotionMode>(
-    "account:motion",
-    "auto",
-  );
+  const [motion, setMotion] = useSavedState<MotionMode>("account:motion", "auto");
   const [sizeOpen, setSizeOpen] = useState(false);
   const sizeId = useId();
   const sizeLabel = $tr(messages.itemPanelSizeOnThisDevice);
@@ -56,15 +53,9 @@ export function WorkspaceViewPreferences() {
 }
 
 export function WorkspaceDeviceActions() {
-  const {
-    $tr,
-    busy,
-    resetPreferences,
-    openChildModal,
-    setDraftTreeId,
-    preferences,
-    user,
-  } = useWorkspace();
+  const syncMessageId = useId();
+  const { $tr, busy, resetPreferences, openChildModal, setDraftTreeId, preferences, user } =
+    useWorkspace();
   return (
     <>
       <ActionButton
@@ -77,17 +68,19 @@ export function WorkspaceDeviceActions() {
         <FileClock aria-hidden="true" />
         {$tr(messages.draftsOnThisDevice)}
       </ActionButton>
-      <ActionButton
-        disabled={busy || !preferences.ready}
-        onClick={resetPreferences}
-      >
+      <ActionButton disabled={busy || !preferences.ready} onClick={resetPreferences}>
         <RotateCcw aria-hidden="true" />
         {$tr(messages.resetPreferencesToDefaults)}
       </ActionButton>
       {preferences.error && (
-        <div role="alert">
-          <p>{$tr(preferences.error)}</p>
-          <ActionButton onClick={() => preferences.load(user?.id || null)}>
+        <div className="settings-sync-notice">
+          <p className="action-hint" id={syncMessageId} role="alert">
+            {$tr(preferences.error)}
+          </p>
+          <ActionButton
+            aria-describedby={syncMessageId}
+            onClick={() => preferences.load(user?.id || null)}
+          >
             <RotateCcw aria-hidden="true" />
             {$tr(messages.retrySynchronization)}
           </ActionButton>

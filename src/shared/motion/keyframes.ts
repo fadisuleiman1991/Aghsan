@@ -1,8 +1,5 @@
 export function movementFrames(dx: number, dy: number) {
-  return [
-    { transform: `translate(${dx}px, ${dy}px)` },
-    { transform: "translate(0px, 0px)" },
-  ];
+  return [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0px, 0px)" }];
 }
 export function navigationMotion(
   old: {

@@ -24,47 +24,32 @@ export default function ChatDialog() {
     modal === "chat" &&
     tree && (
       <div className="chat">
-        <p>
-          {$tr(
-            messages.enterARequestToApplyToThe,
-          )}
-        </p>
+        <p>{$tr(messages.enterARequestToApplyToThe)}</p>
         <label>
           {$tr(messages.mode)}
           <FieldMenu
             value={chatMode}
-            onValueChange={fieldValue => {
+            onValueChange={(fieldValue) => {
               setChatMode(fieldValue);
               setChatPlan(null);
             }}
           >
-            <option value="commands">
-              {$tr(messages.commandAssistantWorksLocally)}
-            </option>
-            <option value="ai">
-              {$tr(messages.aiRequiresServiceConnection)}
-            </option>
+            <option value="commands">{$tr(messages.commandAssistantWorksLocally)}</option>
+            <option value="ai">{$tr(messages.aiRequiresServiceConnection)}</option>
           </FieldMenu>
         </label>
         {chatMode === "ai" && !capabilities.aiEnabled && (
-          <p className="service-note">
-            {$tr(messages.theAiServiceIsNotConnectedYet)}
-          </p>
+          <p className="service-note">{$tr(messages.theAiServiceIsNotConnectedYet)}</p>
         )}
-        <p className="muted">
-          {$tr(
-            messages.exampleAddCategoryProgrammingOrAddItem,
-          )}
-        </p>
+        <p className="muted">{$tr(messages.exampleAddCategoryProgrammingOrAddItem)}</p>
         {chatMode === "ai" && (
-          <p className="service-note">
-            {$tr(
-              messages.yourMessageAndSelectedBranchDataWill,
-            )}
-          </p>
+          <p className="service-note">{$tr(messages.yourMessageAndSelectedBranchDataWill)}</p>
         )}
         <label>
-          <span>{$tr(messages.yourMessageToTheAssistant)}<RequiredMark /></span>
+          <span>
+            {$tr(messages.yourMessageToTheAssistant)}
+            <RequiredMark />
+          </span>
           <textarea
             rows={4}
             aria-required="true"
@@ -74,11 +59,7 @@ export default function ChatDialog() {
         </label>
         <button
           className="button primary full"
-          disabled={
-            busy ||
-            !chatMessage.trim() ||
-            (chatMode === "ai" && !capabilities.aiEnabled)
-          }
+          disabled={busy || !chatMessage.trim() || (chatMode === "ai" && !capabilities.aiEnabled)}
           onClick={chat}
         >
           <Send size={16} />
@@ -91,9 +72,7 @@ export default function ChatDialog() {
               {chatPlan.operations.map((op, i) => (
                 <li key={i}>
                   <strong>{op.action}</strong>{" "}
-                  {op.name ||
-                    tree.nodes.find((n) => n.id === op.id)?.name ||
-                    op.id}
+                  {op.name || tree.nodes.find((n) => n.id === op.id)?.name || op.id}
                 </li>
               ))}
             </ol>

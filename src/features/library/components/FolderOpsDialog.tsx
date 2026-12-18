@@ -34,10 +34,7 @@ export default function FolderOpsDialog() {
   return (
     <div className="operation-menu embedded">
       <h3 className="folder-menu-name">
-        <span
-          className="folder-color-dot"
-          style={{ background: folder.color }}
-        />
+        <span className="folder-color-dot" style={{ background: folder.color }} />
         <bdi>{folder.name}</bdi>
       </h3>
       <ActionButton disabled={busy} onClick={() => newFolder(folder.id)}>
@@ -48,10 +45,20 @@ export default function FolderOpsDialog() {
         <Pencil />
         {$tr(messages.editNameAndColor)}
       </ActionButton>
-      <ActionButton disabled={busy} onClick={() => run(async () => {
-        await folderRequest({ action: "archiveLibraryItem", kind:"folder", id: folder.id, archived: folder.archived !== 1 });
-        setModal(null);
-      })}>
+      <ActionButton
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            await folderRequest({
+              action: "archiveLibraryItem",
+              kind: "folder",
+              id: folder.id,
+              archived: folder.archived !== 1,
+            });
+            setModal(null);
+          })
+        }
+      >
         {folder.archived === 1 ? <ArchiveRestore /> : <Archive />}
         {$tr(folder.archived === 1 ? messages.libraryUnarchiveItem : messages.libraryArchiveItem)}
       </ActionButton>
@@ -60,10 +67,9 @@ export default function FolderOpsDialog() {
         className="danger"
         onClick={async () => {
           if (
-            (await confirmAction(
-              $tr(
-                messages.deleteTheFolderAndMoveItsContents,
-              ), true, { submitLabel: $tr(messages.deleteFolderKeepContents) }))
+            await confirmAction($tr(messages.deleteTheFolderAndMoveItsContents), true, {
+              submitLabel: $tr(messages.deleteFolderKeepContents),
+            })
           )
             run(async () => {
               await folderRequest({ action: "deleteFolder", id: folder.id });

@@ -19,9 +19,7 @@ async function ocrWorker(options: Options) {
     langPath: new URL("/ocr/lang", location.origin).href,
     gzip: true,
     logger: (progress) => {
-      options.progress?.(
-        "OCR " + Math.round((progress.progress || 0) * 100) + "%",
-      );
+      options.progress?.("OCR " + Math.round((progress.progress || 0) * 100) + "%");
     },
   });
 }
@@ -60,9 +58,12 @@ export async function readDocument(
   const pages: string[] = [];
   try {
     if (options.useAghsanAttachment && !options.forceOcr) {
-      const attachments = await pdf.getAttachments().catch(()=>null);
-      const name="aghsan-tree.txt", attachment=attachments?.get(name);
-      const embedded=attachment && (attachment.content ?? await pdf.getAttachmentContent(name).catch(()=>null));
+      const attachments = await pdf.getAttachments().catch(() => null);
+      const name = "aghsan-tree.txt",
+        attachment = attachments?.get(name);
+      const embedded =
+        attachment &&
+        (attachment.content ?? (await pdf.getAttachmentContent(name).catch(() => null)));
       if (embedded && embedded.length <= 4 * 1024 * 1024) {
         const text = new TextDecoder().decode(embedded);
         options.onText?.(text);
@@ -85,10 +86,7 @@ export async function readDocument(
       if (options.forceOcr || text.trim().length < 15) {
         if (!worker) worker = await ocrWorker(options);
         const viewport = page.getViewport({ scale: 1.6 });
-        const scale = Math.min(
-          1,
-          2400 / Math.max(viewport.width, viewport.height),
-        );
+        const scale = Math.min(1, 2400 / Math.max(viewport.width, viewport.height));
         const final = page.getViewport({ scale: 1.6 * scale });
         const canvas = document.createElement("canvas");
         canvas.width = Math.ceil(final.width);

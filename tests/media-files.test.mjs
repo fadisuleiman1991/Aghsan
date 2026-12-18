@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const records = new Map(), objects = new Map(), published = new Set();
+let failRecord = false;
 globalThis.__env = {
   AUTH_PEPPER: "test",
   DB: { prepare(sql) { return { bind(...args) { return {
@@ -16,12 +17,14 @@ globalThis.__env = {
     },
     async run() {
       if (!sql.startsWith("INSERT INTO media")) throw new Error(sql);
+      if (failRecord) throw new Error("test database failure");
       records.set(args[0], { owner: args[1], mime: args[2] });
     },
   }; } }; } },
   BUCKET: {
     async put(id, file, { customMetadata }) {
-      const bytes = new Uint8Array(await file.arrayBuffer());
+      assert.ok(file instanceof Uint8Array, "send explicit bytes, not the multipart File");
+      const bytes = file.slice();
       objects.set(id, { size: bytes.length, bytes, customMetadata });
     },
     async head(id) { return objects.get(id); },
@@ -110,4 +113,79 @@ test("owner can attach a video and seek; anonymous read requires a public refere
   assert.equal(doc.headers.get("content-type"), "application/octet-stream");
   assert.equal(doc.headers.get("x-content-type-options"), "nosniff");
   assert.match(doc.headers.get("content-disposition"), /^attachment;/);
+});
+
+test("node attachment uploads handle empty upstream responses, login, and size errors without a JSON exception", async () => {
+  const { uploadNodeAttachment } = await import("../src/features/tree-editor/node-form/upload-node-attachment.ts");
+  const { messages } = await import("../src/shared/i18n/translations.ts");
+  const file = new File(["sample"], "مرفق.txt", { type: "text/plain" });
+  const errors = [
+    [new Response(null, { status: 204 }), messages.nodeAttachmentUploadFailed],
+    [new Response("<html>Bad gateway</html>", { status: 502 }), messages.nodeAttachmentUploadFailed],
+    [new Response(null, { status: 413 }), messages.attachmentTooLarge],
+    [new Response(null, { status: 401 }), messages.pleaseLogIn],
+    ...[messages.nodeAttachmentStorageUnavailable, messages.nodeAttachmentStorageNotConfigured, messages.nodeAttachmentRecordUnavailable]
+      .map(error => [Response.json({error}, {status: 503}), error]),
+  ];
+  for (const [response, message] of errors) {
+    await assert.rejects(uploadNodeAttachment(file, async () => response), {message});
+  }
+  await assert.rejects(uploadNodeAttachment(file, async () => { throw new TypeError("fetch failed"); }),
+    {message: messages.nodeAttachmentUploadFailed});
+  await assert.rejects(uploadNodeAttachment(new File([], "empty.txt"), () => assert.fail("request sent for empty file")),
+    {message: messages.chooseAttachment});
+  await assert.rejects(uploadNodeAttachment(new File([new Uint8Array(16 * 1024 * 1024 + 1)], "large.bin"),
+    () => assert.fail("request sent for oversized file")), {message: messages.attachmentTooLarge});
+  const url = "/api/media?id=ab89aead-b59c-4377-9c0e-afc2bd0c1a14";
+  assert.equal(await uploadNodeAttachment(file, async (path, init) => {
+    assert.equal(path, "/api/media");
+    assert.equal(init.method, "POST");
+    assert.equal(init.body.get("file").name, "مرفق.txt");
+    return Response.json({ url });
+  }), url);
+});
+
+test("node attachment storage failure returns a localized JSON error without writing metadata", async () => {
+  const { POST } = await import("../app/api/media/route.ts");
+  const { messages } = await import("../src/shared/i18n/translations.ts");
+  const origin = "https://aghsan.example.test";
+  const cookie = "tree_session=" + "a".repeat(64);
+  const oldPut = globalThis.__env.BUCKET.put;
+  globalThis.__env.BUCKET.put = async () => { throw new Error("test storage failure"); };
+  const count = records.size;
+  try {
+    const body = new FormData();
+    body.append("file", new File(["sample"], "attachment.txt"));
+    const response = await POST(new Request(origin + "/api/media", {method:"POST", headers:{Origin:origin,Cookie:cookie}, body}));
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {error:messages.nodeAttachmentStorageUnavailable});
+    assert.equal(records.size, count);
+  } finally {
+    globalThis.__env.BUCKET.put = oldPut;
+  }
+});
+
+test("missing bucket and failed media metadata writes are distinguished", async () => {
+  const { POST } = await import("../app/api/media/route.ts");
+  const { messages } = await import("../src/shared/i18n/translations.ts");
+  const origin = "https://aghsan.example.test";
+  const cookie = "tree_session=" + "a".repeat(64);
+  const upload = () => {
+    const body = new FormData();
+    body.append("file", new File(["sample"], "مرفق.txt"));
+    return POST(new Request(origin + "/api/media", {method:"POST", headers:{Origin:origin,Cookie:cookie}, body}));
+  };
+  const bucket = globalThis.__env.BUCKET;
+  try {
+    globalThis.__env.BUCKET = undefined;
+    const unavailable = await upload();
+    assert.equal(unavailable.status, 503);
+    assert.deepEqual(await unavailable.json(), {error:messages.nodeAttachmentStorageNotConfigured});
+  } finally { globalThis.__env.BUCKET = bucket; }
+  try {
+    failRecord = true;
+    const databaseError = await upload();
+    assert.equal(databaseError.status, 503);
+    assert.deepEqual(await databaseError.json(), {error:messages.nodeAttachmentRecordUnavailable});
+  } finally { failRecord = false; }
 });

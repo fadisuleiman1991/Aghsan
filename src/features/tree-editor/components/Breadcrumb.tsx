@@ -8,8 +8,7 @@ import { usePreferences } from "../../preferences/preferences";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function Breadcrumb() {
-  const { setScope, setSelected, $tr, scope, current, tree, owned, view } =
-    useWorkspace();
+  const { setScope, setSelected, $tr, scope, current, tree, canEdit, view } = useWorkspace();
   const { activeLanguage, dataDictionary } = usePreferences();
   if (!tree) return null;
   const nodes = tree.nodes;
@@ -17,12 +16,15 @@ export default function Breadcrumb() {
   function goTo(id: string | null) {
     const scopePath = nodePath(nodes, scope);
     const targetIndex = id === null ? -1 : scopePath.findIndex((node) => node.id === id);
-    const returning = scope && (id === null || (targetIndex >= 0 && targetIndex < scopePath.length - 1));
+    const returning =
+      scope && (id === null || (targetIndex >= 0 && targetIndex < scopePath.length - 1));
     setScope(id);
     // On the way out, show the branch we just left, not an unrelated first card.
-    setSelected(returning && (view === "grid" || view === "slides")
-      ? scopePath[targetIndex + 1]?.id ?? id
-      : id);
+    setSelected(
+      returning && (view === "grid" || view === "slides")
+        ? (scopePath[targetIndex + 1]?.id ?? id)
+        : id,
+    );
   }
   return (
     <nav className="breadcrumb" data-focus-group="path" aria-label={$tr(messages.currentNodePath)}>
@@ -36,11 +38,7 @@ export default function Breadcrumb() {
       </button>
       {path.map((node, index) => (
         <Fragment key={node.id}>
-          <ChevronLeft
-            size={13}
-            className="breadcrumb-separator"
-            aria-hidden="true"
-          />
+          <ChevronLeft size={13} className="breadcrumb-separator" aria-hidden="true" />
           <button
             type="button"
             title={translatedTreeText(node, node.name, activeLanguage, dataDictionary)}
@@ -52,9 +50,7 @@ export default function Breadcrumb() {
         </Fragment>
       ))}
       <span className="breadcrumb-hint">
-        {owned
-          ? $tr(messages.dragANodeOntoAnotherToMove)
-          : $tr(messages.readOnlyView)}
+        {canEdit ? $tr(messages.dragANodeOntoAnotherToMove) : $tr(messages.readOnlyView)}
       </span>
     </nav>
   );

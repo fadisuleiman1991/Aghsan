@@ -6,8 +6,7 @@ type Expr =
   | { kind: "binary"; op: string; left: Expr; right: Expr }
   | { kind: "unary"; op: string; value: Expr };
 export function parsePropertyExpression(source: string) {
-  if (!source.trim() || source.length > 2000)
-    throw Error(messages.invalidDefaultValueExpression);
+  if (!source.trim() || source.length > 2000) throw Error(messages.invalidDefaultValueExpression);
   const tokens: string[] = [];
   const re =
     /\s*(\{\{[^{}]{1,250}\}\}|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|"(?:[^"\\]|\\.)*"|[()+\-*/%])/gy;
@@ -15,8 +14,7 @@ export function parsePropertyExpression(source: string) {
   while (position < source.trimEnd().length) {
     re.lastIndex = position;
     const match = re.exec(source);
-    if (!match || tokens.length >= 500)
-      throw Error(messages.invalidDefaultValueExpression);
+    if (!match || tokens.length >= 500) throw Error(messages.invalidDefaultValueExpression);
     tokens.push(match[1]);
     position = re.lastIndex;
   }
@@ -28,23 +26,20 @@ export function parsePropertyExpression(source: string) {
     let left: Expr;
     if (token === "(") {
       left = read(0, depth + 1);
-      if (tokens[index++] !== ")")
-        throw Error(messages.invalidDefaultValueExpression);
+      if (tokens[index++] !== ")") throw Error(messages.invalidDefaultValueExpression);
     } else if (token === "+" || token === "-")
       left = { kind: "unary", op: token, value: read(3, depth + 1) };
     else if (token?.startsWith("{{")) {
       const key = token.slice(2, -2).trim();
       references.add(key);
       left = { kind: "ref", key };
-    } else if (token?.startsWith('"'))
-      left = { kind: "value", value: JSON.parse(token) };
+    } else if (token?.startsWith('"')) left = { kind: "value", value: JSON.parse(token) };
     else if (token !== undefined && Number.isFinite(Number(token)))
       left = { kind: "value", value: Number(token) };
     else throw Error(messages.invalidDefaultValueExpression);
     while (index < tokens.length) {
       const op = tokens[index],
-        priority =
-          op === "+" || op === "-" ? 1 : ["*", "/", "%"].includes(op) ? 2 : 0;
+        priority = op === "+" || op === "-" ? 1 : ["*", "/", "%"].includes(op) ? 2 : 0;
       if (!priority || priority < min) break;
       index++;
       left = { kind: "binary", op, left, right: read(priority + 1, depth + 1) };
@@ -56,8 +51,7 @@ export function parsePropertyExpression(source: string) {
   function evaluate(resolve: (key: string) => string | number) {
     const number = (v: string | number) => {
       const n = Number(v);
-      if (!Number.isFinite(n))
-        throw Error(messages.theExpressionResultDoesNotMatchThe);
+      if (!Number.isFinite(n)) throw Error(messages.theExpressionResultDoesNotMatchThe);
       return n;
     };
     const visit = (e: Expr): string | number => {
@@ -79,10 +73,7 @@ export function parsePropertyExpression(source: string) {
               : e.op === "/"
                 ? number(a) / number(b)
                 : number(a) % number(b);
-      if (
-        (typeof result === "number" && !Number.isFinite(result)) ||
-        String(result).length > 10000
-      )
+      if ((typeof result === "number" && !Number.isFinite(result)) || String(result).length > 10000)
         throw Error(messages.theExpressionResultDoesNotMatchThe);
       return result;
     };

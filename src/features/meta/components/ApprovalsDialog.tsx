@@ -4,8 +4,7 @@ import { Check, X } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function ApprovalsDialog() {
-  const { modal, trees, $tr, typeName, setModal, openTree, visibility } =
-    useWorkspace();
+  const { modal, trees, $tr, typeName, setModal, openTree, visibility } = useWorkspace();
   return (
     modal === "approvals" && (
       <div>
@@ -51,10 +50,7 @@ export default function ApprovalsDialog() {
               <span>
                 <bdi>{t.name}</bdi>
               </span>
-              <button
-                className="text-button"
-                onClick={() => visibility("unpublish", t.id)}
-              >
+              <button className="text-button" onClick={() => visibility("unpublish", t.id)}>
                 {$tr(messages.unpublish)}
               </button>
             </div>

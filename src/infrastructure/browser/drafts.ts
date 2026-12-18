@@ -10,8 +10,7 @@ export type Draft = {
 function database(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const r = indexedDB.open("aghsan-drafts", 1);
-    r.onupgradeneeded = () =>
-      r.result.createObjectStore("drafts", { keyPath: "key" });
+    r.onupgradeneeded = () => r.result.createObjectStore("drafts", { keyPath: "key" });
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });

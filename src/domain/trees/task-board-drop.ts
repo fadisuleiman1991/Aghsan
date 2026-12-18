@@ -17,17 +17,27 @@ export function taskBoardBlockedTargets(nodes: Node[], selected: ReadonlySet<str
 }
 
 /** One atomic edit: a stage-only drop preserves structure; a card drop also moves the selected branches. */
-export function dropBoardTasks(nodes: Node[], selected: ReadonlySet<string>, stages: TaskStage[], drop: TaskBoardDrop): Node[] {
-  const stage = stages.find(row => row.id === drop.stageId);
+export function dropBoardTasks(
+  nodes: Node[],
+  selected: ReadonlySet<string>,
+  stages: TaskStage[],
+  drop: TaskBoardDrop,
+): Node[] {
+  const stage = stages.find((row) => row.id === drop.stageId);
   if (!stage) return nodes;
   const { byId } = nodeIndex(nodes);
-  const items = new Set([...selected].filter(id => byId.get(id)?.kind === "item"));
+  const items = new Set([...selected].filter((id) => byId.get(id)?.kind === "item"));
   if (!items.size) return nodes;
   let next = nodes;
   if (drop.cardId) {
     const target = byId.get(drop.cardId);
-    if (!target || target.kind !== "item" || currentTaskStage(target, stages).id !== stage.id ||
-        taskBoardBlockedTargets(nodes, items).has(target.id)) return nodes;
+    if (
+      !target ||
+      target.kind !== "item" ||
+      currentTaskStage(target, stages).id !== stage.id ||
+      taskBoardBlockedTargets(nodes, items).has(target.id)
+    )
+      return nodes;
     next = dropSelectedBranches(nodes, items, target, drop.zone);
   }
   const changed = moveTasksToStage(next, items, stage, stages);

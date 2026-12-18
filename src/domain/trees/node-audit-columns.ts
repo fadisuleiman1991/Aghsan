@@ -23,5 +23,7 @@ export function nodeAuditColumnValue(
     return at === undefined ? "" : dates.format(at);
   }
   const actor = column === "nodeCreatedBy" ? audit?.createdBy : audit?.updatedBy;
-  return (language.split("-")[0] === "ar" ? actor?.arabicName : undefined) ?? actor?.primaryName ?? "";
+  return (
+    (language.split("-")[0] === "ar" ? actor?.arabicName : undefined) ?? actor?.primaryName ?? ""
+  );
 }

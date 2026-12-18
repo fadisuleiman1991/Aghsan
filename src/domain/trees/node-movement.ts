@@ -1,12 +1,7 @@
 import { messages } from "../../shared/i18n/translations";
 import { children, descendants, validateNodes } from "./model";
 import type { Node } from "./model";
-export type BranchMove =
-  | "indent"
-  | "indentOnly"
-  | "outdent"
-  | "outdentMerge"
-  | "outdentOnly";
+export type BranchMove = "indent" | "indentOnly" | "outdent" | "outdentMerge" | "outdentOnly";
 export function relocate(
   nodes: Node[],
   id: string,
@@ -29,28 +24,18 @@ export function relocate(
     n.id === id ? (alone ? children(nodes, id) : []) : [n],
   );
   const target =
-    parentId === node.parentId
-      ? old
-      : children(next, parentId).filter((n) => n.id !== id);
-  const index = before
-    ? target.findIndex((n) => n.id === before)
-    : target.length;
+    parentId === node.parentId ? old : children(next, parentId).filter((n) => n.id !== id);
+  const index = before ? target.findIndex((n) => n.id === before) : target.length;
   if (index < 0) throw Error(messages.invalidDropPosition);
   target.splice(index, 0, next.find((n) => n.id === id)!);
   const orders = new Map([
     ...old.map((n, i) => [n.id, i] as const),
     ...target.map((n, i) => [n.id, i] as const),
   ]);
-  next = next.map((n) =>
-    orders.has(n.id) ? { ...n, order: orders.get(n.id)! } : n,
-  );
+  next = next.map((n) => (orders.has(n.id) ? { ...n, order: orders.get(n.id)! } : n));
   return validateNodes(next);
 }
-export function branchMove(
-  nodes: Node[],
-  id: string,
-  mode: BranchMove,
-): Node[] {
+export function branchMove(nodes: Node[], id: string, mode: BranchMove): Node[] {
   const node = nodes.find((n) => n.id === id);
   if (!node) throw Error(messages.nodeNotFound);
   const siblings = children(nodes, node.parentId),
@@ -65,9 +50,7 @@ export function branchMove(
       const orders = new Map(direct.map((n, i) => [n.id, start + i]));
       return validateNodes(
         next.map((n) =>
-          orders.has(n.id)
-            ? { ...n, parentId: previous.id, order: orders.get(n.id)! }
-            : n,
+          orders.has(n.id) ? { ...n, parentId: previous.id, order: orders.get(n.id)! } : n,
         ),
       );
     }

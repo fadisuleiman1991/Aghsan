@@ -1,23 +1,76 @@
+/* TreeCanvas (.canvas-scroll) is the native scroll owner on both axes.
+   The wrapper must not intercept scrolling or form a sticky containing block. */
+.data-table-wrap {
+  position: relative;
+  overflow: visible;
+}
+.table-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding: var(--ui-space-12) var(--ui-space-16);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ui-space-8);
+}
 .data-table {
-  width: max-content;
-  min-width: 0;
+  inline-size: max-content;
+  min-inline-size: 0;
   table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  white-space: nowrap;
 }
 .data-table th {
-  min-width: 0;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  min-inline-size: 0;
   padding: var(--ui-space-6) var(--ui-space-8);
+  text-align: start;
+  border-block-end: 1px solid var(--border);
+  color: var(--table-header-text);
+  background: var(--table-header-bg);
 }
-.data-table tbody tr[data-node-id] { cursor: pointer; }
+.data-table th input {
+  font-size: 0.8rem;
+  padding: var(--ui-space-5) var(--ui-space-8);
+  margin-block-start: var(--ui-space-6);
+  background: var(--table-input-bg);
+}
+.column-header button {
+  padding: 0;
+}
+.data-table tbody tr[data-node-id] {
+  cursor: pointer;
+}
 .data-table td {
-  max-width: none;
+  border-block-end: 1px solid var(--border);
   padding: var(--ui-space-2) var(--ui-space-6);
-  height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  block-size: 36px;
 }
-.data-table .sticky-name {
-  width: auto;
-  min-width: 0;
-  max-width: none;
+.data-table tr.selected td {
+  background: var(--table-selected-bg);
 }
+
+/* Normal panning uses the canvas; a deliberate long hold is managed by TableDragRow. */
+tr[data-touch-drag-row] > td {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+tr[data-touch-row-pickup] > td {
+  background: var(--selected-bg);
+}
+
+/* Let sparse tables fill desktop free space without stretching user widths. */
+.app-shell[data-desktop-workspace] .canvas-scroll .data-table:not([data-fixed-widths]) {
+  min-inline-size: 100%;
+}
+
 .table-node .node-name {
   min-width: 3ch;
   max-width: 28ch;
@@ -73,6 +126,13 @@
   color: var(--accent);
   background: var(--selected-bg);
 }
+.column-header > .column-filter-join {
+  block-size: 24px;
+  inline-size: 33px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0;
+}
 .column-filter-dialog {
   width: min(440px, calc(100vw - 24px));
   text-align: start;
@@ -116,36 +176,6 @@
   font-size: 0.875rem;
   margin-top: var(--ui-space-12);
 }
-.inspector-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-space-6);
-  min-width: 0;
-  padding: 0;
-  margin-inline-end: auto;
-  font-size: inherit;
-}
-.canvas-layout.inspector-collapsed {
-  grid-template-rows: minmax(0, 1fr) 36px;
-}
-.inspector-body[hidden] {
-  display: none;
-}
-@media (max-width: 760px) {
-  .canvas-layout.inspector-collapsed {
-    grid-template-rows: minmax(0, 1fr) 32px;
-  }
-}
-
-.inspector-collapsed .inspector-title {
-  min-height: 0;
-  height: 100%;
-  padding-block: var(--ui-space-2);
-}
-.inspector-collapsed .inspector-title .icon-button {
-  height: 26px;
-}
-
 .column-header {
   display: flex;
   align-items: center;
@@ -187,8 +217,12 @@
 .data-table tr.multi-selected .table-pinned {
   background: var(--multi-selected-bg);
 }
-.data-table tbody td.table-actions { border-inline-start: 2px solid var(--color-clear); }
-.data-table tr.selected td.table-actions { border-inline-start-color: var(--accent); }
+.data-table tbody td.table-actions {
+  border-inline-start: 2px solid var(--color-clear);
+}
+.data-table tr.selected td.table-actions {
+  border-inline-start-color: var(--accent);
+}
 .column-order-region {
   margin-block: var(--ui-space-14);
 }
@@ -347,19 +381,22 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.saved-view-list:empty { display: none; }
-.saved-view-form label { margin-block: 0 var(--ui-space-8); }
-.saved-view-list > .inline { flex-wrap: nowrap; }
-.saved-view-list > .inline > .button { min-inline-size: 0; }
-.saved-view-list > .inline > .icon-button { flex: 0 0 auto; }
-
-.modal-heading {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-8);
-  flex: 1;
-  min-width: 0;
+.saved-view-list:empty {
+  display: none;
 }
+.saved-view-form label {
+  margin-block: 0 var(--ui-space-8);
+}
+.saved-view-list > .inline {
+  flex-wrap: nowrap;
+}
+.saved-view-list > .inline > .button {
+  min-inline-size: 0;
+}
+.saved-view-list > .inline > .icon-button {
+  flex: 0 0 auto;
+}
+
 .transfer-info-dialog p {
   line-height: 1.7;
 }
@@ -417,6 +454,12 @@
 .multi-filter-dialog {
   --ui-dialog-width: 24rem;
 }
+.multi-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-6);
+  align-items: center;
+}
 .multi-filter-list {
   display: flex;
   flex-direction: column;
@@ -428,8 +471,13 @@
   align-items: center;
   gap: var(--ui-space-8);
   margin: 0;
-  padding: var(--ui-space-6) 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0;
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.multi-filter-row > .icon-button {
+  flex: none;
 }
 .filter-color-swatch {
   display: inline-block;
@@ -439,7 +487,6 @@
   border: 1px solid var(--border);
   border-radius: 0.25rem;
 }
-
 
 .data-table td :is(.node-buttons .icon-button, .table-node .icon-button, .table-node .disclosure) {
   min-block-size: 30px;
@@ -492,12 +539,12 @@
   pointer-events: none;
   user-select: none;
   max-width: none;
-  border-radius: .375rem;
+  border-radius: 0.375rem;
   overflow: hidden;
   background: var(--panel);
   box-shadow: 0 4px 16px var(--shadow);
   outline: 1px solid var(--accent);
-  opacity: .94;
+  opacity: 0.94;
 }
 .table-row-drag-preview .table-row-preview-table {
   table-layout: fixed;
@@ -507,14 +554,18 @@
   background: var(--selected-bg);
 }
 
-.data-table[data-fixed-widths] { table-layout: fixed; }
+.data-table[data-fixed-widths] {
+  table-layout: fixed;
+}
 .data-table .column-header > button:first-child {
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.data-table th[data-column-key] { padding-inline-end: 14px; }
+.data-table th[data-column-key] {
+  padding-inline-end: 14px;
+}
 .column-resize-handle {
   position: absolute;
   inset-block: 0;
@@ -534,15 +585,19 @@
   width: 2px;
   border-radius: 2px;
   background: var(--muted);
-  opacity: .5;
+  opacity: 0.5;
 }
 .column-resize-handle:is(:hover, :focus-visible, :active)::after {
   background: var(--accent);
   opacity: 1;
 }
 @media (pointer: coarse) {
-  .column-resize-handle { width: 20px; }
-  .data-table th[data-column-key] { padding-inline-end: 20px; }
+  .column-resize-handle {
+    width: 20px;
+  }
+  .data-table th[data-column-key] {
+    padding-inline-end: 20px;
+  }
 }
 
 .data-table .original-node-cell {
@@ -553,4 +608,25 @@
   min-inline-size: 0;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.column-sort-trigger {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.column-header > .column-sort-rank {
+  flex: none;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding-inline: var(--ui-space-3);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: var(--accent);
+  background: var(--selected-bg);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+.column-sort-dialog .column-sort-unpin {
+  margin-block-start: var(--ui-space-12);
 }

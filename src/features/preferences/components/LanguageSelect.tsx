@@ -1,10 +1,6 @@
 "use client";
 import FieldMenu from "../../../shared/ui/FieldMenu";
-import {
-  isLanguage,
-  locales,
-  supportedLanguages,
-} from "../../../shared/i18n/locales";
+import { isLanguage, locales, supportedLanguages } from "../../../shared/i18n/locales";
 import { usePreferences } from "../preferences";
 
 /** Keep the header shortcut and the full settings dialog on the same language list. */
@@ -22,11 +18,9 @@ export default function LanguageSelect({
     <FieldMenu
       aria-label={label}
       title={label}
-      value={
-        canManagePacks || isLanguage(activeLanguage) ? activeLanguage : "ar"
-      }
+      value={canManagePacks || isLanguage(activeLanguage) ? activeLanguage : "ar"}
       disabled={disabled}
-      onValueChange={fieldValue => setActiveLanguage(fieldValue)}
+      onValueChange={(fieldValue) => setActiveLanguage(fieldValue)}
     >
       {supportedLanguages.map((lang) => (
         <option key={lang} value={lang}>
@@ -35,12 +29,7 @@ export default function LanguageSelect({
       ))}
       {canManagePacks &&
         languagePacks.map((pack) => (
-          <option
-            key={pack.code}
-            value={pack.code}
-            lang={pack.code}
-            dir={pack.direction}
-          >
+          <option key={pack.code} value={pack.code} lang={pack.code} dir={pack.direction}>
             {pack.name}
           </option>
         ))}

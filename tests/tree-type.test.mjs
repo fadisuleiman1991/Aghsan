@@ -39,7 +39,7 @@ const withPrompts = await makePromptWrapper();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const { WorkspaceContext } = await import('../src/workspace/context.tsx');
-const { default: TreeOpsDialog } = await import('../src/features/tree-editor/components/TreeOpsDialog.tsx');
+const { default: TreeOpsDialog } = await import('../src/features/tree-editor/components/tree-settings/TreeOpsDialog.tsx');
 const { baseTypes } = await import('../src/domain/trees/model.ts');
 const { translateText } = await import('../src/shared/i18n/i18n.ts');
 const tree = {
@@ -79,7 +79,7 @@ test('tree type can be staged without modifying nodes only for an ordinary tree 
 });
 
 test('new trees omit the retired Properties type, while legacy trees and custom types keep their identity', async () => {
-  const { default: TreeDialog } = await import('../src/features/tree-editor/components/TreeDialog.tsx');
+  const { default: TreeDialog } = await import('../src/features/tree-editor/components/tree-settings/TreeDialog.tsx');
   const { selectableTreeTypes } = await import('../src/domain/trees/model.ts');
   const custom = { id: 'my-inventory', name: 'Inventory', semantics: 'properties' };
   const types = [...baseTypes, custom];

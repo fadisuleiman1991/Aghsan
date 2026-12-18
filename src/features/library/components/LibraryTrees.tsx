@@ -1,9 +1,12 @@
 "use client";
-import { canBrowseLibraryTree, selectLibraryTrees } from "../../../domain/library/library-tree-selection";
+import {
+  canBrowseLibraryTree,
+  selectLibraryTrees,
+} from "../../../domain/library/library-tree-selection";
 import { libraryName } from "../../../domain/library/localized-library-name";
 import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
-import BranchMovement from "../../tree-editor/components/BranchMovement";
+import BranchMovement from "../../tree-editor/components/node-actions/BranchMovement";
 import { Archive, Globe, Lock, Users } from "lucide-react";
 import LibraryDragRow from "./LibraryDragRow";
 import { treeAudience } from "../library-view";
@@ -42,16 +45,15 @@ export default function LibraryTrees({
   return (
     items ||
     selectLibraryTrees(trees, {
-      language: activeLanguage, search: librarySearch,
-      scope: tree => canBrowseLibraryTree(tree, user?.id) && tree.folder === folder,
+      language: activeLanguage,
+      search: librarySearch,
+      scope: (tree) => canBrowseLibraryTree(tree, user?.id) && tree.folder === folder,
       archive: showArchived ? undefined : { mode: "active" },
     })
   )
     .slice()
     .sort(
-      (a, b) =>
-        (libraryOrder[a.id] ?? trees.indexOf(a)) -
-        (libraryOrder[b.id] ?? trees.indexOf(b)),
+      (a, b) => (libraryOrder[a.id] ?? trees.indexOf(a)) - (libraryOrder[b.id] ?? trees.indexOf(b)),
     )
     .map((t) => (
       <LibraryDragRow
@@ -65,10 +67,15 @@ export default function LibraryTrees({
         className="library-entry"
         style={{ paddingInlineStart: movable ? 32 + Math.min(level, 12) * 16 : 0 }}
         draggable={movable && !!user && !user.must_change && !busy}
-        onPointerDownCapture={!movable ? undefined : (e) => {
-          // Native HTML dragging belongs to the mouse; touch uses the icon hold.
-          e.currentTarget.draggable = e.pointerType === "mouse" && (movable && !!user && !user.must_change && !busy);
-        }}
+        onPointerDownCapture={
+          !movable
+            ? undefined
+            : (e) => {
+                // Native HTML dragging belongs to the mouse; touch uses the icon hold.
+                e.currentTarget.draggable =
+                  e.pointerType === "mouse" && movable && !!user && !user.must_change && !busy;
+              }
+        }
         onDragStart={!movable ? undefined : (e) => startLibraryDrag(e, { kind: "tree", id: t.id })}
         onDragEnd={movable ? finishLibraryDrag : undefined}
       >
@@ -92,7 +99,14 @@ export default function LibraryTrees({
           </span>
           <span>
             <bdi>{displayName(t)}</bdi>
-            {t.archived === 1 && <Archive size={13} className="library-archived-mark" role="img" aria-label={$tr(messages.libraryArchived)} />}
+            {t.archived === 1 && (
+              <Archive
+                size={13}
+                className="library-archived-mark"
+                role="img"
+                aria-label={$tr(messages.libraryArchived)}
+              />
+            )}
           </span>
           <span
             className="tree-audience"

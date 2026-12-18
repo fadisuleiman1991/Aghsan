@@ -5,16 +5,31 @@ import { gzipSync } from "node:zlib";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const areas = ["app", "src", "tests", "docs", "worker", "drizzle", "scripts"];
-const projectFiles = new Set(["package.json", "tsconfig.json", "vite.config.ts", "next.config.ts", "next.config.mjs"]);
-const generated = new Set(["generated-code-tree.ts", "generated-code-files.server.mjs", "generated-code-files.server.d.mts"]);
+const projectFiles = new Set([
+  "package.json",
+  "tsconfig.json",
+  "vite.config.ts",
+  "next.config.ts",
+  "next.config.mjs",
+]);
+const generated = new Set([
+  "generated-code-tree.ts",
+  "generated-code-files.server.mjs",
+  "generated-code-files.server.d.mts",
+]);
 const filePattern = /\.(tsx?|jsx?|mjs|cjs|css|scss|sql|md)$/i;
 // Non-source files are intentionally restricted to checked-in public examples
 // and the app icon. Never sweep user uploads, build output, or runtime data.
 const exampleArea = "public/examples";
-const assetPattern = /\.(?:svg|png|jpe?g|gif|webp|avif|ico|pdf|docx?|xlsx?|mp3|wav|mp4|webm|csv|txt)$/i;
-const isPublicAsset = path => path === "public/favicon.svg" || path.startsWith(exampleArea + "/");
-const excluded = /^(?:node_modules|dist|fixtures|test-results|build|coverage|uploads|secrets?|credentials?|private-keys?|runtime|runtime-data|data-dumps|deployment|deploy)(?:$|[.-])/i;
+const assetPattern =
+  /\.(?:svg|png|jpe?g|gif|webp|avif|ico|pdf|docx?|xlsx?|mp3|wav|mp4|webm|csv|txt)$/i;
+const isPublicAsset = (path) => path === "public/favicon.svg" || path.startsWith(exampleArea + "/");
+const excluded =
+  /^(?:node_modules|dist|fixtures|test-results|build|coverage|uploads|secrets?|credentials?|private-keys?|runtime|runtime-data|data-dumps|deployment|deploy)(?:$|[.-])/i;
 const maxFileBytes = 350_000;
+// The already-allowlisted language catalog includes all three locales and topic headings.
+const translationCatalog = "src/shared/i18n/translations.ts";
+const maxTranslationCatalogBytes = 384_000;
 const maxArchiveBytes = 3_500_000;
 const credentialMarkers = [
   /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/,
@@ -25,7 +40,8 @@ const credentialMarkers = [
 function inspect(path) {
   const full = join(root, path);
   const stat = lstatSync(full);
-  if (!stat.isFile() || stat.size > maxFileBytes) return null;
+  const fileLimit = path === translationCatalog ? maxTranslationCatalogBytes : maxFileBytes;
+  if (!stat.isFile() || stat.size > fileLimit) return null;
   const bytes = readFileSync(full);
   const asset = isPublicAsset(path);
   const binary = asset && !/\.(?:svg|txt|csv)$/i.test(path);
@@ -35,9 +51,13 @@ function inspect(path) {
     return [path, gzipSync(bytes).toString("base64")];
   }
   let contents;
-  try { contents = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
-  catch { return null; }
-  if (contents.includes("\0") || credentialMarkers.some(marker => marker.test(contents))) return null;
+  try {
+    contents = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  if (contents.includes("\0") || credentialMarkers.some((marker) => marker.test(contents)))
+    return null;
   return [path, gzipSync(contents).toString("base64")];
 }
 
@@ -47,10 +67,15 @@ function list(directory, extensions = filePattern) {
   try {
     if (!lstatSync(full).isDirectory()) return [];
     entries = readdirSync(full, { withFileTypes: true });
-  } catch { return []; }
+  } catch {
+    return [];
+  }
   return entries
-    .filter(entry => !entry.name.startsWith(".") && !excluded.test(entry.name) && !generated.has(entry.name))
-    .flatMap(entry => {
+    .filter(
+      (entry) =>
+        !entry.name.startsWith(".") && !excluded.test(entry.name) && !generated.has(entry.name),
+    )
+    .flatMap((entry) => {
       const file = join(full, entry.name);
       const path = relative(root, file).split("\\").join("/");
       if (entry.isDirectory()) return list(path, extensions);
@@ -60,21 +85,37 @@ function list(directory, extensions = filePattern) {
 function writeIfChanged(path, data) {
   const file = join(root, path);
   let previous;
-  try { previous = readFileSync(file, "utf8"); } catch {}
+  try {
+    previous = readFileSync(file, "utf8");
+  } catch {}
   if (previous !== data) writeFileSync(file, data);
 }
 
 const candidates = new Set([
-  ...areas.flatMap(area => list(area)),
-  ...readdirSync(root).filter(name => projectFiles.has(name)),
+  ...areas.flatMap((area) => list(area)),
+  ...readdirSync(root).filter((name) => projectFiles.has(name)),
   ...list(exampleArea, assetPattern),
-  ...(readdirSync(root).includes("public") && readdirSync(join(root, "public")).includes("favicon.svg") ? ["public/favicon.svg"] : []),
+  ...(readdirSync(root).includes("public") &&
+  readdirSync(join(root, "public")).includes("favicon.svg")
+    ? ["public/favicon.svg"]
+    : []),
 ]);
 const paths = [...candidates].sort();
 const files = paths.map(inspect).filter(Boolean);
-const archive = "// Server-only build data. Do not copy to client assets or commit.\nexport const codeFiles = " +
-  JSON.stringify(Object.fromEntries(files), null, 2) + ";\n";
-if (Buffer.byteLength(archive) > maxArchiveBytes) throw Error("Source viewer archive exceeded the build size limit.");
-writeIfChanged("src/features/app-management/generated-code-tree.ts",
-  "// Generated by scripts/generate-code-tree.mjs. Paths only.\nexport const codePaths = " + JSON.stringify(files.map(([path]) => path), null, 2) + ";\n");
+const archive =
+  "// Server-only build data. Do not copy to client assets or commit.\nexport const codeFiles = " +
+  JSON.stringify(Object.fromEntries(files), null, 2) +
+  ";\n";
+if (Buffer.byteLength(archive) > maxArchiveBytes)
+  throw Error("Source viewer archive exceeded the build size limit.");
+writeIfChanged(
+  "src/features/app-management/generated-code-tree.ts",
+  "// Generated by scripts/generate-code-tree.mjs. Paths only.\nexport const codePaths = " +
+    JSON.stringify(
+      files.map(([path]) => path),
+      null,
+      2,
+    ) +
+    ";\n",
+);
 writeIfChanged("src/infrastructure/cloudflare/generated-code-files.server.mjs", archive);

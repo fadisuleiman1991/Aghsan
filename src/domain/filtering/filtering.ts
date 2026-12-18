@@ -13,9 +13,11 @@ export type FilterOperator =
   | "lte"
   | "empty"
   | "notEmpty";
+export type FilterJoin = "and" | "or";
 export type FilterRule = {
   value: string;
   values?: string[];
+  join?: FilterJoin;
   operator: FilterOperator;
   exclude: boolean;
   caseSensitive: boolean;
@@ -28,25 +30,26 @@ export const defaultRule = (type: FilterType = "text"): FilterRule => ({
   caseSensitive: false,
 });
 export const filterActive = (r: FilterRule) =>
-  r.operator === "empty" ||
-  r.operator === "notEmpty" ||
-  r.value !== "" ||
-  !!r.values?.length;
+  r.operator === "empty" || r.operator === "notEmpty" || r.value !== "" || !!r.values?.length;
+/** Fold active column predicates in display order, with no AND precedence. */
+export function matchesColumnFilters<T extends { join?: FilterJoin }>(
+  columns: readonly T[],
+  matches: (column: T) => boolean,
+): boolean {
+  if (!columns.length) return true;
+  let result = matches(columns[0]);
+  for (let index = 1; index < columns.length; index++) {
+    const column = columns[index];
+    result = column.join === "or" ? result || matches(column) : result && matches(column);
+  }
+  return result;
+}
 export const allowedOperators = (type: FilterType): FilterOperator[] =>
   type === "number"
     ? ["equals", "gt", "gte", "lt", "lte", "empty", "notEmpty"]
     : type === "select"
       ? ["equals", "empty", "notEmpty"]
-      : [
-          "contains",
-          "equals",
-          "startsWith",
-          "endsWith",
-          "wholeWord",
-          "regex",
-          "empty",
-          "notEmpty",
-        ];
+      : ["contains", "equals", "startsWith", "endsWith", "wholeWord", "regex", "empty", "notEmpty"];
 export function compileFilter(
   rule: FilterRule,
   type: FilterType = "text",
@@ -62,9 +65,7 @@ export function compileFilter(
   if (!allowedOperators(type).includes(rule.operator))
     return { test: () => false, error: messages.thisComparisonIsNotSupportedForThe };
   let match: (v: string) => boolean;
-  const query = rule.caseSensitive
-    ? rule.value
-    : rule.value.toLocaleLowerCase();
+  const query = rule.caseSensitive ? rule.value : rule.value.toLocaleLowerCase();
   if (rule.operator === "empty") match = (v) => v.trim() === "";
   else if (rule.operator === "notEmpty") match = (v) => v.trim() !== "";
   else if (type === "number") {
@@ -96,10 +97,7 @@ export function compileFilter(
         error: messages.thePatternIsTooLongMaximum500,
       };
     try {
-      const regex = RE2JS.compile(
-        rule.value,
-        rule.caseSensitive ? 0 : RE2JS.CASE_INSENSITIVE,
-      );
+      const regex = RE2JS.compile(rule.value, rule.caseSensitive ? 0 : RE2JS.CASE_INSENSITIVE);
       match = (v) => regex.matcher(v).find();
     } catch {
       return {

@@ -1,23 +1,10 @@
-import type { LocalizedLibraryName } from "../../domain/library/localized-library-name";
+import type { LibraryTree } from "../../domain/library/library-tree";
+import { canBrowseLibraryTree } from "../../domain/library/library-tree-selection";
 import { messages } from "../../shared/i18n/translations";
 export type LibraryView = "folders" | "visibility" | "type";
-export type LibraryTree = {
-  id: string;
-  owner: string;
-  folder: string | null;
-  type: string;
-  name: string;
-  localizedName?: LocalizedLibraryName;
-  visibility: string;
-  archived?: number;
-  color?: string | null;
-};
+export type { LibraryTree } from "../../domain/library/library-tree";
 export function treeAudience(tree: LibraryTree, userId?: string) {
-  return tree.owner !== userId
-    ? "others"
-    : tree.visibility === "public"
-      ? "public"
-      : "private";
+  return tree.owner !== userId ? "others" : tree.visibility === "public" ? "public" : "private";
 }
 export function libraryGroups(
   trees: LibraryTree[],
@@ -26,9 +13,7 @@ export function libraryGroups(
   userId?: string,
   includeEmpty = false,
 ) {
-  const available = trees.filter(
-    (t) => t.owner === userId || t.visibility === "public",
-  );
+  const available = trees.filter((t) => canBrowseLibraryTree(t, userId));
   if (view === "visibility")
     return [
       { id: "public", name: messages.public },
@@ -41,7 +26,10 @@ export function libraryGroups(
       }))
       .filter((group) => includeEmpty || group.trees.length > 0);
   const ids = [
-    ...new Set([...types.filter((t) => !includeEmpty || t.id !== "properties").map((t) => t.id), ...available.map((t) => t.type)]),
+    ...new Set([
+      ...types.filter((t) => !includeEmpty || t.id !== "properties").map((t) => t.id),
+      ...available.map((t) => t.type),
+    ]),
   ];
   return ids
     .map((id) => ({

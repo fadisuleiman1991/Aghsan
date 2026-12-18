@@ -1,5 +1,5 @@
 import { config, reply, db, random, digest } from "../../src/infrastructure/cloudflare/server";
-import { maintenance, listBackups, backupSummary } from "../../src/features/backups/backups";
+import { maintenance, listBackups, backupSummary } from "../../src/application/backups/backups";
 // Sites dispatch supplies verified caller headers; a public visitor is never sufficient.
 export async function POST(r: Request) {
   let id: unknown = null;
@@ -23,7 +23,8 @@ export async function POST(r: Request) {
           tools: [
             {
               name: "owner_password_recovery",
-              description: "Create a single-use 30-minute password-reset link for the verified Site owner's existing admin account only. Does not change the password until the owner uses the link. Never creates accounts or changes roles.",
+              description:
+                "Create a single-use 30-minute password-reset link for the verified Site owner's existing admin account only. Does not change the password until the owner uses the link. Never creates accounts or changes roles.",
               inputSchema: { type: "object", properties: {}, additionalProperties: false },
             },
             {
@@ -66,19 +67,32 @@ export async function POST(r: Request) {
     if (input.method === "tools/call") {
       let data;
       if (input.params?.name === "owner_password_recovery") {
-        const account = await db().prepare("SELECT id FROM users WHERE lower(email)=? AND role='admin'").bind(email.toLowerCase()).first<{id:string}>();
+        const account = await db()
+          .prepare("SELECT id FROM users WHERE lower(email)=? AND role='admin'")
+          .bind(email.toLowerCase())
+          .first<{ id: string }>();
         if (!account) throw Error("Owner account not found");
         const token = random();
         const hash = await digest(token);
         const expires = Date.now() + 30 * 60 * 1000;
         await db().batch([
-          db().prepare("DELETE FROM account_tokens WHERE user_id=? AND purpose='reset' AND used IS NULL").bind(account.id),
-          db().prepare("INSERT INTO account_tokens(token,user_id,purpose,expires,used) VALUES (?,?,'reset',?,NULL)").bind(hash, account.id, expires),
+          db()
+            .prepare(
+              "DELETE FROM account_tokens WHERE user_id=? AND purpose='reset' AND used IS NULL",
+            )
+            .bind(account.id),
+          db()
+            .prepare(
+              "INSERT INTO account_tokens(token,user_id,purpose,expires,used) VALUES (?,?,'reset',?,NULL)",
+            )
+            .bind(hash, account.id, expires),
         ]);
-        data = { resetUrl: new URL("/#reset=" + token, r.url).toString(), expiresAt: new Date(expires).toISOString(), singleUse: true };
-      }
-      else if (input.params?.name === "backup_maintenance")
-        data = await maintenance();
+        data = {
+          resetUrl: new URL("/#reset=" + token, r.url).toString(),
+          expiresAt: new Date(expires).toISOString(),
+          singleUse: true,
+        };
+      } else if (input.params?.name === "backup_maintenance") data = await maintenance();
       else if (input.params?.name === "backup_status")
         data = {
           backups: (await listBackups()).map((m) => {
@@ -109,8 +123,7 @@ export async function POST(r: Request) {
       id,
       error: {
         code: -32000,
-        message:
-          "Operation did not complete. Check the Site owner account and try again.",
+        message: "Operation did not complete. Check the Site owner account and try again.",
       },
     });
   }

@@ -1,0 +1,365 @@
+/* The WorkspaceToolbar owns row layout, spacing and label-fit states here.
+   Tree workspace owns the outer gutter; each row owns its internal gap/padding.
+   Menus must not be clipped by the toolbar. On desktop whole groups can wrap. */
+.tree-workspace .workspace-command-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  --ui-command-height: 32px;
+  flex: none;
+  min-inline-size: 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
+  margin-inline: var(--workspace-gutter);
+  border-block: 1px solid var(--border);
+}
+.workspace-view-row,
+.workspace-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: calc(var(--ui-command-height, 32px) + var(--ui-space-4));
+  gap: var(--ui-space-8);
+  padding-block: var(--ui-space-4);
+}
+.workspace-actions-row {
+  border-block-start: 1px solid var(--border);
+}
+.workspace-view-shortcuts,
+.workspace-tree-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: var(--ui-space-4);
+}
+.workspace-view-shortcuts > .workspace-translation-audit-picker {
+  margin: 0;
+  flex: none;
+}
+.workspace-view-shortcuts {
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: var(--ui-space-8);
+}
+.tree-workspace .workspace-actions-row > .search-control {
+  flex: 1 1 14rem;
+  max-inline-size: 25rem;
+  min-inline-size: 0;
+}
+.workspace-tree-actions > button {
+  flex: none;
+}
+
+@container tree-workspace (max-width: 720px) {
+  :is(.workspace-tree-meta, .workspace-tree-type) {
+    font-size: 0.75rem;
+  }
+  .workspace-tree-actions {
+    gap: var(--ui-space-3);
+  }
+  .workspace-tree-actions > button:is(.button, .icon-button),
+  .workspace-view-shortcuts > .icon-button,
+  .workspace-translation-audit-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 28px;
+    inline-size: 30px;
+    min-block-size: var(--ui-command-height);
+    block-size: var(--ui-command-height);
+    padding: var(--ui-space-4);
+  }
+  .workspace-tree-actions .button > span {
+    display: none;
+  }
+}
+
+@container tree-workspace (max-width: 350px) {
+  .workspace-actions-row,
+  .workspace-view-row {
+    gap: var(--ui-space-4);
+  }
+  .workspace-view-shortcuts {
+    padding-inline-start: var(--ui-space-4);
+  }
+  .workspace-tree-actions > button:is(.button, .icon-button) {
+    inline-size: 28px;
+  }
+  .workspace-actions-row .column-filter-options {
+    justify-content: center;
+    min-inline-size: 30px;
+    inline-size: 30px;
+    padding-inline: var(--ui-space-4);
+  }
+  .workspace-actions-row .column-filter-options > :not(:first-child) {
+    display: none;
+  }
+}
+
+/* The dedicated view row can carry labels without moving the shortcuts.
+   Compact or translated labels need different amounts of room. */
+.workspace-view-row > .view-tabs {
+  flex: 0 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+.workspace-view-row .view-tabs > button {
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+.workspace-view-row .view-tabs > button > svg {
+  flex: none;
+}
+.workspace-view-row .view-tabs > button > span {
+  display: inline;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container tree-workspace (max-width: 520px) {
+  .workspace-view-row .view-tabs > button {
+    flex: 1 1 0;
+    min-inline-size: 28px;
+    gap: var(--ui-space-3);
+    padding-inline: var(--ui-space-4);
+  }
+  .workspace-view-row .view-tabs > button > span {
+    font-size: 0.75rem;
+  }
+  .workspace-view-row .view-tabs > button > svg {
+    inline-size: 14px;
+    block-size: 14px;
+  }
+}
+
+/* Measure whole names against the real compact view row, not a locale/width guess. */
+.app-shell:not([data-desktop-workspace]) .workspace-view-row > .view-tabs {
+  flex: none;
+}
+.app-shell:not([data-desktop-workspace]) .workspace-view-row .view-tabs > button {
+  flex: none;
+}
+.app-shell:not([data-desktop-workspace]) .workspace-view-row .view-tabs > button > span {
+  display: none;
+  flex: none;
+}
+.app-shell:not([data-desktop-workspace])
+  .workspace-view-row[data-show-labels="views"]
+  .view-tabs
+  > button
+  > span {
+  display: inline;
+}
+
+.workspace-additional-view-control {
+  display: inline-flex;
+  flex: none;
+}
+
+@container tree-workspace (max-width: 430px) {
+  .app-shell:not([data-desktop-workspace]) .workspace-view-row {
+    flex-wrap: wrap;
+    row-gap: var(--ui-space-2);
+  }
+  .app-shell:not([data-desktop-workspace]) .workspace-view-row > .workspace-view-shortcuts {
+    max-inline-size: 100%;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+  }
+}
+
+@container tree-workspace (max-width: 350px) {
+  .app-shell:not([data-desktop-workspace]) .workspace-actions-row {
+    flex-wrap: wrap;
+  }
+}
+
+.app-shell[data-desktop-workspace] {
+  .tree-workspace .workspace-command-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--ui-space-2) var(--ui-space-8);
+    --ui-command-height: 28px;
+    padding-block: 0;
+    margin-block: var(--ui-space-1);
+    border-block: 0;
+  }
+
+  .workspace-view-row,
+  .workspace-context-row,
+  .workspace-search-group,
+  .workspace-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    gap: var(--ui-space-4);
+  }
+
+  // The leading groups have short dividers; the bar itself has no horizontal rules.
+  .workspace-command-bar > :is(.workspace-view-row, .workspace-context-row) {
+    flex: none;
+    border-inline-end: 1px solid var(--border);
+    padding-inline-end: var(--ui-space-8);
+  }
+
+  .workspace-command-bar > .workspace-search-group {
+    flex: none;
+    max-inline-size: 100%;
+  }
+  .workspace-command-bar:not([data-custom-group-order]) > .workspace-actions-row {
+    margin-inline-start: auto;
+  }
+
+  .workspace-command-bar
+    :is(
+      .view-tabs,
+      .workspace-selection-tools,
+      .workspace-view-tools,
+      .workspace-view-shortcuts,
+      .workspace-tree-actions,
+      .canvas-selection-actions
+    ) {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: var(--ui-space-4);
+  }
+
+  .workspace-command-bar .view-tabs {
+    padding-block: 0;
+    padding-inline: var(--ui-space-4);
+    border-radius: 8px;
+  }
+
+  .workspace-command-bar .workspace-view-shortcuts {
+    border: 0;
+    border-inline-end: 1px solid var(--border);
+    padding: 0;
+    padding-inline-end: var(--ui-space-8);
+  }
+
+  .tree-workspace .workspace-search-group > .search-control {
+    flex: none;
+    gap: var(--ui-space-4);
+  }
+
+  .workspace-command-bar
+    :is(
+      .view-tabs > button,
+      .workspace-tree-actions > button,
+      .workspace-view-shortcuts > .icon-button,
+      .workspace-translation-audit-trigger,
+      .workspace-selection-tools .icon-button,
+      .workspace-view-tools .icon-button
+    ) {
+    min-block-size: var(--ui-command-height);
+    block-size: var(--ui-command-height);
+    padding: var(--ui-space-4);
+  }
+
+  .workspace-command-bar :is(.view-tabs > button, .workspace-tree-actions > button) {
+    min-inline-size: 28px;
+  }
+
+  // Give each tab its own intrinsic width before measuring the toolbar.
+  .workspace-command-bar .view-tabs > button,
+  .workspace-command-bar .view-tabs > button > span {
+    flex: none;
+  }
+
+  .workspace-command-bar .workspace-search-group .column-filter-options {
+    min-block-size: 24px;
+    block-size: 24px;
+    padding-block: 0;
+  }
+
+  .workspace-command-bar .workspace-search-group .workspace-search-field {
+    display: flex;
+    flex: none;
+    inline-size: clamp(7rem, 11cqi, 12rem);
+  }
+
+  .workspace-command-bar
+    .workspace-search-group
+    .workspace-search-field
+    > :is(input, .multi-filter-button) {
+    min-block-size: 24px;
+    block-size: 24px;
+  }
+
+  .workspace-command-bar
+    :is(
+      .view-tabs,
+      .workspace-tree-actions,
+      .workspace-view-shortcuts,
+      .workspace-selection-tools,
+      .workspace-view-tools
+    )
+    button
+    > svg {
+    flex: none;
+  }
+
+  // View tabs and the two primary actions show labels only when they fit.
+  .workspace-command-bar
+    :is(
+      .view-tabs > button > span,
+      .workspace-tree-actions > button > span,
+      .workspace-action-label
+    ) {
+    display: none;
+  }
+
+  .workspace-command-bar:is([data-show-labels="all"], [data-show-labels="views"])
+    .view-tabs
+    > button
+    > span,
+  .workspace-command-bar[data-show-labels="all"]
+    .workspace-tree-actions
+    > :is(.add-node-action, .tree-save-action)
+    > span {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  // Label measurement uses the same geometry as the labeled toolbar.
+  .tree-workspace .workspace-command-bar:is([data-measuring-labels], [data-show-labels]) {
+    flex-wrap: nowrap;
+
+    :is(
+      .workspace-view-row,
+      .workspace-context-row,
+      .workspace-search-group,
+      .workspace-actions-row
+    ) {
+      flex: 0 0 auto;
+    }
+  }
+
+  .workspace-select-all-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 28px;
+    min-block-size: 24px;
+    margin-block: 0;
+    gap: var(--ui-space-3);
+
+    > input[type="checkbox"] {
+      margin-block: 0;
+    }
+  }
+}
+
+.workspace-command-bar .workspace-secondary-shortcuts {
+  padding-inline-start: var(--ui-space-4);
+}

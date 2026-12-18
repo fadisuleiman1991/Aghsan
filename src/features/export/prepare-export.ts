@@ -7,15 +7,27 @@ import type { ExportSettings } from "./export-data";
 import type { PreparedWord } from "./word";
 
 export function projectExport(
-  format: string, tree: Tree, options: ExportSettings, language: Language,
-  filteredNodes: () => Node[], target?: ExportLanguage,
+  format: string,
+  tree: Tree,
+  options: ExportSettings,
+  language: Language,
+  filteredNodes: () => Node[],
+  target?: ExportLanguage,
 ) {
   const structured = format === "json" || format === "yaml";
   const source = format === "excel" ? { ...tree, nodes: filteredNodes() } : tree;
   const output = target ? localizeExport(source, target, structured) : source;
-  const localized = { ...options, language: target?.base ?? language,
-    ...(target ? { rtl: target.direction === "rtl", documentLanguage: target.code,
-      contentsTitle: target.messages?.[messages.tableOfContents] || getLocale(target.base).contentsTitle } : {}),
+  const localized = {
+    ...options,
+    language: target?.base ?? language,
+    ...(target
+      ? {
+          rtl: target.direction === "rtl",
+          documentLanguage: target.code,
+          contentsTitle:
+            target.messages?.[messages.tableOfContents] || getLocale(target.base).contentsTitle,
+        }
+      : {}),
   };
   return { source, output, localized };
 }
@@ -32,14 +44,29 @@ export async function prepareExport(
   onWordReady?: (file: PreparedWord) => void,
 ) {
   try {
-    const { source, output, localized } = projectExport(format, tree, options, language, filteredNodes, target);
+    const { source, output, localized } = projectExport(
+      format,
+      tree,
+      options,
+      language,
+      filteredNodes,
+      target,
+    );
     if (format === "word" || format === "word-pdf") {
       const { exportWord } = await import("./word");
       await exportWord(output, localized, onWordReady);
     }
     if (format === "excel") {
       const { exportExcel } = await import("./excel");
-      await exportExcel(output, columns, options.sum, localized.language, localized, source, target?.messages);
+      await exportExcel(
+        output,
+        columns,
+        options.sum,
+        localized.language,
+        localized,
+        source,
+        target?.messages,
+      );
     }
     if (["json", "yaml", "txt"].includes(format)) {
       const { downloadStructured } = await import("./structured");

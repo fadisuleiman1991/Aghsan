@@ -26,7 +26,11 @@ export default function NodeSelection({
       }}
       aria-label={$tr(messages.select) + name}
       title={$tr(
-        all && includeBranch ? messages.selectedWithChildren : selected ? messages.selectedAlone : messages.notSelected,
+        all && includeBranch
+          ? messages.selectedWithChildren
+          : selected
+            ? messages.selectedAlone
+            : messages.notSelected,
       )}
       onClick={(e) => e.stopPropagation()}
       onChange={() => toggleMulti(id)}

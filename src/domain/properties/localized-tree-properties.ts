@@ -6,18 +6,28 @@ import { translatedTreeText } from "../trees/translated-tree-text";
 
 /** Only textual fields use the source glossary; typed options and numbers stay canonical. */
 export function localizedPropertyValue(
-  node: Node, p: Property, language: string, type?: PropertyType,
+  node: Node,
+  p: Property,
+  language: string,
+  type?: PropertyType,
   dataDictionary?: Readonly<Record<string, string>>,
   definition?: PropertyDefinition,
 ) {
   // A custom pack does not inherit manual text from its base interface locale.
   const manualValue = dataDictionary === undefined ? p.translations?.[language] : undefined;
   const knownOption = type === "select" && definition?.options.includes(p.value);
-  const constant = isTextPropertyType(type) && definition?.defaultMode === "constant" && definition.defaultValue === p.value;
-  const schemaValue = knownOption || constant ? findTranslation(definition?.dataTranslations, p.value, language) : "";
-  return manualValue || schemaValue || (
-    type === undefined || isTextPropertyType(type)
-      ? translatedTreeText(node, p.value, language, dataDictionary) : p.value
+  const constant =
+    isTextPropertyType(type) &&
+    definition?.defaultMode === "constant" &&
+    definition.defaultValue === p.value;
+  const schemaValue =
+    knownOption || constant ? findTranslation(definition?.dataTranslations, p.value, language) : "";
+  return (
+    manualValue ||
+    schemaValue ||
+    (type === undefined || isTextPropertyType(type)
+      ? translatedTreeText(node, p.value, language, dataDictionary)
+      : p.value)
   );
 }
 

@@ -7,7 +7,11 @@ import ActionButton from "../../../shared/ui/ActionButton";
 import Dialog, { DialogChildLayer } from "../../../shared/ui/Dialog";
 
 export type ManualRecoveryDisclosure = { recoveryLink?: string; expires?: number };
-export default function ManualRecoveryLinkDialog({ disclosure, translate, onClose }: {
+export default function ManualRecoveryLinkDialog({
+  disclosure,
+  translate,
+  onClose,
+}: {
   disclosure: ManualRecoveryDisclosure;
   translate: (message: string) => string;
   onClose: () => void;
@@ -44,24 +48,46 @@ export default function ManualRecoveryLinkDialog({ disclosure, translate, onClos
     }
   }
 
-  const dialog = <Dialog open={!layer || layer.active} className="modal"
-    title={translate(messages.adminRecoveryLink)} busy={!recoveryLink} onCloseRequest={onClose}>
-    <div className="account-recovery-form" aria-busy={!recoveryLink}>
-      {recoveryLink ? <>
-        <p>{translate(messages.adminRecoveryManualNote)}</p>
-        <label>
-          <span>{translate(messages.adminRecoveryLink)}</span>
-          <input ref={input} type="text" inputMode="url" autoComplete="off" dir="ltr"
-            readOnly value={recoveryLink} onFocus={event => event.currentTarget.select()} />
-        </label>
-        <div className="account-recovery-actions">
-          <ActionButton type="button" className="button primary" onClick={() => void copy()}>
-            <Copy size={16} aria-hidden="true" />{translate(messages.adminRecoveryCopyLink)}
-          </ActionButton>
-        </div>
-        <p role="status" hidden={!feedback}>{feedback ? translate(feedback) : ""}</p>
-      </> : <p role="status">{translate(messages.adminRecoveryCreatingLink)}</p>}
-    </div>
-  </Dialog>;
-  return layer ? (layer.host && createPortal(dialog, layer.host)) : dialog;
+  const dialog = (
+    <Dialog
+      open={!layer || layer.active}
+      className="modal"
+      title={translate(messages.adminRecoveryLink)}
+      busy={!recoveryLink}
+      onCloseRequest={onClose}
+    >
+      <div className="account-recovery-form" aria-busy={!recoveryLink}>
+        {recoveryLink ? (
+          <>
+            <p>{translate(messages.adminRecoveryManualNote)}</p>
+            <label>
+              <span>{translate(messages.adminRecoveryLink)}</span>
+              <input
+                ref={input}
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                dir="ltr"
+                readOnly
+                value={recoveryLink}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            <div className="account-recovery-actions">
+              <ActionButton type="button" className="button primary" onClick={() => void copy()}>
+                <Copy size={16} aria-hidden="true" />
+                {translate(messages.adminRecoveryCopyLink)}
+              </ActionButton>
+            </div>
+            <p role="status" hidden={!feedback}>
+              {feedback ? translate(feedback) : ""}
+            </p>
+          </>
+        ) : (
+          <p role="status">{translate(messages.adminRecoveryCreatingLink)}</p>
+        )}
+      </div>
+    </Dialog>
+  );
+  return layer ? layer.host && createPortal(dialog, layer.host) : dialog;
 }

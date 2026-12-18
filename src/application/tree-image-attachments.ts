@@ -10,9 +10,10 @@ export async function readImageAttachments(nodes: { image: string }[]) {
     if (id) ids.add(id);
   }
   if (!ids.size) return undefined;
-  const rows = await db().prepare(
-    "SELECT m.id, m.mime FROM json_each(?) AS refs JOIN media AS m ON m.id = refs.value",
-  ).bind(JSON.stringify([...ids])).all<{ id: string; mime: string }>();
+  const rows = await db()
+    .prepare("SELECT m.id, m.mime FROM json_each(?) AS refs JOIN media AS m ON m.id = refs.value")
+    .bind(JSON.stringify([...ids]))
+    .all<{ id: string; mime: string }>();
   const images: Record<string, true> = {};
   for (const { id, mime } of rows.results) {
     if (mediaKind(mime) === "image") images["/api/media?id=" + id] = true;

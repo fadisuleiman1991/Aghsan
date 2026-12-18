@@ -13,10 +13,12 @@ export function useLibraryCatalogGroups(view: LibraryView, includeEmpty = false)
   const { showArchived } = useShowArchivedLibrary();
   const hidden = useMemo(() => archivedLibraryFolders(folders ?? []), [folders]);
   const matching = selectLibraryTrees(trees, {
-    language: activeLanguage, search: librarySearch,
+    language: activeLanguage,
+    search: librarySearch,
     archive: showArchived ? undefined : { mode: "active", folders: hidden },
   });
-  const groups = view === "folders" ? [] : libraryGroups(matching, view, types, user?.id, includeEmpty);
+  const groups =
+    view === "folders" ? [] : libraryGroups(matching, view, types, user?.id, includeEmpty);
   return {
     matching,
     groups: groups.map((group) => {

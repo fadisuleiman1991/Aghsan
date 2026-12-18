@@ -1,5 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef } from "react";
+import { toolbarLabelsFit } from "../toolbar-label-fit";
 
 /** Show labels only when the translated toolbar fits on a single line. */
 export function useWorkspaceToolbarLabels(desktop: boolean) {
@@ -9,7 +10,9 @@ export function useWorkspaceToolbarLabels(desktop: boolean) {
     const toolbarElement = toolbar.current;
     // On touch and compact layouts, the view buttons share a dedicated row
     // with the view shortcuts instead of the full desktop command bar.
-    const bar = desktop ? toolbarElement : toolbarElement?.querySelector<HTMLElement>(".workspace-view-row");
+    const bar = desktop
+      ? toolbarElement
+      : toolbarElement?.querySelector<HTMLElement>(".workspace-view-row");
     if (!bar) return;
     let measuredWidth = -1;
     let frame = 0;
@@ -21,15 +24,14 @@ export function useWorkspaceToolbarLabels(desktop: boolean) {
       bar.setAttribute("data-measuring-labels", "");
       const style = getComputedStyle(bar);
       const gap = Number.parseFloat(style.columnGap) || 0;
-      const padding = (Number.parseFloat(style.paddingInlineStart) || 0) +
+      const padding =
+        (Number.parseFloat(style.paddingInlineStart) || 0) +
         (Number.parseFloat(style.paddingInlineEnd) || 0);
 
       const fits = (labels: "all" | "views") => {
         bar.setAttribute("data-show-labels", labels);
-        const widths = Array.from(bar.children, child => child.getBoundingClientRect().width).filter(Boolean);
-        const needed = widths.reduce((total, width) => total + width, 0) +
-          Math.max(0, widths.length - 1) * gap + padding;
-        return needed <= measuredWidth;
+        const widths = Array.from(bar.children, (child) => child.getBoundingClientRect().width);
+        return toolbarLabelsFit(measuredWidth, widths, gap, padding);
       };
 
       // Keep view names before adding any primary action labels.

@@ -13,7 +13,7 @@ registerHooks({ resolve(s, c, next) {
 } });
 const { makeSystemTree, knownSystemCodePath } = await import("../src/features/app-management/system-tree-model.ts");
 const { systemSourcePath } = await import("../src/features/app-management/system-source-ref.ts");
-const { defaultManagementConfig } = await import("../src/features/app-management/config.ts");
+const { defaultManagementConfig } = await import("../src/shared/preferences/management-config.ts");
 const t = s => s;
 const config = defaultManagementConfig();
 
@@ -57,9 +57,9 @@ test("system trees reuse the regular workspace controls without exposing content
   for (const component of ["WorkspaceHeader", "TreeHeading", "WorkspaceToolbar", "TreeFullscreen", "TreeCanvas", "Breadcrumb"]) {
     assert.ok(source.includes("<" + component), component);
   }
-  assert.match(source, /owned:false/);
-  assert.match(source, /shortcuts=\{editLayout\}/);
-  assert.match(source, /const editLayout=kind!=="code"/);
+  assert.match(source, /owned\s*:\s*false/);
+  assert.match(source, /shortcuts\s*=\s*\{\s*editLayout\s*\}/);
+  assert.match(source, /const\s+editLayout\s*=\s*kind\s*!==\s*"code"/);
   assert.match(source, /readOnlySystem/);
   assert.doesNotMatch(source, /<LibrarySidebar/);
 });
@@ -80,7 +80,7 @@ test("the Interface Tree uses the real desktop menu labels and icons", async () 
 
 test("card faces use separate preferences and expose each advanced tree's own fields", async () => {
   const { cardFacesPreferenceKey, cardFields } = await import("../src/domain/trees/card-faces.ts");
-  const { validPreferenceKey } = await import("../src/features/preferences/preference-keys.ts");
+  const { validPreferenceKey } = await import("../src/shared/preferences/preference-keys.ts");
   const keys = new Set();
   for (const [kind, field] of [["interface", "sys-capabilities"], ["operations", "sys-shortcut"], ["code", "sys-extension"]]) {
     const { tree } = makeSystemTree(kind, t, config, {}, true);
@@ -93,7 +93,7 @@ test("card faces use separate preferences and expose each advanced tree's own fi
 });
 
 test("interface positions are complete, distinct, and reflected in the system tree", async () => {
-  const { normalizeManagementConfig, interfacePositionsMatch, resetInterfacePositions } = await import("../src/features/app-management/config.ts");
+  const { normalizeManagementConfig, interfacePositionsMatch, resetInterfacePositions } = await import("../src/shared/preferences/management-config.ts");
   const defaultConfig = defaultManagementConfig();
   const custom = normalizeManagementConfig({
     headerControls: ["home", "home", "nonsense"],
@@ -147,7 +147,7 @@ test("selected interface nodes move together only to supported positions", async
 
 test("layout visibility cannot hide recovery controls, restores positions and keeps shortcuts",async()=>{
   const {interfaceItemHidden,toggleInterfaceHidden,placedUtilities}=await import("../src/features/app-management/interface-layout.ts");
-  const {normalizeManagementConfig,resetInterfaceLayout,interfaceLayoutMatches,applyInterfaceLayout}=await import("../src/features/app-management/config.ts");
+  const {normalizeManagementConfig,resetInterfaceLayout,interfaceLayoutMatches,applyInterfaceLayout}=await import("../src/shared/preferences/management-config.ts");
   const defaultConfig=defaultManagementConfig();
   assert.strictEqual(toggleInterfaceHidden(defaultConfig,"header-home","desktop"),defaultConfig);
   assert.strictEqual(toggleInterfaceHidden(defaultConfig,"header-locale","desktop"),defaultConfig);
@@ -202,4 +202,18 @@ test("code file roles are separate from extensions; only file nodes receive a ro
     ar:"بنية تحتية", en:"Infrastructure", de:"Infrastruktur",
   });
   assert.ok(tree.nodes.filter(node=>node.kind==="category").every(node=>!node.props.some(prop=>prop.id==="sys-file-role")));
+});
+
+test("code tree keeps private source access separate from its structural catalog", () => {
+  const ordinary = makeSystemTree("code", t, config, {}, false);
+  const admin = makeSystemTree("code", t, config, {}, true);
+  assert.deepEqual(ordinary.tree, {
+    ...admin.tree,
+    nodes: admin.tree.nodes.map(node => ({ ...node, image: "" })),
+  });
+  assert.deepEqual(ordinary.entries, admin.entries);
+  assert.deepEqual(admin.sourceReview.missing, []);
+  const file = admin.tree.nodes.find(node => node.id === "file-src/features/app-management/system-code-tree.ts");
+  assert.equal(file.parentId, "dir-src/features/app-management");
+  assert.equal(systemSourcePath(file.image), "src/features/app-management/system-code-tree.ts");
 });

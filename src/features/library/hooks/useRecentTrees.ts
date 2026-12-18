@@ -14,10 +14,14 @@ export function useRecentTrees(viewer: string | null, treeId: string | null) {
     try {
       const raw = localStorage.getItem(key);
       if (raw !== null) ids = normalizeRecentTreeIds(JSON.parse(raw));
-    } catch { /* use the current session on a device with unavailable storage */ }
+    } catch {
+      /* use the current session on a device with unavailable storage */
+    }
     if (treeId) {
       ids = recordRecentTree(ids, treeId);
-      try { localStorage.setItem(key, JSON.stringify(ids)); } catch {}
+      try {
+        localStorage.setItem(key, JSON.stringify(ids));
+      } catch {}
     }
     const next = { key, ids };
     last.current = next;

@@ -7,17 +7,8 @@ import AccountProfile from "./AccountProfile";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function AccountDialog() {
-  const {
-    modal,
-    user,
-    $tr,
-    busy,
-    accountAction,
-    capabilities,
-    openChildModal,
-    setAuth,
-    auth,
-  } = useWorkspace();
+  const { modal, user, $tr, busy, accountAction, capabilities, openChildModal, setAuth, auth } =
+    useWorkspace();
   return (
     modal === "account" &&
     user && (
@@ -28,11 +19,7 @@ export default function AccountDialog() {
         <p>
           <bdi>{user.email}</bdi>
         </p>
-        <p>
-          {user.email_verified
-            ? $tr(messages.emailVerified)
-            : $tr(messages.emailNotVerified)}
-        </p>
+        <p>{user.email_verified ? $tr(messages.emailVerified) : $tr(messages.emailNotVerified)}</p>
         <ActionButton
           className="button full"
           disabled={busy || !!user.email_verified}
@@ -42,14 +29,9 @@ export default function AccountDialog() {
           {$tr(messages.sendEmailVerificationLink)}
         </ActionButton>
         {!capabilities.emailEnabled && (
-          <p className="service-note">
-            {$tr(messages.emailDeliveryIsWaitingForAProvider)}
-          </p>
+          <p className="service-note">{$tr(messages.emailDeliveryIsWaitingForAProvider)}</p>
         )}
-        <button
-          className="button full"
-          onClick={() => openChildModal("password")}
-        >
+        <button className="button full" onClick={() => openChildModal("password")}>
           {$tr(messages.changePassword)}
         </button>
         <button

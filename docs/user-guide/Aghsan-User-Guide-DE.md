@@ -17,7 +17,7 @@ Organisiere Informationen und Aufgaben in einem Baum. Wechsle zwischen Baum, Tab
 
 ### Inhalt
 - 2 Bibliothek und Bäume • 3 Ansichten • 4 Knoten bearbeiten • 5 Suche und Filter
-- 6 Eigenschaften und Beziehungen • 7 Aufgaben, Tests und Sprachen • 8 Teilen und Dateien • 9 Konto und Hilfe • 10 Vorgesehene Funktionen
+- 6 Eigenschaften und Beziehungen • 7 Aufgaben, Tests und Sprachen • 8 Teilen und Dateien • 9 Konto und Hilfe • 10 Zusammenarbeit
 
 ## 2. Bibliothek und Bäume
 Vor dem Öffnen eines Baums befindest du dich in der Bibliothek. Danach beziehen sich die Werkzeuge zum Anzeigen und Bearbeiten auf den geöffneten Baum.
@@ -84,11 +84,18 @@ Alle vier Ansichten greifen auf dieselben Daten zu. Wähle die Ansicht, die gera
 
 > Klappe nach einem größeren Verschiebevorgang den Zielzweig auf. Verschobene Knoten können in einem zugeklappten Zweig oder durch einen aktiven Filter verborgen sein.
 
+- Dialoge mit zusätzlichen Optionen zeigen zuerst die wichtigsten Felder. Wähle unter der letzten Standardoption „Erweiterte Einstellungen“, um beispielsweise Farbe und Anhang eines Knotens einzublenden. Beim Ausblenden bleiben deine Eingaben erhalten. Der Dialog wächst mit dem Inhalt. Erreicht er den Bildschirmrand, kannst du darin scrollen.
+
 ## 5. Finden, was du brauchst
 ### Suchen, filtern und sortieren
+- Neben dem Spaltentitel verbindet **AND** (UND) den Filter mit dem bisherigen Ergebnis. **OR** (ODER) lässt Treffer aus dem bisherigen Ergebnis oder aus dieser Spalte zu. Die Spaltenreihenfolge zählt; Spalten ohne Filter werden übersprungen.
+- Öffne in der Tabelle die Werteliste einer Spalte mit festen Auswahlwerten. Die Pfeile verschieben die Werte und sortieren die Zeilen entsprechend. Kontrollkästchen filtern weiterhin nur. Die Reihenfolge lässt sich zurücksetzen, ohne die Daten zu ändern.
+- Öffne **Allgemeiner Filter → Erweiterte Einstellungen → Filter mit logischen Ausdrücken**. Vergib zum Beispiel den Namen `dringend` und gib `{{name}} CONTAINS "dringend"` ein. Spätere Ausdrücke können frühere Namen verwenden. Unter **Ergebnis** kannst du `dringend AND NOT ({{name}} CONTAINS "archiviert")` eingeben und anwenden. Verwende das Einfügemenü für Felder und Namen mit Leerzeichen. Das Ergebnis ersetzt die allgemeine Suche; Spaltenfilter bleiben wirksam. Gespeicherte Ansichten und gefilterte Exporte verwenden dasselbe Ergebnis.
+- Verwende +, -, *, /, % (Rest) und ^ (Potenz) in Ausdrücken. Füge Preis und Menge ein und multipliziere sie im Ausdruck `Gesamt`. Gib dann `Gesamt > 100` als Ergebnis ein. Wenn die Bedingung von einer nicht möglichen Rechnung abhängt, etwa bei einem fehlenden Wert oder einer Division durch null, trifft der Filter auf den Knoten nicht zu.
 - Gib den Suchtext in das Suchfeld im Baum ein. Öffne für genauere Ergebnisse die Filteroptionen und wähle ein Feld oder eine Spalte.
 - Beispiel: Suche nach „Reservierung“ und zeige nur Knoten mit dem Status „In Bearbeitung“. Setze die Filter zurück, um den ganzen Baum wieder zu sehen.
 - Die Sortierung ändert die Reihenfolge in der Ansicht oder auf Wunsch beim Export. Sie verschiebt Knoten nicht zwangsläufig innerhalb des Baums.
+- Halte eine Spaltenüberschrift gedrückt, um die Sortierung zu fixieren. Wähle dann die Priorität. Spalte 1 sortiert zuerst; bei Gleichstand entscheidet Spalte 2. Halte die Überschrift erneut gedrückt, um die Fixierung zu lösen, oder klicke auf die Zahl, um die Reihenfolge zu ändern. Ein kurzer Klick wechselt die Richtung. Mit Umschalt+Enter geht das Fixieren und Lösen auch per Tastatur.
 - Filter und ausgeblendete Spalten löschen keine Daten. Fehlt ein Element, setze die Filter zurück und klappe den betreffenden Zweig auf.
 
 ### Favoriten und gespeicherte Ansichten
@@ -132,9 +139,10 @@ Alle vier Ansichten greifen auf dieselben Daten zu. Wähle die Ansicht, die gera
 
 ### Oberflächensprache und Datensprache
 - Die App-Sprache übersetzt Schaltflächen und Menüs. Deine Namen und Beschreibungen werden nicht automatisch übersetzt.
-- Übersetze Daten über das Übersetzungssymbol beim Hinzufügen oder Bearbeiten. Wähle die Sprachen, gib die Texte ein und speichere.
+- Übersetze Daten über das Übersetzungssymbol neben Schließen beim Hinzufügen, Bearbeiten oder Importieren. Wähle die Sprachen, gib die Texte ein und speichere.
+- Nach Eingabe des Originalnamens kannst du Beziehungs- und Aufgabenarten, Knotenebenen, eigene Aufgabenphasen und gespeicherte Ansichten übersetzen.
 - Mit dem Übersetzungswerkzeug im Arbeitsbereich prüfst du eine bestimmte Sprache. Leicht hinterlegte Tabellenwerte sind noch nicht übersetzt. Der Originaltext bleibt erhalten.
-- Für Dokumente in einer anderen Sprache wählst du beim Export die gewünschte Sprache. Automatische Übersetzung ist nur verfügbar, wenn der Dienst eingerichtet ist.
+- Für Dokumente in einer anderen Sprache wählst du beim Export die gewünschte Sprache neben Schließen. Automatische Übersetzung ist nur verfügbar, wenn der Dienst eingerichtet ist.
 
 ## 8. Teilen, importieren und exportieren
 ### Einen Baum teilen
@@ -178,3 +186,13 @@ Alle vier Ansichten greifen auf dieselben Daten zu. Wähle die Ansicht, die gera
 - **Eine Funktion ausprobieren:** Nutze zuerst die Einführungstour oder einen Baum mit Beispieldaten.
 
 > Diese Anleitung gilt für die Webversion. Am Handy können Schaltflächen anders angeordnet sein; am Desktop gibt es zusätzliche Menüs.
+
+## 10. Gemeinsam an einem Baum arbeiten
+### Einzelne Bäume freigeben
+- Öffne als Eigentümer **Baumaktionen > Baumberechtigungen**, suche eine Person per Namen und wähle **Lesen**, **Bearbeiten mit Genehmigung** oder **Bearbeiten ohne Genehmigung**. Öffentliche Bäume bleiben für alle lesbar. Änderungen am Inhalt sind nur mit der passenden Berechtigung möglich.
+- Bei **Bearbeiten mit Genehmigung** wählst du **Zur Prüfung senden**. Der Eigentümer prüft den Antrag unter **Änderungsvorschläge**. Lade bei einer neueren Version den Baum vor dem erneuten Einreichen. **Bearbeiten ohne Genehmigung** speichert Inhalte direkt, erlaubt aber weder die Rechteverwaltung noch das Löschen des Baums.
+- Unter **Einstellungen > Meine Baumberechtigungen** siehst du erteilte und erhaltene Rechte. In **Erweiterte Verwaltungsbäume > Hauptbibliothek** gibt es dafür zwei Spalten.
+### Aufgaben zuweisen
+- Öffne das Menü der Aufgabenkarte. Der Eigentümer kann Aufgabenarten mit Namen und Farbe anlegen, ohne die Fortschrittsstufen zu ändern.
+- Wer angemeldet ist und den Baum öffnen kann, kann Aufgaben zuweisen oder die Zuweisung entfernen. Zur Auswahl stehen der Eigentümer und Personen mit einem der beiden Bearbeitungsrechte. Nicht angemeldete Gäste können öffentliche Bäume lediglich lesen.
+- Beim Wechsel erhalten die bisher und die neu zuständige Person eine Meldung in der App. In der Tabellenansicht kannst du in der Spalte „Zuständige Person“ nach Namen sortieren oder filtern.

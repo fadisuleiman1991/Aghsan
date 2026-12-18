@@ -14,13 +14,9 @@ export function textToNodes(
     .map((line) => {
       const heading = line.trim().match(/^(#{1,9})\s+(.+)$/);
       const leading =
-        line.match(/^\s*/)?.[0].replace(/\t/g, " ".repeat(options.indent || 4))
-          .length || 0;
+        line.match(/^\s*/)?.[0].replace(/\t/g, " ".repeat(options.indent || 4)).length || 0;
       const bullet = /^[-*•]\s+/.test(line.trim());
-      const clean = (heading ? heading[2] : line.trim()).replace(
-        /^[-*•]\s+/,
-        "",
-      );
+      const clean = (heading ? heading[2] : line.trim()).replace(/^[-*•]\s+/, "");
       return {
         indent: heading ? heading[1].length - 1 : leading,
         heading: !!heading,
@@ -34,12 +30,8 @@ export function textToNodes(
     const line = lines[i];
     while (stack.length && stack.at(-1)!.indent >= line.indent) stack.pop();
     const hasChildren = !!lines[i + 1] && lines[i + 1].indent > line.indent;
-    const category =
-      line.heading ||
-      (!line.bullet && (/[:：]$/.test(line.text) || hasChildren));
-    const full = (
-      category ? line.text.replace(/[:：]$/, "") : line.text
-    ).trim();
+    const category = line.heading || (!line.bullet && (/[:：]$/.test(line.text) || hasChildren));
+    const full = (category ? line.text.replace(/[:：]$/, "") : line.text).trim();
     if (!full) continue;
     const fields = parseTemplate(full, options.template || "{{name}}");
     const name = fields.name || full;
@@ -74,16 +66,12 @@ export function textToNodes(
           parentId: stack.at(-1)?.id || null,
           kind: category ? "category" : "item",
           name: content.length > 200 ? content.slice(0, 197) + "…" : content,
-          color: /^#[0-9a-f]{6}$/i.test(fields.color || "")
-            ? fields.color
-            : dataColors.node,
-          image: normalizeImage(
-            fields.image || "",
-            options.origin || "https://example.invalid",
+          color: /^#[0-9a-f]{6}$/i.test(fields.color || "") ? fields.color : dataColors.node,
+          image: normalizeImage(fields.image || "", options.origin || "https://example.invalid"),
+          description: (fields.description || (content.length > 200 ? content : "")).slice(
+            0,
+            20000,
           ),
-          description: (
-            fields.description || (content.length > 200 ? content : "")
-          ).slice(0, 20000),
           props,
           order: nodes.length,
         };

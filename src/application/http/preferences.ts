@@ -6,14 +6,19 @@ import { config, db, user, safe, reply, fail } from "../../infrastructure/cloudf
 import {
   validPreferenceKey,
   validatePreferenceValue,
-} from "../../features/preferences/preference-keys";
-import { displayProfileKey, normalizeDisplayProfile } from "../../features/accounts/display-profile";
+} from "../../shared/preferences/preference-keys";
+import {
+  displayProfileKey,
+  normalizeDisplayProfile,
+} from "../../shared/accounts/display-profile";
 
 export async function GET(r: Request) {
   const u = await user(r);
   if (!u) return reply({ owner: null, values: {} });
   const rows = await db()
-    .prepare("SELECT key,value FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library',?,?) AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*' AND key NOT GLOB ?")
+    .prepare(
+      "SELECT key,value FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library',?,?) AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*' AND key NOT GLOB ?",
+    )
     .bind(u.id, suspensionKey, recoveryRequestKey, communityPreferenceGlob)
     .all<any>();
   const values = Object.fromEntries(rows.results.map((v) => [v.key, JSON.parse(v.value)]));
@@ -21,7 +26,10 @@ export async function GET(r: Request) {
   // signed-in administrator. A saved account profile always takes precedence.
   if (u.id === "administrator" && u.role === "admin" && values[displayProfileKey] === undefined) {
     const env = config();
-    if (u.email === String(env.ADMIN_EMAIL || "").toLowerCase() && env.AGS_SITE_OWNER_DISPLAY_PROFILE) {
+    if (
+      u.email === String(env.ADMIN_EMAIL || "").toLowerCase() &&
+      env.AGS_SITE_OWNER_DISPLAY_PROFILE
+    ) {
       try {
         const profile = normalizeDisplayProfile(JSON.parse(env.AGS_SITE_OWNER_DISPLAY_PROFILE));
         if (profile) values[displayProfileKey] = profile;
@@ -51,7 +59,9 @@ export async function POST(r: Request) {
     }
     if (b.action === "reset") {
       await db()
-        .prepare("DELETE FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library','account:displayProfile',?,?) AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*' AND key NOT GLOB ?")
+        .prepare(
+          "DELETE FROM user_preferences WHERE owner=? AND key NOT IN ('meta:library','account:displayProfile',?,?) AND key NOT GLOB 'language-pack:*' AND key NOT GLOB 'library-name:*' AND key NOT GLOB ?",
+        )
         .bind(u.id, suspensionKey, recoveryRequestKey, communityPreferenceGlob)
         .run();
       return reply({ ok: true });

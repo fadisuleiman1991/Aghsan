@@ -40,7 +40,7 @@ const { digest } = await import('../src/infrastructure/cloudflare/server.ts');
 const { GET, POST } = await import('../app/api/language-packs/route.ts');
 const prefs = await import('../app/api/preferences/route.ts');
 const { canonicalLanguagePackCode, validateLanguagePack, validateLanguagePackData } =
-  await import('../src/features/preferences/language-packs.ts');
+  await import('../src/shared/i18n/language-packs.ts');
 const ownerToken = 'a'.repeat(64), otherToken = 'b'.repeat(64), resetToken = 'c'.repeat(64);
 const expiry = Date.now()+600_000;
 for (const [token,id] of [[ownerToken,'u1'],[otherToken,'u2'],[resetToken,'u3']])

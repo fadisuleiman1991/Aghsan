@@ -4,9 +4,9 @@
 - `src/workspace/`: assembles the workspace, shared screen state and dialogs. Feature components consume this context today; extract narrower contracts when changing their internals rather than adding new workspace dependencies.
 - `src/features/`: feature-facing UI and adapters for accounts, library, meta administration, tree editing, import, export, drafts, preferences, backups and the assistant. Import and export are separate; Excel, Word, PDF and structured exporters load on demand.
 - `src/domain/`: tree, library, meta, property/expression and filtering models and rules. Domain code must not perform storage, HTTP or DOM operations. A few defaults reuse the shared translation and color tables.
-- `src/application/`: server workflows for accounts, libraries, trees, preferences and administration, using the infrastructure below.
+- `src/application/`: server workflows for accounts, libraries, trees, preferences and administration, using the infrastructure below. Backup and restore work is in `src/application/backups/`; the dialog remains in `src/features/backups/components/`.
 - `src/infrastructure/`: Cloudflare D1/R2 and identity, browser storage/download/printing, connector integration, email and AI provider calls.
-- `src/shared/`: reusable app UI, i18n, theme, base styles and motion. The unused generated UI kit is kept separate in `vendor/ui-kit/` until its dependencies can be reviewed; it isn't a second source of app UI.
+- `src/shared/`: reusable app UI, i18n, theme, base styles and motion, together with the account, attachment and preference contracts shared by the client and server. The server does not import feature or workspace modules. The unused generated UI kit is kept separate in `vendor/ui-kit/` until its dependencies can be reviewed; it isn't a second source of app UI.
 - `db/`, `drizzle/`, `worker/`, `public/`, `scripts/`, `tests/` and `docs/`: schema, migrations, runtime entry, static files and tooling stay at the root.
 - `apps/android/`: Gradle project and native web wrapper. Moving folders did not change app identifiers, Gradle settings, wrapper source or live site URL.
 

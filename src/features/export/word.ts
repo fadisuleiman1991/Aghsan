@@ -17,9 +17,7 @@ export async function createWord(tree: Tree, o: Options) {
     new d.TextRun({
       children: text
         .split(/\r?\n/)
-        .flatMap((line, index) =>
-          index ? [new d.CarriageReturn(), line] : [line],
-        ),
+        .flatMap((line, index) => (index ? [new d.CarriageReturn(), line] : [line])),
       ...(!heading
         ? { font: o.font, size: o.size * 2, color }
         : o.headingColor
@@ -31,33 +29,62 @@ export async function createWord(tree: Tree, o: Options) {
   const rows = exportRows(tree.nodes, o.orderedRows);
   const originals = new Set(rows.filter(({ node }) => !node.shortcutTo).map(({ node }) => node.id));
   const bookmarks = new Map<string, string>();
-  for (const { node } of rows) if (node.shortcutTo && originals.has(node.shortcutTo) && !bookmarks.has(node.shortcutTo))
-    bookmarks.set(node.shortcutTo, "AghsanNode" + (bookmarks.size + 1));
-  const unavailable = translateText(messages.shortcutOriginalUnavailable, isLanguage(o.language) ? o.language : "ar");
+  for (const { node } of rows)
+    if (node.shortcutTo && originals.has(node.shortcutTo) && !bookmarks.has(node.shortcutTo))
+      bookmarks.set(node.shortcutTo, "AghsanNode" + (bookmarks.size + 1));
+  const unavailable = translateText(
+    messages.shortcutOriginalUnavailable,
+    isLanguage(o.language) ? o.language : "ar",
+  );
   const nameToken = "\0aghsan-node-name\0";
   let firstHeading = true;
   for (const { node: n, depth } of rows) {
-    const embedded =
-      o.imageMode === "icon" &&
-      /\{\{\s*image\s*\}\}/.test(o.template) &&
-      n.image;
+    const embedded = o.imageMode === "icon" && /\{\{\s*image\s*\}\}/.test(o.template) && n.image;
     const anchor = n.shortcutTo ? bookmarks.get(n.shortcutTo) : undefined;
     const heading = n.kind === "category";
-    let text = formatNode(n, o.template, depth, window.location.origin,
-      embedded ? "" : undefined, anchor ? nameToken : undefined);
+    let text = formatNode(
+      n,
+      o.template,
+      depth,
+      window.location.origin,
+      embedded ? "" : undefined,
+      anchor ? nameToken : undefined,
+    );
     if (anchor && !text.includes(nameToken)) text = nameToken + (text ? "\n" + text : "");
     if (n.shortcutTo && !anchor) text += (text ? " " : "") + "(" + unavailable + ")";
     const imageLink = o.imageMode === "link" && n.image ? imageUrl(n.image, window.location.origin) : "";
-    const parts = (value: string) => imageLink
-      ? value.split(imageLink).flatMap((part, i) => i ? [
-          new d.ExternalHyperlink({ link: imageLink, children: [run(imageLink, heading)] }), run(part, heading),
-        ] : [run(part, heading)])
-      : [run(value, heading)];
-    const inline = anchor ? text.split(nameToken).flatMap((part, i) => i ? [
-      new d.InternalHyperlink({ anchor, children: [new d.TextRun({
-        text: n.name, style: "Hyperlink", rightToLeft: o.rtl,
-      })] }), ...parts(part),
-    ] : parts(part)) : parts(text);
+    const parts = (value: string) =>
+      imageLink
+        ? value
+            .split(imageLink)
+            .flatMap((part, i) =>
+              i
+                ? [
+                    new d.ExternalHyperlink({ link: imageLink, children: [run(imageLink, heading)] }),
+                    run(part, heading),
+                  ]
+                : [run(part, heading)],
+            )
+        : [run(value, heading)];
+    const inline = anchor
+      ? text.split(nameToken).flatMap((part, i) =>
+          i
+            ? [
+                new d.InternalHyperlink({
+                  anchor,
+                  children: [
+                    new d.TextRun({
+                      text: n.name,
+                      style: "Hyperlink",
+                      rightToLeft: o.rtl,
+                    }),
+                  ],
+                }),
+                ...parts(part),
+              ]
+            : parts(part),
+        )
+      : parts(text);
     const bookmark = bookmarks.get(n.id);
     blocks.push(
       new d.Paragraph({
@@ -106,10 +133,7 @@ export async function createWord(tree: Tree, o: Options) {
     run: {
       size: Math.max(16, Math.round(o.size * factor * 2)),
       color: (
-        o.headingColor ||
-        ([2, 5, 8].includes(i)
-          ? dataColors.wordHeadingDeep
-          : dataColors.wordHeading)
+        o.headingColor || ([2, 5, 8].includes(i) ? dataColors.wordHeadingDeep : dataColors.wordHeading)
       ).replace("#", ""),
       bold: i < 3,
       italics: [3, 6, 8].includes(i),
@@ -135,9 +159,7 @@ export async function createWord(tree: Tree, o: Options) {
               children: [
                 new d.Paragraph({
                   alignment: d.AlignmentType.CENTER,
-                  children: [
-                    new d.TextRun({ children: [d.PageNumber.CURRENT] }),
-                  ],
+                  children: [new d.TextRun({ children: [d.PageNumber.CURRENT] })],
                 }),
               ],
             }),

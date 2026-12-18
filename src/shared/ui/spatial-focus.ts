@@ -2,35 +2,72 @@
 import { useLayoutEffect, type RefObject } from "react";
 
 import { handleFieldEscape } from "./focus-field-exit";
-import { closedMenuTrigger, directionKey, focusControls, isAvailableControl, navigationRegion, typingControls } from "./focus-controls";
-import { spatialWrappedTarget, workspaceArrowTarget, wrappedStep, type Direction } from "./focus-lanes";
+import {
+  closedMenuTrigger,
+  directionKey,
+  focusControls,
+  isAvailableControl,
+  navigationRegion,
+  typingControls,
+} from "./focus-controls";
+import {
+  spatialWrappedTarget,
+  workspaceArrowTarget,
+  wrappedStep,
+  type Direction,
+} from "./focus-lanes";
 export { spatialScore } from "./focus-lanes";
 
-export const workspaceFocusOrder = ["library", "header", "desktop-menu", "summary", "views", "view-actions", "edit-actions", "path", "canvas", "inspector", "home"] as const;
+export const workspaceFocusOrder = [
+  "library",
+  "header",
+  "desktop-menu",
+  "summary",
+  "views",
+  "view-actions",
+  "edit-actions",
+  "path",
+  "canvas",
+  "inspector",
+  "home",
+] as const;
 
 const groupSelector = "[data-focus-group]";
-const ownNavigation = navigationRegion + ", [role=menu], [role=listbox], [role=tablist], .preference-menu, [data-operation-native]";
+const ownNavigation =
+  navigationRegion +
+  ", [role=menu], [role=listbox], [role=tablist], .preference-menu, [data-operation-native]";
 
 export function bindSpatialFocus(root: HTMLElement, order: readonly string[], dialog = false) {
   const doc = root.ownerDocument;
   const win = doc.defaultView!;
   const remembered = new Map<string, HTMLElement>();
   let currentGroup: string | undefined;
-  const groupOf = (element: HTMLElement) => element.closest<HTMLElement>(groupSelector)?.dataset.focusGroup;
+  const groupOf = (element: HTMLElement) =>
+    element.closest<HTMLElement>(groupSelector)?.dataset.focusGroup;
 
   function area() {
     if (dialog) return root;
-    return root.querySelector<HTMLElement>("[data-workspace-fullscreen]") ??
-      (!root.hasAttribute("data-desktop-workspace") ? root.querySelector<HTMLElement>(".sidebar.mobile-open") : null) ??
-      root;
+    return (
+      root.querySelector<HTMLElement>("[data-workspace-fullscreen]") ??
+      (!root.hasAttribute("data-desktop-workspace")
+        ? root.querySelector<HTMLElement>(".sidebar.mobile-open")
+        : null) ??
+      root
+    );
   }
   function inScope(element: HTMLElement, scope: HTMLElement) {
-    return scope.contains(element) && element.closest("dialog") === (dialog ? root : null)
-      && !element.closest(ownNavigation);
+    return (
+      scope.contains(element) &&
+      element.closest("dialog") === (dialog ? root : null) &&
+      !element.closest(ownNavigation)
+    );
   }
   function candidates(scope: HTMLElement) {
     const groups = new Map<string, HTMLElement[]>();
-    const regions = [...(scope.matches(groupSelector) ? [scope] : []), ...scope.querySelectorAll<HTMLElement>(groupSelector)];
+    const regions = [
+      ...(scope.matches(groupSelector) ? [scope] : []),
+      ...scope.querySelectorAll<HTMLElement>(groupSelector),
+    ];
     for (const region of regions) {
       const group = region.dataset.focusGroup!;
       if (!dialog && group === "library") {
@@ -39,12 +76,18 @@ export function bindSpatialFocus(root: HTMLElement, order: readonly string[], di
       }
       if (!groups.has(group)) groups.set(group, []);
       const items = groups.get(group)!;
-      const children = [...region.querySelectorAll<HTMLElement>(focusControls)].filter(el =>
-        el.closest(groupSelector) === region && inScope(el, scope) && isAvailableControl(el) &&
-        (el.getAttribute("tabindex") !== "-1" || el.matches(".node-name,[data-focus-entry],[data-arrow-stop]")));
-      const actionable = children.filter(el => !el.matches("[data-focus-entry]"));
+      const children = [...region.querySelectorAll<HTMLElement>(focusControls)].filter(
+        (el) =>
+          el.closest(groupSelector) === region &&
+          inScope(el, scope) &&
+          isAvailableControl(el) &&
+          (el.getAttribute("tabindex") !== "-1" ||
+            el.matches(".node-name,[data-focus-entry],[data-arrow-stop]")),
+      );
+      const actionable = children.filter((el) => !el.matches("[data-focus-entry]"));
       if (actionable.length) items.push(...children);
-      else if (region.hasAttribute("data-focus-entry") && isAvailableControl(region)) items.push(region);
+      else if (region.hasAttribute("data-focus-entry") && isAvailableControl(region))
+        items.push(region);
       else items.push(...children);
     }
     return groups;
@@ -53,19 +96,40 @@ export function bindSpatialFocus(root: HTMLElement, order: readonly string[], di
     const members = groups.get(key) ?? [];
     const prior = remembered.get(key);
     if (prior && members.includes(prior)) return prior;
-    return (key === "canvas" ? members.find(el => el.matches(".node-name,article[data-node-id]")) : undefined) ?? members[0];
+    return (
+      (key === "canvas"
+        ? members.find((el) => el.matches(".node-name,article[data-node-id]"))
+        : undefined) ?? members[0]
+    );
   }
   function keydown(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
     const escape = event.key === "Escape";
     if (event.key !== "Tab" && !escape && (event.shiftKey || !directionKey(event.key))) return;
     const original = event.target as HTMLElement;
     const scope = area();
-    if (!original?.closest || (!inScope(original, scope) && !(original === doc.body && !dialog && !escape))) return;
-    if (!dialog && doc.querySelector("dialog[open],[role=menu][data-state=open],.preference-menu[data-state=open]")) return;
+    if (
+      !original?.closest ||
+      (!inScope(original, scope) && !(original === doc.body && !dialog && !escape))
+    )
+      return;
+    if (
+      !dialog &&
+      doc.querySelector(
+        "dialog[open],[role=menu][data-state=open],.preference-menu[data-state=open]",
+      )
+    )
+      return;
     const group = currentGroup ?? groupOf(original);
     const groups = candidates(scope);
-    const available = order.filter(key => !!entry(groups, key));
+    const available = order.filter((key) => !!entry(groups, key));
     if (escape) {
       handleFieldEscape(event, scope);
       return;
@@ -73,24 +137,50 @@ export function bindSpatialFocus(root: HTMLElement, order: readonly string[], di
     if (event.key === "Tab") {
       const next = wrappedStep(available, group ?? "", !event.shiftKey);
       const stop = next && entry(groups, next);
-      if (stop) { event.preventDefault(); stop.focus(); }
+      if (stop) {
+        event.preventDefault();
+        stop.focus();
+      }
       return;
     }
     if (!group || original.closest(typingControls)) return;
     const target = groupOf(original) === group ? original : entry(groups, group);
     if (!target) return;
     const direction = event.key as Direction;
-    const next = dialog ? spatialWrappedTarget(target, [...groups.values()].flat(), direction)
+    const next = dialog
+      ? spatialWrappedTarget(target, [...groups.values()].flat(), direction)
       : workspaceArrowTarget(target, group, groups, root.dataset.motionView, direction);
-    if (next) { event.preventDefault(); next.focus(); }
+    if (next) {
+      event.preventDefault();
+      next.focus();
+    }
   }
   function closedMenuArrow(event: KeyboardEvent) {
-    if (event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey || event.ctrlKey ||
-      event.metaKey || !directionKey(event.key)) return;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !directionKey(event.key)
+    )
+      return;
     const target = event.target as HTMLElement;
-    if (!target?.matches?.(closedMenuTrigger) || target.closest("[role=menubar]") ||
-        !target.closest(groupSelector) || !inScope(target, area())) return;
-    if (!dialog && doc.querySelector("dialog[open],[role=menu][data-state=open],.preference-menu[data-state=open]")) return;
+    if (
+      !target?.matches?.(closedMenuTrigger) ||
+      target.closest("[role=menubar]") ||
+      !target.closest(groupSelector) ||
+      !inScope(target, area())
+    )
+      return;
+    if (
+      !dialog &&
+      doc.querySelector(
+        "dialog[open],[role=menu][data-state=open],.preference-menu[data-state=open]",
+      )
+    )
+      return;
     keydown(event);
     // Closed menu buttons open with Enter/Space; arrows remain spatial.
     event.preventDefault();
@@ -124,7 +214,11 @@ export function bindSpatialFocus(root: HTMLElement, order: readonly string[], di
   };
 }
 
-export function useSpatialFocus(ref: RefObject<HTMLElement | null>, order?: readonly string[], dialog = false) {
+export function useSpatialFocus(
+  ref: RefObject<HTMLElement | null>,
+  order?: readonly string[],
+  dialog = false,
+) {
   useLayoutEffect(() => {
     const node = ref.current;
     if (order && node?.ownerDocument?.defaultView) return bindSpatialFocus(node, order, dialog);

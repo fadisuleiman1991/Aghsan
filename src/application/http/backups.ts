@@ -5,11 +5,10 @@ import {
   maintenance,
   inspectTreeBackup,
   restoreTree,
-} from "../../features/backups/backups";
+} from "../backups/backups";
 export async function GET(r: Request) {
   const u = await user(r);
-  if (u?.role !== "admin" || !canWrite(u))
-    return fail("Admin access required", 403);
+  if (u?.role !== "admin" || !canWrite(u)) return fail("Admin access required", 403);
   try {
     return reply({ backups: (await listBackups()).map(backupSummary) });
   } catch {
@@ -20,8 +19,7 @@ export async function POST(r: Request) {
   try {
     safe(r);
     const u = await user(r);
-    if (u?.role !== "admin" || !canWrite(u))
-      return fail("Admin access required", 403);
+    if (u?.role !== "admin" || !canWrite(u)) return fail("Admin access required", 403);
     const b: any = await r.json();
     if (b.action === "create") return reply(await maintenance());
     if (b.action === "preview") {

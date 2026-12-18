@@ -1,5 +1,13 @@
-import { normalizeRelationTypes, validateNodeRelations, type RelationType } from "../../domain/trees/node-relations";
-import { normalizeNodeLevels, validateRankedTree, type NodeLevel } from "../../domain/trees/node-levels";
+import {
+  normalizeRelationTypes,
+  validateNodeRelations,
+  type RelationType,
+} from "../../domain/trees/node-relations";
+import {
+  normalizeNodeLevels,
+  validateRankedTree,
+  type NodeLevel,
+} from "../../domain/trees/node-levels";
 import { messages } from "../../shared/i18n/translations";
 import { validateNodes, flatten, treeColor } from "../../domain/trees/model";
 import { validateTaskStages, type TaskStages } from "../../domain/trees/task-stages";
@@ -11,11 +19,7 @@ import {
   validateDefinitions,
 } from "../../domain/properties/tree-properties";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
-import {
-  detectMapping,
-  recordsToNodes,
-  normalizeImage,
-} from "./import-mapping";
+import { detectMapping, recordsToNodes, normalizeImage } from "./import-mapping";
 import type { ImportSettings } from "./import-mapping";
 import { textToNodes } from "./import-text";
 export type ImportSource = {
@@ -61,16 +65,10 @@ export function detectFormat(name: string, mime = "") {
     "image/jpeg": "image",
     "image/png": "image",
     "image/webp": "image",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
-      "word",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-      "excel",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "word",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "excel",
   };
-  return (
-    extensions[extension] ||
-    mimes[mime.split(";")[0].trim().toLowerCase()] ||
-    ""
-  );
+  return extensions[extension] || mimes[mime.split(";")[0].trim().toLowerCase()] || "";
 }
 export function checkDataGraph(data: unknown) {
   const seen = new WeakSet<object>(),
@@ -78,8 +76,7 @@ export function checkDataGraph(data: unknown) {
   while (stack.length) {
     const value = stack.pop();
     if (value && typeof value === "object") {
-      if (seen.has(value))
-        throw Error(messages.yamlReferencesUnsupported);
+      if (seen.has(value)) throw Error(messages.yamlReferencesUnsupported);
       seen.add(value);
       for (const child of Object.values(value)) stack.push(child);
     }
@@ -137,15 +134,12 @@ export async function readImportSource(
           const copy = { ...n };
           if (
             typeof copy.image === "string" &&
-            /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(
-              copy.image,
-            )
+            /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(copy.image)
           ) {
             source.images[String(copy.id)] = copy.image;
             copy.image = "";
           } else if (copy.image)
-            copy.image =
-              normalizeImage(copy.image, location.origin) || copy.image;
+            copy.image = normalizeImage(copy.image, location.origin) || copy.image;
           return copy;
         });
         source.nodes = validateNodes(normalized);
@@ -166,9 +160,7 @@ export async function readImportSource(
         source.relationTypes = undefined;
         source.metadata = false;
         source.images = {};
-        source.warnings.push(
-          messages.someSourceMetadataIsMissingReviewThe,
-        );
+        source.warnings.push(messages.someSourceMetadataIsMissingReviewThe);
       }
     }
     return source;
@@ -180,12 +172,10 @@ export async function readImportSource(
     const sheet = book.worksheets.find((s) => s.name !== "_aghsan_schema");
     if (!sheet) throw Error(messages.noTableInFile);
     const headers: string[] = [];
-    sheet
-      .getRow(settings.headerRow)
-      .eachCell({ includeEmpty: true }, (cell, col) => {
-        const base = cell.text.trim() || "Column " + col;
-        headers[col - 1] = headers.includes(base) ? base + " #" + col : base;
-      });
+    sheet.getRow(settings.headerRow).eachCell({ includeEmpty: true }, (cell, col) => {
+      const base = cell.text.trim() || "Column " + col;
+      headers[col - 1] = headers.includes(base) ? base + " #" + col : base;
+    });
     const records: Record<string, unknown>[] = [];
     sheet.eachRow((row, i) => {
       if (i <= settings.headerRow) return;
@@ -206,9 +196,7 @@ export async function readImportSource(
         });
         source.metadata = true;
       } catch {
-        source.warnings.push(
-          messages.theHiddenExcelStructureCouldNotBe,
-        );
+        source.warnings.push(messages.theHiddenExcelStructureCouldNotBe);
       }
     }
     return source;
@@ -227,9 +215,7 @@ export async function readImportSource(
           (node.kind === "category" ? ":" : ""),
       )
       .join("\n");
-    source.warnings.push(
-      messages.structureIsInferredFromWordHeadingsAnd,
-    );
+    source.warnings.push(messages.structureIsInferredFromWordHeadingsAnd);
     return source;
   }
   if (format === "txt") {
@@ -244,9 +230,7 @@ export async function readImportSource(
     rtl: settings.rtl,
     onText: (text) => (source.text = text),
   });
-  source.warnings.push(
-    messages.pdfAndImageImportIsApproximateReview,
-  );
+  source.warnings.push(messages.pdfAndImageImportIsApproximateReview);
   return source;
 }
 export function previewImport(
@@ -271,11 +255,7 @@ export function previewImport(
       warnings,
       images,
     );
-  } else if (
-    source.nodes &&
-    source.format === "word" &&
-    settings.template === "{{name}}"
-  ) {
+  } else if (source.nodes && source.format === "word" && settings.template === "{{name}}") {
     nodes = structuredClone(source.nodes);
     Object.assign(images, source.images);
   } else {
@@ -291,20 +271,26 @@ export function previewImport(
     // that field's real type when importing into a tree; structured input
     // still owns its schema and plain text to a new tree still infers types.
     const destination = parsedTextTemplate ? destinationDefinitions || [] : [];
-    const scalars = destination.filter(d => d.type !== "tree");
-    const byId = new Map(scalars.map(d => [d.id, d]));
-    const byName = new Map(scalars.map(d => [d.name, d]));
+    const scalars = destination.filter((d) => d.type !== "tree");
+    const byId = new Map(scalars.map((d) => [d.id, d]));
+    const byName = new Map(scalars.map((d) => [d.name, d]));
     const existing = (name: string) => byId.get(name) || byName.get(name);
-    const matchDestination = !!scalars.length && nodes.some(n => n.props.some(p => existing(p.name)));
-    const inferred = inferDefinitions(matchDestination
-      ? nodes.map(n => ({ ...n, props: n.props.filter(p => !existing(p.name)) }))
-      : nodes);
+    const matchDestination =
+      !!scalars.length && nodes.some((n) => n.props.some((p) => existing(p.name)));
+    const inferred = inferDefinitions(
+      matchDestination
+        ? nodes.map((n) => ({ ...n, props: n.props.filter((p) => !existing(p.name)) }))
+        : nodes,
+    );
     if (matchDestination) {
       for (const d of inferred) d.id = crypto.randomUUID();
-      nodes = nodes.map(n => ({ ...n, props: n.props.map(p => {
-        const d = existing(p.name);
-        return d ? { ...p, id: d.id, name: d.name } : p;
-      }) }));
+      nodes = nodes.map((n) => ({
+        ...n,
+        props: n.props.map((p) => {
+          const d = existing(p.name);
+          return d ? { ...p, id: d.id, name: d.name } : p;
+        }),
+      }));
     }
     definitions = matchDestination ? [...destination, ...inferred] : inferred;
     nodes = normalizeProperties(nodes, definitions);
@@ -313,11 +299,8 @@ export function previewImport(
       const d = pending.pop()!;
       pending.push(...d.children);
       if (d.type === "text") {
-        const values = nodes
-          .map((n) => propertyValue(n.props, d.id))
-          .filter((v) => v.trim());
-        if (values.length && values.every((v) => /^-?\d+(\.\d+)?$/.test(v)))
-          d.type = "number";
+        const values = nodes.map((n) => propertyValue(n.props, d.id)).filter((v) => v.trim());
+        if (values.length && values.every((v) => /^-?\d+(\.\d+)?$/.test(v))) d.type = "number";
       }
     }
   }

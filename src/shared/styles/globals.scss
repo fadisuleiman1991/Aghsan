@@ -4,12 +4,12 @@
 @use "../../features/library/styles/library.css";
 @use "../../workspace/styles/workspace.css";
 @use "../../features/tree-editor/styles/outline.css";
-@use "../../features/tree-editor/styles/node-card.css";
-@use "../../features/tree-editor/styles/inspector.css";
+@use "../../features/tree-editor/styles/node-card";
 @use "../../features/tree-editor/styles/views.scss";
 @use "./dialogs.css";
 @use "../../features/accounts/styles/admin-users.css";
 @use "../../features/accounts/styles/community.css";
+@use "../../features/collaboration/styles/permissions.css";
 @use "./responsive.css";
 @use "./controls.css";
 @use "./direction.scss";
@@ -17,6 +17,7 @@
 @use "./layout.css";
 @use "./compact.scss";
 @use "../../features/tree-editor/styles/grid-card.scss";
+@use "../../features/tree-editor/styles/card-layout";
 @use "../../features/tree-editor/styles/task-board.scss";
 @use "../../features/tree-editor/styles/table-tools.css";
 
@@ -26,15 +27,13 @@
 @use "../../workspace/styles/workspace-header-rows.css";
 @use "../../features/tree-editor/styles/workspace-search.css";
 @use "../../workspace/styles/desktop-workspace";
+@use "../../features/library/styles/sidebar-layout.css";
+@use "../../features/tree-editor/styles/inspector";
+@use "../../workspace/styles/workspace-command-bar";
 @use "../../workspace/styles/desktop-application-menu";
 @use "../../features/training/training";
 @use "../../features/app-management/management";
 
-
-.dialog-heading-slot,
-.dialog-child-host {
-  display: contents;
-}
 .data-translation-picker {
   position: relative;
   flex: 0 0 30px;

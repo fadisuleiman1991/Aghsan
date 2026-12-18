@@ -1,4 +1,5 @@
 "use client";
+import { useDialogAdvanced } from "../../../shared/ui/Dialog";
 import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
@@ -6,9 +7,16 @@ import { importFields } from "../import-mapping";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
 export default function ImportOptions() {
   const { $tr, definitions, importFlow } = useWorkspace();
+  const advanced = useDialogAdvanced();
   const {
-    importSettings: s, setImportSettings: set, importSource: source,
-    ocrLanguage, setOcrLanguage, forceOcr, setForceOcr, importTarget,
+    importSettings: s,
+    setImportSettings: set,
+    importSource: source,
+    ocrLanguage,
+    setOcrLanguage,
+    forceOcr,
+    setForceOcr,
+    importTarget,
   } = importFlow;
 
   const labels: Record<string, string> = {
@@ -29,11 +37,11 @@ export default function ImportOptions() {
     { key: "image", label: labels.image },
     { key: "props", label: $tr(messages.customProperties) },
     ...(importTarget === "current" ? definitions || [] : [])
-      .filter(field => field.type !== "tree" && !field.readOnly && !/[{}\r\n]/.test(field.name))
-      .map(field => ({ key: "p:" + field.name, label: field.name })),
+      .filter((field) => field.type !== "tree" && !field.readOnly && !/[{}\r\n]/.test(field.name))
+      .map((field) => ({ key: "p:" + field.name, label: field.name })),
   ];
   return (
-    <details className="import-options" open={!!source}>
+    <details className="import-options" open={!!source || !!advanced?.expanded}>
       <summary>{$tr(messages.importSettingsAndFieldMapping)}</summary>
       {source?.metadata && (
         <label className="check-label">
@@ -53,11 +61,13 @@ export default function ImportOptions() {
                 {labels[k]}
                 <FieldMenu
                   value={m[k]}
-                  onValueChange={fieldValue => set({
+                  onValueChange={(fieldValue) =>
+                    set({
                       ...s,
                       useMetadata: false,
                       mapping: { ...m, [k]: fieldValue },
-                    })}
+                    })
+                  }
                 >
                   <option value="">{$tr(messages.notMapped)}</option>
                   {source.columns.map((c) => (
@@ -116,7 +126,7 @@ export default function ImportOptions() {
             {$tr(messages.ocrLanguage)}
             <FieldMenu
               value={ocrLanguage}
-              onValueChange={fieldValue => setOcrLanguage(fieldValue)}
+              onValueChange={(fieldValue) => setOcrLanguage(fieldValue)}
             >
               <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
               <option value="eng">{$tr(messages.english)}</option>
@@ -147,10 +157,7 @@ export default function ImportOptions() {
               onChange={(e) =>
                 set({
                   ...s,
-                  headerRow: Math.min(
-                    1000,
-                    Math.max(1, Number(e.target.value) || 1),
-                  ),
+                  headerRow: Math.min(1000, Math.max(1, Number(e.target.value) || 1)),
                 })
               }
             />
@@ -167,10 +174,7 @@ export default function ImportOptions() {
               onChange={(e) =>
                 set({
                   ...s,
-                  headingSize: Math.min(
-                    72,
-                    Math.max(0, Number(e.target.value) || 0),
-                  ),
+                  headingSize: Math.min(72, Math.max(0, Number(e.target.value) || 0)),
                 })
               }
             />
@@ -181,7 +185,7 @@ export default function ImportOptions() {
             {$tr(messages.pdfPageColumns)}
             <FieldMenu
               value={s.documentColumns}
-              onValueChange={fieldValue => set({ ...s, documentColumns: Number(fieldValue) })}
+              onValueChange={(fieldValue) => set({ ...s, documentColumns: Number(fieldValue) })}
             >
               {[1, 2, 3, 4].map((n) => (
                 <option key={n}>{n}</option>
@@ -212,10 +216,7 @@ export default function ImportOptions() {
                 onChange={(e) =>
                   set({
                     ...s,
-                    indent: Math.min(
-                      16,
-                      Math.max(1, Number(e.target.value) || 4),
-                    ),
+                    indent: Math.min(16, Math.max(1, Number(e.target.value) || 4)),
                   })
                 }
               />
@@ -223,9 +224,7 @@ export default function ImportOptions() {
           </>
         )}
       </div>
-      {source?.text && (
-        <pre className="import-sample">{source.text.slice(0, 1600)}</pre>
-      )}
+      {source?.text && <pre className="import-sample">{source.text.slice(0, 1600)}</pre>}
     </details>
   );
 }

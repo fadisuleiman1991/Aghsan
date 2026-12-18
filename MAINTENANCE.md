@@ -29,7 +29,7 @@ No destructive restore is run against real user data during validation. `tests/b
 
 See [code structure and rollback](docs/CODE-STRUCTURE.md) for directory ownership, CSS cascade and release checkpoints.
 
-- `src/features/backups/backups.ts`: snapshot, validation, restore, retention and cleanup operations.
+- `src/application/backups/backups.ts`: snapshot, validation, restore, retention and cleanup operations.
 - `app/api/backups/route.ts`: administrator dashboard API entry point.
 - `app/mcp/route.ts`: owner-only unattended maintenance tools.
 

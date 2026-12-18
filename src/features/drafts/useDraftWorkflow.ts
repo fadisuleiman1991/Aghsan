@@ -3,13 +3,18 @@ import { useAppPrompts } from "../../shared/ui/AppPrompts";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
-import type { User } from "../../infrastructure/cloudflare/server";
+import type { User } from "../../shared/accounts/user";
 import type { Tree } from "../../domain/trees/model";
 import type { Run, Refresh, Translate } from "../../workspace/contracts";
 
 import type { RequestLeave, OpenTree } from "../../workspace/contracts";
 import { isMetaTree } from "../../domain/meta/meta-tree";
-import { listDrafts, saveDraft, removeDraft, canRestoreDraft } from "../../infrastructure/browser/drafts";
+import {
+  listDrafts,
+  saveDraft,
+  removeDraft,
+  canRestoreDraft,
+} from "../../infrastructure/browser/drafts";
 import type { Draft } from "../../infrastructure/browser/drafts";
 import type { useDialogNavigation } from "../../workspace/hooks/useDialogNavigation";
 import type { useTreeEditor } from "../tree-editor/hooks/useTreeEditor";
@@ -82,7 +87,13 @@ export function useDraftWorkflow({
   }, [tree, dirty, owned, user?.id]);
   async function deleteSavedDraft(item: Draft) {
     if (!user || item.owner !== user.id) return;
-    if (!draftTreeId && !(await confirmAction($tr(messages.deleteThisDraftFromTheDevice), true, { submitLabel: $tr(messages.deleteDraft) }))) return;
+    if (
+      !draftTreeId &&
+      !(await confirmAction($tr(messages.deleteThisDraftFromTheDevice), true, {
+        submitLabel: $tr(messages.deleteDraft),
+      }))
+    )
+      return;
     await run(async () => {
       await draftQueue.current;
       await removeDraft(user.id, item.treeId);
@@ -97,7 +108,8 @@ export function useDraftWorkflow({
       return;
     }
     await run(async () => {
-      if (asCopy && isMetaTree(item.tree)) throw Error(messages.theAdvancedManagementTreeCannotBeCopied);
+      if (asCopy && isMetaTree(item.tree))
+        throw Error(messages.theAdvancedManagementTreeCannotBeCopied);
       if (asCopy) {
         const result = await api("/api/trees", {
           name: item.tree.name + " — " + $tr(messages.draft),
@@ -107,7 +119,7 @@ export function useDraftWorkflow({
           propertyDefinitions: item.tree.propertyDefinitions,
           taskStages: item.tree.taskStages,
           nodeLevels: item.tree.nodeLevels,
-        relationTypes: item.tree.relationTypes,
+          relationTypes: item.tree.relationTypes,
         });
         await workspace();
         await openTree(result.id, true);

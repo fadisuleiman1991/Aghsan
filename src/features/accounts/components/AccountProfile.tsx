@@ -4,7 +4,7 @@ import { useWorkspace } from "../../../workspace/context";
 import { messages } from "../../../shared/i18n/translations";
 import { Camera, UserRound, X } from "lucide-react";
 import { communityApi, communityPhotoUrl, compressProfilePhoto } from "../community-browser";
-import { communityText } from "../community-copy";
+import { communityText } from "../../../shared/i18n/community-copy";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { useSavedState, useSettings } from "../../preferences/settings-store";
 import {
@@ -13,7 +13,7 @@ import {
   emptyDisplayProfile,
   maxDisplayNameLength,
   normalizeDisplayProfile,
-} from "../display-profile";
+} from "../../../shared/accounts/display-profile";
 
 export default function AccountProfile() {
   const { modal, user, $tr, busy, setNotice, language } = useWorkspace();
@@ -24,9 +24,12 @@ export default function AccountProfile() {
   return (
     <>
       {settings.owner === user.id && settings.error && (
-        <p className="form-error" role="alert">{$tr(settings.error)}</p>
+        <p className="form-error" role="alert">
+          {$tr(settings.error)}
+        </p>
       )}
-      <ProfileFields key={user.id + JSON.stringify(ready ? stored : emptyDisplayProfile)}
+      <ProfileFields
+        key={user.id + JSON.stringify(ready ? stored : emptyDisplayProfile)}
         profile={ready ? stored : emptyDisplayProfile}
         disabled={!ready || busy}
         photoUserId={user.must_change || settings.isolated ? undefined : user.id}
@@ -42,7 +45,14 @@ export default function AccountProfile() {
   );
 }
 
-function ProfileFields({ profile, disabled, onSave, translate, photoUserId, language }: {
+function ProfileFields({
+  profile,
+  disabled,
+  onSave,
+  translate,
+  photoUserId,
+  language,
+}: {
   profile: DisplayProfile;
   photoUserId?: string;
   language: string;
@@ -63,12 +73,20 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
   const pending = useRef(false);
   useEffect(() => {
     let current = true;
-    if (photoUserId) void communityApi(language).then(result => {
-      if (current) { setStoredPhoto(!!result.photo); setStoredVisibility(!!result.visible); }
-    }).catch(() => {
-      if (current) setPhotoError(communityText("error", language));
-    });
-    return () => { current = false; };
+    if (photoUserId)
+      void communityApi(language)
+        .then((result) => {
+          if (current) {
+            setStoredPhoto(!!result.photo);
+            setStoredVisibility(!!result.visible);
+          }
+        })
+        .catch(() => {
+          if (current) setPhotoError(communityText("error", language));
+        });
+    return () => {
+      current = false;
+    };
   }, [photoUserId, language]);
   async function choosePhoto(file: File) {
     if (pending.current) return;
@@ -79,7 +97,10 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
       setPhotoDraft(await compressProfilePhoto(file));
     } catch {
       setPhotoError(communityText("photoError", language));
-    } finally { pending.current = false; setWorking(false); }
+    } finally {
+      pending.current = false;
+      setWorking(false);
+    }
   }
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -92,9 +113,17 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
       setWorking(true);
       setPhotoError("");
       try {
-        const result = await communityApi(language, {}, {
-          action: "profile", owner: photoUserId, profile: value, base64: photoDraft, enabled: visibilityDraft,
-        });
+        const result = await communityApi(
+          language,
+          {},
+          {
+            action: "profile",
+            owner: photoUserId,
+            profile: value,
+            base64: photoDraft,
+            enabled: visibilityDraft,
+          },
+        );
         if (photoDraft !== undefined) {
           setStoredPhoto(!!photoDraft);
           setPhotoDraft(undefined);
@@ -107,16 +136,24 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
         }
         onSave(result.profile, true);
       } catch (issue) {
-        setPhotoError(issue instanceof Error ? issue.message : communityText("photoError", language));
+        setPhotoError(
+          issue instanceof Error ? issue.message : communityText("photoError", language),
+        );
         return;
-      } finally { pending.current = false; setWorking(false); }
+      } finally {
+        pending.current = false;
+        setWorking(false);
+      }
       return;
     }
     onSave(value, false);
   }
   const hasPhoto = photoDraft === undefined ? storedPhoto : !!photoDraft;
-  const photoSrc = photoDraft ? `data:image/jpeg;base64,${photoDraft}`
-    : photoUserId && storedPhoto ? communityPhotoUrl(photoUserId, revision) : "";
+  const photoSrc = photoDraft
+    ? `data:image/jpeg;base64,${photoDraft}`
+    : photoUserId && storedPhoto
+      ? communityPhotoUrl(photoUserId, revision)
+      : "";
   return (
     <form onSubmit={handleSubmit}>
       {photoUserId && (
@@ -126,27 +163,57 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
             <span className="community-avatar" aria-hidden="true">
               {hasPhoto ? <img src={photoSrc} alt="" /> : <UserRound size={20} />}
             </span>
-            <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden tabIndex={-1}
-              ref={input} onChange={(event) => {
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              hidden
+              tabIndex={-1}
+              ref={input}
+              onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";
                 if (file) void choosePhoto(file);
-              }} />
-            <button type="button" className="button" disabled={disabled || working || storedPhoto === null}
-              onClick={() => input.current?.click()}>
-              <Camera size={16} aria-hidden="true" />{communityText("changePhoto", language)}
+              }}
+            />
+            <button
+              type="button"
+              className="button"
+              disabled={disabled || working || storedPhoto === null}
+              onClick={() => input.current?.click()}
+            >
+              <Camera size={16} aria-hidden="true" />
+              {communityText("changePhoto", language)}
             </button>
-            {hasPhoto && <button type="button" className="button" disabled={disabled || working}
-              onClick={() => { setPhotoDraft(storedPhoto ? null : undefined); setPhotoError(""); }}>
-              <X size={15} aria-hidden="true" />{communityText("removePhoto", language)}
-            </button>}
+            {hasPhoto && (
+              <button
+                type="button"
+                className="button"
+                disabled={disabled || working}
+                onClick={() => {
+                  setPhotoDraft(storedPhoto ? null : undefined);
+                  setPhotoError("");
+                }}
+              >
+                <X size={15} aria-hidden="true" />
+                {communityText("removePhoto", language)}
+              </button>
+            )}
           </div>
-          {photoDraft !== undefined && <p className="muted" role="status">{translate(messages.accountPhotoSaveHelp)}</p>}
+          {photoDraft !== undefined && (
+            <p className="muted" role="status">
+              {translate(messages.accountPhotoSaveHelp)}
+            </p>
+          )}
         </section>
       )}
       <label>
-        <span>{translate(messages.accountDisplayName)}<RequiredMark /></span>
-        <input required autoComplete="name"
+        <span>
+          {translate(messages.accountDisplayName)}
+          <RequiredMark />
+        </span>
+        <input
+          required
+          autoComplete="name"
           maxLength={maxDisplayNameLength}
           value={draft.primaryName}
           disabled={disabled || working}
@@ -154,15 +221,24 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
         />
       </label>
       <label className="check-label settings-field-label">
-        <input type="checkbox" checked={draft.followLanguage} disabled={disabled || working}
+        <input
+          type="checkbox"
+          checked={draft.followLanguage}
+          disabled={disabled || working}
           onChange={(e) => setDraft({ ...draft, followLanguage: e.target.checked })}
         />
         {translate(messages.accountNameFollowsLanguage)}
       </label>
       {draft.followLanguage && (
         <label>
-          <span>{translate(messages.accountNameArabic)}<RequiredMark /></span>
-          <input required autoComplete="off" dir="rtl"
+          <span>
+            {translate(messages.accountNameArabic)}
+            <RequiredMark />
+          </span>
+          <input
+            required
+            autoComplete="off"
+            dir="rtl"
             maxLength={maxDisplayNameLength}
             value={draft.arabicName}
             disabled={disabled || working}
@@ -170,21 +246,36 @@ function ProfileFields({ profile, disabled, onSave, translate, photoUserId, lang
           />
         </label>
       )}
-      {photoUserId && <div className="community-profile">
-        <label className="inline-preference-check">
-          <input type="checkbox" checked={visibilityDraft ?? storedVisibility ?? false}
-            disabled={disabled || working || storedVisibility === null}
-            onChange={event => {
-              const enabled = event.currentTarget.checked;
-              setVisibilityDraft(enabled === storedVisibility ? undefined : enabled);
-            }} />
-          <span>{communityText("discoverable", language)}</span>
-        </label>
-        <p className="muted">{communityText("visibilityHelp", language)}</p>
-      </div>}
-      {photoError && <p className="form-error" role="alert">{photoError}</p>}
-      {invalid && <p className="form-error" role="alert">{translate(messages.enterDisplayName)}</p>}
-      <button className="button primary full" disabled={disabled || working}>{translate(messages.saveChanges)}</button>
+      {photoUserId && (
+        <div className="community-profile">
+          <label className="inline-preference-check">
+            <input
+              type="checkbox"
+              checked={visibilityDraft ?? storedVisibility ?? false}
+              disabled={disabled || working || storedVisibility === null}
+              onChange={(event) => {
+                const enabled = event.currentTarget.checked;
+                setVisibilityDraft(enabled === storedVisibility ? undefined : enabled);
+              }}
+            />
+            <span>{communityText("discoverable", language)}</span>
+          </label>
+          <p className="action-hint">{communityText("visibilityHelp", language)}</p>
+        </div>
+      )}
+      {photoError && (
+        <p className="form-error" role="alert">
+          {photoError}
+        </p>
+      )}
+      {invalid && (
+        <p className="form-error" role="alert">
+          {translate(messages.enterDisplayName)}
+        </p>
+      )}
+      <button className="button primary full" disabled={disabled || working}>
+        {translate(messages.saveChanges)}
+      </button>
     </form>
   );
 }

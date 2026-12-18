@@ -42,20 +42,39 @@
   font-weight: 600;
   background: var(--surface-input);
 }
-.admin-accounts-table tbody tr { border-block-start: 1px solid var(--border); }
-.admin-account-name { min-inline-size: 5rem; font-weight: 600; }
-.admin-account-email { min-inline-size: 9rem; }
-.admin-account-date { white-space: nowrap; }
+.admin-accounts-table tbody tr {
+  border-block-start: 1px solid var(--border);
+}
+.admin-account-name {
+  min-inline-size: 5rem;
+  font-weight: 600;
+}
+.admin-account-email {
+  min-inline-size: 9rem;
+}
+.admin-account-date {
+  white-space: nowrap;
+}
 .admin-account-meta,
-.admin-account-protected { color: var(--muted); }
-.admin-account-recovery { margin-block-start: var(--ui-space-6); }
-.admin-account-recovery > p { margin: 0; }
-.admin-account-actions { min-inline-size: 9rem; }
+.admin-account-protected {
+  color: var(--muted);
+}
+.admin-account-recovery {
+  margin-block-start: var(--ui-space-6);
+}
+.admin-account-recovery > p {
+  margin: 0;
+}
+.admin-account-actions {
+  min-inline-size: 9rem;
+}
 .admin-accounts-table-scroll:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.admin-accounts-pages { justify-content: center; }
+.admin-accounts-pages {
+  justify-content: center;
+}
 
 .admin-recovery-badge,
 .admin-accounts .badge {
@@ -88,7 +107,9 @@
   font-weight: 500;
   white-space: normal;
 }
-.admin-accounts :is(.admin-account-actions, .admin-accounts-search, .admin-accounts-pages) .button:hover:not(:disabled) {
+.admin-accounts
+  :is(.admin-account-actions, .admin-accounts-search, .admin-accounts-pages)
+  .button:hover:not(:disabled) {
   background: var(--hover);
 }
 .admin-accounts .admin-account-actions .button.primary {
@@ -105,7 +126,9 @@
 .admin-accounts .admin-account-actions .button.danger:hover:not(:disabled) {
   background: var(--error-bg);
 }
-.admin-accounts :is(.admin-account-actions, .admin-accounts-search, .admin-accounts-pages) .button:focus-visible {
+.admin-accounts
+  :is(.admin-account-actions, .admin-accounts-search, .admin-accounts-pages)
+  .button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -153,7 +176,9 @@
   font-size: inherit;
   white-space: normal;
 }
-.admin-account-card-details > .badge { font-weight: 600; }
+.admin-account-card-details > .badge {
+  font-weight: 600;
+}
 .admin-account-card .admin-account-meta > .badge,
 .admin-account-card-details > span + span {
   padding-inline-start: var(--ui-space-8);
@@ -182,15 +207,31 @@
   border-radius: var(--ui-dialog-radius);
 }
 .admin-users-dialog > :is(.dialog-header, .dialog-body) {
-  padding-inline: max(var(--ui-dialog-padding), env(safe-area-inset-left), env(safe-area-inset-right));
+  padding-inline: max(
+    var(--ui-dialog-padding),
+    env(safe-area-inset-left),
+    env(safe-area-inset-right)
+  );
 }
-.admin-accounts-table { table-layout: fixed; }
-.admin-accounts-table th { white-space: normal; }
+.admin-accounts-table {
+  table-layout: fixed;
+}
+.admin-accounts-table th {
+  white-space: normal;
+}
 .admin-accounts-table th:nth-child(1),
-.admin-accounts-table th:nth-child(4) { inline-size: 12%; }
-.admin-accounts-table th:nth-child(2) { inline-size: 20%; }
-.admin-accounts-table th:nth-child(3) { inline-size: 10%; }
-.admin-accounts-table th:nth-child(5) { inline-size: 18%; }
+.admin-accounts-table th:nth-child(4) {
+  inline-size: 12%;
+}
+.admin-accounts-table th:nth-child(2) {
+  inline-size: 20%;
+}
+.admin-accounts-table th:nth-child(3) {
+  inline-size: 10%;
+}
+.admin-accounts-table th:nth-child(5) {
+  inline-size: 18%;
+}
 .admin-accounts .admin-account-actions {
   flex-wrap: nowrap;
   min-inline-size: 0;
@@ -205,7 +246,9 @@
   min-inline-size: var(--ui-control-height);
   padding-inline: 0;
 }
-.admin-account-actions[data-icons-only] .button > span { display: none; }
+.admin-account-actions[data-icons-only] .button > span {
+  display: none;
+}
 
 .admin-accounts :is(tr, .admin-account-card)[data-recovery-pending="true"] {
   background: color-mix(in srgb, var(--warning-bg) 35%, var(--panel));

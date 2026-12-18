@@ -15,11 +15,21 @@ export function useLibraryExportScope() {
   const hasSelection = selected.folders.length + selected.trees.length > 0;
   const options = [
     { destination: "export", label: messages.exportManagementTree, disabled: busy, icon: FileDown },
-    { destination: "exportLibrarySelected", label: messages.exportSelectedTrees, disabled: busy || !hasSelection, icon: ListChecks },
-    { destination: "exportLibraryAll", label: messages.exportAllTrees, disabled: busy, icon: Archive },
+    {
+      destination: "exportLibrarySelected",
+      label: messages.exportSelectedTrees,
+      disabled: busy || !hasSelection,
+      icon: ListChecks,
+    },
+    {
+      destination: "exportLibraryAll",
+      label: messages.exportAllTrees,
+      disabled: busy,
+      icon: Archive,
+    },
   ] as const;
   function open(next: ExportDestination) {
-    if (options.find(option => option.destination === next)?.disabled) return;
+    if (options.find((option) => option.destination === next)?.disabled) return;
     if (dirty && next !== "export") {
       setError(messages.libraryArchiveSaveFirst);
       return;
@@ -33,12 +43,20 @@ export default function LibraryTransferScope() {
   const { modal, $tr } = useWorkspace();
   const scope = useLibraryExportScope();
   if (!scope || modal !== "exportScope") return null;
-  return <div className="operation-menu embedded">
-    <div className="operation-group" role="group" aria-label={$tr(messages.export)}>
-      {scope.options.map(({ destination, label, disabled, icon: Icon }) =>
-        <ActionButton key={destination} disabled={disabled} onClick={() => scope.open(destination)}>
-          <Icon aria-hidden="true" />{$tr(label)}
-        </ActionButton>)}
+  return (
+    <div className="operation-menu embedded">
+      <div className="operation-group" role="group" aria-label={$tr(messages.export)}>
+        {scope.options.map(({ destination, label, disabled, icon: Icon }) => (
+          <ActionButton
+            key={destination}
+            disabled={disabled}
+            onClick={() => scope.open(destination)}
+          >
+            <Icon aria-hidden="true" />
+            {$tr(label)}
+          </ActionButton>
+        ))}
+      </div>
     </div>
-  </div>;
+  );
 }

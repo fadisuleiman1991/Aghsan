@@ -12,7 +12,10 @@ const hideOrder: readonly CardShortcut[] = ["branches", "info", "favorite", "bul
 
 /** Reserve room for the operations trigger first; hide only as much as needed. */
 export function hiddenCardShortcuts(
-  available: number, menuWidth: number, gap: number, widths: ReadonlyMap<CardShortcut, number>,
+  available: number,
+  menuWidth: number,
+  gap: number,
+  widths: ReadonlyMap<CardShortcut, number>,
 ): Set<CardShortcut> {
   const hidden = new Set<CardShortcut>();
   let total = menuWidth + [...widths.values()].reduce((sum, width) => sum + width + gap, 0);

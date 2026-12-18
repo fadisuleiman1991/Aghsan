@@ -9,7 +9,7 @@ User guides: [Arabic](docs/user-guide/Aghsan-User-Guide-AR.md) · [English](docs
 - `users`, hashed expiring `sessions`, throttled `login_attempts`, `trees`, nested `folders`, user-defined `tree_types`, and `media`.
 - The append-only migration `0001_thankful_warbound.sql` creates the new schema and drops the explicitly retired `names` table.
 - A tree stores a validated adjacency list with recursive custom properties. Categories may contain categories or items; items may contain items only. Cycles, dangling parents, duplicate IDs and invalid category ancestry are rejected on the server.
-- Every tree starts private. Only its owner can edit or delete it. Users request publication; only the administrator can approve or unpublish. Public trees can be read anonymously. Administrators may inspect pending trees to review publication.
+- Every tree starts private. Its owner can grant individual read, edit-with-approval, or direct content-edit access. The owner manages access and can delete the tree. Users request publication; only the administrator can approve or unpublish. Public trees can be read anonymously, but anonymous visitors cannot make changes. Administrators may inspect pending trees to review publication.
 - Email/password accounts use PBKDF2-SHA256 with random salts; session cookies are Secure, HttpOnly, SameSite=Lax. The first admin login must change the temporary password; changing it revokes old sessions. Verification and password-recovery workflows are implemented. Actual delivery requires MAIL_API_KEY, MAIL_FROM and an email provider; delivery is unavailable until configured.
 - Bootstrap values are configured as server runtime secrets, never committed: ADMIN_EMAIL, ADMIN_PASSWORD_SALT, ADMIN_PASSWORD_HASH, AUTH_PEPPER. The administrator is inserted only once, outside schema migrations.
 
@@ -57,6 +57,8 @@ Account settings provide email verification and reset requests; the email adapte
 Additional tests: `node --experimental-strip-types tests/imports.test.mjs` and `node --experimental-strip-types tests/translations.test.mjs`. API tests cover a 12000-node chunk round trip and mocked delivery/recovery without sending real email. Import tests run actual PDF extraction and actual OCR on synthetic fixtures. Browser-specific PDF rendering and OCR Worker asset delivery still need browser verification after publication.
 
 ## Maintainability and backups
+
+Start with the [Arabic code map](docs/code-map-ar.md) to find which module to change.
 
 The workspace now separates presentation components, editor history and view derivation. CSS is split into ordered component/theme/responsive files. See [MAINTENANCE.md](./MAINTENANCE.md) for private verified backups, additive restore, retention, scheduled maintenance and operational limits.
 

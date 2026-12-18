@@ -1,5 +1,5 @@
 import { messages as m } from "../shared/i18n/translations";
-import { cardFaceKeyboardGroups } from "../features/tree-editor/components/CardFacesEditor";
+import { cardFaceKeyboardGroups } from "../features/tree-editor/components/cards/CardFacesEditor";
 
 type DialogUser = { role: string; must_change?: number | boolean } | null | undefined;
 type DialogContext = {
@@ -12,50 +12,95 @@ type Descriptor = {
   title: string | ((context: DialogContext) => string);
   className?: string;
   keyboardGroups?: readonly string[];
+  expandable?: boolean;
   // Protects dialog content only. The API remains responsible for authorization.
   access?: (user: DialogUser) => boolean;
 };
 
 const wide = "modal wide";
 const exportDialog = {
+  expandable: true,
   title: m.export,
   className: wide,
-  keyboardGroups: ["export-word", "export-excel", "export-data", "export-other"],
+  keyboardGroups: [
+    "export-word",
+    "export-excel",
+    "export-data",
+    "export-advanced-word",
+    "export-advanced-excel",
+    "export-advanced-data",
+    "export-other",
+  ],
 };
-const importPreviewDialog = { title: m.previewImportedData, className: wide };
+const importPreviewDialog = { expandable: true, title: m.previewImportedData, className: wide };
 const admin = (user: DialogUser) => user?.role === "admin";
 const signedIn = (user: DialogUser) => !!user;
 const activeUser = (user: DialogUser) => !!user && !user.must_change;
 
 const dialogs = {
-  settings: { title: m.workspaceSettings },
+  settings: { expandable: true, title: m.workspaceSettings },
   archivedTrees: { title: m.libraryArchivedTrees, access: signedIn },
   openTreePicker: { title: m.openTree },
-  appManagement: { title: m.advancedManagementTrees, className: "modal wide app-management-dialog" },
+  appManagement: {
+    title: m.advancedManagementTrees,
+    className: "modal wide app-management-dialog",
+  },
   confirmLogout: { title: m.logOut },
   confirmMetaTree: { title: m.advancedManagement },
-  properties: { title: m.treeProperties, className: wide },
+  properties: { expandable: true, title: m.treeProperties, className: wide },
   nodeLevels: { title: m.nodeLevels },
   relationTypes: { title: m.relationTypes },
-  interfaceModes: { title: m.interfaceMode },
+  interfaceModes: { expandable: true, title: m.interfaceMode },
   exportScope: { title: m.export },
   backups: { title: m.backupAndRestore, access: admin },
   adminUsers: {
-    title: m.adminManageUsers, className: "modal admin-users-dialog",
-    access: user => admin(user) && activeUser(user),
+    title: m.adminManageUsers,
+    className: "modal admin-users-dialog",
+    access: (user) => admin(user) && activeUser(user),
   },
-  auth: { title: ({ authMode }) => authMode === "login" ? m.welcomeBack : m.newAccount },
+  auth: { title: ({ authMode }) => (authMode === "login" ? m.welcomeBack : m.newAccount) },
   password: { title: m.changePassword },
   tree: { title: m.newTree },
-  node: { title: ({ editId }) => editId ? m.editNode : m.newNode, className: wide },
-  cardFaces: { title: m.slideAndGridCardFaces, keyboardGroups: cardFaceKeyboardGroups },
+  node: {
+    expandable: true,
+    title: ({ editId }) => (editId ? m.editNode : m.newNode),
+    className: wide,
+  },
+  cardFaces: {
+    expandable: true,
+    title: m.slideAndGridCardFaces,
+    keyboardGroups: cardFaceKeyboardGroups,
+  },
   treeName: { title: m.rename },
-  treeOps: { title: m.treeOperations, keyboardGroups: ["tree-data", "tree-save", "tree-transfer", "tree-management"] },
+  treePermissions: {
+    title: m.collaborationPermissions,
+    className: wide,
+    access: activeUser,
+    keyboardGroups: [
+      "collab-role",
+      "collab-grants",
+      "collab-search",
+      "collab-proposals",
+      "collab-compare",
+      "collab-review",
+    ],
+  },
+  myTreePermissions: {
+    title: m.collaborationMyPermissions,
+    className: wide,
+    access: activeUser,
+    keyboardGroups: ["collab-incoming", "collab-outgoing"],
+  },
+  treeOps: {
+    expandable: true,
+    title: m.treeOperations,
+    keyboardGroups: ["tree-data", "tree-save", "tree-transfer", "tree-management", "tree-advanced"],
+  },
   export: exportDialog,
   exportLibrarySelected: exportDialog,
   exportLibraryAll: exportDialog,
   types: { title: m.treeTypes },
-  folder: { title: ({ folderId }) => folderId ? m.editFolder : m.newFolder },
+  folder: { title: ({ folderId }) => (folderId ? m.editFolder : m.newFolder) },
   folderFromTree: { title: m.newFolder },
   folderParent: { title: m.newFolder },
   folderOps: { title: m.folderOperations },
@@ -65,10 +110,10 @@ const dialogs = {
   community: { title: m.communityTitle, access: activeUser },
   chat: { title: m.dataManagementAssistant, className: wide },
   importPreview: importPreviewDialog,
-  importArchivePreview: importPreviewDialog,
+  importArchivePreview: { title: m.previewImportedData, className: wide },
   reset: { title: m.setANewPassword },
   forgot: { title: m.passwordRecovery },
-  import: { title: m.import, className: wide },
+  import: { expandable: true, title: m.import, className: wide },
   help: { title: m.aboutAghsanTitle, className: wide },
 } satisfies Record<string, Descriptor>;
 
@@ -83,6 +128,7 @@ export function resolveWorkspaceDialog(route: string | null, context: DialogCont
     title: typeof descriptor.title === "function" ? descriptor.title(context) : descriptor.title,
     className: descriptor.className ?? "modal",
     keyboardGroups: descriptor.keyboardGroups,
+    expandable: descriptor.expandable ?? false,
     canRender: descriptor.access?.(context.user) ?? true,
   };
 }

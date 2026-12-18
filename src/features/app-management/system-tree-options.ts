@@ -8,4 +8,4 @@ export const systemTreeOptions = [
   { id: "operations", label: systemTitles.operations, icon: Settings },
   { id: "code", label: systemTitles.code, icon: CodeXml },
 ] as const;
-export type SystemTreeDestination = typeof systemTreeOptions[number]["id"];
+export type SystemTreeDestination = (typeof systemTreeOptions)[number]["id"];

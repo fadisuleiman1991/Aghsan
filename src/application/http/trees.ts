@@ -1,11 +1,23 @@
-import { validatePropertyLevels, validateRequiredPropertyChanges } from "../../domain/properties/property-applicability";
-import { mergeRelationTypes, normalizeRelationTypes, validateNodeRelations } from "../../domain/trees/node-relations";
+import { saveCollaborativeEdit } from "../tree-collaboration-service";
+import {
+  validatePropertyLevels,
+  validateRequiredPropertyChanges,
+} from "../../domain/properties/property-applicability";
+import {
+  mergeRelationTypes,
+  normalizeRelationTypes,
+  validateNodeRelations,
+} from "../../domain/trees/node-relations";
 import { normalizeNodeLevels, validateRankedTree } from "../../domain/trees/node-levels";
 import { validateTaskStages } from "../../domain/trees/task-stages";
 import { attachNodeAudit, separateNodeAudit, stampNodeAudit } from "../../domain/trees/node-audit";
 import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
 import { validateNameVariants } from "../../domain/library/localized-library-name";
-import { insertLibraryName, updateLibraryName, deleteLibraryName } from "../../infrastructure/cloudflare/library-name-storage";
+import {
+  insertLibraryName,
+  updateLibraryName,
+  deleteLibraryName,
+} from "../../infrastructure/cloudflare/library-name-storage";
 import { messages } from "../../shared/i18n/translations";
 import {
   validateDefinitions,
@@ -24,29 +36,27 @@ import {
   canWrite,
   readAuditedNodes,
   storeNodes,
-  readNodeLevels, readRelationTypes,
+  readNodeLevels,
+  readRelationTypes,
 } from "../../infrastructure/cloudflare/server";
-import {
-  validateNodes,
-  baseTypes,
-  descendants,
-  treeColor,
-} from "../../domain/trees/model";
+import { validateNodes, baseTypes, descendants, treeColor } from "../../domain/trees/model";
 async function availableTreeType(type: unknown, owner: string) {
   if (typeof type !== "string" || !type) return false;
-  return baseTypes.some((t) => t.id === type) || !!(await db()
-    .prepare(
-      "SELECT id FROM tree_types WHERE id=? AND (owner=? OR id IN (SELECT type FROM trees WHERE visibility='public'))",
-    )
-    .bind(type, owner)
-    .first());
+  return (
+    baseTypes.some((t) => t.id === type) ||
+    !!(await db()
+      .prepare(
+        "SELECT id FROM tree_types WHERE id=? AND (owner=? OR id IN (SELECT type FROM trees WHERE visibility='public'))",
+      )
+      .bind(type, owner)
+      .first())
+  );
 }
 export async function POST(r: Request) {
   try {
     safe(r);
     const u = await user(r);
-    if (!canWrite(u))
-      return fail(messages.signInAndChangeTemporaryPassword, 401);
+    if (!canWrite(u)) return fail(messages.signInAndChangeTemporaryPassword, 401);
     const b: any = await r.json();
     if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
       return fail(messages.treeNameRequired);
@@ -58,8 +68,7 @@ export async function POST(r: Request) {
         .first())
     )
       return fail(messages.folderNotFound);
-    if (!(await availableTreeType(b.type, u!.id)))
-      return fail(messages.treeTypeNotFound);
+    if (!(await availableTreeType(b.type, u!.id))) return fail(messages.treeTypeNotFound);
     const variants = validateNameVariants(b.nameVariants);
     const taskStages = validateTaskStages(b.taskStages);
     const color = treeColor(b.color);
@@ -77,7 +86,12 @@ export async function POST(r: Request) {
     const id = crypto.randomUUID();
     const now = Date.now();
     const actor = nodes.length ? await readAuditActor(u!.id, u!.email) : undefined;
-    const stored = await storeNodes(id, stampNodeAudit(nodes, [], {}, now, actor), nodeLevels, relationTypes);
+    const stored = await storeNodes(
+      id,
+      stampNodeAudit(nodes, [], {}, now, actor),
+      nodeLevels,
+      relationTypes,
+    );
     const insert = db()
       .prepare(
         "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,media_refs,property_schema,task_stages,version,updated) VALUES (?,?,?,?,?,?,'private',0,?,?,?,?,1,?)",
@@ -96,7 +110,10 @@ export async function POST(r: Request) {
         now,
       );
     if (Object.keys(variants).length) {
-      await db().batch([insert, insertLibraryName("tree", u!.id, id, { source: b.name.trim(), variants })]);
+      await db().batch([
+        insert,
+        insertLibraryName("tree", u!.id, id, { source: b.name.trim(), variants }),
+      ]);
     } else await insert.run();
     return reply({ id }, 201);
   } catch (e) {
@@ -111,26 +128,22 @@ export async function PUT(r: Request) {
     const b: any = await r.json();
     if (["approve", "reject", "unpublish"].includes(b.action)) {
       if (u!.role !== "admin") return fail(messages.administratorsOnly, 403);
-      const t = await db()
-        .prepare("SELECT * FROM trees WHERE id=?")
-        .bind(b.id)
-        .first<any>();
+      const t = await db().prepare("SELECT * FROM trees WHERE id=?").bind(b.id).first<any>();
       if (!t) return fail(messages.notFound, 404);
       await db()
-        .prepare(
-          "UPDATE trees SET visibility=?,pending=0,version=version+1,updated=? WHERE id=?",
-        )
+        .prepare("UPDATE trees SET visibility=?,pending=0,version=version+1,updated=? WHERE id=?")
         .bind(b.action === "approve" ? "public" : "private", Date.now(), b.id)
         .run();
       return reply({ ok: true });
     }
     const t = await ownerTree(b.id, u);
-    if (!t) return fail(messages.onlyTheOwnerCanEditThisTree, 403);
+    if (!t) {
+      if (b.action !== undefined) return fail(messages.onlyTheOwnerCanEditThisTree, 403);
+      return await saveCollaborativeEdit(r, u!, b);
+    }
     if (b.action === "moveFolder") {
-      if (b.folder !== null && typeof b.folder !== "string")
-        return fail(messages.invalidFolder);
-      if (t.version !== b.version)
-        return fail(messages.treeChangedBeforeMove, 409);
+      if (b.folder !== null && typeof b.folder !== "string") return fail(messages.invalidFolder);
+      if (t.version !== b.version) return fail(messages.treeChangedBeforeMove, 409);
       if (
         b.folder &&
         !(await db()
@@ -176,9 +189,7 @@ export async function PUT(r: Request) {
       if (!root) return fail(messages.branchNotFound);
       const branchIds = descendants(sourceNodes, root.id);
       const ids = new Map(
-        sourceNodes
-          .filter((n) => branchIds.has(n.id))
-          .map((n) => [n.id, crypto.randomUUID()]),
+        sourceNodes.filter((n) => branchIds.has(n.id)).map((n) => [n.id, crypto.randomUUID()]),
       );
       const branch = sourceNodes
         .filter((n) => branchIds.has(n.id))
@@ -186,8 +197,7 @@ export async function PUT(r: Request) {
           ...n,
           id: ids.get(n.id)!,
           ...(n.shortcutTo ? { shortcutTo: ids.get(n.shortcutTo) ?? crypto.randomUUID() } : {}),
-          parentId:
-            n.id === root.id ? b.parentId || null : ids.get(n.parentId!)!,
+          parentId: n.id === root.id ? b.parentId || null : ids.get(n.parentId!)!,
           ...(n.id === root.id && !b.parentId ? { relationTypeId: undefined } : {}),
           order: n.id === root.id ? destNodes.length : n.order,
         }));
@@ -197,20 +207,39 @@ export async function PUT(r: Request) {
         branch,
       );
       const next = validateNodes([...destNodes, ...merged.nodes]);
-      const [destLevels, sourceLevels] = await Promise.all([readNodeLevels(t), readNodeLevels(source)]);
+      const [destLevels, sourceLevels] = await Promise.all([
+        readNodeLevels(t),
+        readNodeLevels(source),
+      ]);
       validateRankedTree(next, destLevels);
-      const [destRelations, sourceRelations] = await Promise.all([readRelationTypes(t), readRelationTypes(source)]);
+      const [destRelations, sourceRelations] = await Promise.all([
+        readRelationTypes(t),
+        readRelationTypes(source),
+      ]);
       const mergedRelations = mergeRelationTypes(destRelations, sourceRelations);
       validateNodeRelations(next, mergedRelations);
       validatePropertyLevels(merged.propertyDefinitions, destLevels);
       const now = Date.now();
-      const transferredAudit = Object.fromEntries([...ids].map(([oldId, newId]) => [
-        newId, { ...sourceData.nodeAudit[oldId], updatedAt: now, updatedBy: actor },
-      ]));
-      const destStored = await storeNodes(t.id, attachNodeAudit(next, { ...destData.nodeAudit, ...transferredAudit }), destLevels, mergedRelations);
+      const transferredAudit = Object.fromEntries(
+        [...ids].map(([oldId, newId]) => [
+          newId,
+          { ...sourceData.nodeAudit[oldId], updatedAt: now, updatedBy: actor },
+        ]),
+      );
+      const destStored = await storeNodes(
+        t.id,
+        attachNodeAudit(next, { ...destData.nodeAudit, ...transferredAudit }),
+        destLevels,
+        mergedRelations,
+      );
       const sourceStored = await storeNodes(
         source.id,
-        attachNodeAudit(sourceNodes.filter((n) => !branchIds.has(n.id)), sourceData.nodeAudit), sourceLevels, sourceRelations,
+        attachNodeAudit(
+          sourceNodes.filter((n) => !branchIds.has(n.id)),
+          sourceData.nodeAudit,
+        ),
+        sourceLevels,
+        sourceRelations,
       );
       const marker = crypto.randomUUID();
       const result = await db().batch([
@@ -250,9 +279,7 @@ export async function PUT(r: Request) {
     }
     if (b.action === "requestPublic") {
       await db()
-        .prepare(
-          "UPDATE trees SET pending=1,version=version+1,updated=? WHERE id=?",
-        )
+        .prepare("UPDATE trees SET pending=1,version=version+1,updated=? WHERE id=?")
         .bind(Date.now(), b.id)
         .run();
       return reply({ ok: true });
@@ -267,8 +294,7 @@ export async function PUT(r: Request) {
       return reply({ ok: true });
     }
     if (b.action === "detach") {
-      if (t.version !== b.version)
-        return fail(messages.treeChangedBeforeMove, 409);
+      if (t.version !== b.version) return fail(messages.treeChangedBeforeMove, 409);
       const data = separateNodeAudit(await readAuditedNodes(t));
       const resolved = resolveProperties(t, validateNodes(data.nodes));
       const nodes = resolved.nodes;
@@ -282,15 +308,25 @@ export async function PUT(r: Request) {
       const id = crypto.randomUUID();
       const now = Date.now();
       const actor = await readAuditActor(u!.id, u!.email);
-      const movedAudit = Object.fromEntries(branch.map((n) => [
-        n.id, { ...data.nodeAudit[n.id], updatedAt: now, updatedBy: actor },
-      ]));
+      const movedAudit = Object.fromEntries(
+        branch.map((n) => [n.id, { ...data.nodeAudit[n.id], updatedAt: now, updatedBy: actor }]),
+      );
       const nodeLevels = await readNodeLevels(t);
       const relationTypes = await readRelationTypes(t);
-      const destStored = await storeNodes(id, attachNodeAudit(branch, movedAudit), nodeLevels, relationTypes);
+      const destStored = await storeNodes(
+        id,
+        attachNodeAudit(branch, movedAudit),
+        nodeLevels,
+        relationTypes,
+      );
       const sourceStored = await storeNodes(
         t.id,
-        attachNodeAudit(nodes.filter((n) => !set.has(n.id)), data.nodeAudit), nodeLevels, relationTypes,
+        attachNodeAudit(
+          nodes.filter((n) => !set.has(n.id)),
+          data.nodeAudit,
+        ),
+        nodeLevels,
+        relationTypes,
       );
       // The INSERT is conditional on the same revision as the source update, within one atomic batch.
       const result = await db().batch([
@@ -326,8 +362,7 @@ export async function PUT(r: Request) {
     }
     if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
       return fail(messages.invalidName);
-    if (t.version !== b.version)
-      return fail(messages.saveConflictReloadTree, 409);
+    if (t.version !== b.version) return fail(messages.saveConflictReloadTree, 409);
     if (b.type !== undefined && b.type !== t.type && !(await availableTreeType(b.type, u!.id)))
       return fail(messages.treeTypeNotFound);
     const type = b.type ?? t.type;
@@ -337,10 +372,7 @@ export async function PUT(r: Request) {
       b.propertyDefinitions === undefined
         ? baseline.propertyDefinitions
         : validateDefinitions(b.propertyDefinitions);
-    const nodes = normalizeProperties(
-      validateNodes(b.nodes),
-      propertyDefinitions,
-    );
+    const nodes = normalizeProperties(validateNodes(b.nodes), propertyDefinitions);
     if (
       b.folder &&
       !(await db()
@@ -350,14 +382,22 @@ export async function PUT(r: Request) {
     )
       return fail(messages.invalidFolder);
     const color = b.color === undefined ? t.color : treeColor(b.color);
-    const taskStages = b.taskStages === undefined ? t.task_stages ?? null : JSON.stringify(validateTaskStages(b.taskStages) ?? null);
-    const variants = b.nameVariants === undefined ? undefined : validateNameVariants(b.nameVariants);
+    const taskStages =
+      b.taskStages === undefined
+        ? (t.task_stages ?? null)
+        : JSON.stringify(validateTaskStages(b.taskStages) ?? null);
+    const variants =
+      b.nameVariants === undefined ? undefined : validateNameVariants(b.nameVariants);
     const now = Date.now();
     const actor = nodes.length ? await readAuditActor(u!.id, u!.email) : undefined;
     const audited = stampNodeAudit(nodes, baseline.nodes, previous.nodeAudit, now, actor);
-    const nodeLevels = b.nodeLevels === undefined ? await readNodeLevels(t) : normalizeNodeLevels(b.nodeLevels);
+    const nodeLevels =
+      b.nodeLevels === undefined ? await readNodeLevels(t) : normalizeNodeLevels(b.nodeLevels);
     validateRankedTree(nodes, nodeLevels);
-    const relationTypes = b.relationTypes === undefined ? await readRelationTypes(t) : normalizeRelationTypes(b.relationTypes);
+    const relationTypes =
+      b.relationTypes === undefined
+        ? await readRelationTypes(t)
+        : normalizeRelationTypes(b.relationTypes);
     validateNodeRelations(nodes, relationTypes);
     validatePropertyLevels(propertyDefinitions, nodeLevels);
     validateRequiredPropertyChanges(nodes, baseline.nodes, propertyDefinitions);
@@ -382,14 +422,28 @@ export async function PUT(r: Request) {
         u!.id,
         b.version,
       );
-    const [result] = variants === undefined ? [await update.run()] : await db().batch([
-      update,
-      updateLibraryName("tree", u!.id, t.id, { source: b.name.trim(), variants }, {
-        sql: "EXISTS (SELECT 1 FROM trees WHERE id=? AND owner=? AND last_op=?)", binds: [t.id, u!.id, marker],
-      }),
-    ]);
+    const [result] =
+      variants === undefined
+        ? [await update.run()]
+        : await db().batch([
+            update,
+            updateLibraryName(
+              "tree",
+              u!.id,
+              t.id,
+              { source: b.name.trim(), variants },
+              {
+                sql: "EXISTS (SELECT 1 FROM trees WHERE id=? AND owner=? AND last_op=?)",
+                binds: [t.id, u!.id, marker],
+              },
+            ),
+          ]);
     return result.meta.changes
-      ? reply({ version: t.version + 1, typeChanged: type !== t.type, nodeAudit: separateNodeAudit(audited).nodeAudit })
+      ? reply({
+          version: t.version + 1,
+          typeChanged: type !== t.type,
+          nodeAudit: separateNodeAudit(audited).nodeAudit,
+        })
       : fail(messages.treeEditedInAnotherWindow, 409);
   } catch (e) {
     return fail(e instanceof Error ? e.message : messages.editFailed);
@@ -403,9 +457,7 @@ export async function DELETE(r: Request) {
     const t = await ownerTree(b.id, u);
     if (!t) return fail(messages.onlyOwnerCanDelete, 403);
     await db().batch([
-      db()
-        .prepare("DELETE FROM trees WHERE id=? AND owner=?")
-        .bind(b.id, u!.id),
+      db().prepare("DELETE FROM trees WHERE id=? AND owner=?").bind(b.id, u!.id),
       db().prepare("DELETE FROM tree_chunks WHERE tree_id=?").bind(b.id),
       deleteLibraryName("tree", u!.id, b.id),
     ]);

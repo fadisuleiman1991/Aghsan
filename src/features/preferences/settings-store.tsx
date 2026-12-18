@@ -1,13 +1,7 @@
 "use client";
-import { displayProfileKey } from "../accounts/display-profile";
+import { displayProfileKey } from "../../shared/accounts/display-profile";
 import { messages } from "../../shared/i18n/translations";
-import React, {
-  createContext,
-  useContext,
-  useRef,
-  useState,
-  useCallback,
-} from "react";
+import React, { createContext, useContext, useRef, useState, useCallback } from "react";
 type Values = Record<string, any>;
 const Context = createContext({
   provided: false,
@@ -35,12 +29,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     queue = useRef(Promise.resolve()),
     timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const load = useCallback(async (owner: string | null) => {
-    if (
-      current.current.ready &&
-      current.current.owner === owner &&
-      !current.current.error
-    )
-      return;
+    if (current.current.ready && current.current.owner === owner && !current.current.error) return;
     const gen = ++generation.current;
     timers.current.forEach(clearTimeout);
     timers.current.clear();
@@ -53,9 +42,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
       if (data.owner !== owner) throw Error();
       let cached: Values = {};
       try {
-        cached = JSON.parse(
-          localStorage.getItem("aghsan-settings:" + (owner || "guest")) || "{}",
-        );
+        cached = JSON.parse(localStorage.getItem("aghsan-settings:" + (owner || "guest")) || "{}");
       } catch {}
       const values = owner ? data.values : cached;
       // Import pre-sync browser preferences once; account values always take precedence.
@@ -69,8 +56,9 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
             const k = localStorage.key(i)!;
             const prefix = "aghsan-columns-v1:" + owner + ":";
             if (k.startsWith(prefix))
-              migrated["tree:" + k.slice(prefix.length) + ":columns"] =
-                JSON.parse(localStorage.getItem(k)!);
+              migrated["tree:" + k.slice(prefix.length) + ":columns"] = JSON.parse(
+                localStorage.getItem(k)!,
+              );
           }
         }
         const language = localStorage.getItem("aghsan-language"),
@@ -81,9 +69,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
       try {
         Object.assign(
           pending,
-          JSON.parse(
-            localStorage.getItem("aghsan-outbox:" + (owner || "guest")) || "{}",
-          ),
+          JSON.parse(localStorage.getItem("aghsan-outbox:" + (owner || "guest")) || "{}"),
         );
       } catch {}
       const imported = Object.fromEntries(
@@ -117,8 +103,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
           }
         }
       }
-      if (gen === generation.current)
-        setState({ owner, ready: true, values, error: syncError });
+      if (gen === generation.current) setState({ owner, ready: true, values, error: syncError });
     } catch {
       if (gen === generation.current)
         setState({
@@ -137,22 +122,14 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     current.current = { ...s, values };
     setState(current.current);
     try {
-      localStorage.setItem(
-        "aghsan-settings:" + (s.owner || "guest"),
-        JSON.stringify(values),
-      );
+      localStorage.setItem("aghsan-settings:" + (s.owner || "guest"), JSON.stringify(values));
     } catch {}
     if (!s.owner) return;
     const gen = generation.current,
       owner = s.owner;
     try {
-      const out = JSON.parse(
-        localStorage.getItem("aghsan-outbox:" + owner) || "{}",
-      );
-      localStorage.setItem(
-        "aghsan-outbox:" + owner,
-        JSON.stringify({ ...out, [key]: value }),
-      );
+      const out = JSON.parse(localStorage.getItem("aghsan-outbox:" + owner) || "{}");
+      localStorage.setItem("aghsan-outbox:" + owner, JSON.stringify({ ...out, [key]: value }));
     } catch {}
     clearTimeout(timers.current.get(key));
     timers.current.set(
@@ -162,8 +139,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
         queue.current = queue.current
           .catch(() => {})
           .then(async () => {
-            if (gen !== generation.current || current.current.owner !== owner)
-              return;
+            if (gen !== generation.current || current.current.owner !== owner) return;
             try {
               const r = await fetch("/api/preferences", {
                 method: "POST",
@@ -172,25 +148,18 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
               });
               if (!r.ok) throw Error();
               try {
-                const out = JSON.parse(
-                  localStorage.getItem("aghsan-outbox:" + owner) || "{}",
-                );
+                const out = JSON.parse(localStorage.getItem("aghsan-outbox:" + owner) || "{}");
                 if (JSON.stringify(out[key]) === JSON.stringify(value)) {
                   delete out[key];
-                  localStorage.setItem(
-                    "aghsan-outbox:" + owner,
-                    JSON.stringify(out),
-                  );
+                  localStorage.setItem("aghsan-outbox:" + owner, JSON.stringify(out));
                 }
               } catch {}
-              if (gen === generation.current)
-                setState((s) => ({ ...s, error: "" }));
+              if (gen === generation.current) setState((s) => ({ ...s, error: "" }));
             } catch {
               if (gen === generation.current)
                 setState((s) => ({
                   ...s,
-                  error:
-                    messages.unableToSyncPreferencesChangesAreSaved,
+                  error: messages.unableToSyncPreferencesChangesAreSaved,
                 }));
             }
           });
@@ -217,7 +186,8 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
   }, []);
   const resetTree = useCallback(async (treeId: string) => {
     if (!/^[a-zA-Z0-9_-]+$/.test(treeId) || !current.current.ready) return;
-    const owner = current.current.owner, prefix = "tree:" + treeId + ":";
+    const owner = current.current.owner,
+      prefix = "tree:" + treeId + ":";
     // Drain queued writes before deleting; unrelated pending preferences still save.
     for (const [key, timer] of timers.current) {
       if (key.startsWith(prefix)) {
@@ -235,17 +205,17 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
       if (!r.ok) throw Error(messages.unableToSavePreferences);
     }
     if (current.current.owner !== owner) return;
-    const withoutTree = (values: Values) => Object.fromEntries(
-      Object.entries(values).filter(([key]) => !key.startsWith(prefix)),
-    );
+    const withoutTree = (values: Values) =>
+      Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith(prefix)));
     const values = withoutTree(current.current.values);
     try {
       const cacheKey = "aghsan-settings:" + (owner || "guest"),
         outboxKey = "aghsan-outbox:" + (owner || "guest");
       localStorage.setItem(cacheKey, JSON.stringify(values));
-      localStorage.setItem(outboxKey, JSON.stringify(withoutTree(
-        JSON.parse(localStorage.getItem(outboxKey) || "{}"),
-      )));
+      localStorage.setItem(
+        outboxKey,
+        JSON.stringify(withoutTree(JSON.parse(localStorage.getItem(outboxKey) || "{}"))),
+      );
       localStorage.removeItem("aghsan-columns-v1:" + (owner || "guest") + ":" + treeId);
     } catch {}
     current.current = { ...current.current, values, error: "" };
@@ -285,45 +255,69 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
       if (
         (k.startsWith("aghsan-settings:") &&
           k === "aghsan-settings:" + (current.current.owner || "guest")) ||
-        k.startsWith(
-          "aghsan-columns-v1:" + (current.current.owner || "guest") + ":",
-        ) ||
+        k.startsWith("aghsan-columns-v1:" + (current.current.owner || "guest") + ":") ||
         k === "aghsan-library-view:" + (current.current.owner || "guest") ||
-        [
-          "aghsan-language",
-          "aghsan-theme",
-          "aghsan-device",
-          "aghsan-update-snooze",
-        ].includes(k)
+        ["aghsan-language", "aghsan-theme", "aghsan-device", "aghsan-update-snooze"].includes(k)
       )
         keys.push(k);
     }
     keys.forEach((k) => localStorage.removeItem(k));
-    localStorage.removeItem(
-      "aghsan-outbox:" + (current.current.owner || "guest"),
-    );
-    setState((s) => ({ ...s, values: displayProfile ? { [displayProfileKey]: displayProfile } : {}, error: "" }));
+    localStorage.removeItem("aghsan-outbox:" + (current.current.owner || "guest"));
+    setState((s) => ({
+      ...s,
+      values: displayProfile ? { [displayProfileKey]: displayProfile } : {},
+      error: "",
+    }));
     window.dispatchEvent(new Event("aghsan-settings-reset"));
   }, []);
   return (
-    <Context.Provider value={{ ...state, provided: true, isolated: false, load, set, adoptSaved, reset, resetTree }}>
+    <Context.Provider
+      value={{ ...state, provided: true, isolated: false, load, set, adoptSaved, reset, resetTree }}
+    >
       {children}
     </Context.Provider>
   );
 }
 /** A scoped preferences store for demonstrations: no network or disk writes. */
-export function TransientSettings({ owner, children }: { owner: string; children: React.ReactNode }) {
+export function TransientSettings({
+  owner,
+  children,
+}: {
+  owner: string;
+  children: React.ReactNode;
+}) {
   const [values, setValues] = useState<Values>({});
-  return <Context.Provider value={{
-    provided: true, isolated: true, owner, ready: true, values, error: "",
-    load: async () => {},
-    set: (key, value) => setValues(old => ({ ...old, [key]: typeof value === "function" ? value(old[key]) : value })),
-    adoptSaved: (_owner, key, value) => setValues(old => ({ ...old, [key]: value })),
-    reset: async () => { setValues({}); },
-    resetTree: async (id) => {
-      setValues(old => Object.fromEntries(Object.entries(old).filter(([key]) => !key.startsWith("tree:" + id + ":"))));
-    },
-  }}>{children}</Context.Provider>;
+  return (
+    <Context.Provider
+      value={{
+        provided: true,
+        isolated: true,
+        owner,
+        ready: true,
+        values,
+        error: "",
+        load: async () => {},
+        set: (key, value) =>
+          setValues((old) => ({
+            ...old,
+            [key]: typeof value === "function" ? value(old[key]) : value,
+          })),
+        adoptSaved: (_owner, key, value) => setValues((old) => ({ ...old, [key]: value })),
+        reset: async () => {
+          setValues({});
+        },
+        resetTree: async (id) => {
+          setValues((old) =>
+            Object.fromEntries(
+              Object.entries(old).filter(([key]) => !key.startsWith("tree:" + id + ":")),
+            ),
+          );
+        },
+      }}
+    >
+      {children}
+    </Context.Provider>
+  );
 }
 
 export const useSettings = () => useContext(Context);
@@ -334,9 +328,7 @@ export function useSavedState<T>(
 ): [T, React.Dispatch<React.SetStateAction<T>>] {
   const settings = useSettings();
   const fallbackKey = legacyKey || key;
-  const [fallback, setFallback] = useState<{ key: string; value: T } | null>(
-    null,
-  );
+  const [fallback, setFallback] = useState<{ key: string; value: T } | null>(null);
   React.useEffect(() => {
     if (settings.provided) return;
     let value = initial;
@@ -352,10 +344,8 @@ export function useSavedState<T>(
     } catch {}
     setFallback({ key: fallbackKey, value });
   }, [fallbackKey, settings.provided]);
-  const fallbackValue =
-    fallback?.key === fallbackKey ? fallback.value : initial;
-  const value =
-    settings.values[key] === undefined ? initial : (settings.values[key] as T);
+  const fallbackValue = fallback?.key === fallbackKey ? fallback.value : initial;
+  const value = settings.values[key] === undefined ? initial : (settings.values[key] as T);
   const valueRef = useRef(value);
   valueRef.current = value;
   const setter: React.Dispatch<React.SetStateAction<T>> = (next) =>
@@ -377,8 +367,7 @@ export function useSavedState<T>(
       (next) =>
         setFallback((old) => {
           const previous = old?.key === fallbackKey ? old.value : initial;
-          const value =
-            typeof next === "function" ? (next as (x: T) => T)(previous) : next;
+          const value = typeof next === "function" ? (next as (x: T) => T)(previous) : next;
           try {
             localStorage.setItem(fallbackKey, JSON.stringify(value));
           } catch {}
@@ -405,16 +394,10 @@ export function useDeviceState<T>(
     state,
     (next) =>
       setState((old) => {
-        const value =
-          typeof next === "function" ? (next as (v: T) => T)(old) : next;
+        const value = typeof next === "function" ? (next as (v: T) => T)(old) : next;
         try {
-          const data = JSON.parse(
-            localStorage.getItem("aghsan-device") || "{}",
-          );
-          localStorage.setItem(
-            "aghsan-device",
-            JSON.stringify({ ...data, [key]: value }),
-          );
+          const data = JSON.parse(localStorage.getItem("aghsan-device") || "{}");
+          localStorage.setItem("aghsan-device", JSON.stringify({ ...data, [key]: value }));
         } catch {}
         return value;
       }),

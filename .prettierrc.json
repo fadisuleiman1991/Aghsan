@@ -1,0 +1,11 @@
+{
+  "printWidth": 100,
+  "overrides": [
+    {
+      "files": "src/features/export/word.ts",
+      "options": {
+        "printWidth": 110
+      }
+    }
+  ]
+}

@@ -17,7 +17,7 @@ Organize information and tasks in one tree. View the same data as a tree, table,
 
 ### In this guide
 - 2 Library and trees · 3 Views · 4 Editing nodes · 5 Search and filters
-- 6 Properties and relations · 7 Tasks, quizzes, and languages · 8 Sharing and files · 9 Account and help
+- 6 Properties and relations · 7 Tasks, quizzes, and languages · 8 Sharing and files · 9 Account and help · 10 Collaboration
 
 ## 2. Library and trees
 Before you open a tree, you are in the library. After you open one, the editing and view tools apply to that tree.
@@ -82,11 +82,18 @@ The four views show the same data. Pick the one that suits what you are doing.
 
 > After moving many nodes, open the destination branch before continuing. The moved nodes may be hidden in a collapsed branch or by an active filter.
 
+- Dialogs with extra options show the basic fields first. Select Advanced settings below the last basic option to reveal the rest, such as a node’s color and attachment. Select it again to hide those options without losing your edits. The dialog grows to fit; if it reaches the screen limit, scroll inside it.
+
 ## 5. Find what you need
 ### Search, filter, and sort
 - Enter text in the search box inside the tree. To narrow results further, open the filter options and select a field or column.
+- Use **AND** beside a column heading to require both the previous result and this filter. Use **OR** to allow either. Filters run in column order and skip columns without an active filter.
+- Open **General filter → Advanced settings → Logical expression filter**. For example, name an expression `urgent` and enter `{{name}} CONTAINS "urgent"`. Later expressions can use earlier names. In **Result**, enter `urgent AND NOT ({{name}} CONTAINS "archived")` and apply it. Use the insert menu for field names and expression names containing spaces. The result replaces general search but still combines with column filters. Saved views and filtered exports use the same result.
+- Use +, -, *, /, % (remainder), and ^ (power) in expressions. Insert the price and quantity fields and multiply them in an expression named `Total`, then use `Total > 100` as the result. If the condition needs a calculation that cannot be evaluated, such as a missing value or division by zero, the node does not match.
 - For example, search for “booking,” then show only nodes with the status “In Progress.” Clear filters to see the tree again.
 - Sorting changes the order you see, or the order of your export if you enable sorting there. It does not necessarily move nodes within the tree.
+- Long-press a table heading to pin its sort, then choose its priority. Column 1 sorts first, and column 2 breaks ties. Long-press again to unpin, or click the number to reorder. A short click switches direction. With a keyboard, use Shift+Enter to pin or unpin.
+- In the table, open the value picker for a column with fixed options. Use the up and down arrows to set the row sort order. Checkboxes still only filter; resetting the order does not change the data.
 - Filtering or hiding columns does not delete any data. If a node disappears, clear the filter and open its branch.
 
 ### Favorites and saved views
@@ -130,9 +137,10 @@ The four views show the same data. Pick the one that suits what you are doing.
 
 ### Interface language and data language are separate
 - Changing the app language translates the buttons and menus, not the names or descriptions you entered.
-- To translate data, use the translation icon in the add or edit dialog. Choose your languages, enter the translations, and save.
+- To translate data, use the translation icon next to Close in the add, edit, or import dialog. Choose your languages, enter the translations, and save.
+- After entering the original name, you can translate relation types, task types, node levels, custom task stages, and saved-view names.
 - Use the Translation tool in the workspace to review one language. In Table view, untranslated content is lightly shaded. The original text is not deleted.
-- Choose the export language when you want a document in another language. Automatic translation, when shown, depends on whether the service is enabled.
+- Choose the export language next to Close when you want a document in another language. Automatic translation, when shown, depends on whether the service is enabled.
 
 ## 8. Share, import, and export
 ### Share a tree
@@ -176,3 +184,13 @@ The four views show the same data. Pick the one that suits what you are doing.
 - **Want to try a feature?** Start with the Guided tour or create a tree with sample data before changing your own.
 
 > This guide covers the web version. Some buttons are in different places on a phone. Desktop menus include File, Edit, and View.
+
+## 10. Collaborate on a tree
+### Give someone access
+- The owner opens **Tree operations > Tree permissions**, finds a user by name, and chooses **Read**, **Edit with approval**, or **Edit without approval**. A public tree remains readable by everyone, but only authorized users can edit its content.
+- With **Edit with approval**, use **Submit for review**. The owner approves or rejects the submission under **Edit proposals**. If a newer version is already saved, reload it before resubmitting. **Edit without approval** saves content directly, but does not let the editor manage access or delete the tree.
+- Open **Settings > My tree permissions** to see access you gave or received. In **Advanced management trees > Main Library**, use the outgoing and incoming permission columns.
+### Assign a task
+- Open the collaboration menu on the task card. The owner can create named, colored task types without changing the progress stages.
+- Anyone signed in who can open the tree can assign or unassign a task. They can choose the tree owner or a user with either editing permission. On a public tree, visitors who are not signed in can read it but cannot change assignments.
+- Reassigning a task notifies the old and new assignees in the app. In Table view, use the Task assignee column to see, sort, or filter by name.

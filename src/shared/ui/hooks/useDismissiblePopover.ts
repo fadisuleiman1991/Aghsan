@@ -5,8 +5,7 @@ export function useDismissiblePopover() {
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const root = ref.current;
-      if (root?.open && !root.contains(e.target as globalThis.Node))
-        root.open = false;
+      if (root?.open && !root.contains(e.target as globalThis.Node)) root.open = false;
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && ref.current?.open) {

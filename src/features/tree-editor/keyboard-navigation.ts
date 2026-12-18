@@ -10,8 +10,14 @@ export function visibleKeyboardStep(key: Arrow, rtl: boolean, columns = 1) {
   return (key === "ArrowLeft") === rtl ? 1 : -1;
 }
 
-export function keyboardRange(ids: string[], start: string, end: string, baseline: ReadonlySet<string>) {
-  const a = ids.indexOf(start), b = ids.indexOf(end);
+export function keyboardRange(
+  ids: string[],
+  start: string,
+  end: string,
+  baseline: ReadonlySet<string>,
+) {
+  const a = ids.indexOf(start),
+    b = ids.indexOf(end);
   if (a < 0 || b < 0) return new Set(baseline);
   return new Set([...baseline, ...ids.slice(Math.min(a, b), Math.max(a, b) + 1)]);
 }

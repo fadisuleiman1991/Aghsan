@@ -1,6 +1,6 @@
 import { libraryName, type LocalizedLibraryName } from "./localized-library-name";
 import { messages } from "../../shared/i18n/translations";
-import {dataColors} from '../../shared/theme/colors';
+import { dataColors } from "../../shared/theme/colors";
 export type LibraryFolder = {
   id: string;
   owner?: string;
@@ -12,10 +12,7 @@ export type LibraryFolder = {
   archived?: number;
 };
 export const folderColor = dataColors.node;
-export const folderSiblings = (
-  folders: LibraryFolder[],
-  parent: string | null,
-) =>
+export const folderSiblings = (folders: LibraryFolder[], parent: string | null) =>
   folders
     .filter((f) => f.parent === parent)
     .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
@@ -54,25 +51,17 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
     action = command.action;
   let item = folders.find((f) => f.id === command.id),
     deleted: LibraryFolder | undefined;
-  const normalize = (
-    parent: string | null,
-    items = folderSiblings(folders, parent),
-  ) =>
+  const normalize = (parent: string | null, items = folderSiblings(folders, parent)) =>
     items.forEach((f, i) => {
       f.parent = parent;
       f.sort_order = i;
     });
   const validateParent = (parent: string | null, id?: string) => {
-    if (parent && !folders.some((f) => f.id === parent))
-      throw Error(messages.parentFolderNotFound);
+    if (parent && !folders.some((f) => f.id === parent)) throw Error(messages.parentFolderNotFound);
     if (id && parent && folderDescendants(folders, id).has(parent))
       throw Error(messages.aFolderCannotBeMovedIntoItself);
   };
-  if (
-    action === "folder" ||
-    action === "updateFolder" ||
-    action === "renameFolder"
-  ) {
+  if (action === "folder" || action === "updateFolder" || action === "renameFolder") {
     if (action !== "folder" && !item) throw Error(messages.folderNotFound);
     if (
       typeof command.name !== "string" ||
@@ -80,12 +69,10 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
       command.name.trim().length > 200
     )
       throw Error(messages.aFolderNameIsRequired);
-    const color =
-      command.color === undefined ? item?.color || folderColor : command.color;
+    const color = command.color === undefined ? item?.color || folderColor : command.color;
     if (typeof color !== "string" || !/^#[a-f0-9]{6}$/i.test(color))
       throw Error(messages.invalidFolderColor);
-    const parent =
-      action === "renameFolder" ? item!.parent : command.parent || null;
+    const parent = action === "renameFolder" ? item!.parent : command.parent || null;
     validateParent(parent, item?.id);
     if (action === "folder") {
       item = {
@@ -100,20 +87,14 @@ export function planFolderChange(current: LibraryFolder[], command: any) {
     const oldParent = item!.parent;
     item!.name = command.name.trim();
     item!.color = color;
-    const siblings = folderSiblings(folders, parent).filter(
-      (f) => f.id !== item!.id,
-    );
+    const siblings = folderSiblings(folders, parent).filter((f) => f.id !== item!.id);
     let position =
       command.position === undefined
         ? parent === oldParent && action !== "folder"
           ? item!.sort_order
           : siblings.length
         : Number(command.position);
-    if (
-      !Number.isInteger(position) ||
-      position < 0 ||
-      position > siblings.length
-    )
+    if (!Number.isInteger(position) || position < 0 || position > siblings.length)
       throw Error(messages.invalidFolderPosition);
     siblings.splice(position, 0, item!);
     normalize(parent, siblings);

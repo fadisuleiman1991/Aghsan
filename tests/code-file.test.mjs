@@ -20,7 +20,7 @@ test("only safe authored text enters the exact source path allowlist", async () 
   const checkout = mkdtempSync(join(tmpdir(), "aghsan-source-viewer-"));
   function write(path, content) { const relative = join(checkout, path); writeFileSync(relative, content); }
   try {
-    for (const dir of ["scripts", "app", "src/features/app-management", "src/infrastructure/cloudflare", "src/fixtures", "src/credentials", ".git", ".openai", "public/examples", "public/uploads", "docs/private"])
+    for (const dir of ["scripts", "app", "src/features/app-management", "src/infrastructure/cloudflare", "src/fixtures", "src/shared/i18n", "src/credentials", ".git", ".openai", "public/examples", "public/uploads", "docs/private"])
       mkdirSync(join(checkout, dir), { recursive: true });
     const copied = join(checkout, "scripts/generate-code-tree.mjs");
     copyFileSync(generator, copied);
@@ -32,6 +32,10 @@ test("only safe authored text enters the exact source path allowlist", async () 
     write("src/credentials/example.ts", "must never be included");
     write("app/binary.ts", Buffer.from([255, 0, 0]));
     write("app/large.ts", "X".repeat(350001));
+    const translationPath = "src/shared/i18n/translations.ts";
+    const translation = "// " + "X".repeat(350_001);
+    write(translationPath, translation);
+    write("src/shared/i18n/another.ts", translation);
     write("app/unexpected.ts", "const value = 'sk-proj-" + "x".repeat(64) + "';");
     symlinkSync(join(checkout, "app/.env.local.ts"), join(checkout, "app/skip-link.ts"));
     write("public/favicon.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>");
@@ -41,8 +45,9 @@ test("only safe authored text enters the exact source path allowlist", async () 
     symlinkSync(join(checkout,"public/uploads/private.pdf"),join(checkout,"public/examples/linked.pdf"));
     generate(checkout, copied);
     const { codeFiles } = await loadArchive(checkout), { codePaths } = await loadPaths(checkout);
-    assert.deepEqual(codePaths, ["app/readable.ts", "public/examples/table.xlsx", "public/favicon.svg", "scripts/generate-code-tree.mjs"]);
+    assert.deepEqual(codePaths, ["app/readable.ts", "public/examples/table.xlsx", "public/favicon.svg", "scripts/generate-code-tree.mjs", translationPath]);
     assert.deepEqual(Object.keys(codeFiles), codePaths);
+    assert.equal(gunzipSync(Buffer.from(codeFiles[translationPath], "base64")).toString(), translation);
     assert.equal(gunzipSync(Buffer.from(codeFiles["app/readable.ts"], "base64")).toString(), readFileSync(join(checkout, "app/readable.ts"), "utf8"));
   } finally { rmSync(checkout, { recursive: true, force: true }); }
 });

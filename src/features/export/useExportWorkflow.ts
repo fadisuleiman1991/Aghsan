@@ -24,14 +24,20 @@ export function useExportWorkflow({
   tree,
   language,
   keys,
-  matchingExportFilters, compareExportNodes, exportVisibleNodes, favoriteIds,
+  matchingExportFilters,
+  compareExportNodes,
+  exportVisibleNodes,
+  favoriteIds,
   run,
   setNotice,
   modal,
   multiIds,
   dirty,
   rootName,
-}: Pick<Presentation, "keys" | "matchingExportFilters" | "compareExportNodes" | "exportVisibleNodes" | "favoriteIds"> & {
+}: Pick<
+  Presentation,
+  "keys" | "matchingExportFilters" | "compareExportNodes" | "exportVisibleNodes" | "favoriteIds"
+> & {
   tree: Tree | null;
   modal: string | null;
   multiIds: ReadonlySet<string>;
@@ -67,59 +73,117 @@ export function useExportWorkflow({
       keys.filter((k) => k === "name" || k.startsWith("p:")),
     );
   const [preparedWord, setPreparedWord] = useState<PreparedWord | null>(null);
-  useEffect(() => { setPreparedWord(null); }, [modal, tree?.id]);
+  useEffect(() => {
+    setPreparedWord(null);
+  }, [modal, tree?.id]);
   const archive = libraryArchiveMode(modal);
-  const scopeKey = archive ? JSON.stringify(archive.scope==="selected" ? selectionFromManagement(tree?.nodes || [],multiIds) : null) : "";
-  const [fields,setFields]=useState<{key:string;labels:Record<string,string>} | null>(null);
-  useEffect(()=>{
-    if(!scopeKey)return;
-    let active=true;
-    void import("../library/library-archive-client").then(({readLibraryFields})=>readLibraryFields(JSON.parse(scopeKey)))
-      .then(items=>{if(active)setFields({key:(tree?.id||"")+scopeKey,labels:Object.fromEntries(items)});}).catch(()=>{});
-    return ()=>{active=false;};
-  },[scopeKey,tree?.id,tree?.version]);
-  const batchLabels = fields?.key===(tree?.id||"")+scopeKey ? fields?.labels : undefined;
-  const archiveKeys = archive ? ["name","kind","description","color","image","status",...Object.keys(batchLabels||{})] : keys;
-  async function exportFile(format: string, scope: ExportScope = "all", sorted = false, includeShortcuts = true) {
+  const scopeKey = archive
+    ? JSON.stringify(
+        archive.scope === "selected" ? selectionFromManagement(tree?.nodes || [], multiIds) : null,
+      )
+    : "";
+  const [fields, setFields] = useState<{ key: string; labels: Record<string, string> } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!scopeKey) return;
+    let active = true;
+    void import("../library/library-archive-client")
+      .then(({ readLibraryFields }) => readLibraryFields(JSON.parse(scopeKey)))
+      .then((items) => {
+        if (active)
+          setFields({ key: (tree?.id || "") + scopeKey, labels: Object.fromEntries(items) });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [scopeKey, tree?.id, tree?.version]);
+  const batchLabels = fields?.key === (tree?.id || "") + scopeKey ? fields?.labels : undefined;
+  const archiveKeys = archive
+    ? ["name", "kind", "description", "color", "image", "status", ...Object.keys(batchLabels || {})]
+    : keys;
+  async function exportFile(
+    format: string,
+    scope: ExportScope = "all",
+    sorted = false,
+    includeShortcuts = true,
+  ) {
     if (!tree) return;
     setPreparedWord(null);
     const code = exportOptions.dataLanguage;
     const pack = languagePacks.find((entry) => entry.code === code);
-    const target = isLanguage(code) ? { code, direction: getLocale(code).direction, base: code }
-      : pack ? { code: pack.code, direction: pack.direction,
-        base: pack.direction === "rtl" ? "ar" as const : "en" as const,
-        dictionary: pack.data, messages: pack.messages } : undefined;
+    const target = isLanguage(code)
+      ? { code, direction: getLocale(code).direction, base: code }
+      : pack
+        ? {
+            code: pack.code,
+            direction: pack.direction,
+            base: pack.direction === "rtl" ? ("ar" as const) : ("en" as const),
+            dictionary: pack.data,
+            messages: pack.messages,
+          }
+        : undefined;
     if (archive) {
       await run(async () => {
         if (dirty) throw Error(messages.libraryArchiveSaveFirst);
-        const selection = archive.scope === "selected" ? selectionFromManagement(tree.nodes, multiIds) : null;
-        if (selection && !selection.trees.length && !selection.folders.length) throw Error(messages.libraryArchiveEmptySelection);
+        const selection =
+          archive.scope === "selected" ? selectionFromManagement(tree.nodes, multiIds) : null;
+        if (selection && !selection.trees.length && !selection.folders.length)
+          throw Error(messages.libraryArchiveEmptySelection);
         const { exportLibraryDocuments } = await import("./export-library");
-        await exportLibraryDocuments({ format, selection, options:{...exportOptions,includeShortcuts}, language, columns:columns.filter(k=>archiveKeys.includes(k)), target, rootName });
+        await exportLibraryDocuments({
+          format,
+          selection,
+          options: { ...exportOptions, includeShortcuts },
+          language,
+          columns: columns.filter((k) => archiveKeys.includes(k)),
+          target,
+          rootName,
+        });
         setNotice(messages.filePrepared);
       });
       return;
     }
     const projected = projectExportScope(tree, scope, {
-      matches: matchingExportFilters, visible: exportVisibleNodes(), favorites: favoriteIds, selected: multiIds,
-      compare: sorted ? compareExportNodes : undefined, includeShortcuts,
+      matches: matchingExportFilters,
+      visible: exportVisibleNodes(),
+      favorites: favoriteIds,
+      selected: multiIds,
+      compare: sorted ? compareExportNodes : undefined,
+      includeShortcuts,
     });
     if (!projected.tree.nodes.length && scope !== "all") {
-      await run(async () => { throw Error(messages.exportNoScopedNodes); });
+      await run(async () => {
+        throw Error(messages.exportNoScopedNodes);
+      });
       return;
     }
     // Open before awaiting so Android and browsers retain the click's popup permission.
     const popup = format.includes("pdf") ? openPrintWindow() : null;
     await run(async () => {
       setNotice(
-        await prepareExport(format, projected.tree, { ...exportOptions, orderedRows: projected.ordered }, language, columns, () => projected.tree.nodes, popup, target, setPreparedWord),
+        await prepareExport(
+          format,
+          projected.tree,
+          { ...exportOptions, orderedRows: projected.ordered },
+          language,
+          columns,
+          () => projected.tree.nodes,
+          popup,
+          target,
+          setPreparedWord,
+        ),
       );
     });
   }
 
   return {
-    exportOptions, preparedWord, canSortExport: !!compareExportNodes,
-    archiveKeys, archiveLabels:batchLabels,
+    exportOptions,
+    preparedWord,
+    canSortExport: !!compareExportNodes,
+    archiveKeys,
+    archiveLabels: batchLabels,
     setExportOptions,
     columns,
     setColumns,

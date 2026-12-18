@@ -113,7 +113,7 @@ test("shortcut display migrates old preferences and supports both kinds of tempo
 });
 
 test("view tools use the new default order while retaining a different custom order", async () => {
-  const { normalizeManagementConfig } = await import("../src/features/app-management/config.ts");
+  const { normalizeManagementConfig } = await import("../src/shared/preferences/management-config.ts");
   const old = { desktop: ["favorites", "savedViews", "translation", "results"], compact: ["translation", "savedViews", "favorites", "results"] };
   const expected = ["savedViews", "favorites", "translation", "results"];
   assert.deepEqual(normalizeManagementConfig({ utilities: old }).utilities, { desktop: expected, compact: expected });
@@ -157,4 +157,26 @@ test("linked projection groups aliases under exactly one original without changi
   const sorted = groupShortcutRows([alias, original, broken, alias2], [alias, broken, alias2],
     (a,b) => a.name.localeCompare(b.name));
   assert.deepEqual(sorted.map(({node}) => node.id), ["broken","original","alias","alias2"]);
+});
+
+test("shortcut target picker keeps the real tree order and search retains ancestor rows", async () => {
+  const { shortcutPickerRows, searchShortcutNodes } = await import("../src/domain/trees/node-shortcuts.ts");
+  const source = [
+    node("deep", { parentId: "nested", name: "Original", order: 10 }),
+    node("end", { order: 1 }),
+    node("nested", { parentId: "branch", kind: "category" }),
+    node("alias", { parentId: "branch", shortcutTo: "end", order: 2 }),
+    node("branch", { kind: "category", order: 5 }),
+  ];
+  const targets = source.filter((entry) => !entry.shortcutTo);
+  const projected = (matches, expanded, searching) =>
+    shortcutPickerRows(source, targets, matches, new Set(expanded), searching)
+      .map(({ node, depth }) => [node.id, depth]);
+
+  assert.deepEqual(projected(targets, [], false), [["branch", 0], ["end", 0]]);
+  assert.deepEqual(projected(targets, ["branch", "nested"], false), [
+    ["branch", 0], ["nested", 1], ["deep", 2], ["end", 0],
+  ]);
+  const matches = searchShortcutNodes(targets, "riginal", (entry) => entry.name);
+  assert.deepEqual(projected(matches, [], true), [["branch", 0], ["nested", 1], ["deep", 2]]);
 });

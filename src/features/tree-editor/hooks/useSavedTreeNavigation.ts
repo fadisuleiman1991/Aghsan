@@ -33,15 +33,12 @@ export function useSavedTreeNavigation(tree: Tree | null, favoritesOnly: boolean
       ...p,
       cardFace: p.cardFace === "description" ? "image" : "description",
     }));
-  const savedSelected: string | null =
-    presentation.selected ?? tree?.nodes[0]?.id ?? null;
+  const savedSelected: string | null = presentation.selected ?? tree?.nodes[0]?.id ?? null;
   const scope: string | null = presentation.scope ?? null;
   const view = isTreeView(presentation.view) ? presentation.view : "tree";
   const displayScope = view === "tree" || view === "table" ? null : scope;
   const expanded = new Set<string>(
-    presentation.expanded ??
-      tree?.nodes.filter((n) => !n.parentId).map((n) => n.id) ??
-      [],
+    presentation.expanded ?? tree?.nodes.filter((n) => !n.parentId).map((n) => n.id) ?? [],
   );
   const setSelectedValue: Dispatch<SetStateAction<string | null>> = (next) =>
     setPresentation((p) => ({
@@ -52,10 +49,7 @@ export function useSavedTreeNavigation(tree: Tree | null, favoritesOnly: boolean
     if (!tree || !id) return state.expanded;
     const path = nodePath(tree.nodes, id);
     if (!includeTarget || !children(tree.nodes, id).length) path.pop();
-    return [...new Set<string>([
-      ...(state.expanded ?? expanded),
-      ...path.map((node) => node.id),
-    ])];
+    return [...new Set<string>([...(state.expanded ?? expanded), ...path.map((node) => node.id)])];
   }
   const setScope: Dispatch<SetStateAction<string | null>> = (next) =>
     setPresentation((p) => {
@@ -77,24 +71,19 @@ export function useSavedTreeNavigation(tree: Tree | null, favoritesOnly: boolean
         ? { ...p, view: target, scope: parent, slide: 0 }
         : { ...p, view: target };
     });
-  const setExpanded: Dispatch<SetStateAction<Set<string>>> = (
-    next,
-  ) =>
+  const setExpanded: Dispatch<SetStateAction<Set<string>>> = (next) =>
     setPresentation((p) => ({
       ...p,
       expanded: Array.from(
-        typeof next === "function"
-          ? next(new Set(p.expanded ?? Array.from(expanded)))
-          : next,
+        typeof next === "function" ? next(new Set(p.expanded ?? Array.from(expanded))) : next,
       ),
     }));
   const inspectorCollapsed = !!presentation.inspectorCollapsed;
   const setInspectorCollapsed: Dispatch<SetStateAction<boolean>> = (next) =>
     setPresentation((p) => ({
       ...p,
-      inspectorCollapsed: typeof next === "function"
-        ? next(p.inspectorCollapsed ?? inspectorCollapsed)
-        : next,
+      inspectorCollapsed:
+        typeof next === "function" ? next(p.inspectorCollapsed ?? inspectorCollapsed) : next,
     }));
   function setSelected(value: SetStateAction<string | null>, revealInspector = true) {
     setSelectedValue(value);
@@ -102,8 +91,20 @@ export function useSavedTreeNavigation(tree: Tree | null, favoritesOnly: boolean
   }
 
   return {
-    presentation, setPresentation, cardFace, toggleCardFace,
-    savedSelected, setSelected, scope, setScope, view, setView, displayScope,
-    expanded, setExpanded, inspectorCollapsed, setInspectorCollapsed,
+    presentation,
+    setPresentation,
+    cardFace,
+    toggleCardFace,
+    savedSelected,
+    setSelected,
+    scope,
+    setScope,
+    view,
+    setView,
+    displayScope,
+    expanded,
+    setExpanded,
+    inspectorCollapsed,
+    setInspectorCollapsed,
   };
 }

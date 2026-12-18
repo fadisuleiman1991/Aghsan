@@ -99,8 +99,8 @@ test('missing gray treatment is restricted to actual table content', () => {
   assert.match(css, /^\.data-table \[data-translation-missing\] \{/m);
   assert.doesNotMatch(css, /^\[data-translation-missing\]/m);
   const component = (path) => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8');
-  assert.match(component('features/tree-editor/components/TableView.tsx'), /data-translation-missing/);
-  for (const filename of ['NodeCard', 'TreeOutline', 'NodeIndicators', 'QuizFace', 'TreeHeading'])
+  assert.match(component('features/tree-editor/components/table/TableView.tsx'), /data-translation-missing/);
+  for (const filename of ['cards/NodeCard', 'outline/TreeOutline', 'NodeIndicators', 'cards/QuizFace', 'TreeHeading'])
     assert.doesNotMatch(component('features/tree-editor/components/' + filename + '.tsx'), /data-translation-missing/);
   assert.doesNotMatch(component('workspace/components/WorkspaceTranslationAudit.tsx'), /data-translation-missing/);
 });

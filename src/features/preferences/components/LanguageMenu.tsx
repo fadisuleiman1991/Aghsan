@@ -26,12 +26,14 @@ export default function LanguageMenu({
           language: value,
           direction: locales[value].direction,
         })),
-        canManagePacks ? languagePacks.map((pack) => ({
-          value: pack.code,
-          label: pack.name,
-          language: pack.code,
-          direction: pack.direction,
-        })) : [],
+        canManagePacks
+          ? languagePacks.map((pack) => ({
+              value: pack.code,
+              label: pack.name,
+              language: pack.code,
+              direction: pack.direction,
+            }))
+          : [],
       ]}
       disabled={disabled}
       onChange={(value) => {

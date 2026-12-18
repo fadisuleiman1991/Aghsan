@@ -21,11 +21,7 @@ export default function DraftsDialog() {
   );
   return (
     <div className="multi-filter-options">
-      <p>
-        {$tr(
-          messages.draftsArePrivateAndStoredOnThis,
-        )}
-      </p>
+      <p>{$tr(messages.draftsArePrivateAndStoredOnThis)}</p>
       {draftError && <p role="alert">{draftError}</p>}
       {!draftItems.length && <p>{$tr(messages.noSavedDrafts)}</p>}
       {draftItems.map((d) => (
@@ -33,11 +29,7 @@ export default function DraftsDialog() {
           <strong>{d.tree.name}</strong>
           <p>{new Date(d.updated).toLocaleString(language)}</p>
           <div className="inline">
-            <ActionButton
-              className="button"
-              disabled={busy}
-              onClick={() => restoreDraft(d)}
-            >
+            <ActionButton className="button" disabled={busy} onClick={() => restoreDraft(d)}>
               {$tr(messages.restoreDraft)}
             </ActionButton>
             <ActionButton

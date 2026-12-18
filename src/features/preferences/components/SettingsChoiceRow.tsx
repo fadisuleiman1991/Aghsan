@@ -28,7 +28,13 @@ export default function SettingsChoiceRow<Value extends string>({
         <Icon aria-hidden="true" />
         <span>{label}</span>
       </ActionButton>
-      <div id={panelId} className="settings-choice-list" role="group" aria-label={label} hidden={!open}>
+      <div
+        id={panelId}
+        className="settings-choice-list"
+        role="group"
+        aria-label={label}
+        hidden={!open}
+      >
         {options.map((option) => (
           <ActionButton
             key={option.value}
@@ -36,9 +42,7 @@ export default function SettingsChoiceRow<Value extends string>({
             onClick={() => onChange(option.value)}
           >
             <span>{option.label}</span>
-            {option.value === value && (
-              <Check className="settings-selected" aria-hidden="true" />
-            )}
+            {option.value === value && <Check className="settings-selected" aria-hidden="true" />}
           </ActionButton>
         ))}
       </div>

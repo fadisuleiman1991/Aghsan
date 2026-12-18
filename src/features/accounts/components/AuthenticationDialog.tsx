@@ -3,7 +3,7 @@ import { messages } from "../../../shared/i18n/translations";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import PasswordInput from "../../../shared/ui/PasswordInput";
 import { useWorkspace } from "../../../workspace/context";
-import { maxDisplayNameLength } from "../display-profile";
+import { maxDisplayNameLength } from "../../../shared/accounts/display-profile";
 
 export default function AuthenticationDialog() {
   const {
@@ -24,36 +24,34 @@ export default function AuthenticationDialog() {
         {modal === "password" ? (
           <>
             {user?.must_change ? (
-              <p>
-                {$tr(
-                  messages.yourPasswordIsTemporaryChooseANew,
-                )}
-              </p>
+              <p>{$tr(messages.yourPasswordIsTemporaryChooseANew)}</p>
             ) : (
               <p>{$tr(messages.useAPasswordYouDoNotUse)}</p>
             )}
             <label>
-              <span>{$tr(messages.currentPassword)}<RequiredMark /></span>
+              <span>
+                {$tr(messages.currentPassword)}
+                <RequiredMark />
+              </span>
               <PasswordInput
                 autoComplete="current-password"
                 required
                 value={auth.currentPassword}
-                onChange={(e) =>
-                  setAuth({ ...auth, currentPassword: e.target.value })
-                }
+                onChange={(e) => setAuth({ ...auth, currentPassword: e.target.value })}
               />
             </label>
             <label>
-              <span>{$tr(messages.newPassword)}<RequiredMark /></span>
+              <span>
+                {$tr(messages.newPassword)}
+                <RequiredMark />
+              </span>
               <PasswordInput
                 autoComplete="new-password"
                 minLength={12}
                 maxLength={128}
                 required
                 value={auth.newPassword}
-                onChange={(e) =>
-                  setAuth({ ...auth, newPassword: e.target.value })
-                }
+                onChange={(e) => setAuth({ ...auth, newPassword: e.target.value })}
               />
             </label>
           </>
@@ -61,7 +59,10 @@ export default function AuthenticationDialog() {
           <>
             {authMode === "register" && (
               <label>
-                <span>{$tr(messages.accountDisplayName)}<RequiredMark /></span>
+                <span>
+                  {$tr(messages.accountDisplayName)}
+                  <RequiredMark />
+                </span>
                 <input
                   autoComplete="name"
                   maxLength={maxDisplayNameLength}
@@ -72,7 +73,10 @@ export default function AuthenticationDialog() {
               </label>
             )}
             <label>
-              <span>{$tr(messages.emailAddress)}<RequiredMark /></span>
+              <span>
+                {$tr(messages.emailAddress)}
+                <RequiredMark />
+              </span>
               <input
                 type="email"
                 autoComplete="username"
@@ -82,11 +86,12 @@ export default function AuthenticationDialog() {
               />
             </label>
             <label>
-              <span>{$tr(messages.password)}<RequiredMark /></span>
+              <span>
+                {$tr(messages.password)}
+                <RequiredMark />
+              </span>
               <PasswordInput
-                autoComplete={
-                  authMode === "login" ? "current-password" : "new-password"
-                }
+                autoComplete={authMode === "login" ? "current-password" : "new-password"}
                 minLength={12}
                 maxLength={128}
                 required
@@ -94,7 +99,7 @@ export default function AuthenticationDialog() {
                 onChange={(e) => setAuth({ ...auth, password: e.target.value })}
               />
             </label>
-            <small>{$tr(messages.atLeast12Characters)}</small>
+            <small className="action-hint">{$tr(messages.atLeast12Characters)}</small>
           </>
         )}
         <button className="button primary full" disabled={busy}>
@@ -119,9 +124,7 @@ export default function AuthenticationDialog() {
           <button
             type="button"
             className="text-button full"
-            onClick={() =>
-              setAuthMode((m) => (m === "login" ? "register" : "login"))
-            }
+            onClick={() => setAuthMode((m) => (m === "login" ? "register" : "login"))}
           >
             {authMode === "login"
               ? $tr(messages.noAccountCreateOne)

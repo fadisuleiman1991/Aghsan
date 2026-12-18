@@ -11,7 +11,7 @@ async function request(action: string, body: BodyInit, contentType?: string) {
     ...(contentType ? { headers: { "Content-Type": contentType } } : {}),
   });
   if (!response.ok) {
-    const data = await response.json().catch(() => null) as {error?: string} | null;
+    const data = (await response.json().catch(() => null)) as { error?: string } | null;
     throw Error(data?.error || messages.couldNotCompleteTheOperation);
   }
   return response;
@@ -21,9 +21,14 @@ export async function readLibraryExport(selection: ArchiveSelection | null) {
   return new Uint8Array(await response.arrayBuffer());
 }
 export async function readLibraryFields(selection: ArchiveSelection | null) {
-  return (await request("fields",JSON.stringify(selection),"application/json")).json() as Promise<[string,string][]>;
+  return (await request("fields", JSON.stringify(selection), "application/json")).json() as Promise<
+    [string, string][]
+  >;
 }
-export async function uploadLibraryArchive(file: File, selection: ArchiveSelection | null): Promise<ArchiveTotals> {
+export async function uploadLibraryArchive(
+  file: File,
+  selection: ArchiveSelection | null,
+): Promise<ArchiveTotals> {
   const body = new FormData();
   body.set("archive", file);
   body.set("selection", JSON.stringify(selection));

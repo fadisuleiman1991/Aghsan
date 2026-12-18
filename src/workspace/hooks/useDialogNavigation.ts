@@ -5,6 +5,7 @@ import type { CardOperationContext } from "../../features/tree-editor/card-actio
 export type NodeOperationEntry = "edit" | "delete";
 type Location = {
   modal: string | null;
+  modalInstance?: number;
   ops: string | null;
   cardOperation?: CardOperationContext;
   operationEntry?: NodeOperationEntry;
@@ -16,6 +17,7 @@ const empty: State = { modal: null, ops: null, parents: [] };
 export function useDialogNavigation() {
   const [state, setState] = useState<State>(empty);
   const current = useRef(state);
+  const sequence = useRef(0);
   const update = (next: State) => {
     current.current = next;
     setState(next);
@@ -24,24 +26,40 @@ export function useDialogNavigation() {
     const old = current.current;
     const modal = typeof value === "function" ? value(old.modal) : value;
     if (modal === old.modal && modal !== null) return;
-    update({ ...empty, modal });
+    update({ ...empty, modal, modalInstance: ++sequence.current });
   };
   const setOps = (value: SetStateAction<string | null>) => {
     const old = current.current;
     const ops = typeof value === "function" ? value(old.ops) : value;
     if (ops === old.ops && !old.cardOperation) return;
-    update(ops ? { ...empty, ops } : { ...old, ops: null, cardOperation: undefined, operationEntry: undefined });
+    update(
+      ops
+        ? { ...empty, ops }
+        : { ...old, ops: null, cardOperation: undefined, operationEntry: undefined },
+    );
   };
-  const openNodeOperation = (ops: string, operationEntry: NodeOperationEntry) => update({ ...empty, ops, operationEntry });
-  const openCardOperations = (ops: string, cardOperation: CardOperationContext) => update({ ...empty, ops, cardOperation });
+  const openNodeOperation = (ops: string, operationEntry: NodeOperationEntry) =>
+    update({ ...empty, ops, operationEntry });
+  const openCardOperations = (ops: string, cardOperation: CardOperationContext) =>
+    update({ ...empty, ops, cardOperation });
   const openChildModal = (modal: string, restore?: Location["restore"], allowSame = false) => {
     const old = current.current;
     if (old.modal === modal && !allowSame) return;
     const parents =
       old.modal || old.ops
-        ? [...old.parents, { modal: old.modal, ops: old.ops, cardOperation: old.cardOperation, operationEntry: old.operationEntry, restore }]
+        ? [
+            ...old.parents,
+            {
+              modal: old.modal,
+              modalInstance: old.modalInstance,
+              ops: old.ops,
+              cardOperation: old.cardOperation,
+              operationEntry: old.operationEntry,
+              restore,
+            },
+          ]
         : old.parents;
-    update({ modal, ops: null, parents });
+    update({ modal, modalInstance: ++sequence.current, ops: null, parents });
   };
   const returnToParent = (result?: string) => {
     const old = current.current,
@@ -50,6 +68,7 @@ export function useDialogNavigation() {
       parent
         ? {
             modal: parent.modal,
+            modalInstance: parent.modalInstance,
             ops: parent.ops,
             cardOperation: parent.cardOperation,
             operationEntry: parent.operationEntry,
@@ -60,8 +79,9 @@ export function useDialogNavigation() {
     parent?.restore?.(result);
   };
   return {
-    dialogDepth:state.parents.length,
+    dialogDepth: state.parents.length,
     modal: state.modal,
+    modalInstance: state.modalInstance,
     ops: state.ops,
     cardOperation: state.cardOperation,
     openCardOperations,

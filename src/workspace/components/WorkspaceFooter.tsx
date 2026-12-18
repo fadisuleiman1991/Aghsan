@@ -8,14 +8,10 @@ export default function WorkspaceFooter() {
   return (
     <div className="workspace-footer">
       <span>
-        {owned
-          ? $tr(messages.useSaveToPersistChanges)
-          : $tr(messages.youCanSaveAPrivateCopyOf)}
+        {owned ? $tr(messages.useSaveToPersistChanges) : $tr(messages.youCanSaveAPrivateCopyOf)}
       </span>
       <span>
-        {dirty
-          ? $tr(messages.youHaveUnsavedChanges)
-          : $tr(messages.savedVersion) + tree.version}
+        {dirty ? $tr(messages.youHaveUnsavedChanges) : $tr(messages.savedVersion) + tree.version}
       </span>
     </div>
   );

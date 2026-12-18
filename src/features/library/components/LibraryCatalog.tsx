@@ -6,7 +6,13 @@ import { useLibraryCatalogGroups } from "../hooks/useLibraryCatalogGroups";
 import LibraryGroupIcon from "./LibraryGroupIcon";
 import LibraryFolders from "./LibraryFolders";
 import LibraryTrees from "./LibraryTrees";
-export default function LibraryCatalog({ view, browse = false }: { view: LibraryView; browse?: boolean }) {
+export default function LibraryCatalog({
+  view,
+  browse = false,
+}: {
+  view: LibraryView;
+  browse?: boolean;
+}) {
   const { $tr } = useWorkspace();
   const { matching, groups } = useLibraryCatalogGroups(view);
   if (view === "folders")

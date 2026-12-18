@@ -1,0 +1,1 @@
+ALTER TABLE `task_types` ADD `localized_name` text;

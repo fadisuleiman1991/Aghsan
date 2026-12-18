@@ -1,87 +1,53 @@
-import { branchFrames, collapseFrames, movementFrames, navigationMotion, slideFrames, type Rect } from "./keyframes";
+import { createMotionSnapshot, type MotionItem } from "./motion-snapshot";
+import {
+  branchFrames,
+  collapseFrames,
+  movementFrames,
+  navigationMotion,
+  slideFrames,
+  type Rect,
+} from "./keyframes";
 
-export { branchFrames, collapseFrames, movementFrames, navigationMotion, slideFrames } from "./keyframes";
+export {
+  branchFrames,
+  collapseFrames,
+  movementFrames,
+  navigationMotion,
+  slideFrames,
+} from "./keyframes";
 
 export type MotionMode = "auto" | "off";
 export const motionDuration = 220;
+export const beforeBranchDisclosure = "aghsan-before-branch-disclosure";
+export const afterBranchDisclosure = "aghsan-after-branch-disclosure";
+const branchDisclosureDuration = 280;
+
+function intersectsClip({ rect, clip }: MotionItem) {
+  return !clip || (rect.top < clip.top + clip.height && rect.top + rect.height > clip.top);
+}
 export function motionDisabled() {
   if (typeof document === "undefined") return true;
   return (
     document.documentElement.dataset.motion === "off" ||
-    (typeof matchMedia === "function" &&
-      matchMedia("(prefers-reduced-motion: reduce)").matches)
+    (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
 }
-type Item = {
-  element: HTMLElement;
-  rect: Rect;
-  clone: HTMLElement | null;
-  content: string;
-  parent: string;
-  clip: Rect | null;
-};
-const selector =
-  "[data-motion-key], .toast, .sidebar-backdrop, .plan-preview, .filter-popover, .multi-filter-dialog, .schema-definition, .typed-property, .card-field-chip, .motion-busy-status, .update-notice";
 const sameRect = (a: Rect, b: Rect) =>
   Math.abs(a.left - b.left) < 1 &&
   Math.abs(a.top - b.top) < 1 &&
   Math.abs(a.width - b.width) < 1 &&
   Math.abs(a.height - b.height) < 1;
-function cloneSmall(el: HTMLElement) {
-  if (
-    !el.matches(
-      "[data-motion-item],dialog,.toast,.motion-busy-status,.sidebar-backdrop",
-    )
-  )
-    return null;
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT);
-  let count = 0;
-  while (walker.nextNode())
-    if (++count > (el.closest(".slide-frame") ? 1800 : 260)) return null;
-  let clone: HTMLElement;
-  if (el.tagName === "DIALOG") {
-    clone = document.createElement("div");
-    clone.className = el.className;
-    clone.setAttribute("open", "");
-    for (const child of el.childNodes) clone.appendChild(child.cloneNode(true));
-  } else if (["TR", "TD", "TH"].includes(el.tagName)) {
-    clone = document.createElement("table");
-    clone.className = el.closest("table")?.className || "";
-    const body = document.createElement("tbody");
-    clone.appendChild(body);
-    if (el.tagName === "TR") body.appendChild(el.cloneNode(true));
-    else {
-      const row = document.createElement("tr");
-      row.appendChild(el.cloneNode(true));
-      body.appendChild(row);
-    }
-  } else clone = el.cloneNode(true) as HTMLElement;
-  clone.setAttribute("aria-hidden", "true");
-  clone.setAttribute("inert", "");
-  for (const item of [clone, ...clone.querySelectorAll<HTMLElement>("*")]) {
-    item.removeAttribute("id");
-    item.removeAttribute("name");
-    item.removeAttribute("autofocus");
-    item.removeAttribute("data-motion-key");
-    item.removeAttribute("data-drop-zone");
-    item.removeAttribute("data-drop-edge");
-    item.removeAttribute("aria-modal");
-    item.removeAttribute("role");
-  }
-  return clone;
-}
 /** Animates visible DOM changes without delaying application state or changing records. */
 export function installMotion(root: HTMLElement) {
-  if (
-    typeof MutationObserver === "undefined" ||
-    typeof root.querySelectorAll !== "function"
-  )
+  if (typeof MutationObserver === "undefined" || typeof root.querySelectorAll !== "function")
     return () => {};
-  let old = new Map<string, Item>(),
+  let old = new Map<string, MotionItem>(),
     pending = 0,
     scrollFrame = 0,
     dragging = false,
     stopped = false;
+  let disclosureGeneration = 0,
+    disclosureRunning = false;
   const running = new Map<HTMLElement, Animation>(),
     ghosts = new Set<HTMLElement>();
   const context = () => ({
@@ -95,94 +61,13 @@ export function installMotion(root: HTMLElement) {
     modal: root.dataset.motionModal || "",
   });
   let previous = context();
-  const keys = new WeakMap<Element, string>();
-  let sequence = 0;
+  const snapshot = createMotionSnapshot(root, () => context().view);
   function cancel() {
     for (const animation of running.values()) animation.cancel();
     running.clear();
   }
-  function snapshot() {
-    const result = new Map<string, Item>();
-    let libraryCount = 0,
-      canvasCount = 0,
-      otherCount = 0;
-    const priority = [
-      ...root.querySelectorAll<HTMLElement>(
-        "dialog[open],.canvas-scroll,.inspector,.toast,.motion-busy-status",
-      ),
-    ];
-    for (const element of [
-      ...priority,
-      ...root.querySelectorAll<HTMLElement>(selector),
-    ]) {
-      const canvasRow = ["tree", "table"].includes(context().view) && !!element.dataset.motionKey?.startsWith("node:");
-      if (!canvasRow && result.size >= 160) continue;
-      if (element.closest("[data-motion-ghost]")) continue;
-      const r = element.getBoundingClientRect();
-      if (
-        !r.width ||
-        !r.height ||
-        (!canvasRow && r.bottom < 0) ||
-        (!canvasRow && r.top > innerHeight) ||
-        r.right < 0 ||
-        r.left > innerWidth
-      )
-        continue;
-      const clip = element.closest<HTMLElement>(
-        ".canvas-scroll,.library,.dialog-body",
-      );
-      if (clip && clip !== element) {
-        const c = clip.getBoundingClientRect();
-        if (
-          (!canvasRow && r.bottom < c.top) ||
-          (!canvasRow && r.top > c.bottom) ||
-          r.right < c.left ||
-          r.left > c.right
-        )
-          continue;
-      }
-      let key = element.dataset.motionKey || keys.get(element);
-      if (!key) {
-        key = "auto:" + ++sequence;
-        keys.set(element, key);
-      }
-      if (result.has(key)) continue;
-      if (!canvasRow) {
-      if (element.closest(".library")) {
-        if (libraryCount++ >= 48) continue;
-      } else if (element.closest(".canvas-scroll")) {
-        if (!canvasRow && canvasCount++ >= 80) continue;
-      } else if (otherCount++ >= 48) continue;
-      }
-      result.set(key, {
-        element,
-        rect: { left: r.left, top: r.top, width: r.width, height: r.height },
-        clone: cloneSmall(element),
-        content: element.dataset.motionContent || "",
-        parent: element.dataset.motionParent || "",
-        clip: clip
-          ? (() => {
-              const c = clip.getBoundingClientRect();
-              return {
-                left: c.left,
-                top: c.top,
-                width: c.width,
-                height: c.height,
-              };
-            })()
-          : null,
-      });
-    }
-    return result;
-  }
-  function animate(
-    el: HTMLElement,
-    frames: Keyframe[],
-    duration = motionDuration,
-    delay = 0,
-  ) {
-    if (!el.animate || motionDisabled() || el.closest("[data-motion-ghost]"))
-      return;
+  function animate(el: HTMLElement, frames: Keyframe[], duration = motionDuration, delay = 0) {
+    if (!el.animate || motionDisabled() || el.closest("[data-motion-ghost]")) return;
     running.get(el)?.cancel();
     const animation = el.animate(frames, {
       duration,
@@ -200,13 +85,11 @@ export function installMotion(root: HTMLElement) {
   }
   function parentKey(key: string, parent: string) {
     if (!parent) return null;
-    if (key.startsWith("folder:") || key.startsWith("library-tree:"))
-      return "folder:" + parent;
-    if (key.startsWith("node:"))
-      return key.slice(0, key.lastIndexOf(":") + 1) + parent;
+    if (key.startsWith("folder:") || key.startsWith("library-tree:")) return "folder:" + parent;
+    if (key.startsWith("node:")) return key.slice(0, key.lastIndexOf(":") + 1) + parent;
     return null;
   }
-  function collapseAnchor(key: string, item: Item, next: Map<string, Item>) {
+  function collapseAnchor(key: string, item: MotionItem, next: Map<string, MotionItem>) {
     let candidate = parentKey(key, item.parent);
     const seen = new Set<string>();
     while (candidate && !seen.has(candidate)) {
@@ -214,13 +97,11 @@ export function installMotion(root: HTMLElement) {
       const live = next.get(candidate);
       if (live) return live.rect;
       const previousParent = old.get(candidate);
-      candidate = previousParent
-        ? parentKey(candidate, previousParent.parent)
-        : null;
+      candidate = previousParent ? parentKey(candidate, previousParent.parent) : null;
     }
     return null;
   }
-  function exit(item: Item, anchor: Rect | null = null) {
+  function exit(item: MotionItem, anchor: Rect | null = null) {
     if (!item.clone || ghosts.size >= 24) return;
     const ghost = item.clone;
     ghost.setAttribute("data-motion-ghost", "");
@@ -264,10 +145,7 @@ export function installMotion(root: HTMLElement) {
       pointerEvents: "none",
       overflow: "hidden",
     });
-    if (
-      item.element.tagName === "DIALOG" &&
-      !document.querySelector("dialog[open]")
-    ) {
+    if (item.element.tagName === "DIALOG" && !document.querySelector("dialog[open]")) {
       const backdrop = document.createElement("div");
       backdrop.className = "motion-ghost motion-exit-backdrop";
       backdrop.setAttribute("aria-hidden", "true");
@@ -311,8 +189,7 @@ export function installMotion(root: HTMLElement) {
     if (!frame || !live) return false;
     const outgoing = [...old.values()].find(
       (item) =>
-        item.element.classList.contains("compact-node-card") &&
-        frame.contains(item.element),
+        item.element.classList.contains("compact-node-card") && frame.contains(item.element),
     );
     const width = frame.getBoundingClientRect().width,
       sign = nav.x < 0 ? -1 : 1,
@@ -350,43 +227,62 @@ export function installMotion(root: HTMLElement) {
   function branchTransition(
     stage: HTMLElement,
     current: ReturnType<typeof context>,
-    next: Map<string, Item>,
+    next: Map<string, MotionItem>,
     inward: boolean,
   ) {
     const cardKey = "node:" + current.tree + ":";
-    const entering = [...next].filter(([key, { element }]) =>
-      key.startsWith(cardKey) && element.classList.contains("compact-node-card") && stage.contains(element),
-    ).map(([, item]) => item);
-    const leaving = [...old].filter(([key, { element }]) =>
-      key.startsWith(cardKey) && element.classList.contains("compact-node-card"),
-    ).map(([, item]) => item);
+    const entering = [...next]
+      .filter(
+        ([key, { element }]) =>
+          key.startsWith(cardKey) &&
+          element.classList.contains("compact-node-card") &&
+          stage.contains(element),
+      )
+      .map(([, item]) => item);
+    const leaving = [...old]
+      .filter(
+        ([key, { element }]) =>
+          key.startsWith(cardKey) && element.classList.contains("compact-node-card"),
+      )
+      .map(([, item]) => item);
     if (!entering.length && !leaving.length) return false;
 
     const frame = stage.querySelector<HTMLElement>(".slide-frame") || stage;
     const viewport = frame.getBoundingClientRect();
     const center = {
-      left: viewport.left + viewport.width * .4,
-      top: viewport.top + viewport.height * .4,
-      width: viewport.width * .2,
-      height: viewport.height * .2,
+      left: viewport.left + viewport.width * 0.4,
+      top: viewport.top + viewport.height * 0.4,
+      width: viewport.width * 0.2,
+      height: viewport.height * 0.2,
     };
     const branch = inward ? old.get(cardKey + current.scope) : next.get(cardKey + previous.scope);
     const raw = branch?.rect;
     // Keep an off-screen anchor from sending the animation beyond the viewport.
-    const anchor = raw && raw.left + raw.width > viewport.left &&
-      raw.left < viewport.right && raw.top + raw.height > viewport.top &&
-      raw.top < viewport.bottom ? raw : center;
+    const anchor =
+      raw &&
+      raw.left + raw.width > viewport.left &&
+      raw.left < viewport.right &&
+      raw.top + raw.height > viewport.top &&
+      raw.top < viewport.bottom
+        ? raw
+        : center;
     const duration = 310;
     if (inward) {
-      entering.slice(0, 20).forEach(({element, rect}, i) =>
-        animate(element, branchFrames(rect, anchor, true), duration, Math.min(i * 13, 70)),
-      );
+      entering
+        .slice(0, 20)
+        .forEach(({ element, rect }, i) =>
+          animate(element, branchFrames(rect, anchor, true), duration, Math.min(i * 13, 70)),
+        );
     } else {
-      for (const {element} of entering.slice(0, 20))
-        animate(element, [
-          { opacity: .25, transform: "scale(1.05)" },
-          { opacity: 1, transform: "scale(1)" },
-        ], duration);
+      for (const { element } of entering.slice(0, 20))
+        animate(
+          element,
+          [
+            { opacity: 0.25, transform: "scale(1.05)" },
+            { opacity: 1, transform: "scale(1)" },
+          ],
+          duration,
+        );
     }
 
     // Keep the outgoing cards visible only while they converge into the parent.
@@ -398,29 +294,48 @@ export function installMotion(root: HTMLElement) {
       holder.setAttribute("inert", "");
       holder.className = "motion-collapse-exit-clip";
       Object.assign(holder.style, {
-        position: "fixed", left: viewport.left + "px", top: viewport.top + "px",
-        width: viewport.width + "px", height: viewport.height + "px",
-        overflow: "hidden", pointerEvents: "none",
+        position: "fixed",
+        left: viewport.left + "px",
+        top: viewport.top + "px",
+        width: viewport.width + "px",
+        height: viewport.height + "px",
+        overflow: "hidden",
+        pointerEvents: "none",
       });
-      const host = stage.closest<HTMLElement>("[data-workspace-fullscreen]") || document.fullscreenElement || document.body;
+      const host =
+        stage.closest<HTMLElement>("[data-workspace-fullscreen]") ||
+        document.fullscreenElement ||
+        document.body;
       host.appendChild(holder);
       ghosts.add(holder);
       const exits: Promise<unknown>[] = [];
-      for (const {clone, rect} of leaving.slice(0, 16)) {
+      for (const { clone, rect } of leaving.slice(0, 16)) {
         if (!clone?.animate) continue;
         clone.setAttribute("data-motion-ghost", "");
         Object.assign(clone.style, {
-          position: "absolute", inset: "auto",
-          left: rect.left - viewport.left + "px", top: rect.top - viewport.top + "px",
-          width: rect.width + "px", height: rect.height + "px",
-          margin: "0", pointerEvents: "none", overflow: "hidden",
+          position: "absolute",
+          inset: "auto",
+          left: rect.left - viewport.left + "px",
+          top: rect.top - viewport.top + "px",
+          width: rect.width + "px",
+          height: rect.height + "px",
+          margin: "0",
+          pointerEvents: "none",
+          overflow: "hidden",
         });
         holder.appendChild(clone);
         const animation = clone.animate(branchFrames(rect, anchor, false), {
-          duration, easing: "cubic-bezier(.2,.7,.2,1)", fill: "forwards",
+          duration,
+          easing: "cubic-bezier(.2,.7,.2,1)",
+          fill: "forwards",
         });
         running.set(clone, animation);
-        exits.push(animation.finished.then(() => {}, () => {}));
+        exits.push(
+          animation.finished.then(
+            () => {},
+            () => {},
+          ),
+        );
       }
       void Promise.all(exits).then(() => {
         holder.remove();
@@ -429,7 +344,7 @@ export function installMotion(root: HTMLElement) {
     }
     return true;
   }
-  function refresh() {
+  function refresh(disclosure = false) {
     pending = 0;
     if (stopped) return;
     cancel();
@@ -438,36 +353,32 @@ export function installMotion(root: HTMLElement) {
       previous = context();
       return;
     }
-    const next = snapshot(),
+    const next = snapshot(!disclosure),
       current = context();
     if (motionDisabled()) {
       old = next;
       previous = current;
       return;
     }
-    const nav = navigationMotion(
-      previous,
-      current,
-      document.documentElement.dir === "rtl",
-    );
+    const nav = navigationMotion(previous, current, document.documentElement.dir === "rtl");
     const animated = new Set<HTMLElement>();
     let count = 0;
     const branchMove = !!current.branchMove && current.branchMove !== previous.branchMove;
     if (nav && !branchMove) {
       const stage = root.querySelector<HTMLElement>(".canvas-scroll");
       if (stage) {
-        const scopeChanged = current.view === previous.view &&
-          (nav.kind === "enter" || nav.kind === "leave");
+        const scopeChanged =
+          current.view === previous.view && (nav.kind === "enter" || nav.kind === "leave");
         const hierarchicalView = current.view === "tree" || current.view === "table";
         if (scopeChanged && hierarchicalView) {
           // The full hierarchy stays put; animate individual rows, not the canvas.
         } else {
           if (nav.kind === "slide" && current.view === "slides") {
             if (root.dataset.motionSlideTransition !== "off") slideTransition(stage, nav);
-          }
-          else if (!dragging && !(
-            scopeChanged && branchTransition(stage, current, next, nav.kind === "enter")
-          ))
+          } else if (
+            !dragging &&
+            !(scopeChanged && branchTransition(stage, current, next, nav.kind === "enter"))
+          )
             animate(stage, [
               { opacity: 0.7, transform: `translateX(${nav.x}px) scale(${nav.scale})` },
               { opacity: 1, transform: "translateX(0) scale(1)" },
@@ -479,8 +390,19 @@ export function installMotion(root: HTMLElement) {
     for (const [key, item] of next) {
       const before = old.get(key),
         el = item.element;
-      if ([...animated].some((parent) => parent === el || parent.contains(el)))
+      if (disclosure) {
+        if (
+          !key.startsWith("node:") ||
+          (!intersectsClip(item) && (!before || !intersectsClip(before)))
+        )
+          continue;
+        if (before) {
+          const dy = before.rect.top - item.rect.top;
+          if (Math.abs(dy) > 1) animate(el, movementFrames(0, dy), branchDisclosureDuration);
+        } else animate(el, [{ opacity: 0 }, { opacity: 1 }], branchDisclosureDuration);
         continue;
+      }
+      if ([...animated].some((parent) => parent === el || parent.contains(el))) continue;
       if (
         el.classList.contains("card-flip-out") ||
         el.classList.contains("card-flip-in") ||
@@ -488,17 +410,24 @@ export function installMotion(root: HTMLElement) {
       )
         continue;
       if (before) {
-        const openingFolder = el.tagName === "DIALOG" &&
+        const openingFolder =
+          el.tagName === "DIALOG" &&
           current.dialogDepth > previous.dialogDepth &&
           (current.modal === "folderFromTree" || current.modal === "folderParent");
-        const returningFromFolder = el.tagName === "DIALOG" &&
+        const returningFromFolder =
+          el.tagName === "DIALOG" &&
           current.dialogDepth < previous.dialogDepth &&
           (previous.modal === "folderFromTree" || previous.modal === "folderParent");
         if (openingFolder || returningFromFolder) {
           // Animate the entire dialog, including the header. Keep the same native
           // dialog so Back, focus trapping and the caller's draft remain intact.
           animate(el, [
-            { opacity: 0.45, transform: openingFolder ? "translateY(12px) scale(0.94)" : "translateY(-6px) scale(1.02)" },
+            {
+              opacity: 0.45,
+              transform: openingFolder
+                ? "translateY(12px) scale(0.94)"
+                : "translateY(-6px) scale(1.02)",
+            },
             { opacity: 1, transform: "translateY(0) scale(1)" },
           ]);
           animated.add(el);
@@ -532,7 +461,7 @@ export function installMotion(root: HTMLElement) {
         animated.add(el);
       }
     }
-    if (!dragging)
+    if (!dragging && !disclosure)
       for (const [key, item] of old)
         if (!next.has(key)) {
           // Parent ghosts already contain their children; create only the outer exit.
@@ -556,15 +485,41 @@ export function installMotion(root: HTMLElement) {
     previous = current;
   }
   function schedule() {
-    if (!pending) pending = requestAnimationFrame(refresh);
+    if (!pending && !disclosureRunning) pending = requestAnimationFrame(() => refresh());
   }
   function capture() {
-    if (motionDisabled()) return;
+    if (motionDisabled() || disclosureRunning) return;
     // Capture layout coordinates, never the interpolated position of a running FLIP.
     cancel();
     old = snapshot();
     previous = context();
   }
+  const beginDisclosure = () => {
+    if (motionDisabled()) return;
+    disclosureGeneration++;
+    disclosureRunning = true;
+    if (pending) cancelAnimationFrame(pending);
+    pending = 0;
+    // A rapid reversal starts from the pixels currently on screen.
+    old = snapshot(false);
+    cancel();
+    previous = context();
+  };
+  const finishDisclosure = () => {
+    if (!disclosureRunning) return;
+    const generation = disclosureGeneration;
+    // The controller has reconciled the row limit and scroll anchor. Apply FLIP
+    // before paint so there is no frame at the final position first.
+    refresh(true);
+    void Promise.allSettled([...running.values()].map(({ finished }) => finished)).then(() => {
+      if (stopped || generation !== disclosureGeneration) return;
+      disclosureRunning = false;
+      old = snapshot();
+      previous = context();
+    });
+  };
+  root.addEventListener(beforeBranchDisclosure, beginDisclosure);
+  root.addEventListener(afterBranchDisclosure, finishDisclosure);
   const observer = new MutationObserver((records) => {
     const changed = records.some((record) => {
       const target = record.target as Element;
@@ -573,9 +528,7 @@ export function installMotion(root: HTMLElement) {
         const nodes = [...record.addedNodes, ...record.removedNodes];
         if (
           nodes.length &&
-          nodes.every((node) =>
-            (node as Element).hasAttribute?.("data-motion-ghost"),
-          )
+          nodes.every((node) => (node as Element).hasAttribute?.("data-motion-ghost"))
         )
           return false;
       }
@@ -608,17 +561,10 @@ export function installMotion(root: HTMLElement) {
       "data-motion-modal",
     ],
   });
-  const interactions = [
-    "click",
-    "input",
-    "change",
-    "keydown",
-    "pointerdown",
-    "drop",
-  ];
+  const interactions = ["click", "input", "change", "keydown", "pointerdown", "drop"];
   for (const type of interactions) root.addEventListener(type, capture, true);
   const scroll = () => {
-    if (!scrollFrame)
+    if (!scrollFrame && !disclosureRunning)
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = 0;
         if (!pending && !running.size) {
@@ -632,9 +578,7 @@ export function installMotion(root: HTMLElement) {
     capture();
     dragging = true;
     root.dataset.dragging = "true";
-    const el = (event.target as Element).closest<HTMLElement>(
-      "[data-motion-item]",
-    );
+    const el = (event.target as Element).closest<HTMLElement>("[data-motion-item]");
     el?.classList.add("motion-dragging");
   };
   const endDrag = () => {
@@ -669,12 +613,13 @@ export function installMotion(root: HTMLElement) {
   return () => {
     stopped = true;
     observer.disconnect();
+    root.removeEventListener(beforeBranchDisclosure, beginDisclosure);
+    root.removeEventListener(afterBranchDisclosure, finishDisclosure);
     cancel();
     if (pending) cancelAnimationFrame(pending);
     if (scrollFrame) cancelAnimationFrame(scrollFrame);
     for (const ghost of ghosts) ghost.remove();
-    for (const type of interactions)
-      root.removeEventListener(type, capture, true);
+    for (const type of interactions) root.removeEventListener(type, capture, true);
     root.removeEventListener("scroll", scroll, true);
     root.removeEventListener("dragstart", startDrag, true);
     root.removeEventListener("aghsan-node-drag-start", startDrag, true);

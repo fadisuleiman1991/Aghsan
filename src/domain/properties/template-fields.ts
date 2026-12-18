@@ -1,8 +1,4 @@
-export function propertyTokens(
-  keys: string[],
-  separator: string,
-  labels?: Record<string, string>,
-) {
+export function propertyTokens(keys: string[], separator: string, labels?: Record<string, string>) {
   return [...new Set(keys)]
     .filter((k) => k.startsWith("p:"))
     .map((k) => (labels?.[k] ? labels[k] + ": " : "") + "{{" + k + "}}")
@@ -32,7 +28,8 @@ export function insertSeparatedTemplateToken(
   end = start,
 ) {
   for (const match of template.matchAll(/\{\{[^{}]+\}\}/g)) {
-    const first = match.index!, last = first + match[0].length;
+    const first = match.index!,
+      last = first + match[0].length;
     if (start === end && start > first && start < last) {
       start = end = last;
       break;

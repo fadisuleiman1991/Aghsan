@@ -98,6 +98,15 @@
 77. Shared tree placement
 78. Preference record
 
+### Tree collaboration tables
+
+79. Individual tree permission
+80. Tree edit proposal
+81. Edit proposal chunk
+82. Task type
+83. Task collaboration record
+84. Task assignment notice
+
 ## 2. Fields by model
 
 ### Library and trees
@@ -124,7 +133,7 @@ ID, Parent, Category or item, Level, Name, Color, File or image, Description, Pr
 
 **6. Node level**
 
-ID, Name.
+ID, Name, Translated name.
 
 **7. Library tree summary**
 
@@ -132,7 +141,7 @@ ID, Owner, Folder, Type, Name, Translated name, Visibility, Color, Archive statu
 
 **8. Relation type**
 
-ID, Name.
+ID, Name, Translated name.
 
 **9. Property definition**
 
@@ -162,7 +171,7 @@ Original name, Translated names by language.
 
 **15. Task stage settings**
 
-Names of the main statuses, Added stages before In Progress, Added stages after In Progress, Stage order.
+Names of the main statuses, Added stages before In Progress, Added stages after In Progress, Stage order, Translated names by stage.
 
 **16. Additional task stage**
 
@@ -170,7 +179,7 @@ ID, Name.
 
 **17. Displayed task stage**
 
-ID, Name, Main status.
+ID, Name, Main status, Translated name.
 
 **18. Quiz question**
 
@@ -220,7 +229,7 @@ View, Card face, Selected node, Current branch, Open nodes, Details panel collap
 
 **29. Saved view**
 
-ID, Name, View, Search text, Search options, Filters, Sort order, Column settings, Task board layout.
+ID, Name, View, Search text, Search options, Filters, Sort order (column, direction, optional fixed-value order and pinned column priorities), Column settings, Task board layout, Translated name.
 
 **30. Table column settings**
 
@@ -228,11 +237,11 @@ Pinned columns, Hidden columns, Pinned column order, Unpinned column order, Colu
 
 **31. Filter rule**
 
-Match method, Value, Multiple values, Exclude, Case sensitive.
+Match method, Value, Multiple values, Exclude, Case sensitive, Join (AND/OR; optional).
 
 **32. Search options**
 
-Field to search, Match method, Value, Multiple values, Exclude, Case sensitive.
+Field to search, Match method, Value, Multiple values, Exclude, Case sensitive. Optional: logical filter, with ordered expressions (name and expression) and a final result expression.
 
 **33. Sorting**
 
@@ -423,3 +432,29 @@ User account, Tree ID, Folder for that user.
 **78. Preference record**
 
 Owner, Setting name, Value, Update time.
+
+### Tree collaboration tables
+
+**79. Individual tree permission**
+
+Tree ID, Account ID, Role, Last update.
+
+**80. Tree edit proposal**
+
+ID, Tree ID, Author account, Base revision, Creation time, Node count, Attachment references.
+
+**81. Edit proposal chunk**
+
+Proposal ID, Position, Content.
+
+**82. Task type**
+
+ID, Tree ID, Name, Color, Translated name.
+
+**83. Task collaboration record**
+
+Tree ID, Node ID, Task type ID, Assignee account, Task name, Last update.
+
+**84. Task assignment notice**
+
+ID, Recipient account, Tree ID, Node ID, Notice kind, Task name, Creation time, Read time.

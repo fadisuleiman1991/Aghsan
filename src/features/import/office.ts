@@ -57,26 +57,22 @@ export async function importTree(
     const sheet = book.worksheets.find((s) => s.name !== "_aghsan_schema");
     if (!sheet) throw Error(messages.spreadsheetHasNoTable);
     const headers = sheet.getRow(1).values as any[];
-    const index = (...names: string[]) =>
-      headers.findIndex((h) => names.includes(String(h)));
+    const index = (...names: string[]) => headers.findIndex((h) => names.includes(String(h)));
     const idCol = index("__id", "المعرف", "id"),
       parentCol = index("__parent", messages.parent, "parent"),
       nameCol = index("__name", messages.name, "name"),
       kindCol = index("__kind", messages.representation, "kind");
     if (nameCol < 0) throw Error(messages.spreadsheetNameColumnRequired);
-    const glossaryColumns = headers.flatMap((header, column) => {
-      const match = /^__dataTranslations(\d+)$/.exec(String(header));
-      return match ? [{ column, part: Number(match[1]) }] : [];
-    }).sort((a, b) => a.part - b.part);
-    const text = (row: any, col: number) =>
-      col > 0 ? row.getCell(col).text : "";
+    const glossaryColumns = headers
+      .flatMap((header, column) => {
+        const match = /^__dataTranslations(\d+)$/.exec(String(header));
+        return match ? [{ column, part: Number(match[1]) }] : [];
+      })
+      .sort((a, b) => a.part - b.part);
+    const text = (row: any, col: number) => (col > 0 ? row.getCell(col).text : "");
     const nodes: Node[] = [];
     sheet.eachRow((row, i) => {
-      if (
-        i === 1 ||
-        text(row, nameCol) === messages.exportTotal ||
-        !text(row, nameCol).trim()
-      )
+      if (i === 1 || text(row, nameCol) === messages.exportTotal || !text(row, nameCol).trim())
         return;
       const kind = text(row, kindCol);
       let props: Property[] = [];
@@ -122,8 +118,7 @@ export async function importTree(
         image: text(row, index("__image", messages.image, "image")),
         props,
         order:
-          text(row, index("__order")) !== "" &&
-          Number.isFinite(Number(text(row, index("__order"))))
+          text(row, index("__order")) !== "" && Number.isFinite(Number(text(row, index("__order"))))
             ? Number(text(row, index("__order")))
             : i,
         done: text(row, index("__done")) === "true",
@@ -141,9 +136,7 @@ export async function importTree(
         n.parentId = parent.id;
       }
     }
-    return schema
-      ? normalizeProperties(validateNodes(nodes), schema)
-      : validateNodes(nodes);
+    return schema ? normalizeProperties(validateNodes(nodes), schema) : validateNodes(nodes);
   }
   const mammoth = await import("mammoth");
   const result = await mammoth.convertToHtml({
@@ -156,10 +149,7 @@ export async function importTree(
   const attachImage = (node: Node | null, el: Element) => {
     const image = el.querySelector("img");
     const src = image?.getAttribute("src") || "";
-    if (
-      node &&
-      /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src)
-    )
+    if (node && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src))
       options.onImage?.(node.id, src);
   };
   const add = (
@@ -185,13 +175,9 @@ export async function importTree(
     return n;
   };
   function list(el: Element, parent: string | null) {
-    for (const li of Array.from(el.children).filter(
-      (x) => x.tagName === "LI",
-    )) {
+    for (const li of Array.from(el.children).filter((x) => x.tagName === "LI")) {
       const direct = Array.from(li.childNodes)
-        .filter(
-          (x) => !(x instanceof Element && ["UL", "OL"].includes(x.tagName)),
-        )
+        .filter((x) => !(x instanceof Element && ["UL", "OL"].includes(x.tagName)))
         .map((x) => x.textContent)
         .join(" ")
         .trim();
@@ -199,9 +185,7 @@ export async function importTree(
       const own = li.cloneNode(true) as Element;
       own.querySelectorAll("ul,ol").forEach((el) => el.remove());
       attachImage(n, own);
-      for (const nested of Array.from(li.children).filter((x) =>
-        ["UL", "OL"].includes(x.tagName),
-      ))
+      for (const nested of Array.from(li.children).filter((x) => ["UL", "OL"].includes(x.tagName)))
         list(nested, n?.id || parent);
     }
   }
@@ -212,13 +196,11 @@ export async function importTree(
     }
     if (/^H[1-6]$/.test(el.tagName)) {
       const level = Number(el.tagName[1]);
-      while (stack.length && stack[stack.length - 1].level >= level)
-        stack.pop();
+      while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
       const n = add(el.textContent || "", "category", stack.at(-1)?.id || null);
       if (n) stack.push({ id: n.id, level });
       attachImage(n, el);
-    } else if (["UL", "OL"].includes(el.tagName))
-      list(el, stack.at(-1)?.id || null);
+    } else if (["UL", "OL"].includes(el.tagName)) list(el, stack.at(-1)?.id || null);
     else if (el.textContent?.trim()) {
       const text = el.textContent.trim();
       add(

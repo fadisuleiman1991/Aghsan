@@ -12,9 +12,7 @@ export function useCardFlip(globalBack: boolean, nodeKey: string, rememberNodes 
   if (identity.globalBack !== globalBack || identity.nodeKey !== nodeKey) {
     const globalChanged = identity.globalBack !== globalBack;
     if (globalChanged) savedFaces.current.clear();
-    const nextBack = rememberNodes
-      ? (savedFaces.current.get(nodeKey) ?? globalBack)
-      : globalBack;
+    const nextBack = rememberNodes ? (savedFaces.current.get(nodeKey) ?? globalBack) : globalBack;
     target.current = nextBack;
     setIdentity({ globalBack, nodeKey });
     if (identity.nodeKey !== nodeKey || motionDisabled()) {
@@ -39,8 +37,7 @@ export function useCardFlip(globalBack: boolean, nodeKey: string, rememberNodes 
     if (phase === "out") {
       setBack(target.current);
       setPhase("in");
-    } else if (phase === "in")
-      setPhase(back === target.current ? "idle" : "out");
+    } else if (phase === "in") setPhase(back === target.current ? "idle" : "out");
   }
   // Complete even if the browser suppresses an animation event in a hidden tab.
   useEffect(() => {

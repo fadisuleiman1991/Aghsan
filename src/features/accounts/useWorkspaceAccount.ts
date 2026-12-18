@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
-import type { User } from "../../infrastructure/cloudflare/server";
+import type { User } from "../../shared/accounts/user";
 import type { Language } from "../../shared/i18n/locales";
 import type { Run, Refresh } from "../../workspace/contracts";
 import type { useDialogNavigation } from "../../workspace/hooks/useDialogNavigation";

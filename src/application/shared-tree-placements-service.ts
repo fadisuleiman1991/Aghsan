@@ -11,9 +11,7 @@ export async function placeSharedTree(
   )
     throw Error(messages.invalidFolder);
   const tree = await db()
-    .prepare(
-      "SELECT id FROM trees WHERE id=? AND owner<>? AND visibility='public'",
-    )
+    .prepare("SELECT id FROM trees WHERE id=? AND owner<>? AND visibility='public'")
     .bind(command.id, owner)
     .first();
   if (!tree) throw Error(messages.theSharedTreeIsUnavailable);
@@ -34,10 +32,7 @@ export async function placeSharedTree(
     .bind(owner)
     .first<{ revision: number }>();
   const revision = state!.revision;
-  if (
-    command.libraryVersion !== undefined &&
-    command.libraryVersion !== revision
-  )
+  if (command.libraryVersion !== undefined && command.libraryVersion !== revision)
     return { conflict: true };
   const token = crypto.randomUUID();
   const result = await db().batch([

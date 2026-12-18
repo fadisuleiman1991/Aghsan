@@ -1,11 +1,28 @@
 "use client";
-import { Check, LogOut, MailPlus, MessageCircle, RefreshCw, Search, Send, UserRound, X } from "lucide-react";
+import {
+  Check,
+  LogOut,
+  MailPlus,
+  MessageCircle,
+  RefreshCw,
+  Search,
+  Send,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWorkspace } from "../../../workspace/context";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { useAppPrompts } from "../../../shared/ui/AppPrompts";
-import { communityText } from "../community-copy";
-import { communityApi, communityName, communityPhotoUrl, type CommunityContact, type CommunityMessage, type CommunityPerson } from "../community-browser";
+import { communityText } from "../../../shared/i18n/community-copy";
+import {
+  communityApi,
+  communityName,
+  communityPhotoUrl,
+  type CommunityContact,
+  type CommunityMessage,
+  type CommunityPerson,
+} from "../community-browser";
 
 export default function CommunityDirectory() {
   const { language, user } = useWorkspace();
@@ -25,10 +42,14 @@ export default function CommunityDirectory() {
   useEffect(() => {
     if (!eligible) return;
     let current = true;
-    void communityApi(language).then(result => {
-      if (current) setVisible(result.visible === true);
-    }).catch(() => {});
-    return () => { current = false; };
+    void communityApi(language)
+      .then((result) => {
+        if (current) setVisible(result.visible === true);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
   }, [eligible, user?.id, language]);
 
   useEffect(() => {
@@ -40,8 +61,16 @@ export default function CommunityDirectory() {
         const result = await communityApi(language, { inbox: "1" });
         if (!current) return;
         setContacts(result.contacts);
-        if (!peer || !result.contacts.some((item: CommunityContact) => item.id === peer && item.state === "active")) {
-          if (peer) { setPeer(null); setMessages([]); }
+        if (
+          !peer ||
+          !result.contacts.some(
+            (item: CommunityContact) => item.id === peer && item.state === "active",
+          )
+        ) {
+          if (peer) {
+            setPeer(null);
+            setMessages([]);
+          }
           return;
         }
         const conversation = await communityApi(language, { peer });
@@ -52,117 +81,254 @@ export default function CommunityDirectory() {
     }
     void refresh();
     const timer = setInterval(refresh, 15000);
-    return () => { current = false; clearInterval(timer); };
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
   }, [eligible, user?.id, language, peer]);
 
   function openConversation(id: string) {
-    setPeer(id); setMessages([]); setDraft("");
+    setPeer(id);
+    setMessages([]);
+    setDraft("");
   }
   async function search() {
     if (working || [...query.trim()].length < 2) return;
-    setWorking(true); setError("");
+    setWorking(true);
+    setError("");
     try {
       const result = await communityApi(language, { q: query.trim() });
       setResults(result.people);
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : t("error"));
-    } finally { setWorking(false); }
+    } finally {
+      setWorking(false);
+    }
   }
   async function refresh() {
     const result = await communityApi(language, { inbox: "1" });
     setContacts(result.contacts);
-    if (peer && result.contacts.some((item: CommunityContact) => item.id === peer && item.state === "active")) {
+    if (
+      peer &&
+      result.contacts.some((item: CommunityContact) => item.id === peer && item.state === "active")
+    ) {
       const conversation = await communityApi(language, { peer });
       setMessages(conversation.messages);
-    } else if (peer) { setPeer(null); setMessages([]); setDraft(""); }
+    } else if (peer) {
+      setPeer(null);
+      setMessages([]);
+      setDraft("");
+    }
   }
-  async function manage(action: "request" | "accept" | "decline" | "close" | "message", person: string) {
+  async function manage(
+    action: "request" | "accept" | "decline" | "close" | "message",
+    person: string,
+  ) {
     if (working) return;
-    if (action === "close" && contacts.find(item => item.id === person)?.state === "active" &&
-        !await confirmAction(t("confirmEnd"), true)) return;
-    setWorking(true); setError("");
+    if (
+      action === "close" &&
+      contacts.find((item) => item.id === person)?.state === "active" &&
+      !(await confirmAction(t("confirmEnd"), true))
+    )
+      return;
+    setWorking(true);
+    setError("");
     try {
-      await communityApi(language, {}, { action, peer: person, text: action === "message" ? draft : undefined });
+      await communityApi(
+        language,
+        {},
+        { action, peer: person, text: action === "message" ? draft : undefined },
+      );
       if (action === "message") setDraft("");
       await refresh();
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : t("error"));
-    } finally { setWorking(false); }
+    } finally {
+      setWorking(false);
+    }
   }
-  const portrait = (person: CommunityPerson) => <span className="community-avatar" aria-hidden="true">
-    {person.photo ? <img src={communityPhotoUrl(person.id)} alt="" /> : <UserRound size={17} />}
-  </span>;
+  const portrait = (person: CommunityPerson) => (
+    <span className="community-avatar" aria-hidden="true">
+      {person.photo ? <img src={communityPhotoUrl(person.id)} alt="" /> : <UserRound size={17} />}
+    </span>
+  );
   if (!eligible) return null;
-  const active = contacts.find(item => item.id === peer && item.state === "active");
-  return <div className="community-directory">
-    <p className="muted">{t("privateLink")}</p>
-    <form className="community-search" role="search" onSubmit={event => { event.preventDefault(); void search(); }}>
-      <input type="search" aria-label={t("search")} placeholder={t("searchHint")} maxLength={100}
-        value={query} onChange={event => setQuery(event.target.value)} />
-      <ActionButton type="submit" className="button" disabled={working || [...query.trim()].length < 2}>
-        <Search size={16} aria-hidden="true" />{t("search")}
-      </ActionButton>
-    </form>
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {results?.length === 0 && <p role="status">{t("noPeople")}</p>}
-    {!!results?.length && <ul className="community-person-list">
-      {results.map(person => <li key={person.id}>
-        {portrait(person)}<bdi>{communityName(person, language)}</bdi>
-        {!contacts.some(item => item.id === person.id) &&
-          <ActionButton className="button" disabled={working || !visible} onClick={() => void manage("request", person.id)}>
-            <MailPlus size={16} aria-hidden="true" />{t("request")}
-          </ActionButton>}
-      </li>)}
-    </ul>}
-    <div className="community-subheading">
-      <h3>{t("connections")}</h3>
-      <ActionButton type="button" className="button" disabled={working} onClick={() => {
-        setError("");
-        void refresh().catch(() => setError(t("error")));
-      }}><RefreshCw size={16} aria-hidden="true" />{t("refresh")}</ActionButton>
-    </div>
-    {!contacts.length && <p>{t("noConnections")}</p>}
-    {!!contacts.length && <ul className="community-person-list">
-      {contacts.map(person => <li key={person.id}>
-        {portrait(person)}<bdi>{communityName(person, language)}</bdi>
-        {person.state === "active"
-          ? <>
-            <ActionButton className="button" disabled={working} aria-expanded={peer === person.id}
-              onClick={() => peer === person.id ? setPeer(null) : openConversation(person.id)}>
-              <MessageCircle size={16} aria-hidden="true" />{t("open")}
-            </ActionButton>
-            <ActionButton className="button" disabled={working} onClick={() => void manage("close", person.id)}>
-              <LogOut size={15} aria-hidden="true" />{t("end")}
-            </ActionButton>
-          </>
-          : <>
-            <small>{t(person.outgoing ? "pendingSent" : "pendingReceived")}</small>
-            {!person.outgoing && <ActionButton className="button" disabled={working} onClick={() => void manage("accept", person.id)}>
-              <Check size={16} aria-hidden="true" />{t("accept")}
-            </ActionButton>}
-            <ActionButton className="button" disabled={working} onClick={() => void manage(person.outgoing ? "close" : "decline", person.id)}>
-              <X size={15} aria-hidden="true" />{t(person.outgoing ? "cancel" : "decline")}
-            </ActionButton>
-          </>}
-      </li>)}
-    </ul>}
-    {active && <section className="community-conversation" aria-label={communityName(active, language)}>
-      <h3><bdi>{communityName(active, language)}</bdi></h3>
-      {messages.length ? <ol className="community-messages" role="log">
-        {messages.map(item => <li key={item.id} data-mine={item.mine || undefined}>
-          <div><bdi>{item.text}</bdi></div>
-          <time dateTime={new Date(item.at).toISOString()}>
-            {new Intl.DateTimeFormat(language, { dateStyle:"short", timeStyle:"short" }).format(item.at)}
-          </time>
-        </li>)}
-      </ol> : <p>{t("noMessages")}</p>}
-      <form className="community-search" onSubmit={event => { event.preventDefault(); void manage("message", active.id); }}>
-        <textarea value={draft} aria-label={t("message")} placeholder={t("message")} rows={2} maxLength={1200}
-          onChange={event => setDraft(event.target.value)} />
-        <ActionButton type="submit" className="button primary" disabled={working || !draft.trim()}>
-          <Send size={16} aria-hidden="true" />{t("send")}
+  const active = contacts.find((item) => item.id === peer && item.state === "active");
+  return (
+    <div className="community-directory">
+      <p className="action-hint">{t("privateLink")}</p>
+      <form
+        className="community-search"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void search();
+        }}
+      >
+        <input
+          type="search"
+          aria-label={t("search")}
+          placeholder={t("searchHint")}
+          maxLength={100}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <ActionButton
+          type="submit"
+          className="button"
+          disabled={working || [...query.trim()].length < 2}
+        >
+          <Search size={16} aria-hidden="true" />
+          {t("search")}
         </ActionButton>
       </form>
-    </section>}
-  </div>;
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {results?.length === 0 && <p role="status">{t("noPeople")}</p>}
+      {!!results?.length && (
+        <ul className="community-person-list">
+          {results.map((person) => (
+            <li key={person.id}>
+              {portrait(person)}
+              <bdi>{communityName(person, language)}</bdi>
+              {!contacts.some((item) => item.id === person.id) && (
+                <ActionButton
+                  className="button"
+                  disabled={working || !visible}
+                  onClick={() => void manage("request", person.id)}
+                >
+                  <MailPlus size={16} aria-hidden="true" />
+                  {t("request")}
+                </ActionButton>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="community-subheading">
+        <h3>{t("connections")}</h3>
+        <ActionButton
+          type="button"
+          className="button"
+          disabled={working}
+          onClick={() => {
+            setError("");
+            void refresh().catch(() => setError(t("error")));
+          }}
+        >
+          <RefreshCw size={16} aria-hidden="true" />
+          {t("refresh")}
+        </ActionButton>
+      </div>
+      {!contacts.length && <p>{t("noConnections")}</p>}
+      {!!contacts.length && (
+        <ul className="community-person-list">
+          {contacts.map((person) => (
+            <li key={person.id}>
+              {portrait(person)}
+              <bdi>{communityName(person, language)}</bdi>
+              {person.state === "active" ? (
+                <>
+                  <ActionButton
+                    className="button"
+                    disabled={working}
+                    aria-expanded={peer === person.id}
+                    onClick={() =>
+                      peer === person.id ? setPeer(null) : openConversation(person.id)
+                    }
+                  >
+                    <MessageCircle size={16} aria-hidden="true" />
+                    {t("open")}
+                  </ActionButton>
+                  <ActionButton
+                    className="button"
+                    disabled={working}
+                    onClick={() => void manage("close", person.id)}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    {t("end")}
+                  </ActionButton>
+                </>
+              ) : (
+                <>
+                  <small>{t(person.outgoing ? "pendingSent" : "pendingReceived")}</small>
+                  {!person.outgoing && (
+                    <ActionButton
+                      className="button"
+                      disabled={working}
+                      onClick={() => void manage("accept", person.id)}
+                    >
+                      <Check size={16} aria-hidden="true" />
+                      {t("accept")}
+                    </ActionButton>
+                  )}
+                  <ActionButton
+                    className="button"
+                    disabled={working}
+                    onClick={() => void manage(person.outgoing ? "close" : "decline", person.id)}
+                  >
+                    <X size={15} aria-hidden="true" />
+                    {t(person.outgoing ? "cancel" : "decline")}
+                  </ActionButton>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {active && (
+        <section className="community-conversation" aria-label={communityName(active, language)}>
+          <h3>
+            <bdi>{communityName(active, language)}</bdi>
+          </h3>
+          {messages.length ? (
+            <ol className="community-messages" role="log">
+              {messages.map((item) => (
+                <li key={item.id} data-mine={item.mine || undefined}>
+                  <div>
+                    <bdi>{item.text}</bdi>
+                  </div>
+                  <time dateTime={new Date(item.at).toISOString()}>
+                    {new Intl.DateTimeFormat(language, {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }).format(item.at)}
+                  </time>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>{t("noMessages")}</p>
+          )}
+          <form
+            className="community-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void manage("message", active.id);
+            }}
+          >
+            <textarea
+              value={draft}
+              aria-label={t("message")}
+              placeholder={t("message")}
+              rows={2}
+              maxLength={1200}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <ActionButton
+              type="submit"
+              className="button primary"
+              disabled={working || !draft.trim()}
+            >
+              <Send size={16} aria-hidden="true" />
+              {t("send")}
+            </ActionButton>
+          </form>
+        </section>
+      )}
+    </div>
+  );
 }

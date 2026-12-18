@@ -8,7 +8,18 @@ export type Account = {
   created: number;
   suspended: boolean;
   protected: boolean;
-  recovery?: { requestedAt: number; linkActive: boolean; needsAttention: boolean; manual?: boolean };
+  recovery?: {
+    requestedAt: number;
+    linkActive: boolean;
+    needsAttention: boolean;
+    manual?: boolean;
+  };
 };
-export type AccountPage = { users: Account[]; page: number; total: number; pageSize: number; emailEnabled: boolean };
+export type AccountPage = {
+  users: Account[];
+  page: number;
+  total: number;
+  pageSize: number;
+  emailEnabled: boolean;
+};
 export type Action = "suspend" | "reactivate" | "revoke" | "sendRecovery" | "manualRecovery";

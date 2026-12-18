@@ -209,17 +209,6 @@
   color: var(--text-tertiary);
 }
 
-.workspace-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--ui-space-12);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  margin: 0 var(--ui-space-30);
-  padding: var(--ui-space-11) 0;
-}
-
 .view-tabs {
   display: flex;
   gap: var(--ui-space-4);
@@ -415,10 +404,25 @@
   border-inline-start: 1px solid var(--border);
 }
 .settings-choice-row .action-button,
-.dialog-body .settings-options > .action-button {
+.dialog-body .settings-options > .action-button,
+.dialog-body .settings-sync-notice > .action-button {
   justify-content: flex-start;
   text-align: start;
   white-space: normal;
+}
+.settings-sync-notice {
+  display: grid;
+  justify-items: start;
+  min-inline-size: 0;
+  padding-inline: var(--ui-space-8);
+  text-align: start;
+}
+.dialog-body .settings-sync-notice .action-hint {
+  margin-block-end: 0;
+}
+.dialog-body .settings-sync-notice > .action-button {
+  max-inline-size: 100%;
+  padding-inline: 0;
 }
 .settings-options .settings-size-control:not([hidden]) {
   display: flex;
@@ -584,16 +588,21 @@
   padding-inline: var(--ui-space-6);
   font-variant-numeric: tabular-nums;
 }
-.grid-columns-control > span { font-size: .75rem; font-weight: 700; }
+.grid-columns-control > span {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
 @media (max-width: 760px) {
-  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control { inline-size: 2.75rem; }
+  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control {
+    inline-size: 2.75rem;
+  }
   .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control > svg {
     inline-size: 19px;
     block-size: 19px;
     flex: none;
   }
   .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control > span {
-    font-size: .9rem;
+    font-size: 0.9rem;
     line-height: 1;
   }
 }
@@ -610,20 +619,36 @@
   gap: var(--ui-space-4);
   margin: 0;
 }
-.view-format-popover > .check-label { margin: 0; }
-.view-format-popover > .preference-menu-title { padding-inline: 0; }
+.view-format-popover > .check-label {
+  margin: 0;
+}
+.view-format-popover > .preference-menu-title {
+  padding-inline: 0;
+}
 
-.fullscreen-more-actions .action-button { justify-content: flex-start; }
-.fullscreen-more-actions:dir(rtl) .action-button > .lucide-arrow-left { transform: scaleX(-1); }
+.fullscreen-more-actions .action-button {
+  justify-content: flex-start;
+}
+.fullscreen-more-actions:dir(rtl) .action-button > .lucide-arrow-left {
+  transform: scaleX(-1);
+}
 .preference-menu.table-format-popover {
   inline-size: min(17rem, var(--radix-popover-content-available-width, 90vw));
   min-inline-size: 0;
   max-inline-size: calc(100vw - 1rem);
   grid-template-columns: minmax(0, 1fr);
 }
-.fullscreen-filter-options > .search-control { display: flex; inline-size: 100%; }
-.fullscreen-filter-options .workspace-search-field { flex: 1 1 0; min-inline-size: 0; }
-.fullscreen-filter-options .column-filter-options { flex: none; }
+.fullscreen-filter-options > .search-control {
+  display: flex;
+  inline-size: 100%;
+}
+.fullscreen-filter-options .workspace-search-field {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.fullscreen-filter-options .column-filter-options {
+  flex: none;
+}
 
 /* Moving keyboard focus does not change the active or checkmarked node. */
 .canvas-scroll :is([data-node-id], .node-name):focus-visible {
@@ -640,33 +665,91 @@
   font: inherit;
   cursor: pointer;
 }
-.field-menu-trigger > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
-.field-menu-trigger > svg { flex: none; color: var(--muted); }
-.field-menu-trigger:disabled { cursor: default; opacity: .6; }
+.field-menu-trigger > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.field-menu-trigger > svg {
+  flex: none;
+  color: var(--muted);
+}
+.field-menu-trigger:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 .preference-menu.field-menu-options {
-  min-inline-size: min(var(--radix-dropdown-menu-trigger-width), var(--radix-dropdown-menu-content-available-width));
+  min-inline-size: min(
+    var(--radix-dropdown-menu-trigger-width),
+    var(--radix-dropdown-menu-content-available-width)
+  );
   max-inline-size: min(28rem, var(--radix-dropdown-menu-content-available-width));
 }
-.field-menu-options .preference-menu-option > span:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
-.field-menu-options [data-disabled] { opacity: .5; cursor: default; }
-.color-field-trigger { padding-block: var(--ui-space-5); }
+.field-menu-options .preference-menu-option > span:last-child {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.field-menu-options [data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.color-field-trigger {
+  padding-block: var(--ui-space-5);
+}
 .preference-menu.color-field-options {
   min-inline-size: 0;
   max-inline-size: min(20rem, var(--radix-popover-content-available-width));
   max-block-size: var(--radix-popover-content-available-height);
   padding: var(--ui-space-8);
 }
-.color-field-palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--ui-space-5); }
-.color-field-swatch { display: block; min-inline-size: 1.65rem; min-block-size: 1.65rem; border: 1px solid var(--border); border-radius: .35rem; }
-.color-field-swatch[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
-.color-field-trigger .color-field-swatch { flex: 1; }
-.color-field-custom { display: flex; gap: var(--ui-space-6); margin-block-start: var(--ui-space-8); }
-.color-field-custom .button { flex: none; }
-.export-info-sections { display: grid; gap: var(--ui-space-12); }
-.export-info-sections h3 { margin: 0 0 var(--ui-space-5); font-size: 1rem; }
-.export-info-sections ul { margin: 0; padding-inline-start: 1.25rem; line-height: 1.55; }
-.export-info-sections li + li { margin-block-start: var(--ui-space-4); }
-.export-info-sections section + section { padding-block-start: var(--ui-space-10); border-block-start: 1px solid var(--border); }
+.color-field-palette {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--ui-space-5);
+}
+.color-field-swatch {
+  display: block;
+  min-inline-size: 1.65rem;
+  min-block-size: 1.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.35rem;
+}
+.color-field-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.color-field-trigger .color-field-swatch {
+  flex: 1;
+}
+.color-field-custom {
+  display: flex;
+  gap: var(--ui-space-6);
+  margin-block-start: var(--ui-space-8);
+}
+.color-field-custom .button {
+  flex: none;
+}
+.export-info-sections {
+  display: grid;
+  gap: var(--ui-space-12);
+}
+.export-info-sections h3 {
+  margin: 0 0 var(--ui-space-5);
+  font-size: 1rem;
+}
+.export-info-sections ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  line-height: 1.55;
+}
+.export-info-sections li + li {
+  margin-block-start: var(--ui-space-4);
+}
+.export-info-sections section + section {
+  padding-block-start: var(--ui-space-10);
+  border-block-start: 1px solid var(--border);
+}
 
 /* These view selectors should not inherit the height of full-size form fields. */
 .preference-menu.outline-slide-format-popover {
@@ -674,7 +757,7 @@
 }
 .outline-slide-format-popover > label:not(.check-label) {
   gap: var(--ui-space-2);
-  font-size: .875rem;
+  font-size: 0.875rem;
   line-height: 1.3;
 }
 .outline-slide-format-popover > label > .field-menu-trigger {

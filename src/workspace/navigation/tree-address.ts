@@ -23,6 +23,10 @@ export function replaceTreeAddress(host: Pick<Window, "location" | "history">, i
   if (validTreeAddressId(id)) url.searchParams.set("tree", id);
   else url.searchParams.delete("tree");
   if (url.href !== host.location.href) {
-    try { host.history.replaceState(state, "", url); } catch { /* Embedded history can be read-only. */ }
+    try {
+      host.history.replaceState(state, "", url);
+    } catch {
+      /* Embedded history can be read-only. */
+    }
   }
 }

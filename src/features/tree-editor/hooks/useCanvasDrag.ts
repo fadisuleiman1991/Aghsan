@@ -23,12 +23,7 @@ export function useCanvasDrag(
       p = point.current;
     if (!source.current || !canvas || !p) return;
     const r = canvas.getBoundingClientRect();
-    if (
-      p.clientX < r.left ||
-      p.clientX > r.right ||
-      p.clientY < r.top ||
-      p.clientY > r.bottom
-    )
+    if (p.clientX < r.left || p.clientX > r.right || p.clientY < r.top || p.clientY > r.bottom)
       return;
     const margin = Math.min(64, r.height / 4),
       dy =
@@ -45,12 +40,7 @@ export function useCanvasDrag(
     const canvas = canvasRef.current;
     if (!canvas) return;
     const r = canvas.getBoundingClientRect();
-    if (
-      p.clientX < r.left ||
-      p.clientX > r.right ||
-      p.clientY < r.top ||
-      p.clientY > r.bottom
-    ) {
+    if (p.clientX < r.left || p.clientX > r.right || p.clientY < r.top || p.clientY > r.bottom) {
       stopDragScroll();
       outside.current();
       return;

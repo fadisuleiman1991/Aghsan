@@ -1,6 +1,7 @@
 "use client";
 import { useAppPrompts } from "../../../shared/ui/AppPrompts";
 import { useState } from "react";
+import { uploadNodeAttachment } from "./upload-node-attachment";
 import { validateNodeRelations } from "../../../domain/trees/node-relations";
 import { defaultNodeLevels, levelIdFor, nodeLevelRules } from "../../../domain/trees/node-levels";
 import { messages } from "../../../shared/i18n/translations";
@@ -42,13 +43,14 @@ export function useNodeForm({
   Pick<Presentation, "selected" | "scope" | "setSelected" | "setScope" | "setExpanded"> & {
     busy: boolean;
     activeColor: string;
-      run: Run;
+    run: Run;
     setError: (message: string) => void;
     $tr: Translate;
   }) {
   const { confirmAction } = useAppPrompts();
   const [draft, setDraft] = useState<Node | null>(null),
     [nodeFormError, setNodeFormError] = useState(""),
+    [attachmentProblem, setAttachmentProblem] = useState<{ target: string; message: string }>(),
     [editId, setEditId] = useState<string | null>(null);
   function addNode(parent: string | null, kind: "category" | "item" = "item") {
     if (!owned) return;
@@ -65,9 +67,13 @@ export function useNodeForm({
     const levels = tree?.nodeLevels ?? defaultNodeLevels;
     const rules = nodeLevelRules(levels);
     const parentLevel = p ? levelIdFor(p) : null;
-    const levelId = rules.permits(parentLevel, kind) ? kind : levels.find(({id}) =>
-      rules.permits(parentLevel, id) && rules.role(id) === kind)?.id ?? parentLevel ?? kind;
+    const levelId = rules.permits(parentLevel, kind)
+      ? kind
+      : (levels.find(({ id }) => rules.permits(parentLevel, id) && rules.role(id) === kind)?.id ??
+        parentLevel ??
+        kind);
     setNodeFormError("");
+    setAttachmentProblem(undefined);
     setEditId(null);
     setDraft({
       id: crypto.randomUUID(),
@@ -85,8 +91,10 @@ export function useNodeForm({
     else setModal("node");
   }
   function editNode(n: Node) {
+    if (tree?.id.startsWith("meta_") && n.id.startsWith("shared:")) return;
     if (!owned) return;
     setNodeFormError("");
+    setAttachmentProblem(undefined);
     setEditId(n.id);
     setDraft(structuredClone(n));
     if (ops) openChildModal("node");
@@ -97,9 +105,12 @@ export function useNodeForm({
     if (!draft || !tree || !owned || busy) return;
     setNodeFormError("");
     if (draft.shortcutTo !== undefined) {
-      const target = tree.nodes.find(node => node.id === draft.shortcutTo);
-      const old = editId ? tree.nodes.find(node => node.id === editId) : undefined;
-      if ((!target || target.shortcutTo) && !(old?.shortcutTo && old.shortcutTo === draft.shortcutTo)) {
+      const target = tree.nodes.find((node) => node.id === draft.shortcutTo);
+      const old = editId ? tree.nodes.find((node) => node.id === editId) : undefined;
+      if (
+        (!target || target.shortcutTo) &&
+        !(old?.shortcutTo && old.shortcutTo === draft.shortcutTo)
+      ) {
         setNodeFormError($tr(messages.invalidNodeShortcut));
         return;
       }
@@ -115,13 +126,19 @@ export function useNodeForm({
         editId ? tree.nodes.map((n) => (n.id === editId ? draft : n)) : [...tree.nodes, draft],
       );
       if (!isMetaTree(tree)) {
-        try { validateNodeRelations(next, tree.relationTypes); }
-        catch (error) { setNodeFormError($tr((error as Error).message)); return; }
+        try {
+          validateNodeRelations(next, tree.relationTypes);
+        } catch (error) {
+          setNodeFormError($tr((error as Error).message));
+          return;
+        }
         const defs = tree.propertyDefinitions ?? inferDefinitions(tree.nodes);
         const [normalized] = normalizeProperties([draft], defs, children(tree.nodes, draft.id));
         const missing = missingRequiredProperties(normalized, defs);
         if (missing.length) {
-          setNodeFormError($tr(messages.requiredPropertiesNamed, missing.map(({ label }) => label).join("، ")));
+          setNodeFormError(
+            $tr(messages.requiredPropertiesNamed, missing.map(({ label }) => label).join("، ")),
+          );
           return;
         }
       }
@@ -139,7 +156,9 @@ export function useNodeForm({
             ? messages.deleting0WillDeleteItsRepresentedFolders
             : messages.delete0AndAllDescendantsYouCan,
           n.name,
-        ), true))
+        ),
+        true,
+      ))
     )
       return;
     const ids = descendants(tree.nodes, n.id);
@@ -150,18 +169,22 @@ export function useNodeForm({
   }
   async function uploadImage(file: File) {
     const target = draft?.id;
+    if (!target || busy) return;
     let url: string | undefined;
-    if (!target) return;
-    const saved = await run(async () => {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/media", { method: "POST", body: form });
-      const data = await res.json() as { url?: string; error?: string };
-      if (!res.ok || !data.url) throw Error(data.error || messages.anErrorOccurred);
-      url = data.url;
-      setDraft((d) => (d?.id === target ? { ...d, image: data.url! } : d));
+    setAttachmentProblem(undefined);
+    await run(async () => {
+      try {
+        const uploaded = await uploadNodeAttachment(file);
+        url = uploaded;
+        setDraft((d) => (d?.id === target ? { ...d, image: uploaded } : d));
+      } catch (error) {
+        setAttachmentProblem({
+          target,
+          message: error instanceof Error ? error.message : messages.nodeAttachmentUploadFailed,
+        });
+      }
     });
-    return saved ? url : undefined;
+    return url;
   }
 
   return {
@@ -173,6 +196,9 @@ export function useNodeForm({
     editNode,
     submitNode,
     nodeFormError,
+    attachmentError:
+      attachmentProblem?.target === draft?.id ? attachmentProblem?.message : undefined,
+    clearAttachmentError: () => setAttachmentProblem(undefined),
     deleteNode,
     uploadImage,
   };

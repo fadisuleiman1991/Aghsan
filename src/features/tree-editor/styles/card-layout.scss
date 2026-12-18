@@ -1,0 +1,201 @@
+@use "./slides";
+
+/* Grid and slides share the card frame. Variants only own their viewport,
+   media sizing, and which row holds the title. */
+.compact-node-card {
+  background: color-mix(in srgb, var(--node-color) 18%, var(--node-bg));
+  transform-origin: center;
+  backface-visibility: hidden;
+
+  & .node-cover {
+    background: color-mix(in srgb, var(--node-color) 25%, var(--node-cover-base));
+  }
+}
+.card-fixed-faces {
+  display: grid;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+.card-live-face {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+.card-preview-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-8) var(--ui-space-12);
+  flex: none;
+  min-inline-size: 0;
+}
+.card-preview-header .card-selection {
+  position: static;
+  flex: none;
+  margin: 0;
+  align-self: flex-start;
+  background: transparent;
+  padding: 0;
+  inline-size: 24px;
+  block-size: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+}
+.card-preview-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+  min-block-size: 28px;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.card-preview-header .task-check {
+  flex: none;
+}
+.card-preview-header .card-title {
+  flex: 1;
+  min-inline-size: 0;
+  inline-size: 100%;
+  align-self: stretch;
+}
+.card-preview-header .card-title h3,
+.card-preview-header .card-title h3 > bdi {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-preview-header h3 {
+  flex: 1;
+  margin: 0;
+}
+.card-face-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-4);
+  flex: none;
+  margin-inline-start: auto;
+  padding: var(--ui-space-4) var(--ui-space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-dialog-radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Only the body scrolls inside a card. At its edge, both axes can continue
+   in the canvas or task lane rather than stopping at the shared scroll region. */
+.card-live-face > :is(.grid-card-scroll, .slide-card-scroll) {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overscroll-behavior: auto;
+
+  &:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+  }
+}
+
+.card-fixed-faces.card-flip-out {
+  animation: card-turn-out 160ms ease-in both;
+}
+.card-fixed-faces.card-flip-in {
+  animation: card-turn-in 160ms ease-out both;
+}
+@keyframes card-turn-out {
+  from {
+    transform: perspective(1000px) rotateY(0);
+  }
+  to {
+    transform: perspective(1000px) rotateY(90deg);
+  }
+}
+@keyframes card-turn-in {
+  from {
+    transform: perspective(1000px) rotateY(-90deg);
+  }
+  to {
+    transform: perspective(1000px) rotateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-fixed-faces.card-flip-out,
+  .card-fixed-faces.card-flip-in {
+    animation-duration: 1ms;
+  }
+}
+@include slides.title-alignment;
+@include slides.card-faces-and-frame;
+
+/* Hidden shortcuts stay measurable, but are out of layout and keyboard order. */
+.card-live-face > .card-action-footer {
+  position: relative;
+  min-inline-size: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.card-action-footer > :is(.icon-button, .card-branch-count) {
+  flex: none;
+}
+.card-action-footer .card-branch-count {
+  inline-size: max-content;
+  white-space: nowrap;
+  margin-inline-end: auto;
+}
+.card-action-footer > .card-action-menu {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: 0;
+}
+.card-action-footer > [data-overflowed] {
+  position: absolute;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.card-operations-branch-count {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.card-operation-extras {
+  margin-block-end: var(--ui-space-8);
+}
+
+.card-action-footer > .card-task-status {
+  &[data-task-status="inProgress"] {
+    color: var(--accent);
+  }
+
+  &[data-task-status="done"] {
+    color: var(--success-text);
+  }
+
+  &[data-task-status="blocked"] {
+    color: var(--error-text);
+  }
+}
+
+.card-action-footer[data-task-status-action] > :is(.card-task-status, .card-action-menu) {
+  min-inline-size: 0;
+  max-inline-size: calc((100% - var(--ui-space-3)) / 2);
+  padding-inline: 0;
+
+  & > svg {
+    max-inline-size: 100%;
+  }
+}

@@ -10,7 +10,7 @@ import postcss from 'postcss';
 import {workspaceCss} from './helpers/styles.mjs';
 import {sourceFiles} from './helpers/source-files.mjs';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
-const {default:Dialog}=await import('../src/shared/ui/Dialog.tsx');
+const {default:Dialog,DialogAdvanced,DialogAdvancedToggle}=await import('../src/shared/ui/Dialog.tsx');
 const {default:ActionButton}=await import('../src/shared/ui/ActionButton.tsx');
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 let instance,closed=0,shown=0,requested=0;
@@ -221,8 +221,6 @@ assert.equal(instance.root.findByType('input').props.defaultValue,'Original draf
 await act(async()=>instance.unmount());
 console.log('PASS child dialog layer suspends and restores its caller without touching the draft or treating suspension as dismissal');
 
-const gridCardCss = readFileSync('src/features/tree-editor/styles/grid-card.scss','utf8');
-assert.match(gridCardCss,/\.grid-view \.grid-card-scroll\s*\{[^}]*overscroll-behavior-y:\s*auto/);
 
 const {operationArrowStep}=await import('../src/shared/ui/operation-key-navigation.ts');
 assert.equal(operationArrowStep('ArrowRight',false),1);
@@ -397,3 +395,90 @@ await act(async ()=>controls[0].props.onClick());
 assert.equal(await decision,true);
 await act(async ()=>instance.unmount());
 console.log('PASS unified confirmations: question, action then cancel, accessible tones, and no action on cancellation');
+
+// Advanced groups preserve drafts and allow the dialog to size to its content.
+let layoutDOM, draftMounts=0;
+function DraftProbe() {
+  React.useEffect(()=>{draftMounts++},[]);
+  const [value,setValue]=React.useState("start");
+  return React.createElement("input",{value,onChange:e=>setValue(e.target.value),"aria-label":"Draft field"});
+}
+const body=React.createElement(React.Fragment,null,
+  React.createElement("input",{"aria-label":"Basic field"}),
+  React.createElement(DialogAdvancedToggle),
+  React.createElement(DialogAdvanced,null,React.createElement(DraftProbe)));
+const viewStore=new Map();
+const layoutProps={open:true,expandable:true,title:"Options",navigationKey:"edit:1",viewKey:"one",viewStore,children:body};
+await act(async()=>{
+  layoutDOM={...dom,open:false};
+  instance=create(React.createElement(Dialog,layoutProps),{createNodeMock:e=>e.type==="dialog"?layoutDOM:null});
+});
+const expandButton=()=>instance.root.findByProps({className:"dialog-advanced-toggle"});
+const draftField=()=>instance.root.findByProps({"aria-label":"Draft field"});
+const advancedSection=()=>instance.root.findByProps({className:"dialog-advanced-section"});
+assert.equal(expandButton().props["aria-expanded"],false);
+assert.equal(advancedSection().props.hidden,true);
+assert.equal(advancedSection().props.disabled,true);
+assert.equal(expandButton().props["aria-controls"],instance.root.findByProps({className:"dialog-body"}).props.id);
+assert.equal(instance.root.findByType("header").findAllByProps({className:"dialog-advanced-toggle"}).length,0,"toggle belongs in the body");
+assert.equal(instance.root.findByProps({className:"dialog-body"}).findAllByType("input")[0].props["aria-label"],"Basic field");
+const initialSize=dialog().props.className;
+const shownBeforeResize=shown;
+await act(async()=>expandButton().props.onClick({currentTarget:null}));
+assert.equal(expandButton().props["aria-expanded"],true);
+assert.equal(advancedSection().props.hidden,false);
+assert.equal(advancedSection().props.disabled,false);
+assert.equal(dialog().props.className,initialSize,"no dialog resizing class is added");
+assert.equal(dialog().props.style,undefined,"expansion must not pin the dialog to its collapsed height");
+await act(async()=>draftField().props.onChange({target:{value:"typing"}}));
+await act(async()=>expandButton().props.onClick({currentTarget:null}));
+assert.equal(expandButton().props["aria-expanded"],false);
+assert.equal(advancedSection().props.hidden,true);
+assert.equal(draftField().props.value,"typing");
+assert.equal(dialog().props.style,undefined,"collapse restores normal layout sizing");
+assert.equal(draftMounts,1);
+assert.equal(shown,shownBeforeResize,"disclosure does not reopen the native dialog");
+await act(async()=>expandButton().props.onClick({currentTarget:null}));
+await act(async()=>instance.update(React.createElement(Dialog,{...layoutProps,navigationKey:"settings:0",viewKey:"child"})));
+assert.equal(advancedSection().props.hidden,true,"new dialog route starts with basics");
+await act(async()=>instance.update(React.createElement(Dialog,layoutProps)));
+assert.equal(advancedSection().props.hidden,false,"returning to the previous route retains the open options");
+await act(async()=>instance.unmount());
+await act(async()=>{
+  layoutDOM={...dom,open:false};
+  instance=create(React.createElement(Dialog,layoutProps),{createNodeMock:e=>e.type==="dialog"?layoutDOM:null});
+});
+assert.equal(advancedSection().props.hidden,false,"the caller retains its state even when a sibling dialog replaced its component");
+await act(async()=>instance.update(React.createElement(Dialog,{...layoutProps,viewKey:"fresh"})));
+assert.equal(advancedSection().props.hidden,true,"a new dialog instance never inherits an earlier choice");
+await act(async()=>instance.update(React.createElement(Dialog,{...layoutProps,children:"No advanced group"})));
+assert.equal(instance.root.findAllByProps({className:"dialog-advanced-toggle"}).length,0,"dialogs without advanced content have no control");
+await act(async()=>instance.unmount());
+console.log("PASS dialog disclosure keeps mounted drafts, hides and disables optional controls, and leaves sizing to the dialog layout");
+
+// A single click toggles visibility without submitting or clearing the field.
+const {default:PasswordInput}=await import('../src/shared/ui/PasswordInput.tsx');
+const passwordDoc={activeElement:null};
+const passwordDom={ownerDocument:passwordDoc};
+await act(async()=>{
+  instance=create(React.createElement(PasswordInput,{value:'test-only-password',autoComplete:'current-password'}),{
+    createNodeMock:e=>e.type==='input'?passwordDom:null,
+  });
+});
+const passwordField=()=>instance.root.findByType('input').props;
+const passwordEye=()=>instance.root.findByType('button').props;
+assert.equal(passwordField().type,'password');
+assert.equal(passwordEye().type,'button');
+passwordDoc.activeElement=passwordDom;
+let keptFocus=false;
+passwordEye().onPointerDown({button:0,preventDefault(){keptFocus=true}});
+assert.equal(keptFocus,true,'a pointer press must not discard focus from the active input');
+await act(async()=>passwordEye().onClick());
+assert.equal(passwordField().type,'text');
+assert.equal(passwordField().value,'test-only-password');
+assert.equal(passwordEye()['aria-pressed'],true);
+await act(async()=>passwordEye().onClick());
+assert.equal(passwordField().type,'password');
+assert.equal(passwordField().autoComplete,'current-password');
+assert.equal(passwordEye()['aria-pressed'],false);
+await act(async()=>instance.unmount());

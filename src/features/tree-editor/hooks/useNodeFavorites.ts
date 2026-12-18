@@ -9,14 +9,20 @@ const none: string[] = [];
 export function useNodeFavorites(tree: Tree | null, viewerId: string | null) {
   const settings = useSettings();
   const ready = settings.ready && settings.owner === viewerId;
-  const [values, setValues] = useSavedState<string[]>("tree:" + (tree?.id || "none") + ":favorites", none);
-  const ids = useMemo(() => new Set(ready && Array.isArray(values) ? values : none), [ready, values]);
+  const [values, setValues] = useSavedState<string[]>(
+    "tree:" + (tree?.id || "none") + ":favorites",
+    none,
+  );
+  const ids = useMemo(
+    () => new Set(ready && Array.isArray(values) ? values : none),
+    [ready, values],
+  );
   return {
     ready: ready && !!tree,
     ids,
     setMany(ids: ReadonlySet<string>, favorite: boolean) {
       if (!ready || !tree) return false;
-      const keys = tree.nodes.filter(node => ids.has(node.id)).map(node => node.id);
+      const keys = tree.nodes.filter((node) => ids.has(node.id)).map((node) => node.id);
       if (!keys.length) return false;
       setValues((stored) => {
         const next = new Set(Array.isArray(stored) ? stored : none);

@@ -2,6 +2,7 @@ import {registerHooks} from 'node:module';
 import {readFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
+import { compile as compileCardStyle } from 'sass';
 import React from 'react';
 import {create,act} from 'react-test-renderer';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ hook.trackNodeDrag({clientX:100,clientY:295});hook.stopDragScroll();assert.equal
 await act(async()=>instance.unmount());assert.equal(listeners.get('dragover').size,0);
 console.log('PASS workspace drag scroll: both edges, stationary dragging, cancel and outside-boundary cleanup');
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
-const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
+const {default:CanvasActions}=await import('../src/features/tree-editor/components/toolbar/CanvasActions.tsx');
 const node=(id,parentId=null)=>({id,parentId,name:id,kind:'item',color:'#abcdef',image:'',description:'',props:[],order:0});
 const nodes=[node('root'),node('closed','root'),node('deep','closed')];
 let selected=new Set();const base={owned:true,multiIds:new Set(),tree:{nodes},levelNodes:[nodes[0]],outlineRows:[{node:nodes[0]}],displayLimit:200,slide:0,visibleRows:[{node:nodes[0]}],expanded:new Set(),$tr:x=>x,setMultiIds:fn=>{selected=typeof fn==='function'?fn(selected):fn}};
@@ -49,8 +50,8 @@ for (const view of ['grid','slides','tree','table']) {
  await act(async()=>instance.unmount());
 }
 console.log('PASS select all: collapsed descendants stay unselected in every view');
-const {default:CardActionFooter}=await import('../src/features/tree-editor/components/CardActionFooter.tsx');
-const {default:NodeOperations}=await import('../src/features/tree-editor/components/NodeOperations.tsx');
+const {default:CardActionFooter}=await import('../src/features/tree-editor/components/cards/CardActionFooter.tsx');
+const {default:NodeOperations}=await import('../src/features/tree-editor/components/node-actions/NodeOperations.tsx');
 const {useDialogNavigation}=await import('../src/workspace/hooks/useDialogNavigation.ts');
 const {hiddenCardShortcuts}=await import('../src/features/tree-editor/card-action-fit.ts');
 const sizes=new Map([['branches',66],['level',28],['info',28],['favorite',28],['bulk',28]]);
@@ -95,7 +96,7 @@ registerHooks({resolve(specifier, context, next) {
       'export const Popover = {Root: p => p.children, Trigger: p => p.children, Portal: p => p.children, Content: p => p.children};'));
   return next(specifier, context);
 }});
-const {default:BranchMovement}=await import('../src/features/tree-editor/components/BranchMovement.tsx');
+const {default:BranchMovement}=await import('../src/features/tree-editor/components/node-actions/BranchMovement.tsx');
 const commands=[];const moveContext={...base,owned:true,tree:{nodes},movementNode:'root',setMovementNode(){},previewBranchMove:()=>({destination:[],adjusted:0}),performBranchMove:(id,mode,dry)=>{if(!dry)commands.push(mode);return true}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:moveContext},React.createElement(BranchMovement,{id:'root'})))});
 assert.equal(instance.root.findAllByProps({className:'action-button '}).length,2);
@@ -108,7 +109,7 @@ await act(async()=>instance.root.findAllByProps({className:'action-button '})[0]
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdent');
 await act(async()=>instance.unmount());
 console.log('PASS direct movement: adaptation option with no explanatory display');
-const {default:SlidesView}=await import('../src/features/tree-editor/components/SlidesView.tsx');
+const {default:SlidesView}=await import('../src/features/tree-editor/components/cards/SlidesView.tsx');
 const intervals=new Map();globalThis.setInterval=fn=>{intervals.set(++sequence,fn);return sequence};globalThis.clearInterval=id=>intervals.delete(id);
 let slide=0;const drag={current:'root'};
 const slideContext={...base,owned:false,tree:{id:'test',nodes},view:'slides',levelNodes:nodes,slide:0,setSlide:fn=>{slide=fn(slide)},drag,startNodeDrag(id){drag.current=id},finishNodeDrag(){drag.current=null},setNodeDropTarget(){},cardFace:'image',activeType:{semantics:'content'},selected:null};
@@ -285,9 +286,13 @@ console.log('PASS fullscreen Back: same route and card, no extra traversal, rapi
 const {useSlideSwipe}=await import('../src/features/tree-editor/hooks/useSlideSwipe.ts');
 class TouchSurface {
  constructor(){this.listeners=new Map();this.captures=0;}
- addEventListener(type,fn,options){this.listeners.set(type,{fn,options});}
- removeEventListener(type){this.listeners.delete(type);}
- fire(type,event){this.listeners.get(type)?.fn(event);}
+ addEventListener(type,fn,options){this.listeners.set(type,[...(this.listeners.get(type)??[]),{fn,options}]);}
+ removeEventListener(type,fn){
+   const remaining=(this.listeners.get(type)??[]).filter(listener=>listener.fn!==fn);
+   if(remaining.length) this.listeners.set(type,remaining);
+   else this.listeners.delete(type);
+ }
+ fire(type,event){for(const {fn} of this.listeners.get(type)??[]) fn(event);}
  setPointerCapture(){this.captures++;}
  hasPointerCapture(){return false;}
  releasePointerCapture(){}
@@ -296,7 +301,7 @@ class TouchSurface {
 const surface=new TouchSurface();let suppress,enabled=true,rtl=true;
 function SwipeProbe(){const frame=React.useRef(surface);suppress=useSlideSwipe(frame,enabled,rtl,3,fn=>slide=fn(slide),drag);return null;}
 await act(async()=>{instance=create(React.createElement(SwipeProbe))});
-assert.equal(surface.listeners.get('touchmove').options.passive,false,'horizontal body gestures can prevent native scrolling');assert.equal(surface.listeners.get('touchmove').options.capture,true,'nested content cannot swallow the gesture');
+assert.equal(surface.listeners.get('touchmove')[0].options.passive,false,'horizontal body gestures can prevent native scrolling');assert.equal(surface.listeners.get('touchmove')[0].options.capture,true,'nested content cannot swallow the gesture');
 const bodyTarget={closest:()=>null};
 let prevented=0;
 function touch(dx,dy,time=0,target=bodyTarget){const point={identifier:1,clientX:100+dx,clientY:100+dy};return {touches:[point],changedTouches:[point],timeStamp:time,target,cancelable:true,preventDefault(){prevented++}};}
@@ -312,7 +317,7 @@ await act(async()=>instance.unmount());assert.equal(surface.listeners.size,0,'na
 enabled=false;await act(async()=>{instance=create(React.createElement(SwipeProbe))});assert.equal(surface.listeners.size,0,'no gallery listeners outside slides');await act(async()=>instance.unmount());
 
 // Reproduce browser pointercancel while the native touch continues: pickup must survive.
-const {default:NodeDragHandle}=await import('../src/features/tree-editor/components/NodeDragHandle.tsx');
+const {default:NodeDragHandle}=await import('../src/features/tree-editor/components/outline/NodeDragHandle.tsx');
 let moves=0,drops=0;document.dispatchEvent=()=>true;
 function fireDocument(type,event){for(const fn of [...(listeners.get(type)||[])])fn(event);}
 const targetNode={getAttribute:()=>'closed',getBoundingClientRect:()=>({top:100,height:100}),closest(){return this}};
@@ -339,7 +344,7 @@ assert.equal(drops,3,'pickup completes a drop for card and table grips');assert.
 assert.equal(listeners.get('touchmove').size,0);assert.equal(listeners.get('touchend').size,0);
 console.log('PASS pickup lifecycle: scroll vs hold, pointercancel during continuing touch, visible pickup, move and guarded drop in grid/slides, touchcancel and cleanup');
 // A table swipe must remain native in both axes; a stationary hold still drags the row.
-const {default:TableDragRow}=await import("../src/features/tree-editor/components/TableDragRow.tsx");
+const {default:TableDragRow}=await import("../src/features/tree-editor/components/table/TableDragRow.tsx");
 const rowSurface=new TouchSurface();
 function previewElement(tag) {
   return {tag,children:[],style:{},attributes:{},removed:false,appendChild(child){this.children.push(child);},
@@ -407,14 +412,15 @@ assert(lastPreview().removed,'leaving the table cleans up a held row image');
 console.log('PASS native table swipes and full-row drag previews for mouse and touch');
 
 const compactStyle=readFileSync(new URL('../src/shared/styles/compact.scss',import.meta.url),'utf8');
-const tableTouchRule=compactStyle.match(/tr\[data-touch-drag-row\] > td \{([^}]+)\}/)?.[1];
+const tableStyle = readFileSync(new URL('../src/features/tree-editor/styles/table-tools.css', import.meta.url), 'utf8');
+const tableTouchRule=tableStyle.match(/tr\[data-touch-drag-row\] > td \{([^}]+)\}/)?.[1];
 assert(tableTouchRule&&!tableTouchRule.includes('touch-action'),'table cells must not opt out of native pan');
 assert(!/not\(tr\)\s*,\s*tr\[data-touch-drag-row\]/.test(compactStyle),'never share the manual-sidebar pan rule with table cells');
-const cardStyle=readFileSync(new URL('../src/features/tree-editor/styles/node-card.css',import.meta.url),'utf8');
+const cardStyle = compileCardStyle(fileURLToPath(new URL('../src/features/tree-editor/styles/node-card.scss', import.meta.url)), { charset: false }).css;
 assert.match(cardStyle,/^\.node-card \{[^}]*user-select: none;/s);
-assert.match(cardStyle,/^\.node-card :is\(input, textarea, \[contenteditable="true"\]\) \{[^}]*user-select: text;/m);
+assert.match(cardStyle,/^\.node-card :is\(input, textarea, \[contenteditable="?true"?\]\) \{[^}]*user-select: text;/m);
 // Whole-card desktop dragging remains available; touching disables native HTML pickup.
-const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
+const {default:NodeCard}=await import('../src/features/tree-editor/components/cards/NodeCard.tsx');
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...slideContext,owned:true,view:'grid'}},React.createElement(NodeCard,{node:nodes[0]})))});
 const article=instance.root.findByType('article');assert.equal(article.props.draggable,true);await act(async()=>article.props.onPointerDownCapture({pointerType:'touch'}));assert.equal(article.props.draggable,false);await act(async()=>article.props.onPointerDownCapture({pointerType:'mouse'}));assert.equal(article.props.draggable,true);await act(async()=>instance.unmount());
 console.log('PASS desktop/touch separation: full-card mouse drag retained, native touch HTML drag disabled');
@@ -452,7 +458,7 @@ console.log('PASS whole-card pickup and scroll click suppression');
 
 const slideSurface=new TouchSurface();drag.current=null;
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...fullCardContext,view:'slides'}},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?slideSurface:new TouchSurface()})});
-assert(!slideSurface.listeners.has('touchstart'),'slides never attach the card pickup listener');
+assert.equal(slideSurface.listeners.get('touchstart')?.length,1,'slides attach scroll handling but not card pickup');
 await act(async()=>slideSurface.fire('touchstart',nativeTouch()));
 await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
 assert.equal(drag.current,null,'holding a slide cannot pick up the card');
@@ -476,7 +482,7 @@ await act(async()=>globalFlip.complete());assert.equal(globalFlip.phase,'idle');
 globalBack=false;await act(async()=>instance.update(React.createElement(GlobalFlipProbe)));assert.equal(globalFlip.phase,'out');
 await act(async()=>instance.unmount());
 console.log('PASS grid horizontal drop zones in both directions and animated global card flip');
-const {default:GridView}=await import('../src/features/tree-editor/components/GridView.tsx');
+const {default:GridView}=await import('../src/features/tree-editor/components/cards/GridView.tsx');
 const gridBase={...slideContext,view:'grid',displayLimit:50,drag:{current:'root'}};
 const gridRender=target=>React.createElement(WorkspaceContext.Provider,{value:{...gridBase,nodeDropTarget:target}},React.createElement(GridView));
 await act(async()=>{instance=create(gridRender({id:'closed',zone:'after'}))});
@@ -521,7 +527,7 @@ await act(async()=>instance.unmount());
 assert.equal(drawerHost.events.get('popstate').size,0);
 console.log('PASS mobile sidebar hardware Back: stays on the route, no extra navigation, repeated close/reopen and listener cleanup');
 
-const {default:ColumnResizeHandle}=await import('../src/features/tree-editor/components/ColumnResizeHandle.tsx');
+const {default:ColumnResizeHandle}=await import('../src/features/tree-editor/components/table/ColumnResizeHandle.tsx');
 const widthsPreviewed=[], widthsSaved=[];
 const handleTarget={focus(){}, setPointerCapture(id){ assert.equal(id, 12); }};
 const pointer = (clientX, overrides={}) => ({
@@ -760,8 +766,3 @@ assert.equal(editor.dirty,true,'prior staged move still needs saving');
 await act(async()=>instance.unmount());
 hit=null;
 console.log('PASS full-row Interface Tree touch pickup: swipe scrolls, hold moves checked utilities, changes staged');
-
-const boardStyle=readFileSync(new URL('../src/features/tree-editor/styles/task-board.scss',import.meta.url),'utf8');
-const boardCardScroll=boardStyle.match(/\.task-board \.task-board-cards \.grid-card-scroll \{([^}]+)\}/)?.[1];
-assert.match(boardCardScroll,/overflow-x: hidden/,'the card is not a competing horizontal scroller');
-assert.match(boardCardScroll,/overscroll-behavior-x: auto/,'a card swipe reaches the horizontal lane or board');

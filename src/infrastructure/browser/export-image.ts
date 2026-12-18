@@ -12,9 +12,7 @@ export async function iconData(url: string) {
   canvas.height = height;
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/png"),
-  );
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw Error(messages.imagePreparationFailed);
   return {
     data: new Uint8Array(await blob.arrayBuffer()),

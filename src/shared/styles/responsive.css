@@ -8,9 +8,6 @@
 }
 
 @media (max-width: 1250px) {
-  .sidebar {
-    width: 235px;
-  }
   .canvas-layout {
     grid-template-columns: minmax(0, 1fr) 275px;
     padding: 0 var(--ui-space-20);
@@ -21,11 +18,6 @@
   }
   .tree-heading {
     padding-inline: var(--ui-space-20);
-  }
-  .workspace-toolbar {
-    margin-inline: var(--ui-space-20);
-    align-items: flex-start;
-    flex-wrap: wrap;
   }
   .view-tabs button {
     padding: var(--ui-space-7) var(--ui-space-10);
@@ -39,15 +31,6 @@
   .tree-heading h1 {
     font-size: 1.55rem;
   }
-  .brand {
-    padding-inline: var(--ui-space-18);
-  }
-  .brand .brand-subtitle {
-    font-size: 0.75rem;
-  }
-  .inspector .card-body {
-    padding: var(--ui-space-15);
-  }
   .welcome {
     padding-top: var(--ui-space-48);
   }
@@ -60,35 +43,6 @@
 @media (max-width: 1000px) {
   .canvas-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .inspector {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .inspector-title {
-    grid-column: 1/-1;
-  }
-  .inspector > .node-card {
-    display: flex;
-  }
-  .inspector > .node-card .node-cover,
-  .inspector > .node-card .node-image {
-    width: 120px;
-    flex-shrink: 0;
-    height: auto;
-    min-height: 150px;
-  }
-  .inspector > .node-card .card-body {
-    flex: 1;
-  }
-  .inspector-meta {
-    border-top: 0;
-    border-inline-start: 1px solid var(--border);
-    justify-content: center;
-  }
-  .inspector-empty {
-    grid-column: 1/-1;
-    padding: var(--ui-space-25);
   }
   .type-showcase {
     grid-template-columns: repeat(2, 1fr);
@@ -104,29 +58,6 @@
 @media (max-width: 760px) {
   .mobile-only {
     display: inline-flex !important;
-  }
-  .sidebar {
-    display: flex;
-    position: fixed;
-    z-index: 90;
-    inset-inline-start: 0;
-    top: 0;
-    width: 285px;
-    max-inline-size: 100vw;
-    visibility: hidden;
-    pointer-events: none;
-    interactivity: inert;
-    transform: translateX(-100%);
-    box-shadow: var(--sidebar-shadow-offset) 0 60px var(--shadow-strong);
-  }
-  html[dir="rtl"] .sidebar {
-    transform: translateX(100%);
-  }
-  html .sidebar.mobile-open, html[dir="rtl"] .sidebar.mobile-open {
-    visibility: visible;
-    pointer-events: auto;
-    interactivity: auto;
-    transform: translateX(0);
   }
   .topbar {
     height: 64px;
@@ -154,10 +85,6 @@
     width: 100%;
     justify-content: space-between;
   }
-  .workspace-toolbar {
-    margin: 0 var(--ui-space-16);
-    gap: var(--ui-space-12);
-  }
   .view-tabs {
     width: 100%;
     justify-content: space-between;
@@ -168,16 +95,8 @@
     padding: var(--ui-space-7);
     font-size: 0.8rem;
   }
-  .workspace-toolbar > .inline {
-    width: 100%;
-    justify-content: space-between;
-    gap: var(--ui-space-5);
-  }
   .content-search input {
     width: 120px;
-  }
-  .workspace-toolbar .divider {
-    display: none;
   }
   .breadcrumb {
     padding: var(--ui-space-14) var(--ui-space-16);
@@ -191,21 +110,6 @@
   }
   .grid-view {
     grid-template-columns: 1fr;
-  }
-  .inspector {
-    display: block;
-  }
-  .inspector > .node-card {
-    display: block;
-  }
-  .inspector > .node-card .node-cover,
-  .inspector > .node-card .node-image {
-    width: 100%;
-    height: 140px;
-  }
-  .inspector-meta {
-    border-inline-start: 0;
-    border-top: 1px solid var(--border);
   }
   .welcome {
     padding: var(--ui-space-40) var(--ui-space-20);
@@ -250,9 +154,6 @@
   .node-buttons .icon-button {
     width: 26px;
   }
-  .data-table .sticky-name {
-    min-width: 255px;
-  }
   .toast {
     inset-inline-end: 16px;
     top: 10px;
@@ -260,14 +161,4 @@
   .node-card .description {
     font-size: 0.9rem;
   }
-}
-
-/* The suspended shell remains mounted, but the mobile drawer explicitly
-   sets visibility on its own surface when open. Never let it paint above
-   a system tree or the guided tour, even during its transition. */
-html .app-shell[inert] > :is(aside.sidebar, button.sidebar-backdrop) {
-  visibility: hidden;
-  pointer-events: none;
-  interactivity: inert;
-  transition: none;
 }

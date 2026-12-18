@@ -3,21 +3,16 @@ import { SettingsStore, useSettings } from "./settings-store";
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { translateText } from "../../shared/i18n/i18n";
 import { catalog, messages } from "../../shared/i18n/translations";
-import type { LanguagePack } from "./language-packs";
+import type { LanguagePack } from "../../shared/i18n/language-packs";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { getLocale, isLanguage } from "../../shared/i18n/locales";
 import type { Language } from "../../shared/i18n/locales";
 export type { Language } from "../../shared/i18n/locales";
 export type Theme = "dark" | "light" | "forest";
-export function translate(
-  text: string,
-  language?: Language,
-  values: unknown[] = [],
-) {
+export function translate(text: string, language?: Language, values: unknown[] = []) {
   const lang =
     language ||
-    (typeof document !== "undefined" &&
-    isLanguage(document.documentElement.lang)
+    (typeof document !== "undefined" && isLanguage(document.documentElement.lang)
       ? document.documentElement.lang
       : "ar");
   return translateText(text, lang, values);
@@ -28,15 +23,18 @@ for (const [id, translation] of Object.entries(catalog)) {
   if (keys) keys.push(id);
   else catalogIdsBySource.set(translation.ar, [id]);
 }
-const packBase = (pack: LanguagePack): Language => pack.direction === "rtl" ? "ar" : "en";
+const packBase = (pack: LanguagePack): Language => (pack.direction === "rtl" ? "ar" : "en");
 const noPacks: LanguagePack[] = [];
-const noPrivateTranslations: Readonly<Record<string,string>> = Object.freeze({});
+const noPrivateTranslations: Readonly<Record<string, string>> = Object.freeze({});
 function packMessage(pack: LanguagePack | undefined, source: string, values: unknown[]) {
   if (!pack) return;
   for (const id of catalogIdsBySource.get(source) ?? []) {
     if (!Object.hasOwn(pack.messages, id)) continue;
     const translated = pack.messages[id];
-    if (translated) return translated.replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? "")).replaceAll("\\n", "\n");
+    if (translated)
+      return translated
+        .replace(/\{(\d+)\}/g, (_, i) => String(values[Number(i)] ?? ""))
+        .replaceAll("\\n", "\n");
   }
 }
 
@@ -45,8 +43,8 @@ const Context = createContext({
   theme: "dark" as Theme,
   activeLanguage: "ar" as string,
   languagePacks: noPacks,
-  dataDictionary: undefined as Readonly<Record<string,string>> | undefined,
-  answerDictionaries: [] as readonly Readonly<Record<string,string>>[],
+  dataDictionary: undefined as Readonly<Record<string, string>> | undefined,
+  answerDictionaries: [] as readonly Readonly<Record<string, string>>[],
   setActiveLanguage: (_code: string) => {},
   installLanguagePack: async (_pack: unknown) => {},
   removeLanguagePack: async (_code: string) => {},
@@ -72,8 +70,12 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
   const ownerRef = useRef(accountOwner);
   ownerRef.current = accountOwner;
   const packRevision = useRef(0);
-  const languagePacks = accountOwner && packState?.owner === accountOwner ? packState.packs : noPacks;
-  const answerDictionaries = useMemo(() => languagePacks.flatMap((pack) => pack.data ? [pack.data] : []), [languagePacks]);
+  const languagePacks =
+    accountOwner && packState?.owner === accountOwner ? packState.packs : noPacks;
+  const answerDictionaries = useMemo(
+    () => languagePacks.flatMap((pack) => (pack.data ? [pack.data] : [])),
+    [languagePacks],
+  );
   const activePack = languagePacks.find((pack) => pack.code === extraCode);
   const baseLanguage = activePack ? packBase(activePack) : language;
   const activeLanguage = activePack?.code ?? language;
@@ -85,14 +87,28 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
     }
     let current = true;
     const revision = packRevision.current;
-    void api("/api/language-packs").then((response) => {
-      if (current && ownerRef.current === accountOwner && revision === packRevision.current && Array.isArray(response?.packs))
-        setPackState({ owner: accountOwner, packs: response.packs });
-    }, () => {});
-    return () => { current = false; };
+    void api("/api/language-packs").then(
+      (response) => {
+        if (
+          current &&
+          ownerRef.current === accountOwner &&
+          revision === packRevision.current &&
+          Array.isArray(response?.packs)
+        )
+          setPackState({ owner: accountOwner, packs: response.packs });
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
   }, [accountOwner]);
   function persistLocale(nextLanguage: Language, nextTheme: Theme, code?: string) {
-    settings.set("account:locale", { language: nextLanguage, theme: nextTheme, ...(code ? { extraLanguage: code } : {}) });
+    settings.set("account:locale", {
+      language: nextLanguage,
+      theme: nextTheme,
+      ...(code ? { extraLanguage: code } : {}),
+    });
   }
   function selectLanguage(code: string) {
     const pack = languagePacks.find((entry) => entry.code === code);
@@ -111,8 +127,8 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
     packRevision.current++;
     setPackState((old) => ({ owner, packs: update(old?.owner === owner ? old.packs : []) }));
   }
-  const savePack = (owner: string, pack: LanguagePack) => updatePacks(owner, (old) =>
-    [...old.filter((current) => current.code !== pack.code), pack]);
+  const savePack = (owner: string, pack: LanguagePack) =>
+    updatePacks(owner, (old) => [...old.filter((current) => current.code !== pack.code), pack]);
   async function installLanguagePack(pack: unknown) {
     const owner = requireOwner();
     const response = await api("/api/language-packs", { action: "install", pack });
@@ -130,8 +146,7 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
       const lang = localStorage.getItem("aghsan-language"),
         mode = localStorage.getItem("aghsan-theme");
       if (isLanguage(lang)) setLanguage(lang);
-      if (["dark", "light", "forest"].includes(mode || ""))
-        setTheme(mode as Theme);
+      if (["dark", "light", "forest"].includes(mode || "")) setTheme(mode as Theme);
     } catch {}
     setReady(true);
   }, []);
@@ -151,11 +166,12 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!settings.ready) return;
     const locale = settings.values["account:locale"];
-    setExtraCode(accountOwner && typeof locale?.extraLanguage === "string" ? locale.extraLanguage : undefined);
+    setExtraCode(
+      accountOwner && typeof locale?.extraLanguage === "string" ? locale.extraLanguage : undefined,
+    );
     if (locale) {
       if (isLanguage(locale.language)) setLanguage(locale.language);
-      if (["dark", "light", "forest"].includes(locale.theme))
-        setTheme(locale.theme);
+      if (["dark", "light", "forest"].includes(locale.theme)) setTheme(locale.theme);
     }
   }, [settings.ready, accountOwner, settings.values["account:locale"]]);
   useEffect(() => {
@@ -175,7 +191,7 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
         activeLanguage,
         theme,
         languagePacks,
-        dataDictionary: activePack ? activePack.data ?? noPrivateTranslations : undefined,
+        dataDictionary: activePack ? (activePack.data ?? noPrivateTranslations) : undefined,
         answerDictionaries,
         setActiveLanguage: selectLanguage,
         installLanguagePack,

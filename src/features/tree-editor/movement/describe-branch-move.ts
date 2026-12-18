@@ -1,7 +1,12 @@
 import { nodeIndex, nodePath } from "../../../domain/trees/model";
 import type { Node } from "../../../domain/trees/model";
 
-export function describeBranchMove(before: Node[], after: Node[], id: string, movedIds: readonly string[] = [id]) {
+export function describeBranchMove(
+  before: Node[],
+  after: Node[],
+  id: string,
+  movedIds: readonly string[] = [id],
+) {
   const node = nodeIndex(after).byId.get(id);
   if (!node) return null;
   const previous = nodeIndex(before).byId;

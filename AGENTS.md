@@ -11,3 +11,5 @@
 - Preserve repository identity, deployment audience, data and permissions. Do not rewrite existing commit history.
 
 - Open child workflows with useDialogNavigation.openChildModal; cancel with closeModal and complete with setModal(null). Preserve caller context when a shared form is reused. Use CountLabel for count/noun pairs.
+
+- For each feature, extend the shared component, action, or domain rule that owns it rather than adding a parallel implementation. Check simple/advanced interface profiles, desktop and fullscreen toolbars, system trees, keyboard shortcuts and navigation, and every supported locale where the change applies. Keep existing behavior and styling consistent; cover changed behavior with regression tests.

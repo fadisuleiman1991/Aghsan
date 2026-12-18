@@ -15,8 +15,8 @@ const {compileFilter,defaultRule}=await import('../src/domain/filtering/filterin
 const {validateDefinitions,normalizeProperties,resolveProperties}=await import('../src/domain/properties/tree-properties.ts');
 const {useTreePresentation}=await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
 const {useTreeEditor}=await import('../src/features/tree-editor/hooks/useTreeEditor.ts');
-const {PropertyValueFields}=await import('../src/features/tree-editor/components/properties.tsx');
-const {FilterValueInput}=await import('../src/features/tree-editor/components/FilterControl.tsx');
+const {PropertyValueFields}=await import('../src/features/tree-editor/components/fields/properties.tsx');
+const {FilterValueInput}=await import('../src/features/tree-editor/components/toolbar/FilterControl.tsx');
 const schema=validateDefinitions([{id:'cost',name:'التكلفة',type:'number',options:[],children:[]},{id:'state',name:'الحالة',type:'select',options:['Open','Closed'],children:[]}]);
 const prop=(id,value)=>({id,name:schema.find(d=>d.id===id).name,value,children:[]});
 const node=(id,name,cost,state)=>({id,name,parentId:id==='root'?null:'root',kind:id==='root'?'category':'item',description:'',image:'',color:'#73dcc5',props:[...(cost===null?[]:[prop('cost',cost)]),...(state?[prop('state',state)]:[])],order:0});
@@ -52,7 +52,7 @@ assert.throws(()=>validateDefinitions([{...schema[1],options:['Open',' Open ']}]
 const html=renderToString(React.createElement(PropertyValueFields,{definitions:schema,value:nodes[1].props,onChange:()=>{}}));assert.ok(html.includes('type="number"'));assert.ok(html.includes('field-menu-trigger'));assert.ok(!html.includes('إضافة خاصية'));
 assert.ok(renderToString(React.createElement(FilterValueInput,{rule:defaultRule('number'),type:'number',options:[],label:'Cost',onChange:()=>{}})).includes('type="number"'));
 console.log('PASS properties/filtering: real hook interactions, numeric comparison and sort with zero/empty values, include/exclude enums, Unicode whole words, case sensitivity, safe regex and errors, same advanced search, ancestor paths, schema and values undo/redo, legacy duplicates, typed controls without node-level definitions');
-const {default:MultiSelectFilter}=await import('../src/features/tree-editor/components/MultiSelectFilter.tsx');
+const {default:MultiSelectFilter}=await import('../src/features/tree-editor/components/toolbar/MultiSelectFilter.tsx');
 let multiRule;function MultiFilterProbe(){const [rule,setRule]=React.useState({...defaultRule('select'),values:[]});multiRule=rule;return React.createElement(MultiSelectFilter,{rule,type:'select',options:['Open','Closed'],label:'States',onChange:setRule})}
 await act(async()=>{renderer=create(React.createElement(MultiFilterProbe))});
 const checkboxes=()=>renderer.root.findAllByType('input');
@@ -73,7 +73,7 @@ const palettePicker=renderToString(React.createElement(MultiSelectFilter,{rule:{
 console.log('PASS multiple-value filters: checkbox selection, OR membership, clear-all, actual color palette, combined columns and field-specific search without comparison settings');
 
 const {messages}=await import('../src/shared/i18n/translations.ts');
-const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/PropertySchemaDialog.tsx');
+const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/tree-settings/PropertySchemaDialog.tsx');
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
 const {definitionTranslationFields,nodeTranslationFields}=await import('../src/domain/trees/manual-data-translations.ts');
 const {localizeExport}=await import('../src/features/export/localize-export.ts');

@@ -234,11 +234,11 @@ assert.deepEqual(
 );
 
 const { useDialogNavigation } = await import("../src/workspace/hooks/useDialogNavigation.ts");
-const { default: BulkActions } = await import("../src/features/tree-editor/components/BulkActions.tsx");
+const { default: BulkActions } = await import("../src/features/tree-editor/components/node-actions/BulkActions.tsx");
 const { WorkspaceContext } = await import("../src/workspace/context.tsx");
 const { useTreeEditor } = await import("../src/features/tree-editor/hooks/useTreeEditor.ts");
 const { useBranchClipboard } = await import("../src/features/tree-editor/clipboard/useBranchClipboard.ts");
-const { default: CanvasActions } = await import("../src/features/tree-editor/components/CanvasActions.tsx");
+const { default: CanvasActions } = await import("../src/features/tree-editor/components/toolbar/CanvasActions.tsx");
 const t = (message, ...args) => message.replace(/\{(\d+)\}/g, (_, i) => String(args[+i] ?? ""));
 const noOp = () => {};
 const owner = { id: "owner", role: "user", must_change: 0 };
@@ -393,6 +393,17 @@ assert.equal(state.ops, "a");
 assert.ok(button(messages.deleteSelected));
 assert.equal(state.tree.nodes, beforeCancel);
 await quit();
+
+await act(async () => state.setMultiIds(picked("b", "c")));
+await start();
+await click(messages.deleteSelected);
+assert.equal(state.tree.nodes, beforeCancel, "the confirmation panel must not modify data before acceptance");
+await click(messages.confirmDeleteSelected);
+assert.equal(state.ops, null);
+assert.ok(!state.tree.nodes.some(({ id }) => ["b", "x", "c"].includes(id)));
+assert.ok(state.tree.nodes.some(({ id }) => id === "a"));
+await act(async () => state.undo());
+assert.deepEqual(state.tree.nodes, beforeCancel, "one undo restores the confirmed selection and descendants");
 
 await act(async () => diagram.unmount());
 console.log("PASS bulk node actions: stable normalized branch groups, preparation safeguards, independent additions/copies, one-step undo, visible/hidden selection, multi-target paste, deduplicated node menu and expansion");

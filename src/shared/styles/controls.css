@@ -4,15 +4,24 @@
   width: 100%;
 }
 
-.password-input input {
+.password-input > input {
   padding-inline-end: var(--ui-space-43);
 }
 
-.password-input > button {
+/* Let the shared button expose the password, without a second native eye. */
+.password-input > input::-ms-reveal {
+  display: none;
+}
+
+.password-input > .password-visibility-toggle {
   position: absolute;
-  inset-inline-end: 6px;
-  top: 50%;
-  transform: translateY(-50%);
+  inset-inline-end: var(--ui-space-3);
+  inset-block: 0;
+  margin-block: auto;
+  inline-size: var(--ui-space-40);
+  block-size: var(--ui-space-40);
+  max-block-size: 100%;
+  touch-action: manipulation;
 }
 
 /* Each :is(select, .field-menu-trigger) has separate icon, text and chevron tracks in both directions. */
@@ -327,9 +336,7 @@ fieldset.typed-property {
 
 .dialog-body .schema-definition-header {
   align-items: end;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) var(
-      --ui-control-height
-    );
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) var(--ui-control-height);
 }
 .dialog-body .schema-definition-header > label {
   margin: 0;
@@ -350,38 +357,178 @@ fieldset.typed-property {
   font-family: var(--app-code-font-stack);
   line-height: 1.6;
 }
-.property-expression-input.import-field-template { min-height: var(--ui-space-60); }
+.property-expression-input.import-field-template {
+  min-height: var(--ui-space-60);
+}
 
 /* Flat shortcut lists: the dialog scrolls, not a second box inside it. */
-.shortcut-target-field { margin-block: .4rem; display: grid; justify-items: start; gap: .35rem; min-inline-size: 0; }
-.shortcut-target-field > button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
-.shortcut-node-list { inline-size: 100%; min-inline-size: 0; }
-.shortcut-search { inline-size: 100%; min-inline-size: 0; }
-.shortcut-search .workspace-search-field { margin: 0; }
-.shortcut-search input::-webkit-search-cancel-button { display: none; }
-.shortcut-results { list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
-.shortcut-results li + li { border-block-start: 1px solid var(--border); }
-.shortcut-results li > button {
-  display: grid; justify-items: start; gap: .2rem; text-align: start; inline-size: 100%;
-  padding: .5rem .3rem; min-block-size: 36px; border: 0; border-radius: 0; background: transparent;
-  white-space: normal; overflow-wrap: anywhere;
+.shortcut-target-field {
+  margin-block: 0.4rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+  min-inline-size: 0;
 }
-.shortcut-results li > button:hover, .shortcut-results li > button[aria-current="true"] { background: var(--hover); }
-.shortcut-results li > button > * { min-inline-size: 0; max-inline-size: 100%; }
-.shortcut-pages { justify-content: space-between; flex-wrap: wrap; margin-block: .4rem 0; }
+.shortcut-target-field > button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shortcut-node-list {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.shortcut-search {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.shortcut-search .workspace-search-field {
+  margin: 0;
+}
+.shortcut-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.shortcut-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.shortcut-results li + li {
+  border-block-start: 1px solid var(--border);
+}
+.shortcut-results li > button {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  text-align: start;
+  inline-size: 100%;
+  padding: 0.5rem 0.3rem;
+  min-block-size: 36px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.shortcut-results li > button:hover,
+.shortcut-results li > button[aria-current="true"] {
+  background: var(--hover);
+}
+.shortcut-results li > button > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.shortcut-pages {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-block: 0.4rem 0;
+}
 
 .shortcut-choice-menu {
   inline-size: min(21rem, var(--radix-popover-content-available-width, calc(100vw - 1rem)));
   max-block-size: min(21rem, var(--radix-popover-content-available-height, 60dvh));
-  padding: .4rem;
+  padding: 0.4rem;
   overflow: hidden;
   display: flex;
 }
 .shortcut-choice-menu > .shortcut-node-list {
-  display: flex; flex-direction: column; min-block-size: 0; gap: .25rem;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  gap: 0.25rem;
 }
 .shortcut-choice-menu .shortcut-search,
-.shortcut-choice-menu .shortcut-pages { flex: 0 0 auto; }
-.shortcut-choice-menu .shortcut-results { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
-.shortcut-choice-menu .shortcut-results li > button { border-radius: .25rem; }
-.shortcut-menu-trigger { max-inline-size: 100%; min-inline-size: 0; white-space: normal; overflow-wrap: anywhere; }
+.shortcut-choice-menu .shortcut-pages {
+  flex: 0 0 auto;
+}
+.shortcut-choice-menu .shortcut-results {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.shortcut-choice-menu .shortcut-results li > button {
+  border-radius: 0.25rem;
+}
+.shortcut-menu-trigger {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-results .shortcut-outline-row {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.shortcut-results .shortcut-outline-row > .shortcut-outline-disclosure,
+.shortcut-outline-spacer {
+  flex: 0 0 1.65rem;
+  inline-size: 1.65rem;
+}
+
+.shortcut-results .shortcut-outline-row > .shortcut-outline-disclosure {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.shortcut-results .shortcut-outline-row > .shortcut-outline-target {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+
+.shortcut-outline-target .kind-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.shortcut-outline-rtl,
+[dir="rtl"] .shortcut-outline-ltr {
+  display: none;
+}
+
+[dir="rtl"] .shortcut-outline-rtl {
+  display: block;
+}
+
+.logic-filter-editor {
+  display: grid;
+  gap: var(--ui-space-8);
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--ui-space-8);
+}
+
+.logic-filter-editor :is(h3, p, label) {
+  margin-block: 0;
+}
+
+.logic-filter-editor h3 {
+  font-size: 0.9rem;
+}
+
+.logic-filter-editor code {
+  overflow-wrap: anywhere;
+}
+
+.logic-filter-binding {
+  display: grid;
+  gap: var(--ui-space-5);
+  min-inline-size: 0;
+}
+
+.logic-filter-binding-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-5);
+}
+
+.logic-filter-editor > .action-button {
+  justify-self: start;
+}

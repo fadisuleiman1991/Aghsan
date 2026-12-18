@@ -1,6 +1,6 @@
 import { catalog, messages } from "../../shared/i18n/translations";
-import { languagePackLimits, validateLanguagePack } from "./language-packs";
-import type { LanguagePack } from "./language-packs";
+import { languagePackLimits, validateLanguagePack } from "../../shared/i18n/language-packs";
+import type { LanguagePack } from "../../shared/i18n/language-packs";
 
 export function languagePackTemplate(): LanguagePack {
   return {

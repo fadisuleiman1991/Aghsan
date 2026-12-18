@@ -31,19 +31,56 @@ export function useTrainingTree() {
   const presentation = useTreePresentation(editor.tree, baseTypes, trainingOwner);
   const movement = useBranchMovement({ ...editor, ...presentation, setError });
   const formatting = useViewFormatting(editor.tree?.id);
-  const run: Run = async work => {
-    try { setError(""); await work(); return true; }
-    catch (e) { setError(String(e)); return false; }
+  const run: Run = async (work) => {
+    try {
+      setError("");
+      await work();
+      return true;
+    } catch (e) {
+      setError(String(e));
+      return false;
+    }
   };
-  const form = useNodeForm({ ...editor, ...presentation, ...dialogs, busy: false, activeColor: activeType.color, run, setError, $tr });
-  const current = editor.tree?.nodes.find(node => node.id === presentation.selected) ?? null;
+  const form = useNodeForm({
+    ...editor,
+    ...presentation,
+    ...dialogs,
+    busy: false,
+    activeColor: activeType.color,
+    run,
+    setError,
+    $tr,
+  });
+  const current = editor.tree?.nodes.find((node) => node.id === presentation.selected) ?? null;
   const workspace = {
-    ...editor, ...presentation, ...formatting, ...movement, ...dialogs, ...form,
-    $tr, preferences, error, setError, current, activeType, types: baseTypes, user: demoUser,
-    busy: false, clipboard: null, clipboardIds: noClipboardIds,
-    gridColumns, setGridColumns, autoGridColumns, setAutoGridColumns,
-    showProps, setShowProps, inspectorSize: 25, desktopInspectorCollapsed, setDesktopInspectorCollapsed,
-    toggleFavoriteForNode: presentation.toggleFavorite, toggleBranchForNode: presentation.toggle,
+    ...editor,
+    ...presentation,
+    ...formatting,
+    ...movement,
+    ...dialogs,
+    ...form,
+    $tr,
+    preferences,
+    error,
+    setError,
+    current,
+    activeType,
+    types: baseTypes,
+    user: demoUser,
+    busy: false,
+    clipboard: null,
+    clipboardIds: noClipboardIds,
+    gridColumns,
+    setGridColumns,
+    autoGridColumns,
+    setAutoGridColumns,
+    showProps,
+    setShowProps,
+    inspectorSize: 25,
+    desktopInspectorCollapsed,
+    setDesktopInspectorCollapsed,
+    toggleFavoriteForNode: presentation.toggleFavorite,
+    toggleBranchForNode: presentation.toggle,
     typeName: (type: { name: string }) => $tr(type.name),
     uploadImage: async () => undefined,
   } satisfies Partial<WorkspaceController>;

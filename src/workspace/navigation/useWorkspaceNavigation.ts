@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
-import type { User } from "../../infrastructure/cloudflare/server";
+import type { User } from "../../shared/accounts/user";
 
 import type { Run, Setter, Refresh } from "../contracts";
 
@@ -98,6 +98,7 @@ export function useWorkspaceNavigation({
       if (choice === "save") {
         if (!(await save())) return;
       } else {
+        if (choice === "draft" && !owned) return;
         if (choice === "draft") await drafts.persistSnapshot(user.id, structuredClone(tree));
         else await drafts.discardSnapshot(user.id, tree.id);
       }
@@ -138,7 +139,9 @@ export function useWorkspaceNavigation({
       let t;
       try {
         t = await api(
-          !linked && id === (user && metaTreeId(user.id)) ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(id),
+          !linked && id === (user && metaTreeId(user.id))
+            ? "/api/meta"
+            : "/api/trees?id=" + encodeURIComponent(id),
         );
       } catch (error) {
         if (linked && error instanceof Error && error.message === messages.treeUnavailable) {
@@ -156,7 +159,7 @@ export function useWorkspaceNavigation({
       setSidebar(false);
       if (promptForDraft && user && t.owner === user.id) await drafts.promptForDraft(id);
     });
-    return unavailable ? "unavailable" as const : ok ? "opened" as const : "error" as const;
+    return unavailable ? ("unavailable" as const) : ok ? ("opened" as const) : ("error" as const);
   }
   async function openTree(id: string, force = false) {
     if (!force) {

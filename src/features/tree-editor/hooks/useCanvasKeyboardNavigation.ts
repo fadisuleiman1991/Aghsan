@@ -2,23 +2,58 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import { useWorkspace } from "../../../workspace/context";
 import { isShortcutTextControl } from "../editor-shortcuts";
-import { branchIds, bulkExpansionCommand, hierarchyExpansionBlock, visibleAfterCollapse } from "../branch-expansion";
+import {
+  branchIds,
+  bulkExpansionCommand,
+  hierarchyExpansionBlock,
+  visibleAfterCollapse,
+} from "../branch-expansion";
 import { isNavigationArrow, keyboardRange, visibleKeyboardStep } from "../keyboard-navigation";
 
 type Range = { area: string; anchor: string; last: string; baseline: ReadonlySet<string> };
 
 export function useCanvasKeyboardNavigation() {
   const {
-    canvasRef, tree, view, outlineRows, visibleRows, levelNodes, slide, setSlide,
-    selected, setSelected, scope, expanded, setExpanded, toggle,
-    favoritesOnly, flatShortcutView, sortActive, searchActive, gridColumns, autoGridColumns,
-    multiIds, setMultiIds, toggleMulti, owned, busy, modal, ops, drag, displayLimit, setDisplayLimit, editNode, openNodeOperation,
+    canvasRef,
+    tree,
+    view,
+    outlineRows,
+    visibleRows,
+    levelNodes,
+    slide,
+    setSlide,
+    selected,
+    setSelected,
+    scope,
+    expanded,
+    setExpanded,
+    toggle,
+    favoritesOnly,
+    flatShortcutView,
+    sortActive,
+    searchActive,
+    gridColumns,
+    autoGridColumns,
+    multiIds,
+    setMultiIds,
+    toggleMulti,
+    canEdit,
+    busy,
+    modal,
+    ops,
+    drag,
+    displayLimit,
+    setDisplayLimit,
+    editNode,
+    openNodeOperation,
   } = useWorkspace();
   const range = useRef<Range | null>(null);
   const pending = useRef<{ id: string; treeId: string } | null>(null);
 
   function focusNode(id: string, scroll = true) {
-    const row = canvasRef.current?.querySelector<HTMLElement>('[data-node-id="' + CSS.escape(id) + '"]:not([inert]):not([data-motion-ghost])');
+    const row = canvasRef.current?.querySelector<HTMLElement>(
+      '[data-node-id="' + CSS.escape(id) + '"]:not([inert]):not([data-motion-ghost])',
+    );
     if (!row) return false;
     const label = row.querySelector<HTMLElement>("button.node-name");
     (label || row).focus({ preventScroll: true });
@@ -32,18 +67,43 @@ export function useCanvasKeyboardNavigation() {
   });
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
-    if (!tree || busy || modal || ops || drag?.current || event.defaultPrevented ||
-      event.nativeEvent.isComposing || event.altKey || event.metaKey) return;
+    if (
+      !tree ||
+      busy ||
+      modal ||
+      ops ||
+      drag?.current ||
+      event.defaultPrevented ||
+      event.nativeEvent.isComposing ||
+      event.altKey ||
+      event.metaKey
+    )
+      return;
     const { key } = event;
     const arrow = isNavigationArrow(key);
-    const singleBranchKey = event.ctrlKey && !event.shiftKey && (key === "ArrowLeft" || key === "ArrowRight") &&
+    const singleBranchKey =
+      event.ctrlKey &&
+      !event.shiftKey &&
+      (key === "ArrowLeft" || key === "ArrowRight") &&
       (view === "tree" || view === "table");
     if (event.ctrlKey && !singleBranchKey) return;
-    const slideKey = view === "slides" && !event.ctrlKey && !event.shiftKey && (key === "ArrowLeft" || key === "ArrowRight");
+    const slideKey =
+      view === "slides" &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      (key === "ArrowLeft" || key === "ArrowRight");
     if (arrow && !event.shiftKey && !singleBranchKey && !slideKey) return;
-    if (!arrow && (event.repeat || event.shiftKey || !["Enter", "Delete", "F2", "Escape"].includes(key))) return;
-    if (!(event.target instanceof Element) || isShortcutTextControl(event.target) ||
-      event.target.closest("[role=menu],[role=listbox],[role=dialog],audio,video")) return;
+    if (
+      !arrow &&
+      (event.repeat || event.shiftKey || !["Enter", "Delete", "F2", "Escape"].includes(key))
+    )
+      return;
+    if (
+      !(event.target instanceof Element) ||
+      isShortcutTextControl(event.target) ||
+      event.target.closest("[role=menu],[role=listbox],[role=dialog],audio,video")
+    )
+      return;
     const target = event.target;
     if (key === "Escape") {
       if (!multiIds.size) return;
@@ -55,7 +115,8 @@ export function useCanvasKeyboardNavigation() {
     if (slideKey && levelNodes.length > 1 && !target.closest("[role=separator]")) {
       event.preventDefault();
       const direction = getComputedStyle(event.currentTarget).direction === "rtl";
-      const index = (slide + visibleKeyboardStep(key, direction) + levelNodes.length) % levelNodes.length;
+      const index =
+        (slide + visibleKeyboardStep(key, direction) + levelNodes.length) % levelNodes.length;
       pending.current = { id: levelNodes[index].id, treeId: tree.id };
       setSlide(index);
       return;
@@ -67,7 +128,11 @@ export function useCanvasKeyboardNavigation() {
     const all = arrow ? bulkExpansionCommand(view, key, event.shiftKey, rtl) : null;
     if (all) {
       event.preventDefault();
-      if (event.repeat || hierarchyExpansionBlock(view, favoritesOnly || flatShortcutView, sortActive, searchActive)) return;
+      if (
+        event.repeat ||
+        hierarchyExpansionBlock(view, favoritesOnly || flatShortcutView, sortActive, searchActive)
+      )
+        return;
       range.current = null;
       pending.current = null;
       if (all === "collapse" && id) {
@@ -80,21 +145,26 @@ export function useCanvasKeyboardNavigation() {
       setExpanded(all === "expand" ? branchIds(tree.nodes) : new Set());
       return;
     }
-    const rows = view === "tree" ? outlineRows.map(r => r.node)
-      : view === "table" ? visibleRows.map(r => r.node) : levelNodes;
-    const anchorIndex = rows.findIndex(node => node.id === (id ?? selected));
-    const index = view === "slides" ? Math.max(0, Math.min(slide, rows.length - 1)) : Math.max(0, anchorIndex);
+    const rows =
+      view === "tree"
+        ? outlineRows.map((r) => r.node)
+        : view === "table"
+          ? visibleRows.map((r) => r.node)
+          : levelNodes;
+    const anchorIndex = rows.findIndex((node) => node.id === (id ?? selected));
+    const index =
+      view === "slides" ? Math.max(0, Math.min(slide, rows.length - 1)) : Math.max(0, anchorIndex);
     const anchor = rows[index];
     if (!anchor) return;
     if (key === "Enter") {
       event.preventDefault();
       range.current = null;
-      if (owned) toggleMulti(anchor.id);
+      if (canEdit) toggleMulti(anchor.id);
       else setSelected(anchor.id);
       return;
     }
     if (key === "F2" || key === "Delete") {
-      if (!owned) return;
+      if (!canEdit) return;
       event.preventDefault();
       range.current = null;
       if (key === "F2" && !(multiIds.has(anchor.id) && multiIds.size > 1)) editNode(anchor);
@@ -109,34 +179,64 @@ export function useCanvasKeyboardNavigation() {
     const horizontal = key === "ArrowLeft" || key === "ArrowRight";
     const hierarchical = view === "tree" || view === "table";
     if (!event.shiftKey) range.current = null;
-    function later(id: string) { pending.current = { id, treeId: tree!.id }; }
+    function later(id: string) {
+      pending.current = { id, treeId: tree!.id };
+    }
 
     let nextIndex = index + step;
-    if (!event.shiftKey && horizontal && hierarchical && !favoritesOnly && !flatShortcutView && !sortActive && !searchActive) {
-      const hasChildren = tree.nodes.some(node => node.parentId === anchor.id);
+    if (
+      !event.shiftKey &&
+      horizontal &&
+      hierarchical &&
+      !favoritesOnly &&
+      !flatShortcutView &&
+      !sortActive &&
+      !searchActive
+    ) {
+      const hasChildren = tree.nodes.some((node) => node.parentId === anchor.id);
       if (step > 0) {
-        if (hasChildren && !expanded.has(anchor.id)) { toggle(anchor.id); return; }
+        if (hasChildren && !expanded.has(anchor.id)) {
+          toggle(anchor.id);
+          return;
+        }
         nextIndex = rows[index + 1]?.parentId === anchor.id ? index + 1 : index;
       } else {
-        if (hasChildren && expanded.has(anchor.id)) { toggle(anchor.id); return; }
-        nextIndex = rows.findIndex(node => node.id === anchor.parentId);
+        if (hasChildren && expanded.has(anchor.id)) {
+          toggle(anchor.id);
+          return;
+        }
+        nextIndex = rows.findIndex((node) => node.id === anchor.parentId);
       }
     }
     const next = rows[nextIndex];
     if (!next || next.id === anchor.id) return;
-    if (event.shiftKey && owned) {
-      const start = range.current?.area === area && range.current.last === anchor.id
-        ? range.current : { area, anchor: anchor.id, last: anchor.id, baseline: multiIds };
-      const selection = keyboardRange(rows.map(node => node.id), start.anchor, next.id, start.baseline);
+    if (event.shiftKey && canEdit) {
+      const start =
+        range.current?.area === area && range.current.last === anchor.id
+          ? range.current
+          : { area, anchor: anchor.id, last: anchor.id, baseline: multiIds };
+      const selection = keyboardRange(
+        rows.map((node) => node.id),
+        start.anchor,
+        next.id,
+        start.baseline,
+      );
       range.current = { ...start, last: next.id };
       setMultiIds(selection);
     }
-    if (view === "slides") { later(next.id); setSlide(nextIndex); }
-    else if (!focusNode(next.id)) {
+    if (view === "slides") {
+      later(next.id);
+      setSlide(nextIndex);
+    } else if (!focusNode(next.id)) {
       later(next.id);
       if (nextIndex >= displayLimit) setDisplayLimit(Math.ceil((nextIndex + 1) / 200) * 200);
     }
   }
 
-  return { navigate, resetKeyboardRange: () => { range.current = null; } };
+  return {
+    navigate,
+    resetKeyboardRange: () => {
+      range.current = null;
+    },
+  };
 }

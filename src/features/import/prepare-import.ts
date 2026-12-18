@@ -35,10 +35,7 @@ async function uploadImages(
       const response = await fetch(data);
       const blob = await response.blob();
       const form = new FormData();
-      form.append(
-        "file",
-        new File([blob], "imported-image.png", { type: blob.type }),
-      );
+      form.append("file", new File([blob], "imported-image.png", { type: blob.type }));
       const upload = await fetch("/api/media", { method: "POST", body: form });
       const result = (await upload.json()) as { url: string; error?: string };
       if (!upload.ok) throw Error(result.error || messages.imageUploadFailed);
@@ -56,27 +53,16 @@ export async function prepareImport({
   images,
   uploaded,
 }: ImportPreparation): Promise<
-  | { kind: "new"; nodes: Node[] }
-  | { kind: "insertion"; insertion: ImportInsertion }
+  { kind: "new"; nodes: Node[] } | { kind: "insertion"; insertion: ImportInsertion }
 > {
   let nodes = structuredClone(previewNodes);
   // Validate the target before translation or file uploads.
   destination?.assertCurrent();
   const insertion = destination
-    ? importIntoTree(
-        destination.tree,
-        nodes,
-        definitions,
-        destination.parent,
-        destination.position,
-      )
+    ? importIntoTree(destination.tree, nodes, definitions, destination.parent, destination.position)
     : null;
   if (automaticTranslation) {
-    nodes = await translateTreeData(
-      validateNodes(nodes),
-      definitions,
-      destination?.tree.id,
-    );
+    nodes = await translateTreeData(validateNodes(nodes), definitions, destination?.tree.id);
     destination?.assertCurrent();
   }
   await uploadImages(nodes, images, uploaded);

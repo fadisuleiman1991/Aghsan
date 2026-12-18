@@ -1,15 +1,15 @@
 "use client";
 import { useSyncExternalStore } from "react";
 
-// Match the existing width breakpoint, but leave touch-first screens alone.
-const query = "(min-width: 761px) and (hover: hover) and (pointer: fine)";
+// Layout follows viewport width; touch and mouse input can coexist on large screens.
+export const desktopWorkspaceMediaQuery = "(min-width: 761px)";
 function subscribe(notify: () => void) {
-  const media = window.matchMedia?.(query);
+  const media = window.matchMedia?.(desktopWorkspaceMediaQuery);
   media?.addEventListener?.("change", notify);
   return () => media?.removeEventListener?.("change", notify);
 }
 function getSnapshot() {
-  return window.matchMedia?.(query).matches ?? false;
+  return window.matchMedia?.(desktopWorkspaceMediaQuery).matches ?? false;
 }
 export function useDesktopWorkspace() {
   return useSyncExternalStore(subscribe, getSnapshot, () => false);

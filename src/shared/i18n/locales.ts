@@ -4,8 +4,7 @@ export const supportedLanguages = ["ar", "en", "de"] as const;
 export type Language = (typeof supportedLanguages)[number];
 export const fontStacks = {
   arabic: '"Aghsan Arabic", "Aghsan Latin", Tahoma, Arial, sans-serif',
-  latin:
-    '"Aghsan Latin", "Aghsan Arabic", system-ui, -apple-system, "Segoe UI", sans-serif',
+  latin: '"Aghsan Latin", "Aghsan Arabic", system-ui, -apple-system, "Segoe UI", sans-serif',
   code: 'ui-monospace, "Cascadia Code", Consolas, "Aghsan Arabic", monospace',
 };
 export const locales: Record<

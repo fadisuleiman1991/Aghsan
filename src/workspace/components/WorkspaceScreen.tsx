@@ -3,11 +3,11 @@ import { useSpatialFocus, workspaceFocusOrder } from "../../shared/ui/spatial-fo
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "../../shared/i18n/translations";
-import CardFacesInfo from "../../features/tree-editor/components/CardFacesInfo";
-import CardFacesEditor from "../../features/tree-editor/components/CardFacesEditor";
-import LeaveTreeDialog from "../../features/tree-editor/components/LeaveTreeDialog";
+import CardFacesInfo from "../../features/tree-editor/components/cards/CardFacesInfo";
+import CardFacesEditor from "../../features/tree-editor/components/cards/CardFacesEditor";
+import LeaveTreeDialog from "../../features/tree-editor/components/tree-settings/LeaveTreeDialog";
 import DraftsDialog from "../../features/drafts/components/DraftsDialog";
-import Dialog from "../../shared/ui/Dialog";
+import Dialog, { type DialogViewStore } from "../../shared/ui/Dialog";
 import ImportFileInput from "../../features/import/components/ImportFileInput";
 import TransferInfo from "../../features/export/components/TransferInfo";
 import UpdateNotice from "./UpdateNotice";
@@ -46,17 +46,17 @@ import type { SystemTreeKind } from "../../features/app-management/system-tree-m
 import LibrarySettings from "../../features/library/components/LibrarySettings";
 import LibrarySidebar from "../../features/library/components/LibrarySidebar";
 import InterfaceProfileSettings from "../../features/preferences/components/InterfaceProfileSettings";
-import NodeRelationsDialog from "../../features/tree-editor/components/NodeRelationsDialog";
-import NodeLevelsDialog from "../../features/tree-editor/components/NodeLevelsDialog";
-import NodeDialog from "../../features/tree-editor/components/NodeDialog";
-import NodeOperations from "../../features/tree-editor/components/NodeOperations";
-import PropertySchemaDialog from "../../features/tree-editor/components/PropertySchemaDialog";
+import NodeRelationsDialog from "../../features/tree-editor/components/tree-settings/NodeRelationsDialog";
+import NodeLevelsDialog from "../../features/tree-editor/components/tree-settings/NodeLevelsDialog";
+import NodeDialog from "../../features/tree-editor/components/node-actions/NodeDialog";
+import NodeOperations from "../../features/tree-editor/components/node-actions/NodeOperations";
+import PropertySchemaDialog from "../../features/tree-editor/components/tree-settings/PropertySchemaDialog";
 import LanguagePacksDialog from "../../features/preferences/components/LanguagePacksDialog";
 import ResetDialog from "../../features/preferences/components/ResetDialog";
-import TreeCreationInfo from "../../features/tree-editor/components/TreeCreationInfo";
-import TreeDialog from "../../features/tree-editor/components/TreeDialog";
-import TreeNameDialog from "../../features/tree-editor/components/TreeNameDialog";
-import TreeOpsDialog from "../../features/tree-editor/components/TreeOpsDialog";
+import TreeCreationInfo from "../../features/tree-editor/components/tree-settings/TreeCreationInfo";
+import TreeDialog from "../../features/tree-editor/components/tree-settings/TreeDialog";
+import TreeNameDialog from "../../features/tree-editor/components/tree-settings/TreeNameDialog";
+import TreeOpsDialog from "../../features/tree-editor/components/tree-settings/TreeOpsDialog";
 import TypesDialog from "../../features/meta/components/TypesDialog";
 import WorkspaceActionConfirmation from "./WorkspaceActionConfirmation";
 import WorkspaceContent from "./WorkspaceContent";
@@ -66,12 +66,20 @@ import DesktopApplicationMenu, { type DesktopApplicationRoutes } from "./Desktop
 
 const SystemTreePicker = lazy(() => import("../../features/app-management/SystemTreePicker"));
 const SystemTreeWorkspace = lazy(() => import("../../features/app-management/SystemTreeWorkspace"));
-const CommunityDirectory = lazy(() => import("../../features/accounts/components/CommunityDirectory"));
+const CommunityDirectory = lazy(
+  () => import("../../features/accounts/components/CommunityDirectory"),
+);
+const TreePermissionsDialog = lazy(
+  () => import("../../features/collaboration/components/TreePermissionsDialog"),
+);
+const MyPermissionsDialog = lazy(
+  () => import("../../features/collaboration/components/MyPermissionsDialog"),
+);
 const TrainingWorkspace = lazy(() => import("../../features/training/TrainingWorkspace"));
 
 export default function WorkspaceScreen() {
   const [training, setTraining] = useState(false);
-  const [systemTree,setSystemTree] = useState<SystemTreeKind|null>(null);
+  const [systemTree, setSystemTree] = useState<SystemTreeKind | null>(null);
   const away = training || !!systemTree;
   const systemLeaveGuard = useRef<((action: () => void) => void) | null>(null);
   const workspace = useWorkspace();
@@ -107,15 +115,23 @@ export default function WorkspaceScreen() {
   useSpatialFocus(motionRoot, workspaceFocusOrder);
   const desktop = useDesktopWorkspace();
   const { count: recoveryRequests, refresh: refreshRecoveryRequests } = useAdminRecoveryCount(
-    user?.role === "admin" && !user.must_change ? user.id : null, modal === "settings",
+    user?.role === "admin" && !user.must_change ? user.id : null,
+    modal === "settings",
   );
   const recentIds = useRecentTrees(user?.id ?? null, tree && !isMetaTree(tree) ? tree.id : null);
   const { showArchived } = useShowArchivedLibrary();
-  const hiddenLibraryFolders = useMemo(() => archivedLibraryFolders(workspace.folders), [workspace.folders]);
-  const recentTrees = availableRecentTrees(recentIds, workspace.trees, user?.id)
-    .filter(tree => showArchived || !treeArchivedInLibrary(tree, hiddenLibraryFolders));
+  const hiddenLibraryFolders = useMemo(
+    () => archivedLibraryFolders(workspace.folders),
+    [workspace.folders],
+  );
+  const recentTrees = availableRecentTrees(recentIds, workspace.trees, user?.id).filter(
+    (tree) => showArchived || !treeArchivedInLibrary(tree, hiddenLibraryFolders),
+  );
   function inLibrary(action: () => void) {
-    const run = () => { setSystemTree(null); action(); };
+    const run = () => {
+      setSystemTree(null);
+      action();
+    };
     if (systemTree && systemLeaveGuard.current) {
       // Close any app-wide dialog before asking about unsaved layout changes.
       setModal(null);
@@ -134,7 +150,9 @@ export default function WorkspaceScreen() {
     if (busy) return;
     workspace.setSidebar(false);
     setModal(null);
-    inLibrary(() => { if (tree?.id !== id) void openTree(id); });
+    inLibrary(() => {
+      if (tree?.id !== id) void openTree(id);
+    });
   }
   function startTraining() {
     setModal(null);
@@ -145,19 +163,35 @@ export default function WorkspaceScreen() {
     goHome();
   }
   const applicationMenu: DesktopApplicationRoutes = {
-    workspace, recentTrees, inLibrary,
+    workspace,
+    recentTrees,
+    inLibrary,
     onOpenPicker: () => setModal("openTreePicker"),
-    onOpenTree: openFromLibrary, onSystemTree: openSystemTree, onTraining: startTraining,
+    onOpenTree: openFromLibrary,
+    onSystemTree: openSystemTree,
+    onTraining: startTraining,
   };
-  const systemSidebar = systemTree && <WorkspaceContext.Provider value={{
-    ...workspace,
-    tree: null, // The ordinary editor is not the active library selection.
-    openTree: async id => { openFromLibrary(id); },
-    goHome: () => inLibrary(openHomeFromSystemTree),
-  }}>
-    <LibrarySidebar desktop={desktop} recoveryRequests={recoveryRequests} onCreateTree={inLibrary} />
-  </WorkspaceContext.Provider>;
-  const dialogs = <>
+  const systemSidebar = systemTree && (
+    <WorkspaceContext.Provider
+      value={{
+        ...workspace,
+        tree: null, // The ordinary editor is not the active library selection.
+        openTree: async (id) => {
+          openFromLibrary(id);
+        },
+        goHome: () => inLibrary(openHomeFromSystemTree),
+      }}
+    >
+      <LibrarySidebar
+        desktop={desktop}
+        recoveryRequests={recoveryRequests}
+        onCreateTree={inLibrary}
+      />
+    </WorkspaceContext.Provider>
+  );
+  const dialogViews = useRef<DialogViewStore>(new Map());
+  const dialogs = (
+    <>
       {<NodeOperations />}
       {modal === "languageSettings" && (
         <LanguagePacksDialog
@@ -171,16 +205,28 @@ export default function WorkspaceScreen() {
           open
           allowChild
           navigationKey={modal + ":" + dialogDepth}
+          viewKey={
+            workspace.modalInstance === undefined ? undefined : String(workspace.modalInstance)
+          }
+          viewStore={dialogViews.current}
           keyboardGroups={dialog?.keyboardGroups}
+          expandable={dialog?.expandable}
           title={dialog && $tr(dialog.title)}
           className={dialog?.className ?? "modal"}
           busy={busy}
           onCloseRequest={closeModal}
           headingActions={
-            modal === "tree" ? <TreeCreationInfo /> : modal === "cardFaces" ? <CardFacesInfo /> : archive || modal === "importArchivePreview" ? (
+            modal === "tree" ? (
+              <TreeCreationInfo />
+            ) : modal === "cardFaces" ? (
+              <CardFacesInfo />
+            ) : archive || modal === "importArchivePreview" ? (
               <TransferInfo kind={archive?.operation ?? "import"} archive />
             ) : ["import", "importPreview", "export"].includes(modal) ? (
-              <TransferInfo kind={modal === "export" ? "export" : "import"} importWarnings={importFlow.importWarnings} />
+              <TransferInfo
+                kind={modal === "export" ? "export" : "import"}
+                importWarnings={importFlow.importWarnings}
+              />
             ) : undefined
           }
         >
@@ -189,38 +235,64 @@ export default function WorkspaceScreen() {
               {error}
             </p>
           )}
-          {modal === "archivedTrees" && dialog?.canRender && <ArchivedTreesDialog onOpen={openFromLibrary} />}
+          {(modal === "treePermissions" || modal === "myTreePermissions") && dialog?.canRender && (
+            <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
+              {modal === "treePermissions" ? (
+                <TreePermissionsDialog key={tree?.id} />
+              ) : (
+                <MyPermissionsDialog key={user?.id} />
+              )}
+            </Suspense>
+          )}
+          {modal === "archivedTrees" && dialog?.canRender && (
+            <ArchivedTreesDialog onOpen={openFromLibrary} />
+          )}
           {modal === "openTreePicker" && <OpenTreePicker onOpen={openFromLibrary} />}
           {modal === "cardFaces" && <CardFacesEditor key={tree?.id} />}
           {modal === "properties" && <PropertySchemaDialog key={tree?.id} />}
           {modal === "interfaceModes" && <InterfaceProfileSettings />}
           {modal === "nodeLevels" && <NodeLevelsDialog key={tree?.id} />}
           {modal === "relationTypes" && <NodeRelationsDialog key={tree?.id} />}
-          {modal === "adminUsers" && dialog?.canRender && <AdminUsersDialog desktop={desktop} onRecoveryChange={refreshRecoveryRequests} />}
+          {modal === "adminUsers" && dialog?.canRender && (
+            <AdminUsersDialog desktop={desktop} onRecoveryChange={refreshRecoveryRequests} />
+          )}
           {user && !user.must_change && <LibraryTransferScope />}
           {modal === "backups" && dialog?.canRender && <BackupsDialog />}
           {<AuthenticationDialog />}
-          {(modal === "tree" || modal === "folderFromTree" || modal === "folderParent") && <TreeDialog />}
+          {(modal === "tree" || modal === "folderFromTree" || modal === "folderParent") && (
+            <TreeDialog />
+          )}
           {<NodeDialog />}
           {<TreeOpsDialog />}
           {modal === "treeName" && <TreeNameDialog key={tree?.id} />}
           {<ExportDialog />}
           {modal === "types" && <TypesDialog desktop={desktop} />}
-          {(modal === "folder" || modal === "folderFromTree" || modal === "folderParent") && <FolderDialog key={folderForm.id ?? ("new:" + dialogDepth)} />}
+          {(modal === "folder" || modal === "folderFromTree" || modal === "folderParent") && (
+            <FolderDialog key={folderForm.id ?? "new:" + dialogDepth} />
+          )}
           {<FolderOpsDialog />}
           {<ApprovalsDialog />}
           {<ImportDialog />}
           {<ChatDialog />}
           {<ImportPreviewDialog />}
-          {modal === "appManagement" && <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
-            <SystemTreePicker onOpen={openSystemTree} onLibrary={() => openSystemTree("library")} />
-          </Suspense>}
-          {modal === "settings" && <LibrarySettings recoveryRequests={recoveryRequests} onTraining={startTraining} />}
+          {modal === "appManagement" && (
+            <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
+              <SystemTreePicker
+                onOpen={openSystemTree}
+                onLibrary={() => openSystemTree("library")}
+              />
+            </Suspense>
+          )}
+          {modal === "settings" && (
+            <LibrarySettings recoveryRequests={recoveryRequests} onTraining={startTraining} />
+          )}
           <WorkspaceActionConfirmation />
           {<AccountDialog />}
-          {modal === "community" && dialog?.canRender && <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
-            <CommunityDirectory />
-          </Suspense>}
+          {modal === "community" && dialog?.canRender && (
+            <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
+              <CommunityDirectory />
+            </Suspense>
+          )}
           {modal === "drafts" && <DraftsDialog />}
           {<ForgotDialog />}
           {<ResetDialog />}
@@ -229,57 +301,90 @@ export default function WorkspaceScreen() {
       )}
       <LeaveTreeDialog />
       <ImportFileInput />
-  </>;
-  return (<>
-    <WorkspaceTranslationAuditProvider><div
-      className="app-shell"
-      style={away ? { visibility: "hidden", position: "fixed", inset: 0, pointerEvents: "none" } : undefined}
-      inert={away || undefined}
-      ref={motionRoot}
-      data-desktop-workspace={desktop || undefined}
-      data-motion-tree={tree?.id || ""}
-      data-motion-scope={scope || ""}
-      data-motion-depth={tree ? nodePath(tree.nodes, scope).length : 0}
-      data-motion-view={view}
-      data-motion-slide={slide}
-      data-motion-slide-transition={slideFormat?.transition === false ? "off" : undefined}
-      data-motion-modal={modal || ""}
-      data-motion-dialog-depth={dialogDepth || 0}
-    >
-      {busy && (
+    </>
+  );
+  return (
+    <>
+      <WorkspaceTranslationAuditProvider>
         <div
-          className="motion-busy-status"
-          role="status"
-          data-motion-key="busy"
+          className="app-shell"
+          style={
+            away
+              ? { visibility: "hidden", position: "fixed", inset: 0, pointerEvents: "none" }
+              : undefined
+          }
+          inert={away || undefined}
+          ref={motionRoot}
+          data-desktop-workspace={desktop || undefined}
+          data-motion-tree={tree?.id || ""}
+          data-motion-scope={scope || ""}
+          data-motion-depth={tree ? nodePath(tree.nodes, scope).length : 0}
+          data-motion-view={view}
+          data-motion-slide={slide}
+          data-motion-slide-transition={slideFormat?.transition === false ? "off" : undefined}
+          data-motion-modal={modal || ""}
+          data-motion-dialog-depth={dialogDepth || 0}
         >
-          <LoaderCircle size={16} />
-          {$tr(messages.operationInProgress)}
+          {busy && (
+            <div className="motion-busy-status" role="status" data-motion-key="busy">
+              <LoaderCircle size={16} />
+              {$tr(messages.operationInProgress)}
+            </div>
+          )}
+          {!systemTree && <LibrarySidebar desktop={desktop} recoveryRequests={recoveryRequests} />}
+          <div className="workspace">
+            <WorkspaceHeader />
+            {desktop && !away && <DesktopApplicationMenu application={applicationMenu} />}
+            <UpdateNotice />
+            {(error || notice) && (
+              <Toast
+                text={error || notice}
+                error={!!error}
+                className="workspace-normal-toast"
+                focusGroup="header"
+                onDismiss={() => {
+                  setError("");
+                  setNotice("");
+                }}
+              />
+            )}
+            {draftError && <p role="alert">{draftError}</p>}
+            {!away && <WorkspaceContent desktop={desktop} />}
+          </div>
+          {!systemTree && dialogs}
         </div>
+        {systemTree && createPortal(dialogs, document.body)}
+      </WorkspaceTranslationAuditProvider>
+      {systemTree && (
+        <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
+          <SystemTreeWorkspace
+            key={systemTree}
+            kind={systemTree}
+            onExit={openHomeFromSystemTree}
+            application={applicationMenu}
+            navigationGuard={systemLeaveGuard}
+            librarySidebar={systemSidebar}
+          />
+        </Suspense>
       )}
-      {!systemTree && <LibrarySidebar desktop={desktop} recoveryRequests={recoveryRequests} />}
-      <div className="workspace">
-        <WorkspaceHeader />
-        {desktop && !away && <DesktopApplicationMenu application={applicationMenu} />}
-        <UpdateNotice />
-        {(error || notice) && <Toast text={error || notice} error={!!error} className="workspace-normal-toast" focusGroup="header"
-          onDismiss={() => { setError(""); setNotice(""); }} />}
-        {draftError && <p role="alert">{draftError}</p>}
-        {!away && <WorkspaceContent desktop={desktop} />}
-      </div>
-      {!systemTree && dialogs}
-    </div>
-    {systemTree && createPortal(dialogs, document.body)}
-    </WorkspaceTranslationAuditProvider>
-    {systemTree && <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
-      <SystemTreeWorkspace key={systemTree} kind={systemTree} onExit={openHomeFromSystemTree}
-        application={applicationMenu} navigationGuard={systemLeaveGuard} librarySidebar={systemSidebar} />
-    </Suspense>}
-    {training && <Suspense fallback={<div className="training-loading" role="status">{$tr(messages.preparingYourWorkspace)}</div>}>
-      <TrainingWorkspace onExit={() => {
-        setTraining(false);
-        requestAnimationFrame(() => motionRoot.current?.querySelector<HTMLElement>(".library-settings-toggle")?.focus());
-      }} />
-    </Suspense>}
+      {training && (
+        <Suspense
+          fallback={
+            <div className="training-loading" role="status">
+              {$tr(messages.preparingYourWorkspace)}
+            </div>
+          }
+        >
+          <TrainingWorkspace
+            onExit={() => {
+              setTraining(false);
+              requestAnimationFrame(() =>
+                motionRoot.current?.querySelector<HTMLElement>(".library-settings-toggle")?.focus(),
+              );
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

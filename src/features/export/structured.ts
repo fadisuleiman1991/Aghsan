@@ -16,8 +16,7 @@ export function downloadJson(tree: Tree) {
             name: tree.name,
             type: tree.type,
             color: tree.color,
-            propertyDefinitions:
-              tree.propertyDefinitions || inferDefinitions(tree.nodes),
+            propertyDefinitions: tree.propertyDefinitions || inferDefinitions(tree.nodes),
             nodes: tree.nodes,
             taskStages: tree.taskStages,
             nodeLevels: tree.nodeLevels,

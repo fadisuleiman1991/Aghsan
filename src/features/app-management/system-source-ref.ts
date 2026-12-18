@@ -6,5 +6,9 @@ export function systemSourceReference(path: string) {
 
 export function systemSourcePath(value: string) {
   if (!value.startsWith(prefix)) return null;
-  try { return decodeURIComponent(value.slice(prefix.length)); } catch { return ""; }
+  try {
+    return decodeURIComponent(value.slice(prefix.length));
+  } catch {
+    return "";
+  }
 }

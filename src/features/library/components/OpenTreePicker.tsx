@@ -16,8 +16,11 @@ export default function OpenTreePicker({ onOpen }: { onOpen: (id: string) => voi
   const [expanded, setExpanded] = useState(() => new Set(workspace.folderExpanded));
   const folderExpanded = new Set(expanded);
   if (librarySearch.trim() && libraryView === "folders") {
-    const parents = new Map(workspace.folders.map(folder => [folder.id, folder.parent]));
-    for (const tree of selectLibraryTrees(workspace.trees, { language: activeLanguage, search: librarySearch })) {
+    const parents = new Map(workspace.folders.map((folder) => [folder.id, folder.parent]));
+    for (const tree of selectLibraryTrees(workspace.trees, {
+      language: activeLanguage,
+      search: librarySearch,
+    })) {
       const visited = new Set<string>();
       for (let folder = tree.folder; folder && !visited.has(folder); folder = parents.get(folder)) {
         visited.add(folder);
@@ -25,15 +28,25 @@ export default function OpenTreePicker({ onOpen }: { onOpen: (id: string) => voi
       }
     }
   }
-  return <WorkspaceContext.Provider value={{
-    ...workspace, librarySearch, setLibrarySearch, folderExpanded, setFolderExpanded: setExpanded,
-    openTree: async id => { if (!workspace.busy) onOpen(id); },
-  }}>
-    <div className="open-tree-picker">
-      <LibrarySearch value={librarySearch} onValueChange={setLibrarySearch} t={workspace.$tr} />
-      <nav className="library ui-scroll-region" aria-label={workspace.$tr(m.mainLibrary)}>
-        <LibraryCatalog view={libraryView} browse />
-      </nav>
-    </div>
-  </WorkspaceContext.Provider>;
+  return (
+    <WorkspaceContext.Provider
+      value={{
+        ...workspace,
+        librarySearch,
+        setLibrarySearch,
+        folderExpanded,
+        setFolderExpanded: setExpanded,
+        openTree: async (id) => {
+          if (!workspace.busy) onOpen(id);
+        },
+      }}
+    >
+      <div className="open-tree-picker">
+        <LibrarySearch value={librarySearch} onValueChange={setLibrarySearch} t={workspace.$tr} />
+        <nav className="library ui-scroll-region" aria-label={workspace.$tr(m.mainLibrary)}>
+          <LibraryCatalog view={libraryView} browse />
+        </nav>
+      </div>
+    </WorkspaceContext.Provider>
+  );
 }

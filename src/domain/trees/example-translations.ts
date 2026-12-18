@@ -19,6 +19,8 @@ export function exampleTranslations(translate: ExampleTranslate) {
       }
       return source;
     },
-    rows() { return [...entries.values()]; },
+    rows() {
+      return [...entries.values()];
+    },
   };
 }

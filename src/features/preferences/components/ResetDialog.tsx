@@ -43,7 +43,10 @@ export default function ResetDialog() {
       >
         <p>{$tr(messages.allPreviousSessionsForThisAccountWill)}</p>
         <label>
-          <span>{$tr(messages.newPassword)}<RequiredMark /></span>
+          <span>
+            {$tr(messages.newPassword)}
+            <RequiredMark />
+          </span>
           <PasswordInput
             value={auth.newPassword}
             onChange={(e) => setAuth({ ...auth, newPassword: e.target.value })}
@@ -52,7 +55,7 @@ export default function ResetDialog() {
             required
             autoComplete="new-password"
           />
-          <small>{$tr(messages.passwordLength)}</small>
+          <small className="action-hint">{$tr(messages.passwordLength)}</small>
         </label>
         <div className="account-recovery-actions">
           <ActionButton type="submit" className="button primary" disabled={busy}>

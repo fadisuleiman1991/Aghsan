@@ -6,7 +6,7 @@ type Run = { siblings: Node[]; first: number; last: number; roots: Node[] };
 
 /** Use original sibling order to identify independent, contiguous selected runs. */
 function siblingRuns(nodes: Node[], roots: Node[]): Run[] {
-  const members = new Set(roots.map(node => node.id));
+  const members = new Set(roots.map((node) => node.id));
   const result: Run[] = [];
   const positions = new Map<Node[], Map<string, number>>();
   for (const root of roots) {
@@ -26,16 +26,22 @@ function siblingRuns(nodes: Node[], roots: Node[]): Run[] {
 }
 
 export function moveSelectedBranchesOneLevel(
-  nodes: Node[], selection: ReadonlySet<string>, mode: BranchMove,
+  nodes: Node[],
+  selection: ReadonlySet<string>,
+  mode: BranchMove,
   validate: (next: Node[]) => Node[] = validateNodes,
 ) {
   const roots = selectedBranchRoots(nodes, selection);
   const runs = siblingRuns(nodes, roots);
-  const selectedRoots = new Set(roots.map(node => node.id));
+  const selectedRoots = new Set(roots.map((node) => node.id));
   const originalIndex = nodeIndex(nodes);
   const protectedAncestors = new Set<string>();
   for (const root of roots) {
-    for (let id = root.parentId; id && !protectedAncestors.has(id); id = originalIndex.byId.get(id)?.parentId ?? null)
+    for (
+      let id = root.parentId;
+      id && !protectedAncestors.has(id);
+      id = originalIndex.byId.get(id)?.parentId ?? null
+    )
       protectedAncestors.add(id);
   }
 
@@ -53,27 +59,34 @@ export function moveSelectedBranchesOneLevel(
 
     const destination = indent ? previous.id : parent!.parentId;
     const outer = indent ? [] : children(next, destination);
-    const before = indent ? undefined : outer[outer.findIndex(node => node.id === parent!.id) + 1]?.id;
+    const before = indent
+      ? undefined
+      : outer[outer.findIndex((node) => node.id === parent!.id) + 1]?.id;
     const attempt = (branches: Node[]) => {
       try {
-        const updated = relocateSelectedBranches(next, new Set(branches.map(node => node.id)), destination, before);
+        const updated = relocateSelectedBranches(
+          next,
+          new Set(branches.map((node) => node.id)),
+          destination,
+          before,
+        );
         if (updated === next) return;
         next = validate(updated);
-        branches.forEach(node => moved.add(node.id));
+        branches.forEach((node) => moved.add(node.id));
       } catch {
         // An incompatible branch must not stop other eligible ones.
-        if (branches.length > 1) branches.forEach(node => attempt([node]));
+        if (branches.length > 1) branches.forEach((node) => attempt([node]));
       }
     };
     attempt(run.roots);
-    const movedHere = run.roots.filter(node => moved.has(node.id));
+    const movedHere = run.roots.filter((node) => moved.has(node.id));
     if (!movedHere.length) continue;
 
     let extras: string[] = [];
     let extrasParent = destination;
     let extrasBefore: string | undefined;
     if (mode === "indentOnly" || mode === "outdentOnly") {
-      extras = movedHere.flatMap(node => children(nodes, node.id).map(child => child.id));
+      extras = movedHere.flatMap((node) => children(nodes, node.id).map((child) => child.id));
       if (mode === "outdentOnly") {
         extrasParent = originalParent;
         extrasBefore = run.siblings[run.last + 1]?.id;
@@ -85,7 +98,10 @@ export function moveSelectedBranchesOneLevel(
       for (let i = run.last + 1; i < run.siblings.length; i++) {
         const sibling = run.siblings[i];
         if (selectedRoots.has(sibling.id)) break;
-        if (!protectedAncestors.has(sibling.id) && nodeIndex(next).byId.get(sibling.id)?.parentId === originalParent)
+        if (
+          !protectedAncestors.has(sibling.id) &&
+          nodeIndex(next).byId.get(sibling.id)?.parentId === originalParent
+        )
           extras.push(sibling.id);
       }
     }
@@ -97,11 +113,11 @@ export function moveSelectedBranchesOneLevel(
         try {
           next = validate(relocateSelectedBranches(next, new Set(ids), extrasParent, extrasBefore));
         } catch {
-          if (ids.length > 1) ids.forEach(id => applyExtras([id]));
+          if (ids.length > 1) ids.forEach((id) => applyExtras([id]));
         }
       };
       applyExtras(extras);
     }
   }
-  return { next, movedIds: roots.filter(node => moved.has(node.id)).map(node => node.id) };
+  return { next, movedIds: roots.filter((node) => moved.has(node.id)).map((node) => node.id) };
 }

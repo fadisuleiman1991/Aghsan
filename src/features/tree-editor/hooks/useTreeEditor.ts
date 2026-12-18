@@ -1,14 +1,31 @@
 "use client";
-import { validatePropertyLevels, validateRequiredPropertyChanges } from "../../../domain/properties/property-applicability";
-import { restoreRemovedTaskStages, validateTaskStages, type TaskStages } from "../../../domain/trees/task-stages";
-import { normalizeRelationTypes, validateNodeRelations, type RelationType } from "../../../domain/trees/node-relations";
-import { normalizeNodeLevels, validateRankedTree, type NodeLevel } from "../../../domain/trees/node-levels";
+import {
+  validatePropertyLevels,
+  validateRequiredPropertyChanges,
+} from "../../../domain/properties/property-applicability";
+import {
+  restoreRemovedTaskStages,
+  validateTaskStages,
+  type TaskStages,
+} from "../../../domain/trees/task-stages";
+import {
+  normalizeRelationTypes,
+  validateNodeRelations,
+  type RelationType,
+} from "../../../domain/trees/node-relations";
+import {
+  normalizeNodeLevels,
+  validateRankedTree,
+  type NodeLevel,
+} from "../../../domain/trees/node-levels";
 import { useState } from "react";
+import { messages } from "../../../shared/i18n/translations";
+import { collaboratorRole } from "../../collaboration/collaboration-ui-model";
 import { draftAuditChanges, type AuditActor } from "../../../domain/trees/node-audit";
 import type { Node, Tree } from "../../../domain/trees/model";
 import { isMetaTree, validateMetaNodes } from "../../../domain/meta/meta-tree";
 import { validateNodes } from "../../../domain/trees/model";
-import type { User } from "../../../infrastructure/cloudflare/server";
+import type { User } from "../../../shared/accounts/user";
 import type { PropertyDefinition } from "../../../domain/properties/tree-properties";
 import {
   inferDefinitions,
@@ -16,7 +33,10 @@ import {
   projectProperties,
   validateDefinitions,
 } from "../../../domain/properties/tree-properties";
-type TreeSnapshot = Pick<Tree, "nodes" | "draftNodeAudit" | "taskStages" | "nodeLevels" | "relationTypes"> & { propertyDefinitions: PropertyDefinition[] };
+type TreeSnapshot = Pick<
+  Tree,
+  "nodes" | "draftNodeAudit" | "taskStages" | "nodeLevels" | "relationTypes"
+> & { propertyDefinitions: PropertyDefinition[] };
 type ViewSnapshot = { restoreView: () => void; redoView: () => void };
 type Snapshot = TreeSnapshot | ViewSnapshot;
 const snapshot = (tree: Tree): TreeSnapshot =>
@@ -26,8 +46,7 @@ const snapshot = (tree: Tree): TreeSnapshot =>
     nodeLevels: tree.nodeLevels,
     relationTypes: tree.relationTypes,
     draftNodeAudit: tree.draftNodeAudit,
-    propertyDefinitions:
-      tree.propertyDefinitions || inferDefinitions(tree.nodes),
+    propertyDefinitions: tree.propertyDefinitions || inferDefinitions(tree.nodes),
   });
 export function useTreeEditor(
   user: User | null,
@@ -40,25 +59,68 @@ export function useTreeEditor(
     [past, setPast] = useState<Snapshot[]>([]),
     [future, setFuture] = useState<Snapshot[]>([]);
   const owned = !!tree && tree.owner === user?.id && !user?.must_change;
+  const role = user && !user.must_change && !isMetaTree(tree) ? collaboratorRole(tree) : null;
+  const canEdit = owned || role === "edit" || role === "propose";
+  const proposesEdits = !owned && role === "propose";
   function commit(
     nodes: Node[],
-    definitions = tree?.propertyDefinitions ||
-      inferDefinitions(tree?.nodes || []),
+    definitions = tree?.propertyDefinitions || inferDefinitions(tree?.nodes || []),
     relationTypes = tree?.relationTypes,
   ) {
-    if (!owned || !tree) return false;
+    if (!canEdit || !tree) return false;
     try {
       const propertyDefinitions = validateDefinitions(definitions),
-        clean = normalizeProperties(isMetaTree(tree) ? validateMetaNodes(nodes) : validateNodes(nodes), isMetaTree(tree) ? [] : propertyDefinitions);
-      if (!isMetaTree(tree)) {
+        clean = normalizeProperties(
+          isMetaTree(tree) ? validateMetaNodes(nodes) : validateNodes(nodes),
+          isMetaTree(tree) ? [] : propertyDefinitions,
+        );
+      if (isMetaTree(tree)) {
+        const former = new Map(tree.nodes.map((n) => [n.id, n]));
+        const current = new Map(nodes.map((n) => [n.id, n]));
+        const signature = (node: Node) =>
+          JSON.stringify([
+            node.parentId,
+            node.name,
+            node.kind,
+            node.color,
+            node.metaType,
+            node.metaVisibility,
+            node.description,
+            node.image,
+            node.props,
+          ]);
+        for (const n of tree.nodes)
+          if (n.id.startsWith("shared:")) {
+            const next = current.get(n.id);
+            if (!next || signature(next) !== signature(n))
+              throw Error(messages.collabSharedLibraryRow);
+          }
+        for (const n of clean) {
+          if (
+            n.metaSource?.startsWith("shared:") ||
+            (n.id.startsWith("shared:") && !former.has(n.id))
+          )
+            throw Error(messages.collabSharedLibraryRow);
+          n.metaPermissionGiven = former.get(n.id)?.metaPermissionGiven;
+          n.metaPermissionReceived = former.get(n.id)?.metaPermissionReceived;
+        }
+      } else {
         validateRankedTree(clean, tree.nodeLevels);
         validateNodeRelations(clean, relationTypes);
         validatePropertyLevels(propertyDefinitions, tree.nodeLevels);
         validateRequiredPropertyChanges(clean, tree.nodes, propertyDefinitions);
       }
       pushHistory(snapshot(tree));
-      const draftNodeAudit = isMetaTree(tree) ? undefined
-        : draftAuditChanges(clean, tree.nodes, tree.nodeAudit, tree.draftNodeAudit, Date.now(), actor);
+      const draftNodeAudit = isMetaTree(tree)
+        ? undefined
+        : draftAuditChanges(
+            clean,
+            tree.nodes,
+            tree.nodeAudit,
+            tree.draftNodeAudit,
+            Date.now(),
+            actor,
+          );
       setTree({ ...tree, nodes: clean, propertyDefinitions, relationTypes, draftNodeAudit });
       setDirty(true);
       return true;
@@ -68,14 +130,21 @@ export function useTreeEditor(
     }
   }
   function commitTaskStages(input: TaskStages) {
-    if (!owned || !tree || isMetaTree(tree)) return false;
+    if (!canEdit || !tree || isMetaTree(tree)) return false;
     try {
       const taskStages = validateTaskStages(input);
       if (JSON.stringify(taskStages) === JSON.stringify(tree.taskStages)) return true;
       pushHistory(snapshot(tree));
       const nodes = restoreRemovedTaskStages(tree.nodes, tree.taskStages, taskStages);
       const draftNodeAudit = nodes.some((node, i) => tree.nodes[i] !== node)
-        ? draftAuditChanges(nodes, tree.nodes, tree.nodeAudit, tree.draftNodeAudit, Date.now(), actor)
+        ? draftAuditChanges(
+            nodes,
+            tree.nodes,
+            tree.nodeAudit,
+            tree.draftNodeAudit,
+            Date.now(),
+            actor,
+          )
         : tree.draftNodeAudit;
       setTree({ ...tree, nodes, taskStages, draftNodeAudit });
       setDirty(true);
@@ -86,7 +155,7 @@ export function useTreeEditor(
     }
   }
   function commitNodeLevels(input: NodeLevel[]) {
-    if (!owned || !tree || isMetaTree(tree)) return false;
+    if (!canEdit || !tree || isMetaTree(tree)) return false;
     try {
       const nodeLevels = normalizeNodeLevels(input);
       validateRankedTree(tree.nodes, nodeLevels);
@@ -102,7 +171,7 @@ export function useTreeEditor(
     }
   }
   function commitRelationTypes(input: RelationType[]) {
-    if (!owned || !tree || isMetaTree(tree)) return false;
+    if (!canEdit || !tree || isMetaTree(tree)) return false;
     try {
       const relationTypes = normalizeRelationTypes(input);
       validateNodeRelations(tree.nodes, relationTypes);
@@ -117,10 +186,7 @@ export function useTreeEditor(
     }
   }
   function commitSchema(definitions: PropertyDefinition[]) {
-    return commit(
-      projectProperties(tree?.nodes || [], definitions),
-      definitions,
-    );
+    return commit(projectProperties(tree?.nodes || [], definitions), definitions);
   }
   function pushHistory(entry: Snapshot) {
     if (!tree) return;
@@ -131,7 +197,7 @@ export function useTreeEditor(
     setFuture([]);
   }
   function recordViewChange(restoreView: () => void, redoView: () => void) {
-    if (!tree || !owned) return;
+    if (!tree || !canEdit) return;
     redoView();
     pushHistory({ restoreView, redoView });
   }
@@ -171,6 +237,8 @@ export function useTreeEditor(
     future,
     setFuture,
     owned,
+    canEdit,
+    proposesEdits,
     commit,
     commitSchema,
     commitTaskStages,

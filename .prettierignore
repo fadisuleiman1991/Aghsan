@@ -1,0 +1,11 @@
+.next/
+.openai/
+.wrangler/
+dist/
+drizzle/
+node_modules/
+public/
+vendor/
+**/generated-*
+**/*-lock.json
+**/*.tsbuildinfo

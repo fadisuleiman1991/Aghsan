@@ -17,7 +17,17 @@ export default function WorkspaceHeader({ system = false }: { system?: boolean }
     useWorkspace();
   const { activeLanguage } = usePreferences();
   const { config } = useManagementConfig();
-  const title = isMetaTree(tree) ? $tr(messages.systemLibraryTree) : tree && libraryName({ name: tree.name, localizedName: tree.localizedName ?? trees.find((entry) => entry.id === tree.id)?.localizedName }, activeLanguage);
+  const title = isMetaTree(tree)
+    ? $tr(messages.systemLibraryTree)
+    : tree &&
+      libraryName(
+        {
+          name: tree.name,
+          localizedName:
+            tree.localizedName ?? trees.find((entry) => entry.id === tree.id)?.localizedName,
+        },
+        activeLanguage,
+      );
   return (
     <header data-focus-group="header" className="topbar ui-fixed-region">
       <div className="inline">
@@ -38,42 +48,53 @@ export default function WorkspaceHeader({ system = false }: { system?: boolean }
         </strong>
         {tree && !system && !isMetaTree(tree) && (
           <span className="visibility">
-            {$tr(
-              tree.visibility === "public" ? messages.public : messages.private,
-            )}
+            {$tr(tree.visibility === "public" ? messages.public : messages.private)}
           </span>
         )}
         {dirty && <span className="unsaved">{$tr(messages.unsaved)}</span>}
       </div>
-      <div className="inline presentation-controls workspace-header-actions" data-operation-group="">
-        {config.headerControls.filter(id=>!interfaceItemHidden(config,"header-"+id,"desktop")).map(id => <Fragment key={id}>
-        {id === "language" && <LanguageMenu
-          label={$tr(messages.languageSettings)}
-          canManagePacks={!!user && !user.must_change}
-          disabled={busy}
-        />}
-        {id === "theme" && <ThemeOptions />}
-        {!system && id === "help" && <button
-          type="button"
-          className="icon-button"
-          title={$tr(messages.userGuide)}
-          aria-label={$tr(messages.userGuide)}
-          aria-haspopup="dialog"
-          onClick={() => setModal("help")}
-        >
-          <Info size={19} aria-hidden="true" />
-        </button>}
-        {id === "home" && <button
-          type="button"
-          className="icon-button workspace-app-logo"
-          title={$tr(messages.aghsan) + " · " + $tr(messages.home)}
-          aria-label={$tr(messages.aghsan) + " · " + $tr(messages.home)}
-          disabled={busy}
-          onClick={goHome}
-        >
-          <AghsanMark size={18} />
-        </button>}
-        </Fragment>)}
+      <div
+        className="inline presentation-controls workspace-header-actions"
+        data-operation-group=""
+      >
+        {config.headerControls
+          .filter((id) => !interfaceItemHidden(config, "header-" + id, "desktop"))
+          .map((id) => (
+            <Fragment key={id}>
+              {id === "language" && (
+                <LanguageMenu
+                  label={$tr(messages.languageSettings)}
+                  canManagePacks={!!user && !user.must_change}
+                  disabled={busy}
+                />
+              )}
+              {id === "theme" && <ThemeOptions />}
+              {!system && id === "help" && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  title={$tr(messages.userGuide)}
+                  aria-label={$tr(messages.userGuide)}
+                  aria-haspopup="dialog"
+                  onClick={() => setModal("help")}
+                >
+                  <Info size={19} aria-hidden="true" />
+                </button>
+              )}
+              {id === "home" && (
+                <button
+                  type="button"
+                  className="icon-button workspace-app-logo"
+                  title={$tr(messages.aghsan) + " · " + $tr(messages.home)}
+                  aria-label={$tr(messages.aghsan) + " · " + $tr(messages.home)}
+                  disabled={busy}
+                  onClick={goHome}
+                >
+                  <AghsanMark size={18} />
+                </button>
+              )}
+            </Fragment>
+          ))}
       </div>
     </header>
   );

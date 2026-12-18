@@ -16,8 +16,14 @@ export function useTouchPickup(
   source: string,
   callbacks: Callbacks,
   externalSuppress?: RefObject<boolean>,
-  { allowButtonAncestor = false, holdMs = 350, allowStart }: {
-    allowButtonAncestor?: boolean; holdMs?: number; allowStart?: (target: EventTarget | null) => boolean;
+  {
+    allowButtonAncestor = false,
+    holdMs = 350,
+    allowStart,
+  }: {
+    allowButtonAncestor?: boolean;
+    holdMs?: number;
+    allowStart?: (target: EventTarget | null) => boolean;
   } = {},
 ) {
   const latest = useRef({ source, callbacks, allowStart });
@@ -49,9 +55,7 @@ export function useTouchPickup(
         suppressClick.current = true;
         if (notify) latest.current.callbacks.cancel();
         setActive(false);
-        el.dispatchEvent(
-          new CustomEvent("aghsan-node-drag-end", { bubbles: true }),
-        );
+        el.dispatchEvent(new CustomEvent("aghsan-node-drag-end", { bubbles: true }));
       }
     };
     const begin = (e: TouchEvent) => {
@@ -59,10 +63,17 @@ export function useTouchPickup(
       suppressClick.current = false;
       if (e.touches.length !== 1) return;
       const { allowStart } = latest.current;
-      if (allowStart ? !allowStart(e.target) : (e.target as Element | null)?.closest?.(
-        "input,textarea,select,a,.task-check,.card-selection" +
-        (allowButtonAncestor ? "" : ",button:not(.card-face-toggle):not(.card-face-indicator)"),
-      )) return;
+      if (
+        allowStart
+          ? !allowStart(e.target)
+          : (e.target as Element | null)?.closest?.(
+              "input,textarea,select,a,.task-check,.card-selection" +
+                (allowButtonAncestor
+                  ? ""
+                  : ",button:not(.card-face-toggle):not(.card-face-indicator)"),
+            )
+      )
+        return;
       const t = e.touches[0];
       state = {
         id: t.identifier,
@@ -79,9 +90,7 @@ export function useTouchPickup(
         suppressClick.current = true;
         latest.current.callbacks.start(state.source, { clientX: state.x, clientY: state.y });
         setActive(true);
-        el.dispatchEvent(
-          new CustomEvent("aghsan-node-drag-start", { bubbles: true }),
-        );
+        el.dispatchEvent(new CustomEvent("aghsan-node-drag-start", { bubbles: true }));
       }, holdMs);
     };
     const move = (e: TouchEvent) => {
@@ -105,9 +114,7 @@ export function useTouchPickup(
     };
     const end = (e: TouchEvent) => {
       if (!state) return;
-      const t = Array.from(e.changedTouches).find(
-        (t) => t.identifier === state!.id,
-      );
+      const t = Array.from(e.changedTouches).find((t) => t.identifier === state!.id);
       if (!t) return;
       if (state.active) {
         if (e.cancelable) e.preventDefault();

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { NameVariants } from "../../../domain/library/localized-library-name";
 import { api } from "../../../infrastructure/browser/workspace-api";
 import { messages } from "../../../shared/i18n/translations";
-import type { User } from "../../../infrastructure/cloudflare/server";
+import type { User } from "../../../shared/accounts/user";
 import type { Node } from "../../../domain/trees/model";
 import type { Run, Setter, Refresh, Translate } from "../../../workspace/contracts";
 
@@ -15,6 +15,7 @@ import { dataColors } from "../../../shared/theme/colors";
 import type { useDialogNavigation } from "../../../workspace/hooks/useDialogNavigation";
 import type { useTreeEditor } from "../hooks/useTreeEditor";
 import type { useTreePresentation } from "../hooks/useTreePresentation";
+import { retainSortColumns } from "../sort-priority";
 
 type Dialogs = ReturnType<typeof useDialogNavigation>;
 type Editor = ReturnType<typeof useTreeEditor>;
@@ -23,6 +24,7 @@ type Presentation = ReturnType<typeof useTreePresentation>;
 export function useTreeActions({
   tree,
   owned,
+  canEdit,
   dirty,
   user,
   types,
@@ -47,7 +49,11 @@ export function useTreeActions({
   setError,
   setNotice,
   $tr,
-}: Pick<Editor, "tree" | "owned" | "dirty" | "setTree" | "setDirty" | "setPast" | "setFuture"> &
+  language,
+}: Pick<
+  Editor,
+  "tree" | "owned" | "canEdit" | "dirty" | "setTree" | "setDirty" | "setPast" | "setFuture"
+> &
   Pick<Dialogs, "setModal" | "setOps"> &
   Pick<Presentation, "setFilters" | "setSort" | "setSearchOptions" | "filteredTreeNodes"> & {
     user: User | null;
@@ -63,6 +69,7 @@ export function useTreeActions({
     setError: (message: string) => void;
     setNotice: (message: string) => void;
     $tr: Translate;
+    language: string;
   }) {
   const [typeForm, setTypeForm] = useState({
       name: "",
@@ -73,12 +80,19 @@ export function useTreeActions({
     [newTree, setNewTree] = useState({ name: "", type: "content", folder: "" });
   async function persistTree(current: NonNullable<typeof tree>) {
     const result = await api(
-      isMetaTree(current) ? "/api/meta" : "/api/trees",
+      isMetaTree(current)
+        ? "/api/meta"
+        : owned
+          ? "/api/trees"
+          : "/api/trees?" + new URLSearchParams({ lang: language }),
       {
         id: current.id,
         metaSnapshot: current.metaSnapshot,
         name: current.name,
-        nameVariants: current.localizedName?.source === current.name ? current.localizedName.variants : undefined,
+        nameVariants:
+          current.localizedName?.source === current.name
+            ? current.localizedName.variants
+            : undefined,
         color: current.color,
         folder: current.folder,
         type: current.type,
@@ -91,7 +105,26 @@ export function useTreeActions({
       },
       "PUT",
     );
-    setTree(isMetaTree(current) ? result : { ...current, version: result.version, nodeAudit: result.nodeAudit, draftNodeAudit: undefined });
+    if (result.proposed) {
+      // The submitted material is not a new saved revision. Reopen confirmed content.
+      setDirty(false);
+      setPast([]);
+      setFuture([]);
+      setMultiIds(new Set());
+      clearClipboard();
+      await openTree(current.id, true);
+      return result;
+    }
+    setTree(
+      isMetaTree(current)
+        ? result
+        : {
+            ...current,
+            version: result.version,
+            nodeAudit: result.nodeAudit,
+            draftNodeAudit: undefined,
+          },
+    );
     if (isMetaTree(current)) {
       setPast([]);
       setFuture([]);
@@ -100,24 +133,28 @@ export function useTreeActions({
     } else if (result.typeChanged) {
       // Keep ordinary filters, but retire rules specific to the old type.
       setFilters(({ status: _status, ...remaining }) => remaining);
-      setSort((previous) => (previous?.key === "status" ? null : previous));
+      setSort((previous) => retainSortColumns(previous, (key) => key !== "status"));
       setSearchOptions((previous) =>
         previous.field === "status" ? { ...previous, field: "all" } : previous,
       );
     }
     setDirty(false);
     await clearSavedDraft(current.id);
-    return result.version as number;
+    return result;
   }
   async function save() {
-    if (!tree || !owned) return false;
+    if (!tree || !canEdit) return false;
     return run(async () => {
-      await persistTree(tree);
-      setNotice(messages.treeSaved);
+      const result = await persistTree(tree);
+      setNotice(result.proposed ? messages.collaborationSubmitted : messages.treeSaved);
       await workspace();
     });
   }
-  async function createTree(e: React.FormEvent, includeExample = false, nameVariants?: NameVariants) {
+  async function createTree(
+    e: React.FormEvent,
+    includeExample = false,
+    nameVariants?: NameVariants,
+  ) {
     e.preventDefault();
     if (!protect()) return;
     requestLeave(() => performCreateTree(includeExample, nameVariants));
@@ -150,11 +187,16 @@ export function useTreeActions({
         type: tree.type,
         color: tree.color,
         folder: tree.owner === user?.id ? tree.folder : null,
-        nodes: filtered ? (() => {
-          const originalParents = new Map(tree.nodes.map(n => [n.id, n.parentId]));
-          return filteredTreeNodes().map(node => node.parentId === originalParents.get(node.id)
-            ? node : { ...node, relationTypeId: undefined });
-        })() : tree.nodes,
+        nodes: filtered
+          ? (() => {
+              const originalParents = new Map(tree.nodes.map((n) => [n.id, n.parentId]));
+              return filteredTreeNodes().map((node) =>
+                node.parentId === originalParents.get(node.id)
+                  ? node
+                  : { ...node, relationTypeId: undefined },
+              );
+            })()
+          : tree.nodes,
         propertyDefinitions: tree.propertyDefinitions,
         taskStages: tree.taskStages ?? null,
         nodeLevels: tree.nodeLevels,
@@ -175,8 +217,12 @@ export function useTreeActions({
     let failure = messages.couldNotCompleteTheOperation;
     const saved = await run(async () => {
       try {
-        const version = dirty ? await persistTree(tree) : tree.version;
-        const result = await api("/api/trees", { action: "detach", id: tree.id, nodeId: n.id, version }, "PUT");
+        const version = dirty ? (await persistTree(tree)).version : tree.version;
+        const result = await api(
+          "/api/trees",
+          { action: "detach", id: tree.id, nodeId: n.id, version },
+          "PUT",
+        );
         destination = result.id;
       } catch (reason) {
         failure = reason instanceof Error ? reason.message : messages.couldNotCompleteTheOperation;

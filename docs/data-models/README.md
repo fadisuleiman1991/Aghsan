@@ -1,6 +1,6 @@
 # Aghsan data models / Datenmodelle
 
-The three language editions list the same 78 models and fields, in the same order.
+The three language editions list the same 84 models and fields, in the same order.
 
 - **العربية:** [PDF](Aghsan-Models-AR.pdf)
 - **English:** [Markdown](Aghsan-Models-EN.md) · [PDF](Aghsan-Models-EN.pdf)

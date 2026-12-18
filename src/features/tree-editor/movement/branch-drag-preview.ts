@@ -5,15 +5,19 @@ export type DragPoint = { clientX: number; clientY: number };
 export type DragOrigin = DragPoint & { dataTransfer?: DataTransfer | null };
 
 export function carriedBranchRows(
-  nodes: Node[], selected: ReadonlySet<string>, expanded?: ReadonlySet<string>,
+  nodes: Node[],
+  selected: ReadonlySet<string>,
+  expanded?: ReadonlySet<string>,
 ) {
-  const roots = new Set(selectedBranchRoots(nodes, selected).map(node => node.id));
+  const roots = new Set(selectedBranchRoots(nodes, selected).map((node) => node.id));
   const carried = new Map<string, number>();
   return flatten(nodes).flatMap(({ node }) => {
     // Only traverse the open portion of a carried branch. A hidden child
     // selected together with its parent still moves, but stays hidden.
-    const parentDepth = node.parentId && (!expanded || expanded.has(node.parentId))
-      ? carried.get(node.parentId) : undefined;
+    const parentDepth =
+      node.parentId && (!expanded || expanded.has(node.parentId))
+        ? carried.get(node.parentId)
+        : undefined;
     if (!roots.has(node.id) && parentDepth === undefined) return [];
     const depth = parentDepth === undefined ? 0 : parentDepth + 1;
     carried.set(node.id, depth);
@@ -28,9 +32,22 @@ function cloneAppearance(source: HTMLElement, doc: Document) {
   const box = source.getBoundingClientRect();
   const clone = source.cloneNode(true) as HTMLElement;
   for (const element of [clone, ...clone.querySelectorAll<HTMLElement>("*")]) {
-    for (const attribute of ["id", "name", "tabindex", "autofocus", "draggable", "data-node-id",
-      "data-motion-key", "data-motion-item", "data-drop-zone", "data-drop-option", "data-drop-edge", "data-drop-invalid",
-      "data-touch-row-pickup", "data-branch-move-highlight"])
+    for (const attribute of [
+      "id",
+      "name",
+      "tabindex",
+      "autofocus",
+      "draggable",
+      "data-node-id",
+      "data-motion-key",
+      "data-motion-item",
+      "data-drop-zone",
+      "data-drop-option",
+      "data-drop-edge",
+      "data-drop-invalid",
+      "data-touch-row-pickup",
+      "data-branch-move-highlight",
+    ])
       element.removeAttribute(attribute);
     element.classList.remove("motion-dragging", "touch-pickup-active");
   }
@@ -39,13 +56,20 @@ function cloneAppearance(source: HTMLElement, doc: Document) {
   clone.style.height = `${box.height}px`;
   // Preserve the actual widths of reordered, resized, pinned and ordinary cells.
   if (source.tagName === "TR") {
-    const table = doc.createElement("table"), body = doc.createElement("tbody");
+    const table = doc.createElement("table"),
+      body = doc.createElement("tbody");
     table.className = "data-table table-row-preview-table";
     table.style.width = `${box.width}px`;
     const cells = (source as HTMLTableRowElement).cells;
     Array.from((clone as HTMLTableRowElement).cells).forEach((cell, index) => {
       const width = `${cells[index].getBoundingClientRect().width}px`;
-      Object.assign(cell.style, { position: "static", boxSizing: "border-box", width, minWidth: width, maxWidth: width });
+      Object.assign(cell.style, {
+        position: "static",
+        boxSizing: "border-box",
+        width,
+        minWidth: width,
+        maxWidth: width,
+      });
     });
     body.appendChild(clone);
     table.appendChild(body);
@@ -54,10 +78,19 @@ function cloneAppearance(source: HTMLElement, doc: Document) {
   return clone;
 }
 
-function createVisualDragPreview(doc: Document, rows: CarriedRows, origin: DragOrigin,
-  label: (node: Node) => string, { canvas, anchorId }: DragSurface) {
-  const mounted = new Map(Array.from(canvas.querySelectorAll<HTMLElement>("[data-node-id]"),
-    element => [element.getAttribute("data-node-id"), element]));
+function createVisualDragPreview(
+  doc: Document,
+  rows: CarriedRows,
+  origin: DragOrigin,
+  label: (node: Node) => string,
+  { canvas, anchorId }: DragSurface,
+) {
+  const mounted = new Map(
+    Array.from(canvas.querySelectorAll<HTMLElement>("[data-node-id]"), (element) => [
+      element.getAttribute("data-node-id"),
+      element,
+    ]),
+  );
   const anchor = mounted.get(anchorId);
   if (!anchor) return null;
   const box = anchor.getBoundingClientRect();
@@ -70,7 +103,10 @@ function createVisualDragPreview(doc: Document, rows: CarriedRows, origin: DragO
   panel.style.width = `${box.width}px`;
   // Keep the grabbed node anchored under the finger/cursor. Pack the rest
   // immediately with it without changing their order in the actual tree.
-  const ordered = [...rows.filter(({ node }) => node.id === anchorId), ...rows.filter(({ node }) => node.id !== anchorId)];
+  const ordered = [
+    ...rows.filter(({ node }) => node.id === anchorId),
+    ...rows.filter(({ node }) => node.id !== anchorId),
+  ];
   for (const { node, depth } of ordered) {
     const original = mounted.get(node.id);
     const item = doc.createElement("div");
@@ -104,14 +140,28 @@ function createVisualDragPreview(doc: Document, rows: CarriedRows, origin: DragO
     blank.className = "carried-branch-native-placeholder";
     blank.setAttribute("aria-hidden", "true");
     (doc.fullscreenElement || doc.body).appendChild(blank);
-    try { origin.dataTransfer.setDragImage(blank, 0, 0); } catch { /* Older browsers use their native preview too. */ }
+    try {
+      origin.dataTransfer.setDragImage(blank, 0, 0);
+    } catch {
+      /* Older browsers use their native preview too. */
+    }
   }
-  return { move, remove: () => { blank?.remove(); panel.remove(); } };
+  return {
+    move,
+    remove: () => {
+      blank?.remove();
+      panel.remove();
+    },
+  };
 }
 
 export function createBranchDragPreview(
-  doc: Document, rows: ReturnType<typeof carriedBranchRows>, origin: DragOrigin,
-  label: (node: Node) => string, countLabel: string, surface?: DragSurface,
+  doc: Document,
+  rows: ReturnType<typeof carriedBranchRows>,
+  origin: DragOrigin,
+  label: (node: Node) => string,
+  countLabel: string,
+  surface?: DragSurface,
 ) {
   const visual = surface && createVisualDragPreview(doc, rows, origin, label, surface);
   if (visual) return visual;
@@ -124,9 +174,12 @@ export function createBranchDragPreview(
   const h = doc.createElement("strong");
   h.textContent = countLabel;
   const names = doc.createElement("ul");
-  const rowLimit = Math.max(4, Math.floor((win.innerHeight * .52 - 32) / 22));
-  const columns = Math.min(Math.max(1, Math.floor((win.innerWidth - 24) / 140)),
-    Math.max(1, Math.ceil(rows.length / rowLimit)), 4);
+  const rowLimit = Math.max(4, Math.floor((win.innerHeight * 0.52 - 32) / 22));
+  const columns = Math.min(
+    Math.max(1, Math.floor((win.innerWidth - 24) / 140)),
+    Math.max(1, Math.ceil(rows.length / rowLimit)),
+    4,
+  );
   names.style.setProperty("--ui-drag-columns", String(columns));
   for (const { node, depth } of rows) {
     const item = doc.createElement("li");
@@ -144,8 +197,14 @@ export function createBranchDragPreview(
   const { width, height } = panel.getBoundingClientRect();
   const max = (n: number, limit: number) => Math.round(Math.max(6, Math.min(n, limit - 6)));
   function move({ clientX: x, clientY: y }: DragPoint) {
-    const left = max(x + width + 20 < win!.innerWidth ? x + 17 : x - width - 17, win!.innerWidth - width);
-    const top = max(y + height + 24 < win!.innerHeight ? y + 20 : y - height - 19, win!.innerHeight - height);
+    const left = max(
+      x + width + 20 < win!.innerWidth ? x + 17 : x - width - 17,
+      win!.innerWidth - width,
+    );
+    const top = max(
+      y + height + 24 < win!.innerHeight ? y + 20 : y - height - 19,
+      win!.innerHeight - height,
+    );
     panel.style.transform = `translate3d(${left}px,${top}px,0)`;
   }
   move(origin);
@@ -156,7 +215,9 @@ export function createBranchDragPreview(
       const blank = doc.createElement("canvas");
       blank.width = blank.height = 1;
       origin.dataTransfer.setDragImage(blank, 0, 0);
-    } catch { /* Older browsers can keep their default native drag image. */ }
+    } catch {
+      /* Older browsers can keep their default native drag image. */
+    }
   }
   return { move, remove: () => panel.remove() };
 }

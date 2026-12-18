@@ -8,7 +8,12 @@ import type { Run, Refresh } from "../../../workspace/contracts";
 
 import type { OpenTree } from "../../../workspace/contracts";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
-import { cloneSelectedBranches, relocateSelectedBranches, selectedBranchNodes, selectedBranchRoots } from "../../../domain/trees/bulk-branches";
+import {
+  cloneSelectedBranches,
+  relocateSelectedBranches,
+  selectedBranchNodes,
+  selectedBranchRoots,
+} from "../../../domain/trees/bulk-branches";
 import { inferDefinitions, mergePropertySchemas } from "../../../domain/properties/tree-properties";
 import type { PropertyDefinition } from "../../../domain/properties/tree-properties";
 import type { useDialogNavigation } from "../../../workspace/hooks/useDialogNavigation";
@@ -22,6 +27,7 @@ type Presentation = ReturnType<typeof useTreePresentation>;
 export function useBranchClipboard({
   tree,
   owned,
+  canEdit = owned,
   dirty,
   commit,
   revealBranchMove,
@@ -32,7 +38,7 @@ export function useBranchClipboard({
   run,
   setError,
   setNotice,
-}: Pick<Editor, "tree" | "owned" | "dirty" | "commit"> &
+}: Pick<Editor, "tree" | "owned" | "canEdit" | "dirty" | "commit"> &
   Pick<Dialogs, "setOps"> &
   Pick<Presentation, "setSelected"> & {
     revealBranchMove: (nodes: Node[], id: string) => void;
@@ -49,6 +55,7 @@ export function useBranchClipboard({
     root: string;
     roots?: string[];
     sourceDirty?: boolean;
+    sourceOwned?: boolean;
     cut: boolean;
     tree: string;
     version: number;
@@ -56,7 +63,7 @@ export function useBranchClipboard({
   const clipboardIds = useMemo(() => new Set(clipboard?.nodes.map((n) => n.id) || []), [clipboard]);
   function copyBranches(selection: ReadonlySet<string>, cut = false, batch = true) {
     if (!tree) return false;
-    if (cut && (!owned || (!batch && dirty && !isMetaTree(tree)))) {
+    if (cut && (!canEdit || (!batch && dirty && !isMetaTree(tree)))) {
       setError(messages.saveTheTreeBeforeCuttingABranch);
       return false;
     }
@@ -64,10 +71,13 @@ export function useBranchClipboard({
     if (!roots.length) return false;
     setClipboard({
       nodes: structuredClone(selectedBranchNodes(tree.nodes, roots)),
-      propertyDefinitions: structuredClone(tree.propertyDefinitions || inferDefinitions(tree.nodes)),
+      propertyDefinitions: structuredClone(
+        tree.propertyDefinitions || inferDefinitions(tree.nodes),
+      ),
       relationTypes: structuredClone(tree.relationTypes),
       root: roots[0].id,
-      roots: roots.map(node => node.id),
+      roots: roots.map((node) => node.id),
+      sourceOwned: owned,
       sourceDirty: dirty && !isMetaTree(tree),
       cut,
       tree: tree.id,
@@ -81,25 +91,31 @@ export function useBranchClipboard({
     return copyBranches(new Set([n.id]), cut, false);
   }
   function pasteBranches(
-    parents: readonly (string | null)[], report: (message: string, value?: string) => void = (message, value) =>
+    parents: readonly (string | null)[],
+    report: (message: string, value?: string) => void = (message, value) =>
       setError(value === undefined ? message : message.replace("{0}", value)),
     reveal = revealBranchMove,
   ) {
-    if (!tree || !owned || !clipboard) return false;
+    if (!tree || !canEdit || !clipboard) return false;
     const targets = [...new Set(parents)];
     if (!targets.length) return false;
     const rootIds = clipboard.roots ?? [clipboard.root];
-    const roots = rootIds.map(id => clipboard.nodes.find(node => node.id === id)).filter(node => !!node);
+    const roots = rootIds
+      .map((id) => clipboard.nodes.find((node) => node.id === id))
+      .filter((node) => !!node);
     if (!roots.length) return false;
     if (isMetaTree(tree) !== clipboard.tree.startsWith("meta_")) {
       report(messages.copyingAndMovingBetweenAdvancedManagementAnd);
       return false;
     }
-    const blockedTargets = targets.flatMap(id => {
+    const blockedTargets = targets.flatMap((id) => {
       if (id === null) return [];
-      const target = tree.nodes.find(node => node.id === id);
-      return !target || (target.kind === "item" && (isMetaTree(tree) || roots.some(root => root.kind === "category")))
-        ? [target?.name ?? id] : [];
+      const target = tree.nodes.find((node) => node.id === id);
+      return !target ||
+        (target.kind === "item" &&
+          (isMetaTree(tree) || roots.some((root) => root.kind === "category")))
+        ? [target?.name ?? id]
+        : [];
     });
     if (blockedTargets.length) {
       // Provide the owner with the exact incompatible targets before making any change.
@@ -111,6 +127,10 @@ export function useBranchClipboard({
       return false;
     }
     if (clipboard.cut && clipboard.tree !== tree.id) {
+      if (!owned || !clipboard.sourceOwned) {
+        report(messages.bulkCutSameTree);
+        return false;
+      }
       if (rootIds.length !== 1) {
         report(messages.bulkCutSameTree);
         return false;
@@ -147,27 +167,42 @@ export function useBranchClipboard({
     }
     try {
       if (clipboard.cut) {
-        if (rootIds.some(id => !tree.nodes.some(node => node.id === id))) throw Error(messages.nodeNotFound);
+        if (rootIds.some((id) => !tree.nodes.some((node) => node.id === id)))
+          throw Error(messages.nodeNotFound);
         const next = relocateSelectedBranches(tree.nodes, new Set(rootIds), targets[0]);
         if (next !== tree.nodes && !commit(next)) return false;
         setClipboard(null);
         if (next !== tree.nodes) reveal(next, rootIds[0]);
         return true;
       }
-      let next = tree.nodes, first = "";
+      let next = tree.nodes,
+        first = "";
       let definitions = tree.propertyDefinitions || inferDefinitions(tree.nodes);
       for (const target of targets) {
-        const result = cloneSelectedBranches(clipboard.nodes, roots, next, () => target, isMetaTree(tree), false, undefined, clipboard.tree === tree.id);
-        const oldIds = new Set(next.map(node => node.id));
-        const additions = result.nodes.filter(node => !oldIds.has(node.id))
-          .map(node => node.parentId ? node : { ...node, relationTypeId: undefined });
+        const result = cloneSelectedBranches(
+          clipboard.nodes,
+          roots,
+          next,
+          () => target,
+          isMetaTree(tree),
+          false,
+          undefined,
+          clipboard.tree === tree.id,
+        );
+        const oldIds = new Set(next.map((node) => node.id));
+        const additions = result.nodes
+          .filter((node) => !oldIds.has(node.id))
+          .map((node) => (node.parentId ? node : { ...node, relationTypeId: undefined }));
         const merged = mergePropertySchemas(definitions, clipboard.propertyDefinitions, additions);
-        const mergedById = new Map(merged.nodes.map(node => [node.id, node]));
+        const mergedById = new Map(merged.nodes.map((node) => [node.id, node]));
         definitions = merged.propertyDefinitions;
-        next = result.nodes.map(node => mergedById.get(node.id) ?? node);
+        next = result.nodes.map((node) => mergedById.get(node.id) ?? node);
         first ||= result.ids[0] ?? "";
       }
-      if (!commit(next, definitions, mergeRelationTypes(tree.relationTypes, clipboard.relationTypes))) return false;
+      if (
+        !commit(next, definitions, mergeRelationTypes(tree.relationTypes, clipboard.relationTypes))
+      )
+        return false;
       if (first && reveal) reveal(next, first);
       return true;
     } catch (reason) {

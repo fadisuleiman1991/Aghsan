@@ -22,12 +22,22 @@ export default function CompactLibrary() {
     type: $tr(messages.treeTypes),
   };
   const collections: { id: string; title: string; items: CollectionItem[] }[] = [
-    { id: "library", title: names.library, items: [{
-      id: "main", title: names.library, icon: <LibraryBig size={18} aria-hidden="true" />, trees: null,
-    }] },
-    ...(["visibility", "type"] as const).map(kind => ({
-      id: kind, title: names[kind],
-      items: (kind === "visibility" ? visibility : types).map(group => ({
+    {
+      id: "library",
+      title: names.library,
+      items: [
+        {
+          id: "main",
+          title: names.library,
+          icon: <LibraryBig size={18} aria-hidden="true" />,
+          trees: null,
+        },
+      ],
+    },
+    ...(["visibility", "type"] as const).map((kind) => ({
+      id: kind,
+      title: names[kind],
+      items: (kind === "visibility" ? visibility : types).map((group) => ({
         id: kind + ":" + group.id,
         title: group.title,
         trees: group.trees,
@@ -36,7 +46,7 @@ export default function CompactLibrary() {
     })),
   ];
   const [openId, setOpenId] = useState<string | null>(null);
-  const openItem = collections.flatMap(group => group.items).find(item => item.id === openId);
+  const openItem = collections.flatMap((group) => group.items).find((item) => item.id === openId);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -85,7 +95,11 @@ export default function CompactLibrary() {
       if (!root.current?.contains(event.target as Node)) setOpenId(null);
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector("dialog[open]")
+      ) {
         event.preventDefault();
         close(true);
       }
@@ -103,13 +117,19 @@ export default function CompactLibrary() {
         {collections.map(({ id: groupId, title: groupTitle, items }) => (
           <div className="compact-library-group" key={groupId} role="group" aria-label={groupTitle}>
             {items.map(({ id: itemId, title, icon }) => (
-              <button type="button" className="compact-library-trigger" key={itemId}
-                title={title} aria-label={title} aria-expanded={openItem?.id === itemId}
+              <button
+                type="button"
+                className="compact-library-trigger"
+                key={itemId}
+                title={title}
+                aria-label={title}
+                aria-expanded={openItem?.id === itemId}
                 aria-controls={openItem?.id === itemId ? id : undefined}
                 onClick={(event) => {
                   trigger.current = event.currentTarget;
                   setOpenId(openId === itemId ? null : itemId);
-                }}>
+                }}
+              >
                 {icon}
               </button>
             ))}
@@ -117,21 +137,42 @@ export default function CompactLibrary() {
         ))}
       </nav>
       {openItem && (
-        <section ref={panel} id={id} data-navigation-region="" onKeyDown={event => navigateRegion(event, event.currentTarget)} className="compact-library-panel" aria-label={openItem.title}>
+        <section
+          ref={panel}
+          id={id}
+          data-navigation-region=""
+          onKeyDown={(event) => navigateRegion(event, event.currentTarget)}
+          className="compact-library-panel"
+          aria-label={openItem.title}
+        >
           <div className="compact-library-panel-title">
-            <strong><bdi>{openItem.title}</bdi></strong>
-            <button ref={closeButton} type="button" className="icon-button"
-              aria-label={$tr(messages.closeLibrary)} onClick={() => close(true)}>
+            <strong>
+              <bdi>{openItem.title}</bdi>
+            </strong>
+            <button
+              ref={closeButton}
+              type="button"
+              className="icon-button"
+              aria-label={$tr(messages.closeLibrary)}
+              onClick={() => close(true)}
+            >
               <X size={15} aria-hidden="true" />
             </button>
           </div>
-          <nav className="library compact-library-scroll ui-scroll-region" aria-label={openItem.title}
+          <nav
+            className="library compact-library-scroll ui-scroll-region"
+            aria-label={openItem.title}
             onClick={(event) => {
               if ((event.target as Element).closest("button.library-tree")) close(true);
-            }}>
-            {openItem.trees === null ? <LibraryCatalog view="folders" />
-              : openItem.trees.length ? <LibraryTrees folder={null} items={openItem.trees} />
-              : <p className="sidebar-empty">{$tr(messages.noTreesInThisGroup)}</p>}
+            }}
+          >
+            {openItem.trees === null ? (
+              <LibraryCatalog view="folders" />
+            ) : openItem.trees.length ? (
+              <LibraryTrees folder={null} items={openItem.trees} />
+            ) : (
+              <p className="sidebar-empty">{$tr(messages.noTreesInThisGroup)}</p>
+            )}
           </nav>
         </section>
       )}

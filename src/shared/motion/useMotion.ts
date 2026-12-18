@@ -9,12 +9,9 @@ export function useMotion() {
   useEffect(() => {
     if (typeof document === "undefined" || !document.documentElement) return;
     const media =
-      typeof matchMedia === "function"
-        ? matchMedia("(prefers-reduced-motion: reduce)")
-        : null;
+      typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
     const update = () => {
-      document.documentElement.dataset.motion =
-        mode === "off" || media?.matches ? "off" : "on";
+      document.documentElement.dataset.motion = mode === "off" || media?.matches ? "off" : "on";
       if (typeof document.dispatchEvent === "function")
         document.dispatchEvent(new Event("aghsan-motion-change"));
     };

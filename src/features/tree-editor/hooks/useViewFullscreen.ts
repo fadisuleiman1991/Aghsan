@@ -9,7 +9,10 @@ const historyKeys = {
   baseKey: "__aghsanWorkspaceFullscreenBase",
 };
 
-export function useViewFullscreen(surface: RefObject<HTMLElement | null>, presentation: "browser" | "app" = "browser") {
+export function useViewFullscreen(
+  surface: RefObject<HTMLElement | null>,
+  presentation: "browser" | "app" = "browser",
+) {
   const [fullscreen, setFullscreen] = useState<Mode>(null);
   const mode = useRef<Mode>(null);
   const intended = useRef(false);
@@ -23,29 +26,41 @@ export function useViewFullscreen(surface: RefObject<HTMLElement | null>, presen
   function leave(releaseHistory = true) {
     intended.current = false;
     if (exiting.current) return;
-    if (typeof document !== "undefined" && document.fullscreenElement &&
-        document.fullscreenElement === surface.current) {
+    if (
+      typeof document !== "undefined" &&
+      document.fullscreenElement &&
+      document.fullscreenElement === surface.current
+    ) {
       exiting.current = true;
-      void document.exitFullscreen().then(() => {
-        setMode(null);
-        if (releaseHistory) history.current?.leave();
-      }).catch(() => {
-        if (document.fullscreenElement && document.fullscreenElement === surface.current) {
-          // On denial, the browser is still fullscreen. Keep the control and
-          // its same-route entry available instead of changing pages.
-          intended.current = true;
-          setMode("native");
-        }
-      }).finally(() => { exiting.current = false; });
+      void document
+        .exitFullscreen()
+        .then(() => {
+          setMode(null);
+          if (releaseHistory) history.current?.leave();
+        })
+        .catch(() => {
+          if (document.fullscreenElement && document.fullscreenElement === surface.current) {
+            // On denial, the browser is still fullscreen. Keep the control and
+            // its same-route entry available instead of changing pages.
+            intended.current = true;
+            setMode("native");
+          }
+        })
+        .finally(() => {
+          exiting.current = false;
+        });
       return;
     }
     setMode(null);
     if (releaseHistory) history.current?.leave();
   }
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location &&
-        typeof window.history?.pushState === "function" &&
-        typeof window.history?.back === "function") {
+    if (
+      typeof window !== "undefined" &&
+      window.location &&
+      typeof window.history?.pushState === "function" &&
+      typeof window.history?.back === "function"
+    ) {
       history.current = transientBackStep(window, historyKeys, () => leave(false));
       return () => {
         intended.current = false;
@@ -64,7 +79,9 @@ export function useViewFullscreen(surface: RefObject<HTMLElement | null>, presen
         setMode(null);
         // Browser Escape may already be carrying out same-route Back.
         // Let popstate consume our marker before requesting any traversal.
-        timer = setTimeout(() => { if (!intended.current) history.current?.leave(); }, 0);
+        timer = setTimeout(() => {
+          if (!intended.current) history.current?.leave();
+        }, 0);
       }
     }
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -92,8 +109,7 @@ export function useViewFullscreen(surface: RefObject<HTMLElement | null>, presen
       await target.requestFullscreen();
       if (intended.current && surface.current === target && document.fullscreenElement === target)
         setMode("native");
-      else if (document.fullscreenElement === target)
-        await document.exitFullscreen();
+      else if (document.fullscreenElement === target) await document.exitFullscreen();
       else if (intended.current) leave();
     } catch {
       if (intended.current && surface.current === target) setMode("viewport");

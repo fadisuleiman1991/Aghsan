@@ -92,7 +92,7 @@ await act(async()=>instance.unmount());console.log('PASS controller: three-state
 
 const memory=new Map();globalThis.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
-const {default:NodeOperations}=await import('../src/features/tree-editor/components/NodeOperations.tsx');
+const {default:NodeOperations}=await import('../src/features/tree-editor/components/node-actions/NodeOperations.tsx');
 const {messages}=await import('../src/shared/i18n/translations.ts');
 const {planSelectedDeletion}=await import('../src/domain/trees/delete-selection.ts');
 const deletion=planSelectedDeletion(nodes,new Set(['b','kid','absent']));
@@ -170,8 +170,8 @@ assert.equal(quizResult[1].quiz,undefined);
 assert.throws(()=>applyBulkEdits({...deleteTree,nodes},new Set(['p']),{kind:'item'},[]));
 console.log('PASS unified bulk actions: selective base/nested/quiz edits, counted library deletion, cancellation, stale checks and one-step undo');
 
-const {default:NodeCard}=await import('../src/features/tree-editor/components/NodeCard.tsx');
-const {default:CardFacesEditor}=await import('../src/features/tree-editor/components/CardFacesEditor.tsx');
+const {default:NodeCard}=await import('../src/features/tree-editor/components/cards/NodeCard.tsx');
+const {default:CardFacesEditor}=await import('../src/features/tree-editor/components/cards/CardFacesEditor.tsx');
 const faces={front:[{key:'image',showName:false,expression:''},{key:'p:text',showName:true,expression:'{{name}}\n{{p:text}}'}],back:[{key:'description',showName:false,expression:''}]};
 memory.set('tree:t:cardFaces',JSON.stringify(faces));
 const cardContext={...controller,tree:{id:'t',nodes:[clean],propertyDefinitions:schema},view:'grid',owned:false,cardFace:'image',selected:null,multiIds:new Set(),$tr:x=>x,activeType:{semantics:'content'}};

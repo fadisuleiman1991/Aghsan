@@ -11,18 +11,8 @@ import { api } from "../../../infrastructure/browser/workspace-api";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function TypesDialog({ desktop = false }: { desktop?: boolean }) {
-  const {
-    modal,
-    types,
-    typeName,
-    $tr,
-    run,
-    typeForm,
-    workspace,
-    setTypeForm,
-    setNotice,
-    busy,
-  } = useWorkspace();
+  const { modal, types, typeName, $tr, run, typeForm, workspace, setTypeForm, setNotice, busy } =
+    useWorkspace();
   const [translations, setTranslations] = useState<LocalizedLibraryName>();
   const variants = translations?.source === typeForm.name ? translations.variants : undefined;
   if (modal !== "types") return null;
@@ -33,12 +23,7 @@ export default function TypesDialog({ desktop = false }: { desktop?: boolean }) 
           <div key={t.id}>
             <span style={{ color: t.color }}>{t.icon}</span>
             <strong>{typeName(t)}</strong>
-            <small>
-              {$tr(
-                baseTypes.find((b) => b.semantics === t.semantics)?.name ||
-                  "",
-              )}
-            </small>
+            <small>{$tr(baseTypes.find((b) => b.semantics === t.semantics)?.name || "")}</small>
           </div>
         ))}
       </div>
@@ -46,7 +31,11 @@ export default function TypesDialog({ desktop = false }: { desktop?: boolean }) 
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            await api("/api/workspace", { action: "type", ...typeForm, nameVariants: desktop ? variants : undefined });
+            await api("/api/workspace", {
+              action: "type",
+              ...typeForm,
+              nameVariants: desktop ? variants : undefined,
+            });
             await workspace();
             setTypeForm({ ...typeForm, name: "" });
             setTranslations(undefined);
@@ -56,14 +45,15 @@ export default function TypesDialog({ desktop = false }: { desktop?: boolean }) 
       >
         <h3>{$tr(messages.newType)}</h3>
         <label>
-          <span>{$tr(messages.name)}<RequiredMark /></span>
+          <span>
+            {$tr(messages.name)}
+            <RequiredMark />
+          </span>
           <input
             required
             maxLength={desktop ? 100 : undefined}
             value={typeForm.name}
-            onChange={(e) =>
-              setTypeForm({ ...typeForm, name: e.target.value })
-            }
+            onChange={(e) => setTypeForm({ ...typeForm, name: e.target.value })}
           />
         </label>
         <div className="form-grid">
@@ -72,16 +62,14 @@ export default function TypesDialog({ desktop = false }: { desktop?: boolean }) 
             <input
               maxLength={6}
               value={typeForm.icon}
-              onChange={(e) =>
-                setTypeForm({ ...typeForm, icon: e.target.value })
-              }
+              onChange={(e) => setTypeForm({ ...typeForm, icon: e.target.value })}
             />
           </label>
           <label>
             {$tr(messages.color)}
             <ColorField
               value={typeForm.color}
-              onValueChange={fieldValue => setTypeForm({ ...typeForm, color: fieldValue })}
+              onValueChange={(fieldValue) => setTypeForm({ ...typeForm, color: fieldValue })}
             />
           </label>
         </div>
@@ -89,7 +77,7 @@ export default function TypesDialog({ desktop = false }: { desktop?: boolean }) 
           {$tr(messages.baseBehavior)}
           <FieldMenu
             value={typeForm.semantics}
-            onValueChange={fieldValue => setTypeForm({ ...typeForm, semantics: fieldValue })}
+            onValueChange={(fieldValue) => setTypeForm({ ...typeForm, semantics: fieldValue })}
           >
             {selectableTreeTypes(baseTypes).map((t) => (
               <option value={t.semantics} key={t.id}>
@@ -105,11 +93,20 @@ export default function TypesDialog({ desktop = false }: { desktop?: boolean }) 
     </>
   );
   return desktop ? (
-    <NameTranslationFields name={typeForm.name} variants={variants ?? {}} disabled={busy || !typeForm.name.trim()}
-      onChange={(code, value) => setTranslations(prior => ({
-        source: typeForm.name, variants: { ...(prior?.source === typeForm.name ? prior.variants : {}), [code]: value },
-      }))}>
+    <NameTranslationFields
+      name={typeForm.name}
+      variants={variants ?? {}}
+      disabled={busy || !typeForm.name.trim()}
+      onChange={(code, value) =>
+        setTranslations((prior) => ({
+          source: typeForm.name,
+          variants: { ...(prior?.source === typeForm.name ? prior.variants : {}), [code]: value },
+        }))
+      }
+    >
       {content}
     </NameTranslationFields>
-  ) : content;
+  ) : (
+    content
+  );
 }

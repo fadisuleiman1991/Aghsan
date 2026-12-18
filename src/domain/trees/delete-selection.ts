@@ -2,7 +2,7 @@ import { nodeIndex, type Node } from "./model";
 
 export function planSelectedDeletion(nodes: Node[], selected: ReadonlySet<string>) {
   const { byId, byParent } = nodeIndex(nodes);
-  const stack = [...selected].filter(id => byId.has(id));
+  const stack = [...selected].filter((id) => byId.has(id));
   const selectedCount = stack.length;
   const removed = new Set<string>();
   while (stack.length) {

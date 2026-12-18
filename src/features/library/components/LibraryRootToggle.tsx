@@ -7,14 +7,24 @@ import { useWorkspace } from "../../../workspace/context";
 const holdDelay = 500;
 const moveTolerance = 9;
 
-export default function LibraryRootToggle({ open, controls, onToggle, onExpandAll }: {
+export default function LibraryRootToggle({
+  open,
+  controls,
+  onToggle,
+  onExpandAll,
+}: {
   open: boolean;
   controls: string;
   onToggle: () => void;
   onExpandAll: () => void;
 }) {
   const { $tr } = useWorkspace();
-  const press = useRef<{ id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const press = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
   const skipClick = useRef(false);
 
   function cancelHold() {
@@ -40,7 +50,9 @@ export default function LibraryRootToggle({ open, controls, onToggle, onExpandAl
         skipClick.current = false;
         const id = event.pointerId;
         press.current = {
-          id, x: event.clientX, y: event.clientY,
+          id,
+          x: event.clientX,
+          y: event.clientY,
           timer: setTimeout(() => {
             if (press.current?.id !== id) return;
             skipClick.current = true;
@@ -50,8 +62,10 @@ export default function LibraryRootToggle({ open, controls, onToggle, onExpandAl
       }}
       onPointerMove={(event) => {
         const active = press.current;
-        if (active?.id === event.pointerId &&
-            Math.hypot(event.clientX - active.x, event.clientY - active.y) > moveTolerance) {
+        if (
+          active?.id === event.pointerId &&
+          Math.hypot(event.clientX - active.x, event.clientY - active.y) > moveTolerance
+        ) {
           skipClick.current = true;
           cancelHold();
         }

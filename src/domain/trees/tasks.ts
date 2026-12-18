@@ -15,3 +15,6 @@ export const isTaskStatus = (status: unknown): status is TaskStatus =>
   taskStates.some((state) => state === status);
 export const taskStatus = (node: Pick<Node, "status" | "done">) =>
   node.status ?? (node.done ? "done" : "todo");
+
+export const taskAssigneeColumn = "taskAssignee";
+export const isAssignableTask = (node: Node) => node.kind === "item" && !node.shortcutTo;

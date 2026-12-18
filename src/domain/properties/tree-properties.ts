@@ -1,11 +1,11 @@
 import { validNodeLevelId } from "../trees/node-levels";
-import { validateTreeTextTranslations, type TreeTextTranslation } from "../trees/translated-tree-text";
+import {
+  validateTreeTextTranslations,
+  type TreeTextTranslation,
+} from "../trees/translated-tree-text";
 import { findTranslation } from "../trees/manual-data-translations";
 import { messages } from "../../shared/i18n/translations";
-import {
-  createDefaultResolver,
-  validatePropertyDefaults,
-} from "./property-defaults";
+import { createDefaultResolver, validatePropertyDefaults } from "./property-defaults";
 import type { Node, Property } from "../trees/model";
 import { propertyTypes, type PropertyType } from "./property-types";
 export type { PropertyType } from "./property-types";
@@ -51,39 +51,38 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
           !Array.isArray(v.options) ||
           !v.options.length ||
           v.options.length > 500 ||
-          v.options.some(
-            (s: any) =>
-              typeof s !== "string" || !s.trim() || s.trim().length > 200,
-          )
+          v.options.some((s: any) => typeof s !== "string" || !s.trim() || s.trim().length > 200)
         )
           throw Error(messages.specifyThePropertySAllowedValues);
         options = v.options.map((s: string) => s.trim());
         if (new Set(options).size !== options.length)
           throw Error(messages.allowedValuesMustBeUnique);
       }
-      if (v.required != null && typeof v.required !== "boolean") throw Error(messages.invalidPropertyDefinitions);
-      if (v.levelIds != null && (!Array.isArray(v.levelIds) || !v.levelIds.length || v.levelIds.length > 50 || new Set(v.levelIds).size !== v.levelIds.length))
+      if (v.required != null && typeof v.required !== "boolean")
+        throw Error(messages.invalidPropertyDefinitions);
+      if (
+        v.levelIds != null &&
+        (!Array.isArray(v.levelIds) ||
+          !v.levelIds.length ||
+          v.levelIds.length > 50 ||
+          new Set(v.levelIds).size !== v.levelIds.length)
+      )
         throw Error(messages.invalidPropertyLevels);
       const levelIds: string[] | undefined = v.levelIds?.map(validNodeLevelId);
-      if (v.translatable != null && typeof v.translatable !== "boolean") throw Error(messages.invalidTranslations);
+      if (v.translatable != null && typeof v.translatable !== "boolean")
+        throw Error(messages.invalidTranslations);
       if (
         (v.defaultMode != null &&
           !["none", "constant", "expression", "childrenSum"].includes(v.defaultMode)) ||
         (v.readOnly != null && typeof v.readOnly !== "boolean")
       )
         throw Error(messages.invalidDefaultValueExpression);
-      const configured =
-        v.defaultMode === "constant" || v.defaultMode === "expression";
-      if (
-        configured &&
-        (typeof v.defaultValue !== "string" || v.defaultValue.length > 10000)
-      )
+      const configured = v.defaultMode === "constant" || v.defaultMode === "expression";
+      if (configured && (typeof v.defaultValue !== "string" || v.defaultValue.length > 10000))
         throw Error(messages.invalidDefaultValueExpression);
       const sum = v.defaultMode === "childrenSum";
-      if (sum && v.type !== "number")
-        throw Error(messages.invalidNumericPropertyValue);
-      if (v.readOnly && !configured && !sum)
-        throw Error(messages.setADefaultForTheReadOnly);
+      if (sum && v.type !== "number") throw Error(messages.invalidNumericPropertyValue);
+      if (v.readOnly && !configured && !sum) throw Error(messages.setADefaultForTheReadOnly);
       return {
         ...(configured
           ? {
@@ -91,11 +90,15 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
               defaultValue: v.defaultValue,
               readOnly: !!v.readOnly,
             }
-          : sum ? { defaultMode: "childrenSum" as const } : {}),
+          : sum
+            ? { defaultMode: "childrenSum" as const }
+            : {}),
         ...(v.required === true ? { required: true } : {}),
         ...(levelIds ? { levelIds } : {}),
-        ...(v.translatable && !sum ? {translatable:true}:{}),
-        ...(v.dataTranslations !== undefined ? { dataTranslations: validateTreeTextTranslations(v.dataTranslations) } : {}),
+        ...(v.translatable && !sum ? { translatable: true } : {}),
+        ...(v.dataTranslations !== undefined
+          ? { dataTranslations: validateTreeTextTranslations(v.dataTranslations) }
+          : {}),
         id: v.id,
         name: v.name.trim(),
         type: v.type,
@@ -160,17 +163,11 @@ export function normalizeProperties(
   function level(props: Property[], defs: PropertyDefinition[]): Property[] {
     const used = new Set<string>();
     return named(props).map(({ p, name }) => {
-      const d =
-        defs.find((d) => d.id === p.id) || defs.find((d) => d.name === name);
-      if (!d || used.has(d.id))
-        throw Error(messages.firstDefineThisPropertyInTreeSettings);
+      const d = defs.find((d) => d.id === p.id) || defs.find((d) => d.name === name);
+      if (!d || used.has(d.id)) throw Error(messages.firstDefineThisPropertyInTreeSettings);
       used.add(d.id);
       const value = p.value;
-      if (
-        d.type === "number" &&
-        value.trim() !== "" &&
-        !Number.isFinite(Number(value))
-      )
+      if (d.type === "number" && value.trim() !== "" && !Number.isFinite(Number(value)))
         throw Error(messages.invalidNumericPropertyValue);
       if (d.type === "select" && value !== "" && !d.options.includes(value))
         throw Error(messages.thisValueIsNotOneOfThe);
@@ -180,8 +177,10 @@ export function normalizeProperties(
         id: d.id,
         name: d.name,
         value,
-        ...(d.defaultMode === "childrenSum" && p.manualValue !== undefined ? {manualValue:p.manualValue}:{}),
-        ...(d.translatable && p.translations ? {translations:p.translations}:{}),
+        ...(d.defaultMode === "childrenSum" && p.manualValue !== undefined
+          ? { manualValue: p.manualValue }
+          : {}),
+        ...(d.translatable && p.translations ? { translations: p.translations } : {}),
         children: d.type === "tree" ? level(p.children, d.children) : [],
       };
     });
@@ -192,7 +191,11 @@ export function normalizeProperties(
     return { ...node, props: level(node.props, definitions) };
   }
   if (draftChildren) return nodes.map((n) => normalize(n, draftChildren));
-  if (!definitionColumns(definitions).some(({ definition }) => definition.defaultMode === "childrenSum"))
+  if (
+    !definitionColumns(definitions).some(
+      ({ definition }) => definition.defaultMode === "childrenSum",
+    )
+  )
     return nodes.map((n) => normalize(n));
 
   // Work from leaves up so a child's effective total is available to its parent.
@@ -206,7 +209,8 @@ export function normalizeProperties(
   const childNodes = new Map<string, Node[]>();
   const result = new Map<string, Node>();
   for (let i = 0; i < queue.length; i++) {
-    const n = queue[i], effective = normalize(n, childNodes.get(n.id));
+    const n = queue[i],
+      effective = normalize(n, childNodes.get(n.id));
     result.set(n.id, effective);
     const parent = n.parentId ? raw.get(n.parentId) : undefined;
     if (!parent) continue;
@@ -241,10 +245,16 @@ export function definitionColumns(
   parentLevels?: string[],
 ): { definition: PropertyDefinition; label: string; key: string }[] {
   return definitions.flatMap((d) => {
-    const name = language ? findTranslation(d.dataTranslations, d.name, language) || d.name : d.name;
+    const name = language
+      ? findTranslation(d.dataTranslations, d.name, language) || d.name
+      : d.name;
     const label = prefix ? prefix + " / " + name : name;
     return [
-      { definition: !d.levelIds && parentLevels ? { ...d, levelIds: parentLevels } : d, label, key: "p:" + d.id },
+      {
+        definition: !d.levelIds && parentLevels ? { ...d, levelIds: parentLevels } : d,
+        label,
+        key: "p:" + d.id,
+      },
       ...definitionColumns(d.children, label, language, d.levelIds ?? parentLevels),
     ];
   });
@@ -259,13 +269,9 @@ export function propertyValue(props: Property[], id: string): string {
 }
 // A schema edit can rename/reorder definitions without changing their stable values.
 // Dropped fields are removed only by an explicit, undoable schema edit in the client.
-export function projectProperties(
-  nodes: Node[],
-  definitions: PropertyDefinition[],
-): Node[] {
+export function projectProperties(nodes: Node[], definitions: PropertyDefinition[]): Node[] {
   const ids = new Map<string, PropertyDefinition>();
-  for (const { definition } of definitionColumns(definitions))
-    ids.set(definition.id, definition);
+  for (const { definition } of definitionColumns(definitions)) ids.set(definition.id, definition);
   const project = (props: Property[]): Property[] =>
     props.flatMap((p) => {
       const d = ids.get(p.id);
@@ -275,7 +281,8 @@ export function projectProperties(
               ...p,
               name: d.name,
               ...(d.defaultMode !== "childrenSum" && p.manualValue !== undefined
-                ? { value: p.manualValue, manualValue: undefined } : {}),
+                ? { value: p.manualValue, manualValue: undefined }
+                : {}),
               children: d.type === "tree" ? project(p.children) : [],
             },
           ]
@@ -302,10 +309,11 @@ export function mergePropertySchemas(
       const added = !d;
       if (d) {
         if (
-          d.type !== s.type || !!d.required !== !!s.required ||
-          JSON.stringify([...(d.levelIds ?? [])].sort()) !== JSON.stringify([...(s.levelIds ?? [])].sort()) ||
-          (s.type === "select" &&
-            s.options.some((o) => !d!.options.includes(o)))
+          d.type !== s.type ||
+          !!d.required !== !!s.required ||
+          JSON.stringify([...(d.levelIds ?? [])].sort()) !==
+            JSON.stringify([...(s.levelIds ?? [])].sort()) ||
+          (s.type === "select" && s.options.some((o) => !d!.options.includes(o)))
         )
           throw Error(messages.theTwoTreesHaveIncompatiblePropertyDefinitions);
       } else {

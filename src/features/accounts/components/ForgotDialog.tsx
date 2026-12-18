@@ -5,8 +5,7 @@ import NameField from "../../../shared/ui/NameField";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function ForgotDialog() {
-  const { modal, accountAction, $tr, auth, setAuth, capabilities, busy } =
-    useWorkspace();
+  const { modal, accountAction, $tr, auth, setAuth, capabilities, busy } = useWorkspace();
   return (
     modal === "forgot" && (
       <form
@@ -17,9 +16,13 @@ export default function ForgotDialog() {
           accountAction("forgotPassword");
         }}
       >
-        <p>{$tr(capabilities.emailEnabled
-          ? messages.enterYourAccountEmailToReceiveA
-          : messages.passwordRecoveryManualInstructions)}</p>
+        <p className="action-hint">
+          {$tr(
+            capabilities.emailEnabled
+              ? messages.enterYourAccountEmailToReceiveA
+              : messages.passwordRecoveryManualInstructions,
+          )}
+        </p>
         <NameField
           label={$tr(messages.emailAddress)}
           type="email"

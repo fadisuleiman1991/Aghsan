@@ -51,6 +51,8 @@ Shared trees now live directly in the folder hierarchy. shared_tree_placements s
 
 FilterRule.values represents OR selection for categorical fields and observed node colors; an empty selection disables the filter. MultiSelectFilter supplies a compact dialog picker with checkboxes and color swatches, used by both table filters and field-specific search. Table select/color filters omit the comparison-settings button. Text/numeric filters keep their existing operators. The operation header is top-aligned independently of neighboring filter fields.
 
+A column rule can also specify a join (AND by default, OR for a union). Apply only active rules, in the same configured order as the table headers: each rule combines with the running result, and the first active rule has no predecessor. Hiding a column does not disable its filter. Global search still narrows the combined result. Table screens, saved views and filtered exports share this logic.
+
 ## Keyboard commands and app-owned controls
 
 - `src/features/tree-editor/editor-shortcuts.ts` defines editing shortcuts, accessible labels and key matching. `hooks/useTreeKeyboardShortcuts.ts` dispatches those commands.
@@ -65,3 +67,9 @@ App full-screen covers the viewport rather than requesting browser fullscreen, s
 The Interface Tree is a projection of stored layout preferences, not a mutable tree of arbitrary DOM nodes. Its layout editor can stage changes to known controls only. It must keep account/Settings navigation recoverable; compatible toolbar tool placements are allowlisted. Render the saved order in the workspace itself, not just in the editor. Restore resets layout and visibility, not shortcut bindings or tree data. Keep settings operations inside the existing dialog, field and navigation components.
 
 The library group in the tour uses an isolated practice catalog with its own scrolling area. Opening an add/edit form in the tour changes practice state only. Task-card status is a footer action; table status remains an editable table field. Leave drag pickup on the card body and exclude interactive footer controls.
+
+### Desktop workspace boundary
+
+The application menu, compact library and side-by-side inspector use the desktop layout from 761 CSS pixels of viewport width. Pointer precision and hover are not
+layout requirements. The sidebar drawer closes when that same breakpoint
+changes to desktop.

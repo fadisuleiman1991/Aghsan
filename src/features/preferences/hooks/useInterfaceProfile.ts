@@ -1,6 +1,11 @@
 "use client";
 import { useMemo } from "react";
-import { defaultInterfaceProfiles, interfaceProfileKey, normalizeInterfaceProfiles, type InterfaceFeature } from "../interface-profiles";
+import {
+  defaultInterfaceProfiles,
+  interfaceProfileKey,
+  normalizeInterfaceProfiles,
+  type InterfaceFeature,
+} from "../../../shared/preferences/interface-profiles";
 import { useSavedState } from "../settings-store";
 
 export function useInterfaceProfile() {

@@ -75,18 +75,71 @@
   margin-top: var(--ui-space-7);
 }
 
-.draft-image {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-18);
+/* Color and file share the same top edge, label baseline and control gap. */
+.dialog-body .node-appearance-fields > :is(label, .file-field-label) {
+  align-self: start;
+  margin-block: var(--ui-space-12);
+  gap: var(--ui-space-6);
+  font-size: 0.925rem;
+}
+@media (max-width: 760px) {
+  .dialog-body .node-appearance-fields > :is(label, .file-field-label) {
+    margin-block: var(--ui-space-8);
+    gap: var(--ui-space-4);
+    font-size: 0.875rem;
+  }
+}
+.dialog-body .node-appearance-fields :is(.color-field-trigger, .file-field-button) {
+  min-block-size: var(--ui-control-height);
 }
 
-.draft-image img {
-  width: 100px;
-  height: 70px;
+/* Keep preview, chooser and removal together within the attachment field. */
+.node-attachment-field {
+  min-inline-size: 0;
+  text-align: start;
+}
+.node-attachment-field .file-field {
+  column-gap: var(--ui-space-8);
+  row-gap: var(--ui-space-4);
+}
+.node-attachment-field .file-field-button {
+  min-block-size: var(--ui-control-height);
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.node-attachment-field .file-field-status {
+  flex: 1 1 6rem;
+  overflow-wrap: anywhere;
+}
+.node-attachment-preview {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: var(--ui-space-4) var(--ui-space-8);
+  min-inline-size: 0;
+}
+.node-attachment-preview
+  :is(.media-image-preview-trigger, .draft-media-preview, .media-attachment-link, audio, video) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.node-attachment-preview img.draft-media-preview {
+  display: block;
+  inline-size: min(6rem, 100%);
+  block-size: 3.75rem;
   object-fit: contain;
   object-position: center;
-  border-radius: 8px;
+  border-radius: 6px;
+}
+.node-attachment-preview .media-attachment-link bdi,
+.node-attachment-remove {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.node-attachment-remove {
+  max-inline-size: 100%;
 }
 
 .operation-menu {
@@ -278,8 +331,12 @@
   margin: var(--ui-space-4);
   white-space: normal;
 }
-.branch-movement-menu button { justify-content: flex-start; }
-[data-radix-popper-content-wrapper]:has(> .branch-movement-menu) { z-index: 1200 !important; }
+.branch-movement-menu button {
+  justify-content: flex-start;
+}
+[data-radix-popper-content-wrapper]:has(> .branch-movement-menu) {
+  z-index: 1200 !important;
+}
 .card-field-chip {
   display: flex;
   align-items: center;
@@ -306,7 +363,8 @@
 .card-field-chip input {
   flex: none;
 }
-.card-face-metadata, .card-face-expressions {
+.card-face-metadata,
+.card-face-expressions {
   margin-block-start: var(--ui-space-8);
 }
 
@@ -325,7 +383,6 @@
 .operation-group:empty {
   display: none;
 }
-
 
 .quiz-category-outcomes > .quiz-category-result {
   --ui-quiz-category-depth: 0;
@@ -396,7 +453,9 @@
   outline-offset: -2px;
 }
 
-.workspace:has([data-workspace-fullscreen]) > .workspace-normal-toast { display: none; }
+.workspace:has([data-workspace-fullscreen]) > .workspace-normal-toast {
+  display: none;
+}
 .toast.workspace-fullscreen-toast {
   inset-block-start: calc(env(safe-area-inset-top, 0px) + 3.25rem);
 }
@@ -440,7 +499,9 @@
   color: var(--text);
   line-height: 1.55;
 }
-.confirmation-detail { color: var(--text-secondary); }
+.confirmation-detail {
+  color: var(--text-secondary);
+}
 .confirmation-actions {
   display: flex;
   flex-direction: row;
@@ -471,7 +532,11 @@
   gap: var(--ui-space-8);
   padding-inline: var(--ui-space-8);
 }
-.settings-interface-modes p { margin: 0; color: var(--muted); font-size: .85rem; }
+.settings-interface-modes p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 .settings-interface-mode-tabs {
   display: flex;
   align-items: center;
@@ -507,8 +572,13 @@
   gap: var(--ui-space-8);
   justify-items: start;
 }
-.export-scope-options > label:not(.inline-preference-check) { margin-block: 0; }
-.settings-interface-mode-tabs button[aria-pressed=true] { color: var(--accent); background: var(--selected-bg); }
+.export-scope-options > label:not(.inline-preference-check) {
+  margin-block: 0;
+}
+.settings-interface-mode-tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--selected-bg);
+}
 
 .node-relation-fields {
   display: grid;
@@ -517,4 +587,37 @@
   margin: 0;
   padding: var(--ui-space-8);
   border: 1px solid var(--border);
+}
+
+.task-notices-toggle {
+  position: relative;
+}
+.task-notices-dot {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.25rem;
+  inline-size: 0.4rem;
+  block-size: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.task-collab-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.task-collab-dialog input[type="color"] {
+  inline-size: 2rem;
+  padding: 0.1rem;
+}
+.task-collab-dialog .task-collab-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-block: 0.45rem;
 }

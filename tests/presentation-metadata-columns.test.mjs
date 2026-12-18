@@ -25,7 +25,7 @@ test("metadata field IDs, visibility and order stay compatible with saved views"
   assert.deepEqual(ordinary.leadingKeys, ["shortcutOriginal", "relationTypeId", "allowedParentRelationTypeIds", "allowedChildRelationTypeIds"]);
   assert.deepEqual(hidden.leadingKeys, []);
   assert.deepEqual(ordinary.afterKindKeys, ["description"]);
-  assert.deepEqual(meta.afterKindKeys, ["metaVisibility", "metaType", "metaArchived"]);
+  assert.deepEqual(meta.afterKindKeys, ["metaVisibility", "metaType", "metaArchived", "metaPermissionGiven", "metaPermissionReceived"]);
 });
 
 test("metadata columns keep stable filter values independent of display text", () => {

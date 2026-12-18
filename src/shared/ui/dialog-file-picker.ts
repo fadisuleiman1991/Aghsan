@@ -24,7 +24,8 @@ export function trackDialogFilePickers(doc: Document): () => void {
     const listen = (event: Event) => {
       const input = event.target as Element | null;
       if (!input?.matches?.('input[type="file"]:not(:disabled)') || event.defaultPrevented) return;
-      const dialog = input.closest<HTMLDialogElement>("dialog[open]") ||
+      const dialog =
+        input.closest<HTMLDialogElement>("dialog[open]") ||
         doc.activeElement?.closest<HTMLDialogElement>("dialog[open]") ||
         Array.from(doc.querySelectorAll<HTMLDialogElement>("dialog[open]")).pop();
       if (!dialog) return;
@@ -41,7 +42,9 @@ export function trackDialogFilePickers(doc: Document): () => void {
     const pickerResult = (event: Event) => {
       if (state.picker?.input === event.target) settle();
     };
-    const resume = () => { if (!doc.hidden) settle(); };
+    const resume = () => {
+      if (!doc.hidden) settle();
+    };
     const pageInteraction = (event: Event) => {
       if (!event.isTrusted || !state.picker) return;
       // The chooser's Escape can reach the document just before its result.

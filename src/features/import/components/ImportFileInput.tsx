@@ -20,11 +20,7 @@ export default function ImportFileInput() {
       ref={fileRef}
       type="file"
       className="hidden"
-      accept={
-        importFormat === "auto"
-          ? undefined
-          : (acceptedFiles[importFormat] ?? ".json")
-      }
+      accept={importFormat === "auto" ? undefined : (acceptedFiles[importFormat] ?? ".json")}
       onChange={(e) => {
         if (e.target.files?.[0]) void selectFile(e.target.files[0]);
         e.target.value = "";

@@ -48,7 +48,7 @@ assert.throws(()=>mergePropertySchemas([d('other','السعر','number')],schema
 const trees=[{id:'mine',owner:'u',visibility:'private',type:'content',name:'Private',folder:'f'},{id:'pub',owner:'u',visibility:'public',type:'tasks',name:'Published',folder:null},{id:'other',owner:'v',visibility:'public',type:'custom',name:'Other',folder:null},{id:'secret',owner:'v',visibility:'private',type:'content',name:'Secret',folder:null}];
 const groups=libraryGroups(trees,'visibility',[],'u');assert.deepEqual(groups.map(g=>g.trees.map(t=>t.id)),[['pub'],['mine'],['other']]);
 assert.equal(libraryGroups(trees,'type',[],'u').flatMap(g=>g.trees).length,3);assert.equal(libraryGroups(trees,'visibility',[],undefined).flatMap(g=>g.trees).length,2);
-const {PropertyValueFields}=await import('../src/features/tree-editor/components/properties.tsx');
+const {PropertyValueFields}=await import('../src/features/tree-editor/components/fields/properties.tsx');
 const html=renderToString(React.createElement(PropertyValueFields,{definitions:schema,value:filled.props,onChange(){}}));assert(html.includes('fieldset class="typed-property" disabled=""'));
 console.log('PASS defaults: constants, safe expressions, chaining, numeric zero, editable/empty overrides, server read-only enforcement, nested fields, cycle/missing-reference/type errors, injection/size limits, import ID remapping; library grouping excludes inaccessible private trees');
 const {useTreeEditor}=await import('../src/features/tree-editor/hooks/useTreeEditor.ts');
@@ -70,7 +70,7 @@ await act(async()=>instance.update(React.createElement(ViewProbe,{identity:'u'})
 await act(async()=>instance.unmount());delete globalThis.localStorage;
 console.log('PASS editor/default integration: source edits recalculate results, undo/redo restore them; library grouping preference persists and is isolated by user');
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
-const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/PropertySchemaDialog.tsx');
+const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/tree-settings/PropertySchemaDialog.tsx');
 const {messages}=await import('../src/shared/i18n/translations.ts');
 let applied;
 const schemaContext={tree:{nodes:[node]},definitions:[],owned:true,busy:false,$tr:v=>v,clearFilters(){},setModal(){},commitSchema:v=>(applied=v,true)};

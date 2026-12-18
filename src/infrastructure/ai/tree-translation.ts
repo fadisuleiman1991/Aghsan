@@ -1,4 +1,4 @@
-import { canonicalLanguagePackCode } from "../../features/preferences/language-packs";
+import { canonicalLanguagePackCode } from "../../shared/i18n/language-packs";
 
 /** Provider boundary: only the explicitly selected text is passed to the model. */
 export const translationLimits = {
@@ -42,15 +42,20 @@ export async function boundedJSON(message: Request | Response, maximum: number):
 }
 
 export function translationInput(value: unknown): Input | null {
-  if (!object(value) || Object.keys(value).some((key) => !["treeId","texts","target"].includes(key)))
+  if (
+    !object(value) ||
+    Object.keys(value).some((key) => !["treeId", "texts", "target"].includes(key))
+  )
     return null;
   const { treeId, texts } = value;
   const target = value.target === undefined ? undefined : canonicalLanguagePackCode(value.target);
   if (target === null) return null;
-  if (treeId !== undefined && (typeof treeId !== "string" || !/^[a-zA-Z0-9:_-]{1,200}$/.test(treeId)))
+  if (
+    treeId !== undefined &&
+    (typeof treeId !== "string" || !/^[a-zA-Z0-9:_-]{1,200}$/.test(treeId))
+  )
     return null;
-  if (!Array.isArray(texts) || !texts.length || texts.length > translationLimits.items)
-    return null;
+  if (!Array.isArray(texts) || !texts.length || texts.length > translationLimits.items) return null;
   let total = 0;
   for (const text of texts) {
     if (typeof text !== "string" || !text.trim() || text.length > translationLimits.textChars)
@@ -61,16 +66,30 @@ export function translationInput(value: unknown): Input | null {
   return { treeId, texts, target };
 }
 
-function readTranslations(output: unknown, expected: number, fields: readonly string[]): Translation[] {
-  if (!object(output) || Object.keys(output).length !== 1 ||
-      !Array.isArray(output.translations) || output.translations.length !== expected)
+function readTranslations(
+  output: unknown,
+  expected: number,
+  fields: readonly string[],
+): Translation[] {
+  if (
+    !object(output) ||
+    Object.keys(output).length !== 1 ||
+    !Array.isArray(output.translations) ||
+    output.translations.length !== expected
+  )
     throw Error("invalid translations");
   const ordered: Translation[] = [];
   const seen = new Set<number>();
   for (const row of output.translations) {
-    if (!object(row) || Object.keys(row).length !== fields.length + 1 ||
-        typeof row.index !== "number" || !Number.isInteger(row.index) ||
-        row.index < 0 || row.index >= expected || seen.has(row.index))
+    if (
+      !object(row) ||
+      Object.keys(row).length !== fields.length + 1 ||
+      typeof row.index !== "number" ||
+      !Number.isInteger(row.index) ||
+      row.index < 0 ||
+      row.index >= expected ||
+      seen.has(row.index)
+    )
       throw Error("invalid translation index");
     const translation = {} as Translation;
     for (const language of fields) {

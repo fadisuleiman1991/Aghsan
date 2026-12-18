@@ -20,10 +20,8 @@ export function pdfPageText(
     const subset = items.filter(
       (item) =>
         item.str.trim() &&
-        Math.min(
-          count - 1,
-          Math.max(0, Math.floor(item.transform[4] / (width / count))),
-        ) === column,
+        Math.min(count - 1, Math.max(0, Math.floor(item.transform[4] / (width / count)))) ===
+          column,
     );
     const lines: { items: PdfText[]; y: number }[] = [];
     for (const item of subset) {
@@ -48,18 +46,11 @@ export function pdfPageText(
         .join(" ")
         .trim();
       if (/^\d+$/.test(text) && line.y < 40) return;
-      const size = Math.max(
-        ...line.items.map((i) => Math.abs(i.height || i.transform[3])),
-      );
-      const heading =
-        headingSize > 0 && size >= headingSize - 0.5 && !/^[-•*]\s/.test(text);
+      const size = Math.max(...line.items.map((i) => Math.abs(i.height || i.transform[3])));
+      const heading = headingSize > 0 && size >= headingSize - 0.5 && !/^[-•*]\s/.test(text);
       const delta = rtl ? edge - starts[index] : starts[index] - edge;
       const depth = Math.min(40, Math.max(0, Math.round(delta / 18)));
-      result.push(
-        " ".repeat(depth * 4) +
-          text +
-          (heading && !/[:：]$/.test(text) ? ":" : ""),
-      );
+      result.push(" ".repeat(depth * 4) + text + (heading && !/[:：]$/.test(text) ? ":" : ""));
     });
   }
   return result.join("\n");

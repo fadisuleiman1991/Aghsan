@@ -7,9 +7,19 @@ export default function TreeNodeCounts({ compact = false }: { compact?: boolean 
   const { $tr, view, levelNodes, visibleRows, multiIds } = useWorkspace();
   const visible = view === "grid" || view === "slides" ? levelNodes.length : visibleRows.length;
 
-  return <span className="workspace-visible-count">
-    <CountLabel count={visible} label={$tr(compact ? messages.visibleNodeCountShort : messages.visibleNodes)} />
-    <span className="separator" aria-hidden="true">·</span>
-    <CountLabel count={multiIds.size} label={$tr(compact ? messages.selectedNodeCountShort : messages.selectedNodes)} />
-  </span>;
+  return (
+    <span className="workspace-visible-count">
+      <CountLabel
+        count={visible}
+        label={$tr(compact ? messages.visibleNodeCountShort : messages.visibleNodes)}
+      />
+      <span className="separator" aria-hidden="true">
+        ·
+      </span>
+      <CountLabel
+        count={multiIds.size}
+        label={$tr(compact ? messages.selectedNodeCountShort : messages.selectedNodes)}
+      />
+    </span>
+  );
 }

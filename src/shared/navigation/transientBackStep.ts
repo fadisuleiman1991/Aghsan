@@ -10,8 +10,12 @@ export function transientBackStep(
   function markerOf(state: unknown): Marker | null {
     if (!state || typeof state !== "object" || !Object.hasOwn(state, markerKey)) return null;
     const marker = (state as Record<string, unknown>)[markerKey] as Partial<Marker> | null;
-    return marker && typeof marker.token === "string" && typeof marker.url === "string" &&
-      typeof marker.wrapped === "boolean" ? marker as Marker : null;
+    return marker &&
+      typeof marker.token === "string" &&
+      typeof marker.url === "string" &&
+      typeof marker.wrapped === "boolean"
+      ? (marker as Marker)
+      : null;
   }
 
   function removeMarker(state: Record<string, unknown>, marker: Marker) {
@@ -36,7 +40,9 @@ export function transientBackStep(
     if (!marker || marker.url !== url()) return;
     try {
       host.history.replaceState(removeMarker(host.history.state, marker), "");
-    } catch { /* History is not writable in some embeds. */ }
+    } catch {
+      /* History is not writable in some embeds. */
+    }
   }
   function handlePop() {
     if (clearing) {
@@ -62,7 +68,9 @@ export function transientBackStep(
     if (isOwned(owned)) return true;
     owned = null;
     const state = host.history.state;
-    const plain = state !== null && typeof state === "object" &&
+    const plain =
+      state !== null &&
+      typeof state === "object" &&
       Object.getPrototypeOf(state) === Object.prototype;
     const marker: Marker = {
       token: Date.now() + ":" + ++sequence,
@@ -75,7 +83,9 @@ export function transientBackStep(
       // This synchronous call is made directly from the opening control gesture.
       host.history.pushState(next, "", marker.url);
       owned = marker;
-    } catch { /* The overlay can still open without the history API. */ }
+    } catch {
+      /* The overlay can still open without the history API. */
+    }
     return true;
   }
   function requestBack(marker: Marker) {
@@ -109,4 +119,3 @@ export function transientBackStep(
     },
   };
 }
-

@@ -6,7 +6,7 @@ import {
   languagePackLimits,
   validateLanguagePack,
   validateLanguagePackData,
-} from "../../features/preferences/language-packs";
+} from "../../shared/i18n/language-packs";
 import { boundedJSON } from "../../infrastructure/ai/tree-translation";
 
 const findPack = "SELECT value FROM user_preferences WHERE owner=? AND key=?";
@@ -26,11 +26,13 @@ export async function GET(request: Request) {
     const account = await user(request);
     if (!account || !canWrite(account)) return fail(messages.signInFirst, 401);
     const rows = await db()
-      .prepare(`SELECT key,value FROM user_preferences WHERE owner=? AND ${packKeys} ORDER BY key LIMIT ?`)
+      .prepare(
+        `SELECT key,value FROM user_preferences WHERE owner=? AND ${packKeys} ORDER BY key LIMIT ?`,
+      )
       .bind(account.id, languagePackLimits.packs)
-      .all<{key: string; value: string}>();
+      .all<{ key: string; value: string }>();
     return reply({
-      packs: rows.results.flatMap(({key, value}) => {
+      packs: rows.results.flatMap(({ key, value }) => {
         const pack = parsePack(value);
         return pack && key === languagePackKeyPrefix + pack.code ? [pack] : [];
       }),
@@ -66,15 +68,28 @@ export async function POST(request: Request) {
       if (!pack) return invalid();
       const key = languagePackKeyPrefix + pack.code;
       // Count and insert in one statement so simultaneous installs cannot bypass the limit.
-      const saved = await db().prepare(`
+      const saved = await db()
+        .prepare(
+          `
         INSERT INTO user_preferences(owner,key,value,updated)
         SELECT ?,?,?,?
         WHERE EXISTS(SELECT 1 FROM user_preferences WHERE owner=? AND key=?)
           OR (SELECT COUNT(*) FROM user_preferences WHERE owner=? AND ${packKeys}) < ?
         ON CONFLICT(owner,key) DO UPDATE SET value=excluded.value,updated=excluded.updated
-      `).bind(account.id,key,JSON.stringify(pack),Date.now(),
-        account.id,key,account.id,languagePackLimits.packs).run();
-      return saved.meta.changes ? reply({ok: true, pack}) : fail(messages.languagePackLimit, 409);
+      `,
+        )
+        .bind(
+          account.id,
+          key,
+          JSON.stringify(pack),
+          Date.now(),
+          account.id,
+          key,
+          account.id,
+          languagePackLimits.packs,
+        )
+        .run();
+      return saved.meta.changes ? reply({ ok: true, pack }) : fail(messages.languagePackLimit, 409);
     }
 
     const code = canonicalLanguagePackCode(body.code);
@@ -82,25 +97,32 @@ export async function POST(request: Request) {
     const key = languagePackKeyPrefix + code;
     if (body.action === "remove") {
       if (Object.keys(body).some((key) => key !== "action" && key !== "code")) return invalid();
-      await db().prepare("DELETE FROM user_preferences WHERE owner=? AND key=?")
-        .bind(account.id,key).run();
-      return reply({ok: true});
+      await db()
+        .prepare("DELETE FROM user_preferences WHERE owner=? AND key=?")
+        .bind(account.id, key)
+        .run();
+      return reply({ ok: true });
     }
     if (body.action === "data") {
-      if (Object.keys(body).some((key) => !["action","code","data"].includes(key))) return invalid();
+      if (Object.keys(body).some((key) => !["action", "code", "data"].includes(key)))
+        return invalid();
       const data = validateLanguagePackData(body.data);
       if (!data) return invalid();
       for (let attempt = 0; attempt < 3; attempt++) {
-        const prior = await db().prepare(findPack).bind(account.id,key).first<{value: string}>();
+        const prior = await db().prepare(findPack).bind(account.id, key).first<{ value: string }>();
         const original = prior && parsePack(prior.value);
-        if (!prior || !original || original.code !== code) return fail(messages.languagePackFailed, 404);
-        const pack = validateLanguagePack({...original, data: {...original.data, ...data}});
+        if (!prior || !original || original.code !== code)
+          return fail(messages.languagePackFailed, 404);
+        const pack = validateLanguagePack({ ...original, data: { ...original.data, ...data } });
         if (!pack) return invalid();
         // Compare and swap: preserve concurrent replacement and never create a missing pack.
         const updated = await db()
-          .prepare("UPDATE user_preferences SET value=?,updated=? WHERE owner=? AND key=? AND value=?")
-          .bind(JSON.stringify(pack),Date.now(),account.id,key,prior.value).run();
-        if (updated.meta.changes) return reply({ok: true, pack});
+          .prepare(
+            "UPDATE user_preferences SET value=?,updated=? WHERE owner=? AND key=? AND value=?",
+          )
+          .bind(JSON.stringify(pack), Date.now(), account.id, key, prior.value)
+          .run();
+        if (updated.meta.changes) return reply({ ok: true, pack });
       }
       return fail(messages.languagePackFailed, 409);
     }

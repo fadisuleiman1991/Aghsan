@@ -7,8 +7,8 @@ import type { Language } from "../../shared/i18n/locales";
 import type { Run } from "../../workspace/contracts";
 
 import { descendants, nodeIndex } from "../../domain/trees/model";
-import { applyPlan } from "./assistant-model";
-import type { Plan } from "./assistant-model";
+import { applyPlan } from "../../shared/assistant/assistant-model";
+import type { Plan } from "../../shared/assistant/assistant-model";
 import type { useTreeEditor } from "../tree-editor/hooks/useTreeEditor";
 import type { useTreePresentation } from "../tree-editor/hooks/useTreePresentation";
 

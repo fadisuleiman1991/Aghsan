@@ -13,7 +13,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mem=new Map();globalThis.localStorage={get length(){return mem.size},key:i=>[...mem.keys()][i],getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
 globalThis.window=new EventTarget();
 const {SettingsStore,useSettings,useSavedState}=await import('../src/features/preferences/settings-store.tsx');
-const {validPreferenceKey,validatePreferenceValue}=await import('../src/features/preferences/preference-keys.ts');
+const {validPreferenceKey,validatePreferenceValue}=await import('../src/shared/preferences/preference-keys.ts');
 const {useNodeFavorites}=await import('../src/features/tree-editor/hooks/useNodeFavorites.ts');
 const favoritesKey='tree:t:favorites',answersKey='tree:t:quizAnswers',effectsKey='tree:t:taskEffects';
 assert(validPreferenceKey(favoritesKey));assert(validPreferenceKey(answersKey));assert(validPreferenceKey(effectsKey));
@@ -161,8 +161,8 @@ console.log('PASS leave workflow: cancel preserves edits, draft persists before 
 // A visitor can star a node directly without touching its action menu or
 // tree data. Only matches remain in each view with favorites and filters combined.
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
-const {default:FavoriteNodes}=await import('../src/features/tree-editor/components/FavoriteNodes.tsx');
-const {default:NodeActions}=await import('../src/features/tree-editor/components/NodeActions.tsx');
+const {default:FavoriteNodes}=await import('../src/features/tree-editor/components/toolbar/FavoriteNodes.tsx');
+const {default:NodeActions}=await import('../src/features/tree-editor/components/node-actions/NodeActions.tsx');
 const {useTreePresentation}=await import('../src/features/tree-editor/hooks/useTreePresentation.ts');
 const {defaultRule}=await import('../src/domain/filtering/filtering.ts');
 const linked=(id,parentId,kind,name)=>({id,parentId,kind,name,description:'',image:'',color:'#123456',props:[],order:0});
@@ -203,6 +203,26 @@ for(const view of ['tree','table','grid','slides']){
  await act(async()=>presentation.clearFilters());
  assert(presentation.favoritesOnly,'clearing search and column filters leaves the favorites toggle alone');
 }
+await act(async () => {
+  presentation.setView("table");
+  presentation.setSearchOptions({ ...defaultRule(), field: "p:no-longer-visible" });
+  presentation.setSearch("Target");
+});
+assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), ["fav"], "missing fields fall back to all-field search");
+assert.equal(presentation.matchingExportFilters(favoritesTree.nodes[3]), true, "filter-only export does not inherit the favorites toggle");
+await act(async () => {
+  presentation.setSearchOptions({ ...defaultRule(), operator: "regex", field: "all" });
+  presentation.setSearch("[");
+  presentation.setSort({ key: "name", dir: -1 });
+});
+assert.equal(presentation.filterErrors.length, 1);
+assert.deepEqual(presentation.visibleRows, []);
+assert.equal(presentation.matchingExportFilters(favoritesTree.nodes[2]), false);
+await act(async () => presentation.clearFilters());
+assert.equal(presentation.sort, null);
+assert.equal(presentation.search, "");
+assert.equal(presentation.favoritesOnly, true);
+await act(async () => presentation.setView('slides'));
 await act(async()=>presentation.depth(favoritesTree.nodes[0]));
 assert.equal(presentation.scope,'r');assert.deepEqual(presentation.levelNodes.map(node=>node.id),['fav']);
 await act(async()=>byLabel(messages.removeNodeFromFavorites+': Target').props.onClick(actionEvent));
@@ -215,7 +235,7 @@ assert.equal(favoritesTree.nodes.length,4);
 await act(async()=>instance.unmount());
 console.log('PASS favorite nodes: private preferences; visible star, subtree hierarchy, combined search and column filters across the four views');
 
-const interfaceModesModule=await import('../src/features/preferences/interface-profiles.ts');
+const interfaceModesModule=await import('../src/shared/preferences/interface-profiles.ts');
 const {interfaceProfileKey,defaultInterfaceProfiles,normalizeInterfaceProfiles,changeInterfaceFeature}=interfaceModesModule;
 assert.ok(validPreferenceKey(interfaceProfileKey));
 assert.equal(normalizeInterfaceProfiles(undefined).active,'advanced','existing users retain the full interface');

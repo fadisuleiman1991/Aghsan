@@ -1,0 +1,458 @@
+/* The current-item panel owns its header, card, and scroll region. */
+
+.inspector .card-footer {
+  display: none;
+}
+
+.inspector-meta {
+  border-top: 1px solid var(--border);
+  padding: var(--ui-space-14) var(--ui-space-18);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-10);
+  font-size: 0.8rem;
+}
+
+.inspector-meta > span {
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+}
+
+.inspector-meta strong {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.inspector-empty {
+  padding: var(--ui-space-60) var(--ui-space-24);
+  text-align: center;
+  color: var(--empty-icon);
+}
+
+.inspector-empty h3 {
+  color: var(--text-secondary);
+  margin: var(--ui-space-16) 0 var(--ui-space-8);
+}
+
+.inspector-empty p {
+  font-size: 0.875rem;
+}
+
+/* Shortcut details need neither the empty image column nor node statistics. */
+.inspector-shortcut {
+  display: grid;
+  align-content: start;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-10) var(--ui-space-16);
+  overflow-wrap: anywhere;
+}
+.inspector-shortcut-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-8);
+}
+.inspector-shortcut-heading > svg,
+.shortcut-original-icon > svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+.inspector-shortcut-heading > div {
+  min-inline-size: 0;
+}
+.inspector-shortcut-heading h3,
+.inspector-shortcut p {
+  margin: 0;
+}
+.inspector-shortcut-heading h3 {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.inspector-shortcut :is(.muted, small) {
+  font-size: 0.875rem;
+}
+.inspector-shortcut-origin {
+  display: grid;
+  justify-items: start;
+  gap: var(--ui-space-2);
+  min-inline-size: 0;
+  padding-block-start: var(--ui-space-6);
+  border-block-start: 1px solid var(--border);
+}
+.inspector-shortcut-origin-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.inspector-shortcut-origin-row > bdi {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.shortcut-original-icon {
+  flex: 0 0 auto;
+  justify-content: center;
+}
+
+.inspector-title {
+  padding: var(--ui-space-15) var(--ui-space-17);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.inspector-title > span {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+}
+
+.inspector {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-height: 0;
+  height: 100%;
+}
+.inspector-title {
+  flex-shrink: 0;
+  padding: var(--ui-space-8) var(--ui-space-16);
+  min-height: 36px;
+}
+.inspector-body {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  /* Keep the title outside this bounded scroll region on both layouts. */
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.inspector-body > .node-card {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-clear);
+  align-self: flex-start;
+}
+.inspector .node-cover,
+.inspector .node-image {
+  width: 110px;
+  height: 100%;
+  min-height: 90px;
+  max-height: 170px;
+  border-bottom: 0;
+  border-inline-end: 1px solid var(--border);
+}
+.inspector .node-cover > span {
+  font-size: 0.75rem;
+}
+.inspector .card-body {
+  padding: var(--ui-space-10) var(--ui-space-16);
+  min-width: 0;
+}
+.inspector .description {
+  margin-block: var(--ui-space-4);
+  line-height: 1.6;
+}
+.inspector .node-card details summary {
+  margin-top: var(--ui-space-6);
+}
+.inspector .properties {
+  margin-top: var(--ui-space-4);
+}
+.inspector-meta {
+  border-top: 0;
+  border-inline-start: 1px solid var(--border);
+  padding: var(--ui-space-10) var(--ui-space-16);
+  min-width: 180px;
+  flex-shrink: 0;
+  justify-content: flex-start;
+  gap: var(--ui-space-6);
+}
+.inspector-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-12);
+  width: 100%;
+  padding: var(--ui-space-12) var(--ui-space-20);
+}
+.inspector-empty h3 {
+  margin: 0;
+}
+.inspector-empty p {
+  max-width: 32rem;
+}
+
+@media (max-width: 760px) {
+  .inspector-title {
+    min-height: 32px;
+    padding: var(--ui-space-6) var(--ui-space-10);
+    font-size: 0.8rem;
+  }
+  .inspector-body {
+    display: block;
+  }
+  .inspector-body > .node-card {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .inspector .node-cover,
+  .inspector .node-image {
+    width: 64px;
+    min-height: 72px;
+    max-height: 110px;
+  }
+  .inspector .node-cover > span {
+    display: none;
+  }
+  .inspector .card-body {
+    padding: var(--ui-space-7) var(--ui-space-10);
+  }
+  .inspector-meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+    padding: var(--ui-space-6) var(--ui-space-10);
+    min-width: 0;
+    gap: var(--ui-space-6) var(--ui-space-16);
+  }
+  .inspector-meta > span {
+    gap: var(--ui-space-8);
+  }
+  .inspector-empty {
+    padding: var(--ui-space-8);
+    flex-wrap: wrap;
+    gap: var(--ui-space-6);
+  }
+}
+
+@media (max-height: 650px) {
+  .inspector-title {
+    min-height: 30px;
+    padding-block: var(--ui-space-4);
+  }
+}
+
+@media (max-height: 550px) {
+  .inspector-title {
+    min-height: 26px;
+    padding-block: var(--ui-space-3);
+  }
+}
+
+.inspector .card-body {
+  min-height: 0;
+}
+.inspector .description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.inspector .node-card details {
+  display: none;
+}
+.inspector-body > .node-card {
+  align-self: stretch;
+}
+.inspector-title > .button {
+  margin-inline-start: auto;
+  padding-block: var(--ui-space-3);
+}
+
+@media (max-width: 760px) {
+  .inspector-title {
+    min-block-size: 28px;
+    padding: var(--ui-space-3) var(--ui-space-8);
+  }
+  .inspector-meta {
+    display: none;
+  }
+  .inspector-body > .node-card {
+    height: 100%;
+  }
+  .inspector .description {
+    -webkit-line-clamp: 1;
+  }
+}
+
+.inspector-body > .node-card {
+  padding: var(--ui-space-8);
+  cursor: default;
+}
+.inspector-body > .node-card:has(.node-image) {
+  grid-template-columns: minmax(0, var(--ui-detail-image-width)) minmax(0, 1fr);
+}
+.inspector > .inspector-body .media-image-preview-trigger {
+  inline-size: max-content;
+  max-inline-size: 100%;
+  cursor: zoom-in;
+  justify-self: center;
+  align-self: start;
+}
+.inspector .media-image-preview-trigger > .node-image {
+  display: block;
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: 0;
+  max-inline-size: 100%;
+  max-block-size: max(64px, calc(var(--ui-inspector-size) - 3rem));
+  padding: 0;
+  border: 0;
+}
+
+.inspector-body > .node-card:has(.node-cover) {
+  grid-template-columns: minmax(0, var(--ui-detail-image-width)) minmax(0, 1fr);
+}
+.inspector .node-cover {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  max-block-size: max(64px, calc(var(--ui-inspector-size) - 3rem));
+  align-self: stretch;
+  padding: var(--ui-space-8);
+  box-sizing: border-box;
+}
+
+/* Only the current-item panel expands attachment names; grid/table previews stay compact. */
+.inspector-body > .node-card .media-attachment-link bdi {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  max-block-size: 4.5em;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.45;
+  text-align: start;
+}
+.inspector-body > .node-card .media-attachment-link > svg {
+  flex-shrink: 0;
+}
+.inspector-body > .node-card > .media-attachment-link {
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 0;
+  align-self: start;
+}
+
+.inspector-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  min-width: 0;
+  padding: 0;
+  margin-inline-end: auto;
+  font-size: inherit;
+}
+.inspector-toggle > span {
+  min-inline-size: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inspector-title > .icon-button,
+.inspector-toggle > svg {
+  flex: none;
+}
+.inspector-body[hidden] {
+  display: none;
+}
+
+.inspector-collapsed .inspector-title {
+  min-height: 0;
+  height: 100%;
+  padding-block: var(--ui-space-2);
+}
+.inspector-collapsed .inspector-title .icon-button {
+  height: 26px;
+}
+
+.app-shell[data-desktop-workspace] {
+  .inspector-title {
+    height: auto;
+    min-block-size: 32px;
+    padding: var(--ui-space-3) var(--ui-space-6);
+  }
+
+  .desktop-inspector-chevron:dir(rtl) {
+    transform: rotate(180deg);
+  }
+
+  .inspector-collapsed .inspector-title {
+    block-size: 100%;
+    padding: 0;
+    border: 0;
+  }
+
+  .inspector-collapsed .inspector-toggle {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: center;
+    padding-block: var(--ui-space-8);
+    margin: 0;
+    block-size: 100%;
+    inline-size: 100%;
+  }
+
+  .inspector-collapsed .inspector-toggle > span {
+    writing-mode: vertical-rl;
+  }
+  .inspector-collapsed .desktop-inspector-chevron {
+    transform: rotate(180deg);
+  }
+  .inspector-collapsed .desktop-inspector-chevron:dir(rtl) {
+    transform: none;
+  }
+
+  .inspector-body:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .inspector-body > .node-card {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-self: stretch;
+    block-size: auto;
+  }
+
+  .inspector-body .node-card :is(.node-cover, .node-image) {
+    inline-size: 100%;
+    block-size: auto;
+    max-block-size: min(32dvh, 16rem);
+    border-inline-end: 0;
+  }
+
+  .inspector-body .node-card .description {
+    display: block;
+    overflow: visible;
+  }
+
+  .inspector-body .node-card details {
+    display: block;
+  }
+
+  .inspector-meta {
+    min-inline-size: 0;
+    flex-wrap: wrap;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border);
+    padding: var(--ui-space-8);
+  }
+}

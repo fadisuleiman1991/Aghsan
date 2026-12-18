@@ -12,16 +12,9 @@ import { openPrintWindow, printWhenImagesReady } from "../../infrastructure/brow
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
-export function printTree(
-  tree: Tree,
-  o: Options,
-  popup = openPrintWindow(),
-) {
+export function printTree(tree: Tree, o: Options, popup = openPrintWindow()) {
   if (!popup) throw Error(messages.allowPrintWindow);
   const nodeText = (n: Node, depth: number) => {
     const link = imageUrl(n.image, window.location.origin);
@@ -35,14 +28,8 @@ export function printTree(
       ),
     );
     if (o.imageMode === "link" && link)
-      html = html
-        .split(esc(link))
-        .join('<a href="' + esc(link) + '">' + esc(link) + "</a>");
-    if (
-      o.imageMode === "icon" &&
-      link &&
-      /\{\{\s*image\s*\}\}/.test(o.template)
-    )
+      html = html.split(esc(link)).join('<a href="' + esc(link) + '">' + esc(link) + "</a>");
+    if (o.imageMode === "icon" && link && /\{\{\s*image\s*\}\}/.test(o.template))
       html += '<img src="' + esc(link) + '" alt="' + esc(n.name) + '"/>';
     return html;
   };
@@ -100,14 +87,30 @@ export function printTree(
     }
     return html + (list ? "</ul>" : "");
   }
-  const orderedMarkup = () => exportRows(tree.nodes, true).map(({ node, depth }) => {
-    const offset = ' style="margin-inline-start:' + (Math.min(depth, 20) * 12) + 'px"';
-    if (node.kind !== "category") return '<ul' + offset + '><li>' + nodeText(node, depth) + '</li></ul>';
-    const level = Math.min(depth + 1, 6);
-    const classname = firstContentHeading ? ' class="first-content-heading"' : "";
-    firstContentHeading = false;
-    return '<h' + level + offset + classname + ' id="node-' + esc(node.id) + '">' + nodeText(node, depth) + '</h' + level + '>';
-  }).join("");
+  const orderedMarkup = () =>
+    exportRows(tree.nodes, true)
+      .map(({ node, depth }) => {
+        const offset = ' style="margin-inline-start:' + Math.min(depth, 20) * 12 + 'px"';
+        if (node.kind !== "category")
+          return "<ul" + offset + "><li>" + nodeText(node, depth) + "</li></ul>";
+        const level = Math.min(depth + 1, 6);
+        const classname = firstContentHeading ? ' class="first-content-heading"' : "";
+        firstContentHeading = false;
+        return (
+          "<h" +
+          level +
+          offset +
+          classname +
+          ' id="node-' +
+          esc(node.id) +
+          '">' +
+          nodeText(node, depth) +
+          "</h" +
+          level +
+          ">"
+        );
+      })
+      .join("");
   popup.document.write(
     `<!doctype html><html lang="${esc(o.documentLanguage || o.language || "ar")}" dir="${o.rtl ? "rtl" : "ltr"}"><head><meta charset="utf-8"><title>${esc(tree.name)}</title><style>@page{size:A4;margin:${o.compact ? "12.7mm" : "25.4mm"};${o.pageNumbers ? "@bottom-center{content:counter(page)}" : ""}}body{font-family:"${esc(o.font)}",sans-serif;font-size:${o.size}pt;color:${esc(o.color)};line-height:1.4}main{column-count:${o.pageColumns};column-gap:6.35mm}h1,h2,h3,h4,h5,h6{break-after:avoid;margin:12px 0 6px;font-size:${o.size + 2}pt}li{margin:0}ul{padding-inline-start:18px;margin:0}img{width:48px;height:48px;object-fit:contain;vertical-align:middle}nav{break-after:page}a{color:inherit}main{white-space:pre-wrap}.toc-entries{column-count:${o.pageColumns};column-gap:6.35mm}.toc-section a{text-decoration:none}.toc-title,.first-content-heading{margin-top:0!important}h1{font-size:${o.size * 1.67}pt}h2{font-size:${o.size * 1.5}pt}h3{font-size:${o.size * 1.33}pt}h4{font-size:${o.size * 1.17}pt}h5{font-size:${o.size * 1.08}pt}h6{font-size:${o.size}pt}h1,h2,h3,h4,h5,h6{color:${esc(o.headingColor || dataColors.wordHeading)}}h3,h6{color:${esc(o.headingColor || dataColors.wordHeadingDeep)}}</style></head><body>${toc}<main>${o.orderedRows ? orderedMarkup() : render(null, 0)}</main></body></html>`,
   );

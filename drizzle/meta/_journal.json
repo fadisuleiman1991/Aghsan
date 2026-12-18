@@ -85,6 +85,34 @@
       "when": 1797153775124,
       "tag": "0011_library_item_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797165052476,
+      "tag": "0012_tree_collaboration",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797165154645,
+      "tag": "0013_collaboration_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797165156314,
+      "tag": "0014_task_collaboration",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1797171607309,
+      "tag": "0015_task_type_translations",
+      "breakpoints": true
     }
   ]
 }

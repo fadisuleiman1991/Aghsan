@@ -9,8 +9,8 @@ registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){fo
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 globalThis.document={addEventListener(){},removeEventListener(){}};
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
-const {default:CanvasActions}=await import('../src/features/tree-editor/components/CanvasActions.tsx');
-const {default:GridView}=await import('../src/features/tree-editor/components/GridView.tsx');
+const {default:CanvasActions}=await import('../src/features/tree-editor/components/toolbar/CanvasActions.tsx');
+const {default:GridView}=await import('../src/features/tree-editor/components/cards/GridView.tsx');
 let columns=0,instance,chooseColumns;
 const {resolvedGridTracks,outlineIndentStep}=await import("../src/features/tree-editor/hooks/useViewFormatting.ts");
 assert.equal(resolvedGridTracks("217px 217px 217px"),3);

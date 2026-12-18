@@ -20,144 +20,12 @@
     line-height: 1.25;
   }
 
-  .tree-workspace .workspace-command-bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    align-items: center;
-    gap: var(--ui-space-2) var(--ui-space-8);
-    padding-block: 0;
-    margin-block: var(--ui-space-1);
-    border-block: 0;
-  }
-
-  .workspace-view-row,
-  .workspace-context-row,
-  .workspace-search-group,
-  .workspace-actions-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    min-inline-size: 0;
-    min-block-size: 0;
-    padding: 0;
-    border: 0;
-    gap: var(--ui-space-4);
-  }
-
-  // The leading groups have short dividers; the bar itself has no horizontal rules.
-  .workspace-command-bar > :is(.workspace-view-row, .workspace-context-row) {
-    flex: none;
-    border-inline-end: 1px solid var(--border);
-    padding-inline-end: var(--ui-space-8);
-  }
-
-  .workspace-command-bar > .workspace-search-group { flex: none; }
-  .workspace-command-bar:not([data-custom-group-order]) > .workspace-actions-row { margin-inline-start: auto; }
-
-  .workspace-command-bar :is(.view-tabs, .workspace-selection-tools, .workspace-view-tools,
-    .workspace-view-shortcuts, .workspace-tree-actions, .canvas-selection-actions) {
-    display: flex;
-    align-items: center;
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    gap: var(--ui-space-4);
-  }
-
-  .workspace-command-bar .view-tabs {
-    padding-block: 0;
-    padding-inline: var(--ui-space-4);
-    border-radius: 8px;
-  }
-
-  .workspace-command-bar .workspace-view-shortcuts {
-    border: 0;
-    border-inline-end: 1px solid var(--border);
-    padding: 0;
-    padding-inline-end: var(--ui-space-8);
-  }
-
-  .workspace-visible-count { flex: none; }
-  .workspace-tree-meta > .tree-share-button { margin-inline-start: var(--ui-space-8); }
-
-  .tree-workspace .workspace-search-group > .search-control {
-    flex: none;
-    gap: var(--ui-space-4);
-  }
-
-  .workspace-command-bar :is(.view-tabs > button, .workspace-tree-actions > button,
-    .workspace-view-shortcuts > .icon-button, .workspace-translation-audit-trigger,
-    .workspace-selection-tools .icon-button, .workspace-view-tools .icon-button) {
-    min-block-size: 28px;
-    block-size: 28px;
-    padding: var(--ui-space-4);
-  }
-
-  .workspace-command-bar :is(.view-tabs > button, .workspace-tree-actions > button) {
-    min-inline-size: 28px;
-  }
-
-  // Give each tab its own intrinsic width before measuring the toolbar.
-  .workspace-command-bar .view-tabs > button,
-  .workspace-command-bar .view-tabs > button > span {
+  .workspace-visible-count {
     flex: none;
   }
-
-  .workspace-command-bar .workspace-search-group .column-filter-options {
-    min-block-size: 24px;
-    block-size: 24px;
-    padding-block: 0;
+  .workspace-tree-meta > .tree-share-button {
+    margin-inline-start: var(--ui-space-8);
   }
-
-  .workspace-command-bar .workspace-search-group .workspace-search-field {
-    display: flex;
-    flex: none;
-    inline-size: clamp(7rem, 11cqi, 12rem);
-  }
-
-  .workspace-command-bar .workspace-search-group .workspace-search-field > :is(input, .multi-filter-button) {
-    min-block-size: 24px;
-    block-size: 24px;
-  }
-
-  .workspace-command-bar :is(.view-tabs, .workspace-tree-actions, .workspace-view-shortcuts,
-    .workspace-selection-tools, .workspace-view-tools) button > svg {
-    flex: none;
-  }
-
-  // View tabs and the two primary actions show labels only when they fit.
-  .workspace-command-bar :is(.view-tabs > button > span, .workspace-tree-actions > button > span, .workspace-action-label) {
-    display: none;
-  }
-
-  .workspace-command-bar:is([data-show-labels="all"], [data-show-labels="views"]) .view-tabs > button > span,
-  .workspace-command-bar[data-show-labels="all"]
-    .workspace-tree-actions > :is(.add-node-action, .tree-save-action) > span {
-    display: inline;
-    white-space: nowrap;
-  }
-
-  // Label measurement uses the same geometry as the labeled toolbar.
-  .tree-workspace .workspace-command-bar:is([data-measuring-labels], [data-show-labels]) {
-    flex-wrap: nowrap;
-
-    :is(.workspace-view-row, .workspace-context-row, .workspace-search-group, .workspace-actions-row) {
-      flex: 0 0 auto;
-    }
-  }
-
-  .workspace-select-all-label {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-inline-size: 28px;
-    min-block-size: 24px;
-    margin-block: 0;
-    gap: var(--ui-space-3);
-
-    > input[type="checkbox"] { margin-block: 0; }
-  }
-
   .breadcrumb {
     min-block-size: 26px;
     padding-block: var(--ui-space-3);
@@ -168,15 +36,23 @@
     white-space: nowrap;
   }
 
-  .breadcrumb button { flex: none; }
-  .breadcrumb-hint { display: none; }
+  .breadcrumb button {
+    flex: none;
+  }
+  .breadcrumb-hint {
+    display: none;
+  }
 
   .workspace-footer {
     padding-block: var(--ui-space-2);
   }
 
   .canvas-layout {
-    --ui-desktop-object-width: clamp(min(10rem, 39cqi), var(--ui-desktop-object-preferred-width, 25cqi), min(24rem, 45cqi));
+    --ui-desktop-object-width: clamp(
+      min(10rem, 39cqi),
+      var(--ui-desktop-object-preferred-width, 25cqi),
+      min(24rem, 45cqi)
+    );
     grid-template-columns: minmax(0, 1fr) minmax(0, var(--ui-desktop-object-width));
     grid-template-rows: minmax(0, 1fr);
     gap: var(--ui-space-6);
@@ -189,78 +65,9 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
-  .canvas { min-width: 0; min-height: 0; }
-
-  .inspector-title {
-    height: auto;
-    min-block-size: 32px;
-    padding: var(--ui-space-3) var(--ui-space-6);
-  }
-
-  .inspector-toggle > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .inspector-toggle > svg { flex: none; }
-  .desktop-inspector-chevron:dir(rtl) { transform: rotate(180deg); }
-
-  .inspector-collapsed .inspector-title {
-    block-size: 100%;
-    padding: 0;
-    border: 0;
-  }
-
-  .inspector-collapsed .inspector-toggle {
-    flex-direction: column;
-    justify-content: flex-start;
-    align-items: center;
-    padding-block: var(--ui-space-8);
-    margin: 0;
-    block-size: 100%;
-    inline-size: 100%;
-  }
-
-  .inspector-collapsed .inspector-toggle > span { writing-mode: vertical-rl; }
-  .inspector-collapsed .desktop-inspector-chevron { transform: rotate(180deg); }
-  .inspector-collapsed .desktop-inspector-chevron:dir(rtl) { transform: none; }
-
-  .inspector-body:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-
-  .inspector-body > .node-card {
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    align-self: stretch;
-    block-size: auto;
-  }
-
-  .inspector-body .node-card :is(.node-cover, .node-image) {
-    inline-size: 100%;
-    block-size: auto;
-    max-block-size: min(32dvh, 16rem);
-    border-inline-end: 0;
-  }
-
-  .inspector-body .node-card .description {
-    display: block;
-    overflow: visible;
-  }
-
-  .inspector-body .node-card details { display: block; }
-
-  .inspector-meta {
-    min-inline-size: 0;
-    flex-wrap: wrap;
-    border-inline-start: 0;
-    border-block-start: 1px solid var(--border);
-    padding: var(--ui-space-8);
-  }
-
-  // Fill the view on sparse tables without overriding user-resized columns.
-  .canvas-scroll .data-table:not([data-fixed-widths]) {
-    min-inline-size: 100%;
+  .canvas {
+    min-width: 0;
+    min-height: 0;
   }
 
   .welcome-frame {
@@ -315,98 +122,13 @@
   .welcome .type-showcase > div > span {
     margin-block-end: clamp(3px, 1cqh, 10px);
   }
-
-  .sidebar[data-desktop-compact] {
-    overflow: visible;
-    z-index: 20;
-  }
-
-  .sidebar[data-desktop-compact] > .library,
-  .sidebar[data-desktop-compact] .sidebar-top :is(.brand, .library-search, .library-root-name) {
-    display: none;
-  }
-
-  .sidebar[data-desktop-compact] .sidebar-top {
-    padding-block-start: calc(var(--ui-space-40) + var(--ui-space-12));
-  }
-
-  .sidebar[data-desktop-compact] .library-tools { margin-inline: 0; }
-
-  .sidebar[data-desktop-compact] .main-library-label {
-    display: flex;
-    justify-content: center;
-    padding-inline: 0;
-  }
 }
-
-.compact-library {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-block-size: 0;
-}
-
-.compact-library-groups {
-  display: grid;
-  gap: var(--ui-space-4);
-  min-block-size: 0;
-  overflow: auto;
-  padding-inline: var(--ui-space-4);
-}
-
-.compact-library-group {
-  display: grid;
-  gap: var(--ui-space-2);
-}
-
-.compact-library-group + .compact-library-group {
-  border-block-start: 1px solid var(--border);
-  padding-block-start: var(--ui-space-4);
-}
-
-.compact-library-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 100%;
-  min-block-size: 33px;
-  padding: var(--ui-space-4) var(--ui-space-2);
-  border-radius: 6px;
-  font-size: 0.875rem;
-  color: var(--text-secondary);
-}
-.compact-library-trigger:hover,
-.compact-library-trigger[aria-expanded="true"] { background: var(--selected-bg); color: var(--accent); }
-
-.compact-library-panel {
-  display: flex;
-  flex-direction: column;
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: calc(100% + var(--ui-space-4));
-  inline-size: min(19rem, 78vw);
-  max-block-size: calc(100dvh - 3.5rem);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  box-shadow: 0 8px 26px var(--shadow);
-}
-
-.compact-library-panel-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-4);
-  padding: var(--ui-space-4) var(--ui-space-8);
-  border-block-end: 1px solid var(--border);
-}
-
-.compact-library .compact-library-scroll { padding: var(--ui-space-4); }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell[data-desktop-workspace] .canvas-layout { transition: none; }
+  .app-shell[data-desktop-workspace] .canvas-layout {
+    transition: none;
+  }
 }
-
 
 // Use the width rather than stacking the intro and cards on a short desktop.
 @container workspace-home (max-height: 470px) and (min-width: 650px) {
@@ -421,11 +143,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .app-shell[data-desktop-workspace] .welcome-actions { margin-block-end: 0; }
+  .app-shell[data-desktop-workspace] .welcome-actions {
+    margin-block-end: 0;
+  }
 }
 
 @container workspace-home (max-height: 370px) {
-  .app-shell[data-desktop-workspace] .welcome-symbol { display: none; }
+  .app-shell[data-desktop-workspace] .welcome-symbol {
+    display: none;
+  }
 
   .app-shell[data-desktop-workspace] .welcome .type-showcase > div > span {
     display: inline-grid;
@@ -455,17 +181,23 @@
     border-inline: 0;
     border-radius: 0;
 
-    > .canvas-scroll { scrollbar-gutter: auto; }
+    > .canvas-scroll {
+      scrollbar-gutter: auto;
+    }
   }
 
   // The grid's own padding provides one even inset around its cards.
   .canvas:has(> .canvas-scroll > :is(.grid-view, .outline)) {
     border-block: 0;
   }
-  .canvas-scroll > .outline { padding-block: 0; }
+  .canvas-scroll > .outline {
+    padding-block: 0;
+  }
 
   .slides-viewport {
     scrollbar-gutter: auto;
-    .slides { padding-inline: var(--ui-space-12); }
+    .slides {
+      padding-inline: var(--ui-space-12);
+    }
   }
 }

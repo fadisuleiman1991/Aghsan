@@ -9,7 +9,8 @@ export async function shareTreeFromMobile(host: ShareHost, data: ShareData & { u
   } catch {
     // Older Android shells may not provide the native bridge.
   }
-  if (!host.matchMedia?.("(pointer: coarse)").matches || typeof host.navigator.share !== "function") return false;
+  if (!host.matchMedia?.("(pointer: coarse)").matches || typeof host.navigator.share !== "function")
+    return false;
   try {
     await host.navigator.share(data);
     return true;

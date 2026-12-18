@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
-import type { User } from "../../infrastructure/cloudflare/server";
+import type { User } from "../../shared/accounts/user";
 import type { Node, Tree } from "../../domain/trees/model";
 import type { Run, Setter } from "../../workspace/contracts";
 
@@ -46,10 +46,15 @@ export function useWorkspaceLibrary({
   const [trees, setTrees] = useState<any[]>([]),
     [folders, setFolders] = useState<LibraryFolder[]>([]),
     [types, setTypes] = useState<any[]>(baseTypes);
-  const [folderExpandedValues, setFolderExpandedValues] = useSavedState<string[]>("account:folders", []);
+  const [folderExpandedValues, setFolderExpandedValues] = useSavedState<string[]>(
+    "account:folders",
+    [],
+  );
   const folderExpanded = new Set(folderExpandedValues);
   const setFolderExpanded: React.Dispatch<React.SetStateAction<Set<string>>> = (next) =>
-    setFolderExpandedValues((old) => Array.from(typeof next === "function" ? next(new Set(old)) : next));
+    setFolderExpandedValues((old) =>
+      Array.from(typeof next === "function" ? next(new Set(old)) : next),
+    );
   const [librarySearch, setLibrarySearch] = useState("");
   const [folderForm, setFolderForm] = useState<{
     id: string | null;
@@ -88,12 +93,19 @@ export function useWorkspaceLibrary({
       position: folderSiblings(folders, parent || null).length,
     });
     if (fromPicker && modal === "tree") openChildModal("folderFromTree");
-    else if (fromPicker && (modal === "folder" || modal === "folderFromTree" || modal === "folderParent") && !folderForm.id) {
-      openChildModal("folderParent", (id) => {
-        setFolderForm(id ? { ...folderForm, parent: id, position: 0 } : folderForm);
-      }, true);
-    }
-    else if (modal === "folderOps") openChildModal("folder", () => setFolderForm(folderForm));
+    else if (
+      fromPicker &&
+      (modal === "folder" || modal === "folderFromTree" || modal === "folderParent") &&
+      !folderForm.id
+    ) {
+      openChildModal(
+        "folderParent",
+        (id) => {
+          setFolderForm(id ? { ...folderForm, parent: id, position: 0 } : folderForm);
+        },
+        true,
+      );
+    } else if (modal === "folderOps") openChildModal("folder", () => setFolderForm(folderForm));
     else setModal("folder");
   }
   function manageFolder(id: string) {
