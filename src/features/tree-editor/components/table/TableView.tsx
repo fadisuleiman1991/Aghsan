@@ -31,15 +31,7 @@ import { StyledNodeName } from "../NodeIndicators";
 import { taskAssigneeColumn } from "../../../../domain/trees/tasks";
 import TaskStatusField from "../tasks/TaskStatusField";
 import NodeActions from "../node-actions/NodeActions";
-import { useSavedState } from "../../../preferences/settings-store";
-import {
-  cycleColumnSort,
-  moveSortPriority,
-  pinnedSortColumns,
-  setColumnValueOrder,
-  toggleSortPin,
-  treeSortColumns,
-} from "../../sort-priority";
+import { useTableSorting } from "../../hooks/useTableSorting";
 import ColumnSortControl from "./ColumnSortControl";
 import MediaPreview from "../cards/MediaPreview";
 
@@ -84,12 +76,7 @@ export default function TableView() {
     openNodeShortcut,
     shortcutTarget,
   } = useWorkspace();
-  const [valueOrders, saveValueOrders] = useSavedState<Record<string, string[]>>(
-    "tree:" + (tree?.id ?? "none") + ":value-sort-orders",
-    {},
-  );
-  const savedValueOrder = (key: string) =>
-    Object.hasOwn(valueOrders ?? {}, key) ? valueOrders[key] : undefined;
+  const { sortForColumn, pinnedCount } = useTableSorting(tree?.id, sort, setSort);
   const { language, activeLanguage, dataDictionary } = usePreferences();
   const { direction } = getLocale(language);
   const audit = useTranslationAudit();
@@ -153,8 +140,6 @@ export default function TableView() {
   } = useTableColumnLayout(columns, view, tree?.id);
   const canDragRows =
     canEdit && !sortActive && !searchActive && !favoritesOnly && !flatShortcutView;
-  const sortColumns = treeSortColumns(sort);
-  const pinnedSort = pinnedSortColumns(sort);
   const emptyCell = (n: Node, key: string) => {
     const value = key === "image" ? n.image : key === "color" ? n.color : cell(n, key);
     return key !== "name" && (value == null || String(value).trim() === "");
@@ -183,11 +168,7 @@ export default function TableView() {
                 <th className="table-pinned table-actions" style={{ insetInlineStart: 0 }}></th>
                 {columns.ordered.map((k) => {
                   const field = fieldInfo(k);
-                  const fixedValues = field.type === "select" && !field.swatches;
-                  const criterion = sortColumns.find(({ key }) => key === k);
-                  const priority = pinnedSort.findIndex(({ key }) => key === k);
-                  const activeOrder = criterion?.valueOrder;
-                  const rememberedOrder = fixedValues ? savedValueOrder(k) : undefined;
+                  const columnSort = sortForColumn(k, field.type === "select" && !field.swatches);
                   return (
                     <th
                       key={k}
@@ -195,31 +176,17 @@ export default function TableView() {
                       data-motion-key={"column:" + k}
                       className={pinned.has(k) ? "table-pinned" : ""}
                       style={columnStyle(k)}
-                      aria-sort={
-                        sortColumns[0]?.key === k
-                          ? activeOrder
-                            ? "other"
-                            : criterion?.dir === 1
-                              ? "ascending"
-                              : "descending"
-                          : "none"
-                      }
+                      aria-sort={columnSort.ariaSort}
                     >
                       <div className="column-header">
                         <ColumnSortControl
                           label={label(k)}
-                          criterion={criterion}
-                          priority={priority}
-                          count={pinnedSort.length}
-                          onClick={() =>
-                            setSort((current) => cycleColumnSort(current, k, rememberedOrder))
-                          }
-                          onTogglePin={() =>
-                            setSort((current) => toggleSortPin(current, k, rememberedOrder))
-                          }
-                          onReorder={(index) =>
-                            setSort((current) => moveSortPriority(current, k, index))
-                          }
+                          criterion={columnSort.criterion}
+                          priority={columnSort.priority}
+                          count={pinnedCount}
+                          onClick={columnSort.cycle}
+                          onTogglePin={columnSort.togglePin}
+                          onReorder={columnSort.reorder}
                         >
                           {audit?.definitionMissing(
                             k.startsWith("p:") ? k.slice(2) : "",
@@ -236,28 +203,7 @@ export default function TableView() {
                         <FilterValueInput
                           rule={filterRule(k)}
                           {...field}
-                          valueOrder={
-                            fixedValues
-                              ? {
-                                  values: activeOrder ?? rememberedOrder,
-                                  active: !!activeOrder,
-                                  onApply: (valueOrder) => {
-                                    saveValueOrders((old) => ({ ...old, [k]: valueOrder }));
-                                    setSort((current) =>
-                                      setColumnValueOrder(current, k, valueOrder),
-                                    );
-                                  },
-                                  onReset: () => {
-                                    saveValueOrders((old) => {
-                                      const next = { ...old };
-                                      delete next[k];
-                                      return next;
-                                    });
-                                    setSort((current) => setColumnValueOrder(current, k));
-                                  },
-                                }
-                              : undefined
-                          }
+                          valueOrder={columnSort.valueOrder}
                           label={$tr(messages.filter) + label(k)}
                           onChange={(r) => setFilterRule(k, r)}
                         />

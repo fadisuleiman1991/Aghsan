@@ -245,7 +245,7 @@ Zu durchsuchendes Feld, Art der Übereinstimmung, Wert, Mehrere Werte, Ausschlus
 
 **33. Sortierung**
 
-Feld, Richtung.
+Feld, Richtung, optionale Reihenfolge fester Werte (einschließlich „Ohne Wert“), optionale Prioritäten fixierter Sortierspalten.
 
 **34. Kartenvorderseite und Kartenrückseite**
 

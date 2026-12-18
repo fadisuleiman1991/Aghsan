@@ -398,6 +398,7 @@ export const codePaths = [
   "src/features/tree-editor/hooks/useSlideSwipe.ts",
   "src/features/tree-editor/hooks/useTableColumnLayout.ts",
   "src/features/tree-editor/hooks/useTableColumns.ts",
+  "src/features/tree-editor/hooks/useTableSorting.ts",
   "src/features/tree-editor/hooks/useTaskBoardOrientation.ts",
   "src/features/tree-editor/hooks/useTreeColumns.ts",
   "src/features/tree-editor/hooks/useTreeCommandActions.ts",

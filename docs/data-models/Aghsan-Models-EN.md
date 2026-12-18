@@ -245,7 +245,7 @@ Field to search, Match method, Value, Multiple values, Exclude, Case sensitive. 
 
 **33. Sorting**
 
-Field, Direction.
+Field, Direction, optional fixed-value order (including No value), optional pinned column priorities.
 
 **34. Card faces**
 

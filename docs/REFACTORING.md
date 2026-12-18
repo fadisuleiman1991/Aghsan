@@ -264,3 +264,21 @@ against displaying an empty switch.
   Synchronized the references for the optional saved column-filter join and the
   practical user guides for the AND/OR controls added in v321.
 - Next web milestone: **330**.
+
+## Milestone 330
+
+- Confirmed successful web v330 (`b94073a502a2`). Keep v332
+  (`1cdd5ebfa5dfae375a6d9ecd3bae21cc3ab63ccf`) as the rollback checkpoint.
+- Reviewed the architecture inventory and the v324–332 changes across UI,
+  workspace, application/API, domain, infrastructure, database migrations, the
+  Android wrapper and tests. The inventory found no upward domain dependencies.
+- Moved table sort controls and per-tree fixed-value preferences out of
+  `TableView` into `useTableSorting`. Retained the existing preference key,
+  saved-view format, precedence, keyboard and pointer behavior, comparator and
+  export path.
+- No database or transfer-model change. Aligned the Arabic, German and English
+  references for search options and saved sorting, and updated the PDF guides
+  for moving the “No value” choice. Kept all 84 models in their existing order.
+- Browser fixture: moved the empty value first, pinned and unpinned a numeric
+  column, then reset fixed-value order while retaining ordinary column sort.
+  Next web milestone: **340**.

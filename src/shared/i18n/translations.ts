@@ -4144,9 +4144,9 @@ export const catalog = {
     de: "Nach dieser Reihenfolge sortieren",
   },
   systemDescriptionValueOrder: {
-    ar: "ترتيب القيم الثابتة وفرز الصفوف من قائمة اختيار القيم في الجدول.",
-    en: "Reorder fixed values and sort rows from the table’s value picker.",
-    de: "Feste Werte im Auswahlmenü anordnen und Tabellenzeilen danach sortieren.",
+    ar: "ترتيب القيم الثابتة، بما فيها «بدون قيمة»، وفرز الصفوف من قائمة القيم في الجدول.",
+    en: "Reorder fixed values, including “No value”, and sort rows from the table’s value picker.",
+    de: "Feste Werte einschließlich „Ohne Wert“ anordnen und Tabellenzeilen danach sortieren.",
   },
   resetValueOrder: {
     ar: "إعادة ترتيب القيم",
