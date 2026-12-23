@@ -83,10 +83,10 @@ test('new trees omit the retired Properties type, while legacy trees and custom 
   const { selectableTreeTypes } = await import('../src/domain/trees/model.ts');
   const custom = { id: 'my-inventory', name: 'Inventory', semantics: 'properties' };
   const types = [...baseTypes, custom];
-  const expected = ['content', 'tasks', 'quiz', 'knowledge', 'my-inventory'];
+  const expected = ['content', 'tasks', 'quiz', 'knowledge', 'stem', 'my-inventory'];
   assert.deepEqual(selectableTreeTypes(types).map(t => t.id), expected);
   assert.deepEqual(selectableTreeTypes(types, 'properties').map(t => t.id),
-    ['content', 'tasks', 'quiz', 'knowledge', 'properties', 'my-inventory']);
+    ['content', 'tasks', 'quiz', 'knowledge', 'properties', 'stem', 'my-inventory']);
   assert.ok(baseTypes.some(t => t.id === 'properties'));
   let renderer;
   await act(async () => {
@@ -100,24 +100,91 @@ test('new trees omit the retired Properties type, while legacy trees and custom 
   await act(async () => renderer.unmount());
 });
 
-test('the information dialog shows the new feature lists in Arabic, English and German', async () => {
+test('the information dialog opens with an overview and downloads the matching guide in Arabic, English and German', async () => {
   const { default: HelpDialog } = await import('../src/workspace/components/HelpDialog.tsx');
   const { messages } = await import('../src/shared/i18n/translations.ts');
   const render = (language, modal = 'help') => React.createElement(WorkspaceContext.Provider, {
-    value: { modal, $tr: (text) => translateText(text, language) },
+    value: { modal, language, $tr: (text) => translateText(text, language) },
   }, React.createElement(HelpDialog));
   let renderer;
   await act(async () => { renderer = create(render('ar')); });
   for (const language of ['ar', 'en', 'de']) {
     await act(async () => renderer.update(render(language)));
     assert.equal(renderer.root.findByType('p').children.join(''), translateText(messages.aboutAghsanIntro, language));
-    assert.equal(renderer.root.findAllByType('section').length, 6);
-    assert.equal(renderer.root.findAllByType('h3')[0].children.join(''), translateText(messages.aboutKeyboardNavigation, language));
-    assert.equal(renderer.root.findAllByType('li').length, 20);
+    assert.equal(renderer.root.findAllByType('section').length, 5);
+    assert.equal(renderer.root.findAllByType('h3')[0].children.join(''), translateText(messages.aboutOrganize, language));
+    assert.equal(renderer.root.findAllByType('li').length, 18);
+    const link = renderer.root.findByType('a');
+    const pdf = `Aghsan-User-Guide-${language.toUpperCase()}.pdf`;
+    assert.equal(link.props.href, `/guides/${pdf}`);
+    assert.equal(link.props.download, pdf);
+    assert.match(link.props.className, /\bprimary\b/);
+    assert.ok(link.children.includes(translateText(messages.downloadUserGuide, language)));
+    assert.equal(readFileSync(new URL(`../docs/user-guide/${pdf}`, import.meta.url)).subarray(0, 5).toString(), '%PDF-');
     for (const feature of [messages.aboutCustomFields, messages.aboutDataTranslation, messages.aboutTranslationReview, messages.aboutColumnWidths])
       assert.ok(renderer.root.findAllByType('li').some(li => li.children.join('') === translateText(feature, language)));
   }
   await act(async () => renderer.update(render('de', 'tree')));
   assert.equal(renderer.toJSON(), null);
   await act(async () => renderer.unmount());
+});
+
+test('the guide uses Android Downloads when supported and keeps the older file-picker fallback', async () => {
+  const { default: HelpDialog } = await import('../src/workspace/components/HelpDialog.tsx');
+  const originals = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch };
+  const createObjectURL = URL.createObjectURL;
+  let renderer, saved, requested, prevented = false;
+  try {
+    globalThis.window = { NativeFiles: {} };
+    globalThis.document = {
+      createElement: () => ({ click() { saved = { href: this.href, name: this.download }; }, remove() {} }),
+      body: { appendChild() {} },
+    };
+    URL.createObjectURL = (blob) => {
+      assert.equal(blob.type, 'application/pdf');
+      return 'blob:https://aghsan.test/guide';
+    };
+    globalThis.fetch = async (url) => {
+      requested = url;
+      return new Response('%PDF-test');
+    };
+    await act(async () => { renderer = create(React.createElement(WorkspaceContext.Provider, {
+      value: { modal: 'help', language: 'de', $tr: (text) => translateText(text, 'de') },
+    }, React.createElement(HelpDialog))); });
+    const timer = globalThis.setTimeout;
+    globalThis.setTimeout = (cb, ms, ...args) => {
+      const pending = timer(cb, ms, ...args);
+      if (ms === 20000) pending.unref();
+      return pending;
+    };
+    try {
+      await act(async () => renderer.root.findByType('a').props.onClick({ preventDefault() { prevented = true; } }));
+    } finally {
+      globalThis.setTimeout = timer;
+    }
+    assert.equal(prevented, true);
+    assert.equal(requested, '/guides/Aghsan-User-Guide-DE.pdf');
+    assert.deepEqual(saved, { href: 'blob:https://aghsan.test/guide', name: 'Aghsan-User-Guide-DE.pdf' });
+    globalThis.fetch = async () => new Response('<html>Not a PDF</html>');
+    saved = null;
+    await act(async () => renderer.root.findByType('a').props.onClick({ preventDefault() {} }));
+    assert.equal(saved, null);
+    assert.match(renderer.root.findByProps({ role: 'alert' }).children.join(''), /Versuch es erneut/);
+    globalThis.fetch = async () => assert.fail('native direct download must not use the legacy picker');
+    let nativeLanguage;
+    globalThis.window.aghsanDownloadGuide = (language) => {
+      nativeLanguage = language;
+      return true;
+    };
+    await act(async () => renderer.root.findByType('a').props.onClick({ preventDefault() {} }));
+    assert.equal(nativeLanguage, 'DE');
+    assert.equal(renderer.root.findAllByProps({ role: 'alert' }).length, 0);
+    globalThis.window.aghsanDownloadGuide = () => false;
+    await act(async () => renderer.root.findByType('a').props.onClick({ preventDefault() {} }));
+    assert.match(renderer.root.findByProps({ role: 'alert' }).children.join(''), /Versuch es erneut/);
+  } finally {
+    if (renderer) await act(async () => renderer.unmount());
+    Object.assign(globalThis, originals);
+    URL.createObjectURL = createObjectURL;
+  }
 });

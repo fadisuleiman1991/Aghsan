@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
-import { useSystemTreeNavigation } from "../src/features/app-management/useSystemTreeNavigation.ts";
+import { useSystemTreeNavigation, openSystemTreeDestination } from "../src/features/app-management/useSystemTreeNavigation.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,4 +43,40 @@ test("system-tree navigation keeps unsaved changes until the latest pending acti
 
   await act(async () => view.unmount());
   assert.equal(guard.current, null);
+});
+
+test("every advanced tree destination closes the mobile drawer before opening or guarding navigation", async () => {
+  const events = [];
+  let navigation, view;
+  function Probe() {
+    navigation = useSystemTreeNavigation(true);
+    return null;
+  }
+  await act(async () => { view = create(createElement(Probe)); });
+  const choose = (kind, current, guard = action => action()) => openSystemTreeDestination(
+    kind, current,
+    () => events.push("sidebar:closed"),
+    () => events.push("dialog:closed"),
+    guard,
+    () => events.push("library"),
+    kind => events.push(kind),
+  );
+  for (const kind of ["library", "interface", "operations", "code", "tests"]) {
+    events.length = 0;
+    choose(kind, null);
+    assert.deepEqual(events, ["sidebar:closed", "dialog:closed", kind]);
+  }
+  events.length = 0;
+  choose("tests", "tests");
+  assert.deepEqual(events, ["sidebar:closed", "dialog:closed"], "reselecting closes the overlay without remounting");
+  events.length = 0;
+  await act(async () => choose("code", "interface", navigation.leaveFor));
+  assert.deepEqual(events, ["sidebar:closed", "dialog:closed"]);
+  assert.equal(navigation.leave, true);
+  await act(async () => navigation.cancelNavigation());
+  assert.deepEqual(events, ["sidebar:closed", "dialog:closed"], "cancellation leaves the current advanced tree in place");
+  await act(async () => choose("operations", "interface", navigation.leaveFor));
+  await act(async () => navigation.finishNavigation());
+  assert.deepEqual(events.slice(-3), ["sidebar:closed", "dialog:closed", "operations"]);
+  await act(async () => view.unmount());
 });

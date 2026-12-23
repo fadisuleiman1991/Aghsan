@@ -280,3 +280,15 @@ export const taskAssignmentNotices = sqliteTable(
   },
   (t) => [index("task_assignment_notices_recipient").on(t.recipient, t.created)],
 );
+
+export const treeActivity = sqliteTable("tree_activity", {
+  id: text("id").primaryKey(),
+  treeId: text("tree_id").notNull().references(() => trees.id, { onDelete: "cascade" }),
+  at: integer("at").notNull(),
+  kind: text("kind").notNull(),
+  actor: text("actor"),
+  summary: text("summary"),
+}, (t) => [
+  index("tree_activity_recent").on(t.treeId, t.at, t.id),
+  index("tree_activity_expiry").on(t.at),
+]);

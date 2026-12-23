@@ -9,6 +9,7 @@ import {
   nodeAuditColumnValue,
   nodeAuditLabels,
 } from "../../../domain/trees/node-audit-columns";
+import { nodeCounts, nodeCountValue } from "../../../domain/trees/node-count-columns";
 import { relationTypeLabel } from "../../../domain/trees/node-relations";
 import {
   currentTaskStage,
@@ -39,6 +40,7 @@ import type { Node, Property, Tree } from "../../../domain/trees/model";
 import { displayTreeTypeName } from "../../../domain/trees/model";
 import {
   definitionColumns,
+  definitionEntries,
   inferDefinitions,
   propertyValue,
 } from "../../../domain/properties/tree-properties";
@@ -50,6 +52,8 @@ import {
   interfaceCapabilities,
   isCapabilityColumn,
 } from "../../app-management/interface-capabilities";
+import { interfaceConditionCell } from "../../app-management/interface-conditions";
+import { isInterfaceConditionColumn } from "../../app-management/interface-condition-keys";
 import { cardMetadataFields, cardValue } from "../../../domain/trees/card-faces";
 import type { ShortcutDisplayMode } from "../../../domain/trees/node-shortcuts";
 import { isAssignableTask, taskAssigneeColumn } from "../../../domain/trees/tasks";
@@ -103,24 +107,26 @@ export function useTreeColumns({
   );
   const customKeys = propertyColumns.map((c) => c.key.slice(2));
   const propertyDefinitionsById = useMemo(
-    () => new Map(propertyColumns.map(({ definition }) => [definition.id, definition])),
-    [propertyColumns],
+    () => new Map(definitionEntries(definitions, language).map(({ definition }) => [definition.id, definition])),
+    [definitions, language],
   );
   const propertyTypes = useMemo(
-    () => new Map(propertyColumns.map(({ definition }) => [definition.id, definition.type])),
-    [propertyColumns],
+    () => new Map(definitionEntries(definitions, language).map(({ definition }) => [definition.id, definition.type])),
+    [definitions, language],
   );
   const hasTaskStatus =
     !!tree &&
     !isMetaTree(tree) &&
     (types.find((t) => t.id === tree.type)?.semantics ?? tree.type) === "tasks";
-  const hasTaskAssignee = view === "table" && hasTaskStatus && !!taskAssignee;
+  const canShowTaskAssignee = hasTaskStatus && !!taskAssignee;
+  const hasTaskAssignee = view === "table" && canShowTaskAssignee;
   const taskStages = useMemo(() => orderedTaskStages(tree?.taskStages), [tree?.taskStages]);
   const quizTree =
     !!tree &&
     !isMetaTree(tree) &&
     (types.find((t) => t.id === tree.type)?.semantics ?? tree.type) === "quiz";
   const hasQuizColumns = view === "table" && quizTree;
+  const hasQuizValues = quizTree;
   const canReadAudit = !!viewerId && !!tree && tree.owner === viewerId && !isMetaTree(tree);
   const hasAuditColumns = view === "table" && canReadAudit;
   const auditDates = useMemo(
@@ -136,8 +142,8 @@ export function useTreeColumns({
     settingsReady && settingsOwner === viewerId ? storedQuizAnswers : noQuizAnswers;
   const quizSummary = useMemo(
     () =>
-      hasQuizColumns && tree ? quizResults(tree.nodes, quizAnswers, answerDictionaries) : undefined,
-    [hasQuizColumns, tree?.nodes, quizAnswers, answerDictionaries],
+      hasQuizValues && tree ? quizResults(tree.nodes, quizAnswers, answerDictionaries) : undefined,
+    [hasQuizValues, tree?.nodes, quizAnswers, answerDictionaries],
   );
   const quizScores = quizSummary?.scores;
   const hasShortcutOriginalColumn =
@@ -156,6 +162,7 @@ export function useTreeColumns({
       }),
     [canReadAudit, hasRelations, hasNodeShortcuts],
   );
+  const counts = tree && nodeCounts(tree.nodes);
   const metadataColumns = presentationMetadataColumns({
     meta: isMetaTree(tree),
     showShortcutOriginal: hasShortcutOriginalColumn,
@@ -163,6 +170,7 @@ export function useTreeColumns({
     typeIds: types.map((type) => type.id),
     typeNames,
     translate: $tr,
+    countValue: counts ? (node, key) => nodeCountValue(counts, node.id, key) : undefined,
     originalName: (node) => {
       const original = shortcutTarget(node);
       return original
@@ -182,6 +190,10 @@ export function useTreeColumns({
     ...(!isMetaTree(tree) ? ["image", ...propertyColumns.map((c) => c.key)] : []),
     ...(hasAuditColumns ? nodeAuditColumns : []),
   ];
+  const cardColumnKeys = [...new Set([
+    ...keys, ...(canShowTaskAssignee ? [taskAssigneeColumn] : []),
+    ...(quizTree ? quizColumns : []), ...builtInCardFields.map(({ key }) => key),
+  ])];
   const label = (k: string) =>
     isNodeAuditColumn(k)
       ? $tr(nodeAuditLabels[k])
@@ -243,7 +255,7 @@ export function useTreeColumns({
                   optionLabels: levelLabels,
                 }
               : {
-                  type: propertyType === "multiline" ? "text" : propertyType || "text",
+                  type: propertyType === "number" || propertyType === "select" ? propertyType : "text",
                   options: propertyDefinitionsById.get(k.slice(2))?.options || [],
                   optionLabels: Object.fromEntries(
                     (propertyDefinitionsById.get(k.slice(2))?.options || []).map((option) => [
@@ -261,16 +273,21 @@ export function useTreeColumns({
     key === taskAssigneeColumn
       ? isAssignableTask(node)
       : (metadataColumns.byKey.get(key)?.appliesTo?.(node) ??
-        (!key.startsWith("p:") ||
+        (!key.startsWith("p:") || isInterfaceConditionColumn(tree?.id, key) ||
           propertyApplies(propertyDefinitionsById.get(key.slice(2)), node)));
-  const propsFor = (node: Node) => visibleProperties(node.props, propertyDefinitionsById, node);
+  const propsFor = (node: Node) => [
+    ...visibleProperties(node.props, propertyDefinitionsById, node),
+    ...node.shortcutTo ? node.props.filter(p=>isInterfaceConditionColumn(tree?.id,"p:"+p.id)) : [],
+  ];
   function propEntries(props: Property[], prefix = "", node?: Node): [string, string][] {
     return props.flatMap((p) => {
       const key = prefix ? prefix + " / " + p.name : p.name;
       return [
         [
           key,
-          node
+          node && isInterfaceConditionColumn(tree?.id,"p:"+p.id)
+            ? interfaceConditionCell(node,"p:"+p.id,language,$tr)
+            : node
             ? localizedPropertyValue(
                 node,
                 p,
@@ -289,6 +306,9 @@ export function useTreeColumns({
     if (!appliesTo(n, k)) return "";
     const column = metadataColumns.byKey.get(k);
     if (column) return column.text(n);
+    if (isInterfaceConditionColumn(tree?.id,k)) {
+      return interfaceConditionCell(n,k,language,$tr);
+    }
     if (tree?.id === "system-interface" && isCapabilityColumn(k)) {
       const selected = new Set(capabilityValues(propertyValue(n.props, k.slice(2))));
       return interfaceCapabilities
@@ -299,7 +319,7 @@ export function useTreeColumns({
     if (isNodeAuditColumn(k))
       return canReadAudit ? nodeAuditColumnValue(auditFor(n.id), k, language, auditDates) : "";
     if (isQuizColumn(k))
-      return hasQuizColumns
+      return hasQuizValues
         ? quizColumnValue(
             n,
             k,
@@ -310,7 +330,7 @@ export function useTreeColumns({
             (source) => translatedTreeText(n, source, language, dataDictionary),
           )
         : "";
-    if (k === taskAssigneeColumn) return hasTaskAssignee ? taskAssignee?.(n, $tr) || "" : "";
+    if (k === taskAssigneeColumn) return canShowTaskAssignee ? taskAssignee?.(n, $tr) || "" : "";
     if (k === "status")
       return n.shortcutTo ? "" : taskStageTitle(currentTaskStage(n, taskStages), $tr, language);
     return k === "kind"
@@ -336,6 +356,7 @@ export function useTreeColumns({
   }
   return {
     keys,
+    cardColumnKeys,
     label,
     fieldInfo,
     cell,

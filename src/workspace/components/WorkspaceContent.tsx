@@ -1,7 +1,7 @@
 "use client";
 import { messages } from "../../shared/i18n/translations";
 import { GitBranch, LogIn, Plus } from "lucide-react";
-import { baseTypes, selectableTreeTypes } from "../../domain/trees/model";
+import { baseTypes } from "../../domain/trees/model";
 import { useWorkspace } from "../context";
 import { NodeTypeProvider } from "../../features/tree-editor/components/fields/NodeTypeProvider";
 import Breadcrumb from "../../features/tree-editor/components/Breadcrumb";
@@ -9,6 +9,7 @@ import TreeCanvas from "../../features/tree-editor/components/TreeCanvas";
 import TreeHeading from "../../features/tree-editor/components/TreeHeading";
 import WorkspaceFooter from "./WorkspaceFooter";
 import WorkspaceToolbar from "./WorkspaceToolbar";
+import { DirectEntryProvider } from "../../features/tree-editor/components/DirectEntry";
 import TreeFullscreen from "../../features/tree-editor/components/TreeFullscreen";
 
 export default function WorkspaceContent({ desktop = false }: { desktop?: boolean }) {
@@ -24,6 +25,7 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
     typeName,
     protect,
   } = useWorkspace();
+  const showcaseTypes = baseTypes;
   const hasOwnTrees = !!user && trees.some((entry) => entry.owner === user.id);
   return loading ? (
     <div className="welcome">
@@ -74,7 +76,7 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
           </div>
         </div>
         <div className="type-showcase">
-          {selectableTreeTypes(baseTypes).map((t) => (
+          {showcaseTypes.map((t) => (
             <div key={t.id}>
               <span style={{ color: t.color, background: t.color + "15" }}>{t.icon}</span>
               <strong>{typeName(t)}</strong>
@@ -86,6 +88,8 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
                       content: $tr(messages.putEveryItemInItsPlace),
                       quiz: $tr(messages.quizShowcase),
                       knowledge: $tr(messages.connectYourKnowledge),
+                      properties: $tr(messages.propertyTreeShowcase),
+                      stem: $tr(messages.stemTreeShowcase),
                     } as any
                   )[t.id]
                 }
@@ -97,17 +101,19 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
     </div>
   ) : (
     <NodeTypeProvider key={tree.id}>
-      <TreeFullscreen>
-        {(control) => (
-          <>
-            <TreeHeading desktop={desktop} />
-            <WorkspaceToolbar desktop={desktop} fullscreenControl={control} />
-            <Breadcrumb />
-            <TreeCanvas desktop={desktop} />
-            <WorkspaceFooter />
-          </>
-        )}
-      </TreeFullscreen>
+      <DirectEntryProvider>
+        <TreeFullscreen>
+          {(control) => (
+            <>
+              <TreeHeading desktop={desktop} />
+              <WorkspaceToolbar desktop={desktop} fullscreenControl={control} />
+              <Breadcrumb />
+              <TreeCanvas desktop={desktop} />
+              <WorkspaceFooter />
+            </>
+          )}
+        </TreeFullscreen>
+      </DirectEntryProvider>
     </NodeTypeProvider>
   );
 }

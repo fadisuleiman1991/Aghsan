@@ -3,7 +3,7 @@ import { useEffect, useRef, type ComponentPropsWithoutRef, type DragEvent } from
 import { isRowDragOrigin } from "../../../../shared/ui/hooks/useRowPickup";
 import { useTouchPickup } from "../../../../shared/ui/hooks/useTouchPickup";
 import { useWorkspace } from "../../../../workspace/context";
-import { dropZone } from "../../drop-zone";
+import { hitBranchDrag } from "../../movement/branch-drag-hit";
 import { createTableRowDragPreview } from "../../table-row-drag-preview";
 
 type Point = { clientX: number; clientY: number };
@@ -24,14 +24,9 @@ export default function TableDragRow({
   };
   useEffect(() => removePreview, []);
 
-  function hit(point: Point) {
-    const row = document
-      .elementFromPoint(point.clientX, point.clientY)
-      ?.closest<HTMLTableRowElement>("tr[data-node-id]");
-    const id = row?.dataset.nodeId;
-    if (!row || !id || !canvasRef.current?.contains(row)) return null;
-    return { id, zone: dropZone(point, row.getBoundingClientRect(), false, false) };
-  }
+  const hit = (point: Point) => hitBranchDrag(
+    canvasRef.current, point, "table", "tr[data-node-id]",
+  );
 
   const pickup = useTouchPickup(
     surface,

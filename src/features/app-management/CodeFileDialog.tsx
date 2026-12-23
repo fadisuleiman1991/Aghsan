@@ -33,10 +33,12 @@ export default function CodeFileDialog({
   path = null,
   attachment,
   onClose,
+  inline = false,
 }: {
   path?: string | null;
   attachment?: PreviewAttachment;
   onClose: () => void;
+  inline?: boolean;
 }) {
   const { t } = usePreferences();
   const { user } = useWorkspace();
@@ -56,10 +58,10 @@ export default function CodeFileDialog({
   const visible = !!request && !!reader;
   const [loaded, setLoaded] = useState<LoadedFile | null>(null);
   useLayoutEffect(() => {
-    if (!visible || !setChildActive) return;
+    if (inline || !visible || !setChildActive) return;
     setChildActive(true);
     return () => setChildActive(false);
-  }, [visible, setChildActive]);
+  }, [inline, visible, setChildActive]);
 
   useEffect(() => {
     if (!request || !reader) {
@@ -140,6 +142,12 @@ export default function CodeFileDialog({
 
   if (!request || !reader) return null;
   const file = loaded?.request === request && loaded.reader === reader ? loaded : null;
+  if (inline) return <div className="studio-document-content">
+    {!!file?.source && <CodeSyntax source={file.source} path={path ?? name} name={name} />}
+    {file?.file && file.url && file.kind && file.kind !== "text" && (
+      <CodeAssetPreview key={file.url} file={file.file} url={file.url} kind={file.kind} name={name} t={t} thumbnail />
+    )}
+  </div>;
   const dialog = (
     <Dialog
       open={!layer || layer.active}

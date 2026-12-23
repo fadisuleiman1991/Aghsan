@@ -1,19 +1,48 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { useTableColumns } from "./useTableColumns";
+import { clampColumnWidth } from "../table-columns";
 
 type Columns = Pick<
   ReturnType<typeof useTableColumns>,
-  "ordered" | "pinned" | "widths" | "setWidths"
+  "ordered" | "pinned" | "widths" | "setWidths" | "fitContent"
 >;
 const defaultWidth = (key: string) => (key === "name" ? 240 : 170);
 const defaultActionsWidth = 76;
 
 /** Owns DOM measurement, the live resize preview, and sticky-column offsets. */
-export function useTableColumnLayout(columns: Columns, view: string, treeId: string | undefined) {
+export function useTableColumnLayout(
+  columns: Columns,
+  view: string,
+  treeId: string | undefined,
+  showRowActions = true,
+  measureContent?: (measure: (text: string) => number) => Record<string, number>,
+) {
   const tableRef = useRef<HTMLTableElement>(null);
-  const [actionsWidth, setActionsWidth] = useState(defaultActionsWidth);
+  const [measuredActionsWidth, setMeasuredActionsWidth] = useState(defaultActionsWidth);
+  const actionsWidth = showRowActions ? measuredActionsWidth : 0;
   const [widths, setWidths] = useState<Record<string, number>>({});
+  const measurementCanvas = useRef<HTMLCanvasElement | null>(null);
+  const [contentWidths, setContentWidths] = useState<Record<string, number>>({});
+  useLayoutEffect(() => {
+    if (!columns.fitContent || !measureContent || !tableRef.current || view !== "table") return;
+    const table = tableRef.current;
+    const canvas = measurementCanvas.current ??= table.ownerDocument.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const style = getComputedStyle(table);
+    context.font = style.font || `${style.fontSize} ${style.fontFamily}`;
+    const cache = new Map<string, number>();
+    const next = measureContent(text => {
+      const known = cache.get(text);
+      if (known !== undefined) return known;
+      const width = context.measureText(text).width;
+      // Bound the cache even when a large tree has unique values.
+      if (cache.size < 8192) cache.set(text, width);
+      return width;
+    });
+    setContentWidths(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+  }, [columns.fitContent, measureContent, view, treeId]);
   const orderKey = columns.ordered.join("|");
   useLayoutEffect(() => {
     if (!tableRef.current || view !== "table") return;
@@ -22,7 +51,7 @@ export function useTableColumnLayout(columns: Columns, view: string, treeId: str
     ];
     const corner = tableRef.current.querySelector(".table-actions");
     const measure = () => {
-      setActionsWidth(corner?.getBoundingClientRect().width || defaultActionsWidth);
+      if (corner) setMeasuredActionsWidth(corner.getBoundingClientRect().width || defaultActionsWidth);
       const next = Object.fromEntries(
         headers.map((header) => [header.dataset.columnKey!, header.getBoundingClientRect().width]),
       );
@@ -35,24 +64,26 @@ export function useTableColumnLayout(columns: Columns, view: string, treeId: str
     headers.forEach((header) => observer.observe(header));
     if (corner) observer.observe(corner);
     return () => observer.disconnect();
-  }, [orderKey, view, treeId]);
+  }, [orderKey, view, treeId, showRowActions]);
   const [preview, setPreview] = useState<{
     key: string;
     width: number;
     basis: Record<string, number>;
   }>();
   useLayoutEffect(() => setPreview(undefined), [view, treeId, orderKey]);
-  const fixed = !!preview || columns.ordered.some((key) => Object.hasOwn(columns.widths, key));
+  const fixed = !!preview || columns.fitContent || columns.ordered.some((key) => Object.hasOwn(columns.widths, key));
   const renderedWidth = (key: string) =>
-    preview?.key === key
-      ? preview.width
-      : (preview?.basis[key] ?? columns.widths[key] ?? defaultWidth(key));
+    clampColumnWidth(
+      preview?.key === key
+        ? preview.width
+        : (preview?.basis[key] ?? (columns.fitContent ? contentWidths[key] : columns.widths[key]) ?? defaultWidth(key)),
+    );
   const measuredWidths = () =>
     Object.fromEntries(
       columns.ordered.map((key) => [
         key,
-        columns.widths[key] ??
-          (fixed ? defaultWidth(key) : Math.round(widths[key] || defaultWidth(key))),
+        (columns.fitContent ? contentWidths[key] : columns.widths[key]) ??
+          (fixed ? defaultWidth(key) : clampColumnWidth(widths[key] || defaultWidth(key))),
       ]),
     );
   const adjustWidth = (key: string, width: number) =>
@@ -88,7 +119,7 @@ export function useTableColumnLayout(columns: Columns, view: string, treeId: str
     previewWidth,
     adjustWidth,
     handleWidth: (key: string) =>
-      Math.round(widths[key] || (fixed ? renderedWidth(key) : defaultWidth(key))),
+      fixed ? renderedWidth(key) : Math.round(widths[key] || defaultWidth(key)),
     tableWidth: fixed
       ? actionsWidth + columns.ordered.reduce((total, key) => total + renderedWidth(key), 0)
       : undefined,

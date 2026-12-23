@@ -1,5 +1,4 @@
 import { messages as m } from "../shared/i18n/translations";
-import { cardFaceKeyboardGroups } from "../features/tree-editor/components/cards/CardFacesEditor";
 
 type DialogUser = { role: string; must_change?: number | boolean } | null | undefined;
 type DialogContext = {
@@ -66,12 +65,8 @@ const dialogs = {
     title: ({ editId }) => (editId ? m.editNode : m.newNode),
     className: wide,
   },
-  cardFaces: {
-    expandable: true,
-    title: m.slideAndGridCardFaces,
-    keyboardGroups: cardFaceKeyboardGroups,
-  },
   treeName: { title: m.rename },
+  treeActivity: { title: m.treeActivity, className: "modal tree-activity-dialog", access: activeUser },
   treePermissions: {
     title: m.collaborationPermissions,
     className: wide,

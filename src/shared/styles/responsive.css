@@ -19,7 +19,7 @@
   .tree-heading {
     padding-inline: var(--ui-space-20);
   }
-  .view-tabs button {
+  .view-tabs > button {
     padding: var(--ui-space-7) var(--ui-space-10);
   }
   .breadcrumb {
@@ -89,7 +89,7 @@
     width: 100%;
     justify-content: space-between;
   }
-  .view-tabs button {
+  .view-tabs > button {
     flex: 1;
     justify-content: center;
     padding: var(--ui-space-7);

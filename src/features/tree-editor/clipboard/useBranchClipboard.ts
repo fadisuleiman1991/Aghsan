@@ -1,4 +1,9 @@
 "use client";
+import {
+  isPropertyTree,
+  propertySourceId,
+  isProtectedPropertyRow,
+} from "../../../domain/properties/property-tree";
 import { useMemo, useState } from "react";
 import { api } from "../../../infrastructure/browser/workspace-api";
 import { messages } from "../../../shared/i18n/translations";
@@ -33,6 +38,7 @@ export function useBranchClipboard({
   revealBranchMove,
   setOps,
   setSelected,
+  setMultiIds,
   workspace,
   openTree,
   run,
@@ -41,6 +47,7 @@ export function useBranchClipboard({
 }: Pick<Editor, "tree" | "owned" | "canEdit" | "dirty" | "commit"> &
   Pick<Dialogs, "setOps"> &
   Pick<Presentation, "setSelected"> & {
+    setMultiIds: (ids: Set<string>) => void;
     revealBranchMove: (nodes: Node[], id: string) => void;
     workspace: Refresh;
     openTree: OpenTree;
@@ -69,6 +76,14 @@ export function useBranchClipboard({
     }
     const roots = selectedBranchRoots(tree.nodes, selection);
     if (!roots.length) return false;
+    if (isPropertyTree(tree) && roots.some(isProtectedPropertyRow)) {
+      setError(messages.propertyTreeFixedRows);
+      return false;
+    }
+    if (cut) {
+      setMultiIds(new Set());
+      setSelected(null, false);
+    }
     setClipboard({
       nodes: structuredClone(selectedBranchNodes(tree.nodes, roots)),
       propertyDefinitions: structuredClone(
@@ -97,6 +112,10 @@ export function useBranchClipboard({
     reveal = revealBranchMove,
   ) {
     if (!tree || !canEdit || !clipboard) return false;
+    if (clipboard.tree !== tree.id && (isPropertyTree(tree) || propertySourceId(clipboard.tree))) {
+      report(messages.propertyTreeOnlyDefinitions);
+      return false;
+    }
     const targets = [...new Set(parents)];
     if (!targets.length) return false;
     const rootIds = clipboard.roots ?? [clipboard.root];
@@ -158,7 +177,7 @@ export function useBranchClipboard({
           },
           "PUT",
         );
-        setClipboard(null);
+        setClipboard((current) => (current === captured ? null : current));
         await workspace();
         await openTree(tree.id, true);
         setSelected(result.id);
@@ -214,7 +233,13 @@ export function useBranchClipboard({
     return pasteBranches([parent]);
   }
 
+  function cancelCut() {
+    setClipboard((current) => (current?.cut ? null : current));
+    setNotice("");
+  }
+
   return {
+    cancelCut,
     clipboard,
     clipboardIds,
     setClipboard,

@@ -129,7 +129,7 @@ ID, Owner, Folder, Name, Translated name, Type, Color, Visibility, Publication r
 
 **5. Node**
 
-ID, Parent, Category or item, Level, Name, Color, File or image, Description, Property values, Order, Original node if this is a shortcut, Type of relation to the parent, Allowed relations to the parent, Allowed relations to children, Task status, Completed?, Task stage ID, Question data, Passing threshold, Translations, Source, visibility, type and publication status in library management, Archive status in library management.
+ID, Parent, Category or item, Level, Name, Color, File or image, Description, Property values, Order, Original node if this is a shortcut, Type of relation to the parent, Allowed relations to the parent, Allowed relations to children, Task status, Completed?, Task stage ID, Question data, Passing threshold, Translations, Source, visibility, type and publication status in library management, Archive status in library management. Optional temporary-level number.
 
 **6. Node level**
 
@@ -458,3 +458,25 @@ Tree ID, Node ID, Task type ID, Assignee account, Task name, Last update.
 **84. Task assignment notice**
 
 ID, Recipient account, Tree ID, Node ID, Notice kind, Task name, Creation time, Read time.
+
+## Model reference updates
+
+**4. Tree**
+
+Optional exam plan: question count, optional total points, and one pass threshold (percentage or points). Stored in revision chunks prefixed exam: (74); carried with the tree in archive (53) and backup.
+
+**5. Node**
+
+Optional preserveSiblingOrder flag: keep the outline order of siblings after an explicitly confirmed deletion. Direct and total descendant counts are calculated, not stored.
+
+**29. Saved view**
+
+An optional snapshot holds the four view formats, including grid column count, task-board layout, card-face settings and each card view’s click-to-flip choice. Older snapshots can omit it.
+
+**34–35. Card faces and fields**
+
+Each face can store title visibility and a display template. Each field can store a hidden flag. Slide settings can be separate from grid settings; an optional link selects one as the active source. Quiz layouts can carry a classic marker.
+
+**78. Preference record**
+
+Exam history is scoped per account and tree (browser-local for guests). Stores settings, a resumable draft (question IDs, position and answers) and completed attempts (ID, date, scores, pass status and correct/incorrect counts). History is not part of the tree archive.

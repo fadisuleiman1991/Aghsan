@@ -12,6 +12,8 @@ export function useCanvasDrag(
     point = useRef<{ clientX: number; clientY: number } | null>(null);
   const outside = useRef(onOutside);
   outside.current = onOutside;
+  const globalMove = useRef(onGlobalMove);
+  globalMove.current = onGlobalMove;
   function stopDragScroll() {
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
@@ -51,7 +53,7 @@ export function useCanvasDrag(
   useEffect(() => {
     if (typeof document === "undefined" || !document.addEventListener) return;
     const move = (e: DragEvent) => {
-      onGlobalMove?.(e);
+      globalMove.current?.(e);
       trackNodeDrag(e);
       if (!(e.target as Element | null)?.closest?.("[data-node-id]")) outside.current();
     };

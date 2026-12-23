@@ -36,10 +36,11 @@ console.log('PASS grid count switches between exact columns and automatic layout
 const nodes = ['parent', 'match', 'hidden', 'unloaded'].map(id => ({id, parentId:null}));
 let selection = new Set(['hidden']);
 let selectionContext;
-function SelectionHarness({view, limit = 2, slide = 0}) {
+function SelectionHarness({view, limit = 2, slide = 0, grouped = false}) {
   const [ids, setIds] = React.useState(selection);
   selection = ids;
   selectionContext = {view, owned:true, tree:{nodes}, multiIds:ids, setMultiIds:setIds,
+    flatShortcutView:grouped, groupedShortcutView:grouped, shortcutGroupParents:new Set(), closedShortcutGroups:new Set(),
     expanded:new Set(), outlineRows:nodes.slice(0,2).map(node=>({node})),
     visibleRows:[{node:nodes[1]}, {node:nodes[3]}],
     levelNodes:[nodes[1], nodes[3]], displayLimit:limit, slide, $tr:x=>x};
@@ -61,3 +62,12 @@ for (const [view, limit, slide, expected] of [
   await act(async()=>instance.unmount());
 }
 console.log('PASS select all follows collapsed/filtered rows, ignoring pagination and selecting the current slide level');
+for (const view of ["tree","table","grid","slides"]) {
+  selection = new Set(["hidden"]);
+  await act(async()=>{instance=create(React.createElement(SelectionHarness,{view,grouped:true}))});
+  await act(async()=>instance.root.findByProps({'aria-label':'تحديد الكل'}).props.onChange());
+  assert.deepEqual([...selection],view==="tree"?["parent","match"]:["match","unloaded"]);
+  assert.ok(!selection.has("hidden"));
+  await act(async()=>instance.unmount());
+}
+console.log("PASS select all in grouped shortcut views retains only projected row IDs");

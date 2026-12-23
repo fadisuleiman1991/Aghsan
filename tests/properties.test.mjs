@@ -126,6 +126,37 @@ const preview=previewImport(parsed,{...defaultImportSettings,useMetadata:true});
 assert.equal(preview.definitions[0].type,'multiline');
 assert.equal(preview.nodes[0].props[0].value,multiText);
 console.log('PASS multiline property: schema chooser, text area, constant default, text filter, translation, and JSON import/export');
+// Categories are structural, while a numeric property with children keeps its
+// own value editable, filterable, sortable and present in structured transfers.
+const grouping=validateDefinitions([{id:'group',name:'Group',type:'category',children:[{id:'amount',name:'Amount',type:'number',children:[{id:'unit',name:'Unit',type:'text',children:[],options:[]}],options:[]}],options:[]}]);
+assert.equal(grouping[0].type,'heading');
+const groupedNodes=normalizeProperties([10,2].map((v,i)=>({...multiNode,id:'group-'+i,name:'Group row '+i,props:[{id:'group',name:'Group',value:'',children:[{id:'amount',name:'Amount',value:String(v),children:[{id:'unit',name:'Unit',value:'EUR',children:[]}]}]}]})),grouping);
+const groupedTree={...tree,propertyDefinitions:grouping,nodes:groupedNodes};
+let groupedPresentation;function GroupedProbe(){groupedPresentation=useTreePresentation(groupedTree);return null;}
+await act(async()=>{renderer=create(React.createElement(GroupedProbe))});
+assert.equal(groupedPresentation.keys.includes('p:group'),false);
+assert(groupedPresentation.keys.includes('p:amount') && groupedPresentation.keys.includes('p:unit'));
+assert.equal(groupedPresentation.fieldInfo('p:amount').type,'number');
+await act(async()=>groupedPresentation.setSort({key:'p:amount',dir:1}));
+assert.deepEqual(groupedPresentation.visibleRows.map(r=>r.node.id),['group-1','group-0']);
+await act(async()=>groupedPresentation.setFilterRule('p:amount',{...defaultRule('number'),operator:'gt',value:'2'}));
+assert.deepEqual(groupedPresentation.visibleRows.map(r=>r.node.id),['group-0']);
+await act(async()=>renderer.unmount());
+await act(async()=>{renderer=create(React.createElement(PropertyValueFields,{definitions:grouping,value:groupedNodes[0].props,onChange(){}}))});
+assert.deepEqual(renderer.root.findAllByType('input').map(n=>n.props['aria-label']),['Amount','Unit']);
+await act(async()=>renderer.unmount());
+const packet=exportObject(groupedTree);
+const parsedGroup=await readImportSource(new File([JSON.stringify(packet)],'grouping.json'),'json',defaultImportSettings);
+const importedGroup=previewImport(parsedGroup,{...defaultImportSettings,useMetadata:true});
+assert.deepEqual(importedGroup.definitions,grouping);
+assert.deepEqual(importedGroup.nodes.map(n=>n.props),groupedNodes.map(n=>n.props));
+const oldPacket={...packet,propertyDefinitions:packet.propertyDefinitions.map(d=>({...d,type:"category"}))};
+const migrated=previewImport(await readImportSource(new File([JSON.stringify(oldPacket)],'legacy-category.json'),'json',defaultImportSettings),{...defaultImportSettings,useMetadata:true});
+assert.deepEqual(migrated.definitions,grouping);assert.deepEqual(migrated.nodes.map(n=>n.props),groupedNodes.map(n=>n.props));
+const {dictionary}=await import('../src/shared/i18n/translations.ts');
+assert.deepEqual(dictionary[messages.propertyHeadingOnly],{ar:"مجرد عنوان",en:"Heading only",de:"Nur Überschrift"});
+
+
 
 const auditActor={primaryName:'Example owner',arabicName:'صاحب الشجرة'};
 const trackedTree={...tree,owner:'u',propertyDefinitions:[],nodes:[

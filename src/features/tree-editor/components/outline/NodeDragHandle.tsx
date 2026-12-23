@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { ReactNode, DragEvent, RefObject } from "react";
 import { useSystemNodeContext } from "../../../app-management/SystemNodeContext";
 import { useWorkspace } from "../../../../workspace/context";
-import { dropZone } from "../../drop-zone";
+import { hitBranchDrag } from "../../movement/branch-drag-hit";
 import { useTouchPickup } from "../../../../shared/ui/hooks/useTouchPickup";
 // The existing icon or card heading is the touch surface; no extra grip icon.
 export default function NodeDragHandle({
@@ -67,20 +67,8 @@ export default function NodeDragHandle({
         },
       }),
     );
-    const target = element?.closest<HTMLElement>("[data-node-id]");
-    const targetId = target?.getAttribute("data-node-id");
-    if (target && targetId && canvasRef.current?.contains(target)) {
-      const zone = dropZone(
-        point,
-        target.getBoundingClientRect(),
-        view === "grid",
-        document.documentElement?.dir === "rtl",
-      );
-      setNodeDropTarget({
-        id: targetId,
-        zone,
-      });
-    } else setNodeDropTarget(null);
+    const hit = hitBranchDrag(canvasRef.current, point, view);
+    setNodeDropTarget(hit ? { id: hit.id, zone: hit.zone } : null);
   }
   const pickupCallbacks = {
     start(source: string, point: { clientX: number; clientY: number }) {
@@ -92,17 +80,8 @@ export default function NodeDragHandle({
       point: { clientX: number; clientY: number },
       event: { preventDefault(): void; stopPropagation(): void },
     ) {
-      const target = document
-        .elementFromPoint(point.clientX, point.clientY)
-        ?.closest<HTMLElement>("[data-node-id]");
-      const targetId = target?.getAttribute("data-node-id");
-      if (target && targetId && surface.current && canvasRef.current?.contains(target)) {
-        const zone = dropZone(
-          point,
-          target.getBoundingClientRect(),
-          view === "grid",
-          document.documentElement?.dir === "rtl",
-        );
+      const hit = hitBranchDrag(canvasRef.current, point, view);
+      if (hit && surface.current) {
         // The native listener runs on document; provide the actual canvas surface
         // to the existing drop guard rather than document as currentTarget.
         const adapter = {
@@ -112,8 +91,8 @@ export default function NodeDragHandle({
         };
         drop(
           adapter as unknown as DragEvent,
-          tree?.nodes.find((n) => n.id === targetId) || null,
-          zone,
+          tree?.nodes.find((n) => n.id === hit.id) || null,
+          hit.zone,
         );
       } else finishNodeDrag();
       document.dispatchEvent(new CustomEvent("aghsan-drag-hover", { detail: { direction: 0 } }));
@@ -183,17 +162,10 @@ export default function NodeDragHandle({
         suppress.current = !!state?.active;
         if (state?.active) {
           e.stopPropagation();
-          const el = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-node-id]");
-          const target =
-            el && canvasRef.current?.contains(el) ? el.getAttribute("data-node-id") : null;
-          if (el && target && (view === "tree" || target !== state.source)) {
-            const zone = dropZone(
-              e,
-              el.getBoundingClientRect(),
-              view === "grid",
-              document.documentElement?.dir === "rtl",
-            );
-            drop(e as unknown as DragEvent, tree?.nodes.find((n) => n.id === target) || null, zone);
+          const hit = hitBranchDrag(canvasRef.current, e, view);
+          if (hit && (view === "tree" || hit.id !== state.source)) {
+            drop(e as unknown as DragEvent,
+              tree?.nodes.find((n) => n.id === hit.id) || null, hit.zone);
           } else finishNodeDrag();
         }
         if (e.currentTarget.hasPointerCapture(e.pointerId))

@@ -193,23 +193,29 @@ for (const id of ["b", "second"]) {
 }
 const visualDoc = { ...fakeDoc, body: visualBody, createElement: visualElement, documentElement: {dir:"rtl"},
   defaultView: { ...fakeDoc.defaultView, getComputedStyle: () => ({direction:"rtl"}) } };
+for (const child of dragCanvas.children) {
+  child.ownerDocument = visualDoc;
+  child.closest = () => null;
+}
 const visualPreview = createBranchDragPreview(visualDoc, snapshot,
   { clientX: 35, clientY: 28, dataTransfer: { setDragImage: el => { nativeImage = el; } } },
   n => n.name, "4 nodes", { canvas: dragCanvas, anchorId: "second" });
 const movingLayer = visualBody.children[0];
-assert.match(movingLayer.className, /carried-branches-visual/);
+assert.match(movingLayer.className, /shared-drag-carry/);
+const carriedPanel = movingLayer.children[0];
+assert.match(carriedPanel.className, /carried-branches-visual/);
 assert.equal(movingLayer.inert, true);
 assert.equal(movingLayer.dir, "rtl");
-assert.deepEqual(movingLayer.children.map(child => child.dataset.carriedNode), ["second", "b", "x", "nested"]);
-assert.equal(movingLayer.children[0].children[0].className, "outline-row");
-assert.equal(movingLayer.children[0].children[0].children[0].textContent, "Rendered second");
-assert.equal(movingLayer.children[0].children[0].getAttribute("data-node-id"), null);
-assert.equal(movingLayer.children[0].children[0].children[0].getAttribute("id"), null);
+assert.deepEqual(carriedPanel.children.map(child => child.dataset.carriedNode), ["second", "b", "x", "nested"]);
+assert.equal(carriedPanel.children[0].children[0].className, "outline-row");
+assert.equal(carriedPanel.children[0].children[0].children[0].textContent, "Rendered second");
+assert.equal(carriedPanel.children[0].children[0].getAttribute("data-node-id"), null);
+assert.equal(carriedPanel.children[0].children[0].children[0].getAttribute("id"), null);
 assert.equal(dragCanvas.children[1].getAttribute("data-node-id"), "second");
-assert.equal(movingLayer.children[2].children[0].textContent, "x");
-assert.equal(movingLayer.style.transform, "translate3d(10px,20px,0)");
+assert.equal(carriedPanel.children[2].children[0].textContent, "x");
+assert.equal(movingLayer.style.transform, "translate3d(10px, 20px, 0)");
 visualPreview.move({clientX:65,clientY:100});
-assert.equal(movingLayer.style.transform, "translate3d(40px,92px,0)");
+assert.equal(movingLayer.style.transform, "translate3d(40px, 92px, 0)");
 assert.equal(nativeImage,visualBody.children[1]);
 visualPreview.remove();
 assert.equal(movingLayer.removed,true);
@@ -257,7 +263,7 @@ function Harness() {
   const [filter, setFilter] = useState(picked("p", "a", "b", "c", "d", "dest", "leaf"));
   const revealBranchMove = (_nodes, id) => probes.push(id);
   const clipboard = useBranchClipboard({
-    ...editor, revealBranchMove, setOps, setSelected: noOp, workspace: noOp,
+    ...editor, revealBranchMove, setOps, setSelected: noOp, setMultiIds, workspace: noOp,
     openTree: noOp, run: noOp, setError: noOp, setNotice: noOp,
   });
   const rows = flatten(editor.tree?.nodes ?? []);
@@ -336,6 +342,16 @@ assert.match(copiedId, /^[0-9a-f-]{36}$/);
 await act(async () => state.undo());
 assert.equal(state.tree.nodes.length, nodes.length, "multi-paste undoes in one step");
 
+await act(async () => state.setMultiIds(picked("a", "b")));
+await start();
+await click(messages.cutBranch);
+assert.equal(state.clipboard.cut, true);
+assert.equal(state.multiIds.size, 0, "cut rows no longer target commands");
+assert.deepEqual(state.clipboardIds, picked("a", "b", "x"), "cut preview covers descendants");
+assert.deepEqual(ids(state.tree.nodes, "p"), ["a", "b", "c", "d"], "cut has not mutated the tree");
+await act(async () => state.cancelCut());
+assert.equal(state.clipboard, null);
+assert.deepEqual(ids(state.tree.nodes, "p"), ["a", "b", "c", "d"]);
 await act(async () => state.setMultiIds(picked("a", "b")));
 await start();
 await click(messages.cutBranch);

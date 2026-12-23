@@ -1,10 +1,14 @@
 "use client";
+import { createPortal } from "react-dom";
+import { useDirectEntry } from "./DirectEntry";
 import { nodeLevelName } from "../../../domain/trees/node-levels";
 import { messages } from "../../../shared/i18n/translations";
 import ShareTreeButton from "./tree-settings/ShareTreeButton";
+import { isPropertyTree } from "../../../domain/properties/property-tree";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import Dialog from "../../../shared/ui/Dialog";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCardBranchZoom } from "../hooks/useCardBranchZoom";
 import { useCanvasKeyboardNavigation } from "../hooks/useCanvasKeyboardNavigation";
 import CanvasActions from "./toolbar/CanvasActions";
 import {
@@ -59,9 +63,13 @@ export default function TreeCanvas({
     view,
     $tr,
     levelNodes,
+    previewGridLevel,
     visibleRows,
     canEdit,
     scope,
+    setScope,
+    depth,
+    requestNodeReveal,
     displayLimit,
     tree,
     addNode,
@@ -73,7 +81,52 @@ export default function TreeCanvas({
     nodeReveal,
     recentBranchMove,
     editNode,
+    clipboard,
+    cancelCut,
+    busy,
   } = useWorkspace();
+  const entry = useDirectEntry();
+  const [incomingPinch, setIncomingPinch] = useState<{element:HTMLElement;scope:string|null;direction:"in"|"out";target:string|null;scrollTop:number}|null>(null);
+  const incomingLevel=incomingPinch&&tree?previewGridLevel(incomingPinch.scope,incomingPinch.direction==="in"):undefined;
+  useLayoutEffect(()=>{
+    if(!incomingPinch)return;
+    const element=incomingPinch.element;
+    element.scrollTop=incomingPinch.direction==="in"?0:incomingPinch.scrollTop;
+    if(incomingPinch.direction==="out"&&incomingPinch.target){
+      const target=Array.from(element.querySelectorAll<HTMLElement>(".compact-node-card[data-node-id]")).find(card=>card.dataset.nodeId===incomingPinch.target);
+      if(target){
+        const r=target.getBoundingClientRect(),v=element.getBoundingClientRect();
+        if(r.top<v.top)element.scrollTop+=r.top-v.top;
+        else if(r.bottom>v.bottom)element.scrollTop+=r.bottom-v.bottom;
+      }
+    }
+  },[incomingPinch]);
+  const cardZoomEnabled = (view === "grid" || view === "slides") && !favoritesOnly && !flatShortcutView;
+  function leaveCardBranch(node: Node) {
+    setScope(node.parentId);
+    setSelected(node.id, false);
+    if (tree && view === "grid") requestNodeReveal?.({ treeId: tree.id, id: node.id });
+  }
+  useCardBranchZoom(canvasRef, {
+    enabled: cardZoomEnabled,
+    live: view === "grid",
+    mountIncoming: setIncomingPinch,
+    nodes: tree?.nodes ?? [],
+    scope,
+    enter: (node) => depth(node, false),
+    leave: leaveCardBranch,
+  });
+  const lastCardScope = useRef<{ treeId: string; scope: string | null } | null>(null);
+  useLayoutEffect(() => {
+    const previous = lastCardScope.current;
+    lastCardScope.current = cardZoomEnabled && tree ? { treeId: tree.id, scope } : null;
+    // A branch opens at its beginning, rather than inheriting the scroll offset
+    // of the parent level. Returning uses the existing targeted reveal.
+    if (previous && tree && previous.treeId === tree.id && scope && scope !== previous.scope &&
+        tree.nodes.some(node => node.id === scope && node.parentId === previous.scope)) {
+      if (canvasRef.current) canvasRef.current.scrollTop = 0;
+    }
+  }, [canvasRef, cardZoomEnabled, scope, tree?.id, tree?.nodes]);
   const inspectorCollapsed = desktop ? desktopInspectorCollapsed : mobileInspectorCollapsed;
   const setInspectorCollapsed = desktop
     ? setDesktopInspectorCollapsed
@@ -158,6 +211,13 @@ export default function TreeCanvas({
         <div
           ref={canvasRef}
           onKeyDown={navigate}
+          onDoubleClick={(event) => {
+            if (!cardZoomEnabled || !scope || (event.target as Element)?.closest?.(
+              ".node-card,button,a,input,label,select,textarea,[role=button]",
+            )) return;
+            const parent = tree.nodes.find(node => node.id === scope);
+            if (parent) leaveCardBranch(parent);
+          }}
           onPointerDown={resetKeyboardRange}
           data-focus-group="canvas"
           data-focus-entry=""
@@ -165,7 +225,8 @@ export default function TreeCanvas({
           data-motion-key="canvas-stage"
           data-motion-branch-move={recentBranchMove?.sequence}
           className={
-            "canvas-scroll ui-scroll-region" + (view === "slides" ? " slides-viewport" : "")
+            "canvas-scroll ui-scroll-region" + (view === "slides" ? " slides-viewport" : "") +
+            (cardZoomEnabled ? " card-zoom-surface" : "")
           }
           tabIndex={0}
           aria-label={$tr(messages.treeContent)}
@@ -175,18 +236,27 @@ export default function TreeCanvas({
               {message}
             </p>
           ))}
+          {clipboard?.cut && cancelCut && (
+            <div className="cut-preview-notice">
+              <span role="status">{$tr(messages.branchCutChooseADestination)}</span>{" "}
+              <button type="button" className="btn" onClick={cancelCut} disabled={busy}>
+                {$tr(messages.cancelBranchCut)}
+              </button>
+            </div>
+          )}
           <DropFeedback
             surface={canvasRef}
             target="[data-drop-invalid=true]"
             text={nodeDropTarget?.reason ? $tr(nodeDropTarget.reason) : undefined}
           />
           <TreeView />
+          <TableView />
           <GridView
             onShowDetails={(node) => setSelected(node.id, false)}
             onOpenFullDetails={openNodeDetails}
           />
-          <TableView />
           <SlidesView onShowDetails={openNodeDetails} />
+          {incomingPinch && incomingLevel && createPortal(<GridView previewLevel={{...incomingLevel,target:incomingPinch.direction==="out"?incomingPinch.target:null}} onShowDetails={()=>{}} onOpenFullDetails={()=>{}}/>,incomingPinch.element)}
           {view !== "slides" &&
             (favoritesOnly || flatShortcutView) &&
             !(view === "tree"
@@ -277,7 +347,7 @@ export default function TreeCanvas({
             </button>
           )}
           {current && (!desktop || !inspectorCollapsed) && inspectorActions}
-          {current && canEdit && (!desktop || !inspectorCollapsed) && (
+          {current && canEdit && !entry?.active && (!desktop || !inspectorCollapsed) && (
             <button
               className="icon-button"
               title={$tr(messages.editObject)}
@@ -317,7 +387,7 @@ export default function TreeCanvas({
                 <strong>{children(tree.nodes, current.id).length}</strong>
               </span>
               <span>
-                {$tr(messages.customProperties2)}
+                {$tr(isPropertyTree(tree) || tree.id.startsWith("system-") ? messages.treeTypeProperties : messages.customProperties2)}
                 <strong>{propsFor(current).length}</strong>
               </span>
             </div>

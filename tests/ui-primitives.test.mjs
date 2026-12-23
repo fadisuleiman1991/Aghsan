@@ -337,7 +337,19 @@ assert.equal(nextFocus, 'first');
 console.log('PASS Escape moves forward within the active dialog, skips disabled controls, and wraps.');
 
 for (const file of sourceFiles('src').filter(path => /\.(tsx?|jsx?)$/.test(path))) {
-  assert.doesNotMatch(readFileSync(file, 'utf8'), /<select\b|\b(?:confirm|prompt|alert)\s*\(/, 'Unexpected native application control: '+file);
+  const source = readFileSync(file, 'utf8');
+  // BeforeInstallPromptEvent.prompt opens the browser's install flow, not a blocking window.prompt.
+  const appControls = file === 'src/features/install/InstallApp.tsx'
+    ? source.replace('await browserPrompt.prompt();', '')
+    : source;
+  assert.doesNotMatch(appControls, /\b(?:confirm|prompt|alert)\s*\(/, 'Unexpected native application prompt: '+file);
+  // These existing controls use the native keyboard/picker behavior for their value.
+  const allowedSelects = [
+    'src/features/tree-editor/components/DirectEntry.tsx',
+    'src/features/tree-editor/components/toolbar/QuizExam.tsx',
+  ].includes(file) ? 1 : 0;
+  assert.ok((appControls.match(/<select\b/g) ?? []).length <= allowedSelects,
+    'Unexpected native application select: '+file);
 }
 
 const { handleFieldEscape } = await import('../src/shared/ui/focus-field-exit.ts');

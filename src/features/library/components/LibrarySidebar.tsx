@@ -15,22 +15,29 @@ import LibrarySearch from "./LibrarySearch";
 import { TaskAssignmentNotices } from "../../tree-editor/components/tasks/TaskCollaboration";
 import { displayAccountName, displayProfileKey } from "../../../shared/accounts/display-profile";
 import { usePreferences } from "../../preferences/preferences";
+import { useInterfaceProfile } from "../../preferences/hooks/useInterfaceProfile";
+import type { SystemTreeDestination } from "../../app-management/system-tree-options";
 import { useLibraryView } from "../hooks/useLibraryView";
 
 export default function LibrarySidebar({
   desktop = false,
   recoveryRequests = 0,
   onCreateTree,
+  onOpenSystemTree,
+  activeSystemTree,
 }: {
   desktop?: boolean;
   recoveryRequests?: number;
   onCreateTree?: (action: () => void) => void;
+  onOpenSystemTree?: (destination: SystemTreeDestination) => void;
+  activeSystemTree?: SystemTreeDestination | null;
 }) {
   const {
     goHome,
     libraryDropProps,
     libraryDropTarget,
     libraryZone,
+    libraryItemDropProps,
     librarySearch,
     setLibrarySearch,
     sidebar,
@@ -66,6 +73,8 @@ export default function LibrarySidebar({
     setFolderExpanded(new Set(folders.map((folder) => folder.id)));
   }
   const { libraryView } = useLibraryView(user?.id || "guest");
+  const { shows } = useInterfaceProfile();
+  const stemNavigation = shows("administration") ? onOpenSystemTree : undefined;
   const { ready, owner, values } = useSettings();
   const { activeLanguage } = usePreferences();
   const name = user
@@ -177,13 +186,14 @@ export default function LibrarySidebar({
           )}
         </div>
         <nav
+          {...libraryItemDropProps?.("")}
           className="library ui-scroll-region"
           id={catalogId}
           hidden={compact || (libraryView === "folders" && !libraryRootOpen)}
         >
-          {!compact && <LibraryCatalog view={libraryView} />}
+          {!compact && <LibraryCatalog view={libraryView} onOpenSystemTree={stemNavigation} activeSystemTree={activeSystemTree} />}
         </nav>
-        {compact && <CompactLibrary />}
+        {compact && <CompactLibrary onOpenSystemTree={stemNavigation} activeSystemTree={activeSystemTree} />}
         <div className="sidebar-bottom ui-fixed-region">
           <div className="account">
             {user ? (

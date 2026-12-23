@@ -33,7 +33,10 @@ export function parsePropertyExpression(source: string) {
       const key = token.slice(2, -2).trim();
       references.add(key);
       left = { kind: "ref", key };
-    } else if (token?.startsWith('"')) left = { kind: "value", value: JSON.parse(token) };
+    } else if (token?.startsWith('"')) {
+      try { left = { kind: "value", value: JSON.parse(token) }; }
+      catch { throw Error(messages.invalidDefaultValueExpression); }
+    }
     else if (token !== undefined && Number.isFinite(Number(token)))
       left = { kind: "value", value: Number(token) };
     else throw Error(messages.invalidDefaultValueExpression);
@@ -79,5 +82,16 @@ export function parsePropertyExpression(source: string) {
     };
     return String(visit(expression));
   }
-  return { references: [...references], evaluate };
+  function assertNumeric(isNumericReference: (key: string) => boolean) {
+    function visit(e: Expr): void {
+      if (e.kind === "value") {
+        if (typeof e.value !== "number") throw Error(messages.numericPropertyExpressionOnly);
+      } else if (e.kind === "ref") {
+        if (!isNumericReference(e.key)) throw Error(messages.numericPropertyExpressionOnly);
+      } else if (e.kind === "unary") visit(e.value);
+      else { visit(e.left); visit(e.right); }
+    }
+    visit(expression);
+  }
+  return { references: [...references], evaluate, assertNumeric };
 }

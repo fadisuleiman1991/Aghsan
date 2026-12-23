@@ -4,7 +4,13 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toastDuration } from "../shared/ui/Toast";
 import { messages } from "../shared/i18n/translations";
 import type { LibraryNameItem } from "../domain/library/localized-library-name";
-import { baseTypes, displayTreeTypeName, nodeIndex } from "../domain/trees/model";
+import {
+  baseTypes,
+  displayTreeTypeName,
+  nodeIndex,
+  type Tree,
+  type Node,
+} from "../domain/trees/model";
 import { usePreferences } from "../features/preferences/preferences";
 import { useSettings, useSavedState, useDeviceState } from "../features/preferences/settings-store";
 import { auditDisplayName, displayProfileKey } from "../shared/accounts/display-profile";
@@ -27,7 +33,31 @@ import { useMobileSidebar } from "./hooks/useMobileSidebar";
 import { useDialogNavigation } from "./hooks/useDialogNavigation";
 import { useWorkspaceTreeLink } from "./navigation/useWorkspaceTreeLink";
 import { useWorkspaceNavigation } from "./navigation/useWorkspaceNavigation";
-import type { Run } from "./contracts";
+import type { Run, Setter } from "./contracts";
+import { api } from "../infrastructure/browser/workspace-api";
+import {
+  applyPropertyTree,
+  isPropertyTree,
+  makePropertyTree,
+  preparePropertyRows,
+  restoreLockedPropertyRows,
+  propertySourceId,
+  isProtectedPropertyRow,
+  isCustomPropertyGroup,
+  isLockedPropertySource,
+  generatedPropertySourceIds,
+  canonicalPropertySourceId,
+  canonicalPropertySource,
+} from "../domain/properties/property-tree";
+import {
+  addPropertyViewValues,
+  propertyViewChanges,
+} from "../features/tree-editor/property-management/property-view-projection";
+import { makeSystemTree, type SystemTreeKind } from "../features/app-management/system-tree-model";
+import { normalizeManagementConfig, managedConfigKey } from "../shared/preferences/management-config";
+import { isMetaTree } from "../domain/meta/meta-tree";
+import { definitionEntries } from "../domain/properties/tree-properties";
+import type { Draft } from "../infrastructure/browser/drafts";
 
 import {
   nodeShortcutIsVisible,
@@ -64,8 +94,48 @@ export function useWorkspaceController() {
         user.email,
       )
     : undefined;
-  const editor = useTreeEditor(user, setError, actor);
-  const { tree, setTree, owned, canEdit, dirty, setDirty, setPast, setFuture, commit } = editor;
+  const sourceEditor = useTreeEditor(user, setError, actor);
+  const propertyEditor = useTreeEditor(user, setError, actor);
+  const [externalPropertySource, setExternalPropertySource] = useState<Tree | null>(null);
+  const externalReturn = useRef<(() => void) | null>(null);
+  const previousPropertyLocation = useRef<{ sourceId: string; returnTo: (() => void) | null } | null>(null);
+  const propertySource = propertyEditor.tree ? externalPropertySource ?? sourceEditor.tree : null;
+  const editor = propertyEditor.tree ? propertyEditor : sourceEditor;
+  const { tree, owned, canEdit, dirty, setDirty, setPast, setFuture } = editor;
+  // Route only actual library trees to the primary editor; the property view
+  // has an independent history, presentation, and recovery draft.
+  const setTree: Setter<Tree | null> = (value) => {
+    const next = typeof value === "function" ? value(tree) : value;
+    if (isPropertyTree(next)) propertyEditor.setTree(next);
+    else {
+      propertyEditor.setTree(null);
+      setExternalPropertySource(null);
+      externalReturn.current = null;
+      previousPropertyLocation.current = null;
+      sourceEditor.setTree(next);
+      if (propertySource && next?.id !== propertySource.id) {
+        sourceEditor.setDirty(false);
+        sourceEditor.setPast([]);
+        sourceEditor.setFuture([]);
+      }
+    }
+  };
+  const commit: typeof editor.commit = (nodes, definitions, relations) => {
+    if (!propertySource || !tree) return editor.commit(nodes, definitions, relations);
+    try {
+      if (isLockedPropertySource(propertySource) && nodes.length !== tree.nodes.length)
+        throw Error(messages.propertyTreeFixedRows);
+      return propertyEditor.commit(
+        preparePropertyRows(tree.nodes, nodes),
+        tree.propertyDefinitions,
+        undefined,
+      );
+    } catch (error) {
+      setError((error as Error).message);
+      return false;
+    }
+  };
+
   const latestTree = useRef(tree);
   latestTree.current = tree;
   const library = useWorkspaceLibrary({
@@ -121,6 +191,7 @@ export function useWorkspaceController() {
     owned: canEdit,
     commit,
     favoritesOnly: favoritesOnly || presentation.flatShortcutView,
+    flatShortcutView: presentation.flatShortcutView,
     view,
     outlineRows: presentation.outlineRows,
     visibleRows: presentation.visibleRows,
@@ -130,6 +201,8 @@ export function useWorkspaceController() {
     setScope,
     setSelected,
     setError,
+    confirmRepresentation: (question, submitLabel) =>
+      confirmAction(question, false, { submitLabel }),
   });
   const { setMultiIds } = movement;
 
@@ -197,8 +270,55 @@ export function useWorkspaceController() {
     $tr,
     requestLeave: (action): void => navigation.requestLeave(action),
     openTree: (id, force): Promise<void> => navigation.openTree(id, force),
+    restoreProjectedDraft: async (item: Draft) => {
+      const id = propertySourceId(item.treeId);
+      if (!id) return false;
+      const original = await readPropertySource(id);
+      if (
+        !user ||
+        (!generatedPropertySourceIds.has(id) && original.owner !== user.id) ||
+        item.owner !== user.id ||
+        original.version !== item.baseVersion
+      )
+        throw Error(messages.theOriginalTreeHasChangedRestoreThe);
+      const clean = projectedPropertyTree(original);
+      const nodes = isLockedPropertySource(original)
+        ? restoreLockedPropertyRows(clean, item.tree)
+        : preparePropertyRows(clean.nodes, item.tree.nodes);
+      if (isLockedPropertySource(original) && clean.nodes.length !== nodes.length)
+        throw Error(messages.propertyTreeFixedRows);
+      // Recovery of the currently displayed draft must not lose its route
+      // back. A draft opened elsewhere starts a fresh property navigation.
+      if (latestTree.current?.id !== item.treeId) {
+        previousPropertyLocation.current = null;
+        externalReturn.current = null;
+      }
+      if (generatedPropertySourceIds.has(id)) {
+        setExternalPropertySource(original);
+      } else {
+        setExternalPropertySource(null);
+        sourceEditor.setTree(original);
+        sourceEditor.setDirty(false);
+        sourceEditor.setPast([]);
+        sourceEditor.setFuture([]);
+      }
+      propertyEditor.setTree({
+        ...clean,
+        nodes,
+        propertyViewBaseline: item.tree.propertyViewBaseline ?? clean.propertyViewBaseline,
+      });
+      propertyEditor.setDirty(true);
+      propertyEditor.setPast([]);
+      propertyEditor.setFuture([]);
+      setMultiIds(new Set());
+      setSidebar(false);
+      setModal(null);
+      return true;
+    },
   });
+  const directEntryLeaveGuard = useRef<null | ((destination?: "view" | "check") => boolean)>(null);
   const navigation = useWorkspaceNavigation({
+    directEntryLeaveGuard,
     tree,
     user,
     owned,
@@ -217,20 +337,254 @@ export function useWorkspaceController() {
     run,
     workspace,
     drafts,
-    save: (): Promise<boolean> => treeActions.save(),
+    save: (): Promise<boolean> => saveActiveTree(),
+    readProjectedTree: async (id) => {
+      const originalId = propertySourceId(id);
+      if (!originalId) return undefined;
+      const original = await readPropertySource(originalId);
+      if (generatedPropertySourceIds.has(originalId)) setExternalPropertySource(original);
+      else {
+        sourceEditor.setTree(original);
+        sourceEditor.setDirty(false);
+      }
+      return projectedPropertyTree(original);
+    },
+    onDiscardInPlace: () => {
+      if (clipboard.clipboard?.cut && clipboard.clipboard.tree === tree?.id) clipboard.cancelCut();
+    },
     onHome: (): void => treeLink.clear(),
   });
   const treeLink = useWorkspaceTreeLink({
-    treeId: tree?.id ?? null,
+    treeId: externalPropertySource ? sourceEditor.tree?.id ?? null : propertySource?.id ?? tree?.id ?? null,
     ready: !library.loading && !busy && !user?.must_change && !modal,
     viewerId: user?.id ?? null,
     openLinkedTree: navigation.openLinkedTree,
   });
   const { requestLeave, openTree } = navigation;
+  function projectedPropertyTree(original: Tree, values = preferences.values) {
+    const semantic = types.find((type) => type.id === original.type)?.semantics || "content";
+    const mobile = typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
+    const projected = makePropertyTree(original, semantic, original.owner === user?.id && !isMetaTree(original), $tr);
+    return addPropertyViewValues(
+      generatedPropertySourceIds.has(original.id) && user && !user.must_change
+        ? { ...projected, owner: user.id } : projected,
+      original,
+      values,
+      semantic === "quiz",
+      mobile,
+    );
+  }
+  async function readPropertySource(id: string): Promise<Tree> {
+    if (id === canonicalPropertySourceId) return canonicalPropertySource();
+    if (generatedPropertySourceIds.has(id)) {
+      return makeSystemTree(
+        id.slice("system-".length) as SystemTreeKind, $tr,
+        normalizeManagementConfig(preferences.values[managedConfigKey]), {},
+        user?.role === "admin" && !user.must_change,
+        typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches ? "compact" : "desktop",
+        activeLanguage,
+      ).tree;
+    }
+    return await api(id.startsWith("meta_") ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(id));
+  }
+  function openAdvancedPropertyTree(original: Tree, onReturn?: () => void) {
+    if (!generatedPropertySourceIds.has(original.id) || busy || propertySource?.id === original.id) return;
+    const previous = !onReturn && propertySource
+      ? { sourceId: propertySource.id, returnTo: externalReturn.current }
+      : null;
+    setModal(null);
+    requestLeave(async () => {
+      await run(async () => {
+        // The ordinary workspace is retained underneath the generated property
+        // projection. Do not retain edits the user just chose to discard/draft.
+        if (dirty && !propertySource && sourceEditor.tree) {
+          sourceEditor.setTree(await readPropertySource(sourceEditor.tree.id));
+          sourceEditor.setDirty(false);
+          sourceEditor.setPast([]);
+          sourceEditor.setFuture([]);
+        }
+        setExternalPropertySource(original);
+        externalReturn.current = onReturn ?? null;
+        previousPropertyLocation.current = previous;
+        const projected = projectedPropertyTree(original);
+        propertyEditor.setTree(projected);
+        propertyEditor.setDirty(false);
+        propertyEditor.setPast([]);
+        propertyEditor.setFuture([]);
+        setMultiIds(new Set());
+        setSidebar(false);
+        if (projected.owner === user?.id) await drafts.promptForDraft(projected.id);
+      });
+    });
+  }
+  function openPropertyTree() {
+    if (!tree || propertySource || busy) return;
+    const original = tree;
+    setModal(null);
+    requestLeave(async () => {
+      await run(async () => {
+        // If leaving changed content, respect the save/draft/discard choice.
+        const source: Tree = dirty
+          ? await readPropertySource(original.id)
+          : original;
+        if (dirty) {
+          sourceEditor.setTree(source);
+          sourceEditor.setDirty(false);
+          sourceEditor.setPast([]);
+          sourceEditor.setFuture([]);
+        }
+        const projected = projectedPropertyTree(source);
+        propertyEditor.setTree(projected);
+        propertyEditor.setDirty(false);
+        propertyEditor.setPast([]);
+        propertyEditor.setFuture([]);
+        setMultiIds(new Set());
+        setSidebar(false);
+        if (source.owner === user?.id) await drafts.promptForDraft(projected.id);
+      });
+    });
+  }
+  function returnToPropertySource() {
+    if (!propertySource) return;
+    setModal(null);
+    requestLeave(async () => {
+      const previous = previousPropertyLocation.current;
+      if (previous) {
+        // A canonical schema may have been opened while viewing another
+        // property's schema. Reproject its saved source instead of dropping
+        // back to the library or retaining a stale, discarded edit.
+        await run(async () => {
+          const original = await readPropertySource(previous.sourceId);
+          if (generatedPropertySourceIds.has(original.id)) setExternalPropertySource(original);
+          else {
+            setExternalPropertySource(null);
+            sourceEditor.setTree(original);
+            sourceEditor.setDirty(false);
+            sourceEditor.setPast([]);
+            sourceEditor.setFuture([]);
+          }
+          externalReturn.current = previous.returnTo;
+          previousPropertyLocation.current = null;
+          const projected = projectedPropertyTree(original);
+          propertyEditor.setTree(projected);
+          propertyEditor.setDirty(false);
+          propertyEditor.setPast([]);
+          propertyEditor.setFuture([]);
+          setMultiIds(new Set());
+          setSidebar(false);
+          if (projected.owner === user?.id) await drafts.promptForDraft(projected.id);
+        });
+        return;
+      }
+      const afterReturn = externalReturn.current;
+      externalReturn.current = null;
+      setExternalPropertySource(null);
+      propertyEditor.setTree(null);
+      propertyEditor.setDirty(false);
+      propertyEditor.setPast([]);
+      propertyEditor.setFuture([]);
+      setMultiIds(new Set());
+      setSidebar(false);
+      afterReturn?.();
+    });
+  }
+  async function saveActiveTree(): Promise<boolean> {
+    if (!propertySource || !tree) return treeActions.save();
+    if (!owned || !user) return false;
+    let next: Tree, viewChanges: Record<string, unknown>;
+    const locked = isLockedPropertySource(propertySource);
+    try {
+      if (locked) {
+        const baseline = projectedPropertyTree(propertySource);
+        preparePropertyRows(baseline.nodes, tree.nodes);
+        if (baseline.nodes.length !== tree.nodes.length) throw Error(messages.propertyTreeFixedRows);
+      }
+      next = locked ? propertySource : applyPropertyTree(propertySource, tree);
+      viewChanges = propertyViewChanges(
+        tree,
+        propertySource,
+        preferences.values,
+        types.find((type) => type.id === propertySource.type)?.semantics === "quiz",
+        typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches,
+      );
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+    const retained = new Set(
+      definitionEntries(next.propertyDefinitions ?? []).map((d) => d.definition.id),
+    );
+    const losesValues = (props: Node["props"]): boolean =>
+      props.some((p) => !retained.has(p.id) || losesValues(p.children));
+    if (
+      !locked && propertySource.nodes.some((n) => losesValues(n.props)) &&
+      !(await confirmAction($tr(messages.deletingADefinitionOrChangingItsType), true))
+    )
+      return false;
+    return run(async () => {
+      const changed =
+        JSON.stringify(next.nodes) !== JSON.stringify(propertySource.nodes) ||
+        JSON.stringify(next.propertyDefinitions) !==
+          JSON.stringify(propertySource.propertyDefinitions);
+      const result = changed
+        ? await api(
+            "/api/trees",
+            {
+              id: next.id,
+              name: next.name,
+              nameVariants:
+                next.localizedName?.source === next.name ? next.localizedName.variants : undefined,
+              color: next.color,
+              folder: next.folder,
+              type: next.type,
+              nodes: next.nodes,
+              propertyDefinitions: next.propertyDefinitions,
+              taskStages: next.taskStages ?? null,
+              examPlan: next.examPlan,
+              nodeLevels: next.nodeLevels,
+              relationTypes: next.relationTypes ?? null,
+              version: next.version,
+            },
+            "PUT",
+          )
+        : { version: next.version, nodeAudit: next.nodeAudit };
+      if (result.proposed) throw Error(messages.notAllowed);
+      const saved = {
+        ...next,
+        version: result.version,
+        nodeAudit: result.nodeAudit,
+        draftNodeAudit: undefined,
+      };
+      if (generatedPropertySourceIds.has(saved.id)) setExternalPropertySource(saved);
+      else {
+        sourceEditor.setTree(saved);
+        sourceEditor.setDirty(false);
+        sourceEditor.setPast([]);
+        sourceEditor.setFuture([]);
+      }
+      for (const [key, value] of Object.entries(viewChanges)) preferences.set(key, value);
+      propertyEditor.setTree(
+        projectedPropertyTree(saved, { ...preferences.values, ...viewChanges }),
+      );
+      propertyEditor.setDirty(false);
+      propertyEditor.setPast([]);
+      propertyEditor.setFuture([]);
+      await drafts.clearAfterSave(tree.id);
+      setNotice(messages.treeSaved);
+      await workspace();
+    });
+  }
+
   const nativeClose = useEffectEvent((event: Event & { finish?: () => void }) => {
     if (!event.finish) return;
     event.preventDefault();
-    if (busy || navigation.leaving || navigation.leaveOpen) return;
+    if (
+      busy ||
+      navigation.leaving ||
+      navigation.leaveOpen ||
+      directEntryLeaveGuard.current?.() === false
+    )
+      return;
     const finish = event.finish;
     if (dirty) requestLeave(finish);
     else
@@ -255,12 +609,25 @@ export function useWorkspaceController() {
     revealBranchMove: movement.revealBranchMove,
     setOps,
     setSelected,
+    setMultiIds,
     workspace,
     openTree,
     run,
     setError,
     setNotice,
   });
+  // A cut only changes the rendered rows until paste commits the move.
+  const cutRows =
+    clipboard.clipboard?.cut && clipboard.clipboard.tree === tree?.id
+      ? {
+          visibleRows: presentation.visibleRows.filter(
+            ({ node }) => !clipboard.clipboardIds.has(node.id),
+          ),
+          outlineRows: presentation.outlineRows.filter(
+            ({ node }) => !clipboard.clipboardIds.has(node.id),
+          ),
+        }
+      : undefined;
   const treeActions = useTreeActions({
     tree,
     owned,
@@ -405,8 +772,97 @@ export function useWorkspaceController() {
     ...navigation,
     linkedTreeUnavailable: treeLink.unavailable,
     ...clipboard,
+    ...cutRows,
     ...treeActions,
+    tree,
+    setTree,
+    commit,
+    propertySource,
+    openPropertyTree,
+    openAdvancedPropertyTree,
+    returnToPropertySource,
+    // These are not actions on a standalone server tree.
+    saveAs: propertySource
+      ? async () => {
+          setError(messages.propertyTreeOnlyDefinitions);
+        }
+      : treeActions.saveAs,
+    visibility: propertySource
+      ? async () => {
+          setError(messages.propertyTreeOnlyDefinitions);
+        }
+      : treeActions.visibility,
+    setModal: (next: Parameters<typeof setModal>[0]) => {
+      if (next === "properties") {
+        if (propertySource) returnToPropertySource();
+        else openPropertyTree();
+      } else if (
+        propertySource &&
+        typeof next === "string" &&
+        [
+          "treePermissions",
+          "treeActivity",
+          "treeName",
+          "nodeLevels",
+          "relationTypes",
+          "chat",
+        ].includes(next)
+      )
+        setError(messages.propertyTreeOnlyDefinitions);
+      else setModal(next);
+    },
+    openChildModal: (next: string, restore?: (result?: string) => void, allowSame?: boolean) => {
+      if (next === "properties") {
+        if (propertySource) returnToPropertySource();
+        else openPropertyTree();
+      } else if (
+        propertySource &&
+        [
+          "treePermissions",
+          "treeActivity",
+          "treeName",
+          "nodeLevels",
+          "relationTypes",
+          "chat",
+        ].includes(next)
+      )
+        setError(messages.propertyTreeOnlyDefinitions);
+      else openChildModal(next, restore, allowSame);
+    },
+    directEntryLeaveGuard,
+    setView: (target: Parameters<typeof presentation.setView>[0]): false | void => {
+      if (
+        target !== "table" &&
+        target !== "tree" &&
+        directEntryLeaveGuard.current?.("view") === false
+      )
+        return false;
+      presentation.setView(target);
+    },
+    save: (...args: Parameters<typeof treeActions.save>) =>
+      directEntryLeaveGuard.current?.() === false ? Promise.resolve(false) : saveActiveTree(),
     ...nodeForm,
+    addNode: (parent: string | null, kind?: "category" | "item") => {
+      if (!propertySource || !tree) return nodeForm.addNode(parent, kind);
+      if (isLockedPropertySource(propertySource)) {
+        setError(messages.propertyTreeFixedRows);
+        return;
+      }
+      const custom = tree.nodes.find(isCustomPropertyGroup);
+      const target = tree.nodes.find((n) => n.id === parent);
+      if (target && isProtectedPropertyRow(target) && !isCustomPropertyGroup(target)) {
+        setError(messages.propertyTreeOnlyDefinitions);
+        return;
+      }
+      nodeForm.addNode(parent ?? custom?.id ?? null, "item");
+    },
+    editNode: (node: Node) => {
+      if (propertySource && isProtectedPropertyRow(node) && node.kind === "category") {
+        setError(messages.propertyTreeFixedRows);
+        return;
+      }
+      nodeForm.editNode(node);
+    },
     ...assistant,
     ...exportFlow,
     draftTreeId: drafts.draftTreeId,
@@ -431,7 +887,6 @@ export function useWorkspaceController() {
     current,
     activeType,
     typeName,
-    openCardFaces: () => setModal("cardFaces"),
     toggleFavoriteForNode,
     toggleBranchForNode,
     setShortcutMode,

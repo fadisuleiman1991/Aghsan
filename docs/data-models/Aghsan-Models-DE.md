@@ -129,7 +129,7 @@ ID, Eigentümer, Ordner, Name, Übersetzter Name, Typ, Farbe, Sichtbarkeit, Stat
 
 **5. Knoten**
 
-ID, Übergeordneter Knoten, Kategorie oder Element, Ebene, Name, Farbe, Datei oder Bild, Beschreibung, Eigenschaftswerte, Reihenfolge, Originalknoten bei einer Verknüpfung, Beziehungstyp zum übergeordneten Knoten, Erlaubte Beziehungen zum übergeordneten Knoten, Erlaubte Beziehungen zu untergeordneten Knoten, Aufgabenstatus, Abgeschlossen?, ID der Aufgabenphase, Fragedaten, Bestehensgrenze, Übersetzungen, Quelle, Sichtbarkeit, Typ und Veröffentlichungsstatus in der Bibliotheksverwaltung, Archivstatus in der Bibliotheksverwaltung.
+ID, Übergeordneter Knoten, Kategorie oder Element, Ebene, Name, Farbe, Datei oder Bild, Beschreibung, Eigenschaftswerte, Reihenfolge, Originalknoten bei einer Verknüpfung, Beziehungstyp zum übergeordneten Knoten, Erlaubte Beziehungen zum übergeordneten Knoten, Erlaubte Beziehungen zu untergeordneten Knoten, Aufgabenstatus, Abgeschlossen?, ID der Aufgabenphase, Fragedaten, Bestehensgrenze, Übersetzungen, Quelle, Sichtbarkeit, Typ und Veröffentlichungsstatus in der Bibliotheksverwaltung, Archivstatus in der Bibliotheksverwaltung. Optionale Nummer für temporäre Ebenen.
 
 **6. Knotenebene**
 
@@ -458,3 +458,25 @@ Baum-ID, Knoten-ID, ID der Aufgabenart, Konto der zuständigen Person, Aufgabenn
 **84. Meldung zur Aufgabenzuweisung**
 
 ID, Empfängerkonto, Baum-ID, Knoten-ID, Art der Meldung, Aufgabenname, Erstellungszeit, Lesezeit.
+
+## Ergänzungen zum Datenmodell
+
+**4. Baum**
+
+Optionaler Prüfungsplan: Fragenzahl, optionale Gesamtpunktzahl und eine Bestehensgrenze (Prozent oder Punkte). Gespeichert in Revisionsblöcken mit dem Präfix exam: (74); gehört zum Baum im Archiv (53) und in der Sicherung.
+
+**5. Knoten**
+
+Optionales Kennzeichen preserveSiblingOrder: erhält nach einer ausdrücklich bestätigten Löschung die sichtbare Reihenfolge gleichgeordneter Knoten. Die Anzahl direkter und aller Nachkommen wird berechnet, nicht gespeichert.
+
+**29. Gespeicherte Ansicht**
+
+Ein optionaler Schnappschuss enthält die Formate aller vier Ansichten, darunter Rasterspaltenzahl, Aufgabentafel, Kartenseiten und die Einstellung zum Wenden per Klick je Kartenansicht. Ältere Stände können ihn auslassen.
+
+**34–35. Kartenseiten und Kartenfelder**
+
+Je Seite lassen sich Titelsichtbarkeit und Anzeigevorlage speichern. Felder können als ausgeblendet gekennzeichnet sein. Folien und Raster können getrennte Einstellungen haben; eine optionale Verknüpfung bestimmt die aktive Quelle. Quizkarten können als klassische Darstellung gekennzeichnet sein.
+
+**78. Voreinstellung**
+
+Der Prüfungsverlauf gehört zum Konto und Baum (bei Gästen zum Browser). Er umfasst Einstellungen, einen fortsetzbaren Entwurf (Frage-IDs, Position und Antworten) und abgeschlossene Versuche (ID, Datum, Punkte, Bestehensstatus und Zahl richtiger/falscher Antworten). Der Verlauf gehört nicht zum Baumarchiv.

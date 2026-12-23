@@ -238,7 +238,7 @@ test('the category editor saves or clears the minimum; results show pass/fail wi
     assert.equal(draft.quizPassMinimum,0);
     await act(async()=>minimum.props.onChange({target:{valueAsNumber:NaN}}));
     assert.equal(draft.quizPassMinimum,undefined);
-    await act(async()=>renderer.root.findByProps({'aria-label':'Show result'}).props.onClick());
+    await act(async()=>renderer.root.findByProps({'aria-label':'Statistics'}).props.onClick());
     const outcomes=(tone)=>renderer.root.findAll(node=>node.type==='strong' && node.props['data-answer-outcome']===tone).map(node=>node.children.join(''));
     const rows=renderer.root.findAllByProps({className:'quiz-category-result'});
     assert.deepEqual(rows.map(row=>row.props['data-depth']),[0,1,2]);
@@ -652,5 +652,78 @@ test('saved examples translate the same nodes, quiz content and select schema be
           other.definitions[i].options);
       }
     }
+  }
+});
+
+test('configurable examples honor counts, depth, and the selected tree type', async () => {
+  const { treeCreationExample } = await import('../src/domain/trees/tree-example.ts');
+  const { validateNodeRelations, normalizeRelationTypes } = await import('../src/domain/trees/node-relations.ts');
+  const { validateRankedTree } = await import('../src/domain/trees/node-levels.ts');
+  const { validateDefinitions, normalizeProperties } = await import('../src/domain/properties/tree-properties.ts');
+  const options = { nodes: 42, depth: 6, properties: 5, relations: 31, shortcuts: 10, valueType: 'mixed' };
+  const t = (message, ...args) => translateText(message, 'ar', args);
+  for (const type of baseTypes) {
+    const example = treeCreationExample(true, type.id, baseTypes, t, options);
+    const definitions = validateDefinitions(example.propertyDefinitions);
+    const nodes = normalizeProperties(validateNodes(example.nodes), definitions);
+    validateRankedTree(nodes);
+    validateNodeRelations(nodes, normalizeRelationTypes(example.relationTypes));
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    assert.equal(nodes.length, 42);
+    assert.equal(Math.max(...flatten(nodes).map(row => row.depth)) + 1, 6);
+    assert.equal(nodes.filter(node => node.relationTypeId).length, 31);
+    assert.equal(nodes.filter(node => node.shortcutTo).length, 10);
+    assert(nodes.filter(node => node.shortcutTo).every(node =>
+      byId.get(node.shortcutTo)?.kind === 'item' && !byId.get(node.shortcutTo).shortcutTo));
+    assert.deepEqual(definitions.map(field => field.type), ['text','number','select','text','number']);
+    assert(nodes.filter(node => !node.shortcutTo).every(node => node.props.length === 5));
+    assert(nodes[0].dataTranslations[0].values.de);
+    if(type.id === 'tasks') assert.equal(new Set(nodes.filter(node => node.status).map(node => node.status)).size, 4);
+    if(type.id === 'quiz') assert.equal(nodes.filter(node => node.quiz).length, 27);
+  }
+  const one = treeCreationExample(true, 'content', baseTypes, t, { ...options, nodes: 1, valueType: 'number' });
+  assert.equal(one.nodes.length, 1);
+  assert(!one.nodes[0].shortcutTo && !one.nodes[0].relationTypeId);
+  assert(one.propertyDefinitions.every(field => field.type === 'number'));
+  const large = treeCreationExample(true, 'quiz', baseTypes, t, {
+    ...options, nodes: 1000, depth: 12, properties: 20, relations: 999, shortcuts: 980,
+  });
+  assert.equal(validateNodes(large.nodes).length, 1000);
+  assert(new TextEncoder().encode(JSON.stringify(large.nodes)).length < 12_000_000);
+  assert.equal(treeCreationExample(false, 'content', baseTypes, t, options).nodes.length, 0);
+});
+
+test('default quiz cards use the original title, question controls and marked answer choices', async () => {
+  const {default:NodeCard}=await import('../src/features/tree-editor/components/cards/NodeCard.tsx');
+  const q = { ...make('lesson', null, 'item', {...choice,prompt:'The prompt',choices:['Wrong answer','Right answer','Another choice'],correct:'1',correctExplanation:'Because it is right.'}),
+    description:'Hidden legacy description', image:'/scene.webp' };
+  const ctx = {...ws,tree:{...quizTree,nodes:[q]},view:'grid',selected:null,multiIds:new Set(),
+    cardFace:'image',drag:{current:null},label:(key)=>key,$tr:(s)=>s};
+  function App({back=false,view='grid'}){
+    return React.createElement(SettingsStore,null,React.createElement(WorkspaceContext.Provider,{
+      value:{...ctx,view,cardFace:back?'description':'image'},
+    },React.createElement(NodeTypeProvider,null,React.createElement(NodeCard,{node:q}))));
+  }
+  for(const view of ['grid','slides']){
+    let ui;
+    await act(()=>{ui=create(React.createElement(App,{view}));});
+    const find=()=>ui.root.findByProps({className:'quiz-face'});
+    let face=find();
+    assert.equal(face.findByType('legend').findByType('bdi').children[0],'The prompt');
+    const live=ui.root.findByProps({className:'card-live-face'});
+    assert.equal(live.findByType('img').props.src,'/scene.webp');
+    assert.equal(live.findByType('h3').props.title,q.name);
+    assert.equal(face.findAllByType('input').length,3);
+    await act(()=>ui.unmount());
+    await act(()=>{ui=create(React.createElement(App,{view,back:true}));});
+    face=find();
+    assert.equal(face.findByType('legend').findByType('bdi').children[0], 'The prompt');
+    const correct=face.findByProps({'data-answer-outcome':'correct'});
+    assert.equal(correct.findByType('bdi').children[0],'Right answer');
+    assert(face.findAllByType('bdi').some((item)=>item.children[0]==='Because it is right.'));
+    assert(!JSON.stringify(ui.toJSON()).includes('Hidden legacy description'));
+    assert.equal(face.findAllByType('img').length,0);
+    assert.equal(face.findAllByType('input').length,3);
+    await act(()=>ui.unmount());
   }
 });

@@ -20,6 +20,7 @@ const order = z.number().finite();
 const base = z.object({ id: key, name, color, variants: z.unknown().optional() });
 import { normalizeRelationTypes, validateNodeRelations } from "../trees/node-relations";
 import { normalizeNodeLevels, validateRankedTree } from "../trees/node-levels";
+import { normalizeExamPlan } from "../trees/quiz-exam-plan";
 const archiveSchema = z.object({
   format: z.literal("aghsan-library"),
   version: z.literal(1),
@@ -35,6 +36,7 @@ const archiveSchema = z.object({
         definitions: z.unknown(),
         nodeLevels: z.unknown().optional(),
         relationTypes: z.unknown().optional(),
+        examPlan: z.unknown().optional(),
       }),
     )
     .max(maxEntries),
@@ -103,7 +105,8 @@ export function validateLibraryArchive(input: unknown) {
     const relationTypes = normalizeRelationTypes(t.relationTypes);
     validateNodeRelations(nodes, relationTypes);
     validatePropertyLevels(definitions, nodeLevels);
-    return { ...withVariants(t), nodes, definitions, nodeLevels, relationTypes };
+    const examPlan = normalizeExamPlan(t.examPlan);
+    return { ...withVariants(t), nodes, definitions, nodeLevels, relationTypes, examPlan };
   });
   if (references.size !== media.size) throw invalid();
   return { ...a, folders: a.folders.map(withVariants), types: a.types.map(withVariants), trees };

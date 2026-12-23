@@ -1,0 +1,21 @@
+.tree-activity-dialog .dialog-body { display: flex; flex-direction: column; overflow: hidden; }
+.tree-activity { gap: var(--ui-space-12); }
+.tree-activity-scroll { min-block-size: 0; }
+.tree-activity-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-8); }
+.tree-activity-footer .action-button { padding: var(--ui-space-4) var(--ui-space-8); }
+.tree-activity > label { display: grid; gap: var(--ui-space-4); }
+.tree-activity-entries { margin: 0; padding: 0; list-style: none; }
+.tree-activity-entries > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--ui-space-8);
+  padding-block: var(--ui-space-8);
+  overflow-wrap: anywhere;
+}
+.tree-activity-delete { color: var(--icon); }
+.tree-activity-entries summary { cursor: pointer; }
+.tree-activity-meta { display: flex; flex-wrap: wrap; gap: var(--ui-space-8); font-size: .85em; }
+.tree-activity-entries dl { padding-inline-start: var(--ui-space-12); }
+.tree-activity-entries dd { margin-inline-start: var(--ui-space-12); }
+.tree-activity-clear { margin-inline-start: auto; }

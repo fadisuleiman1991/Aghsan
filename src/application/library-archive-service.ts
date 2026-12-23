@@ -27,7 +27,7 @@ import {
   type LibraryArchive,
 } from "../domain/library/library-archive";
 import { selectArchiveItems, type ArchiveSelection } from "../domain/library/archive-selection";
-import { definitionColumns, validateDefinitions } from "../domain/properties/tree-properties";
+import { definitionEntries, validateDefinitions } from "../domain/properties/tree-properties";
 import { messages } from "../shared/i18n/translations";
 
 type FolderRow = {
@@ -97,6 +97,7 @@ export async function exportLibrary(owner: string, selection: ArchiveSelection |
       definitions: content.propertyDefinitions,
       nodeLevels: content.nodeLevels,
       relationTypes: content.relationTypes,
+      examPlan: content.examPlan,
     });
   }
   const media: LibraryArchive["media"] = [];
@@ -154,18 +155,32 @@ export async function libraryExportFields(owner: string, selection: ArchiveSelec
     trees.results as (TreeRow & { schema?: string })[],
     selection,
   );
-  const fields = new Map<string, string>();
+  const fields = new Map<string, [string, string, string | null, boolean?]>();
   for (const tree of selected.trees) {
     if (!tree.schema) continue;
     try {
-      for (const field of definitionColumns(validateDefinitions(JSON.parse(tree.schema)))) {
-        if (!fields.has(field.key)) fields.set(field.key, field.label);
+      const definitions = validateDefinitions(JSON.parse(tree.schema), true);
+      const parents = new Map<string, string | null>();
+      const collect = (items: typeof definitions, parent: string | null) => {
+        for (const item of items) {
+          const key = "p:" + item.id;
+          parents.set(key, parent);
+          collect(item.children, key);
+        }
+      };
+      collect(definitions, null);
+      for (const field of definitionEntries(definitions)) {
+        const category = field.definition.type === "heading";
+        if (!fields.has(field.key) || (!category && fields.get(field.key)?.[3])) fields.set(field.key,
+          category ? [field.key, field.label, parents.get(field.key) ?? null, true] : [field.key, field.label, parents.get(field.key) ?? null]);
       }
     } catch {
       /* Absent or legacy column definitions do not disable export. */
     }
   }
-  return [...fields];
+  // The optional third tuple member records ancestry. Existing clients using
+  // Object.fromEntries still receive the same stable field keys and labels.
+  return [...fields.values()];
 }
 
 function parseOrder(value?: string): Record<string, number> {
@@ -331,6 +346,8 @@ export async function importLibrary(
       stampNodeAudit(nodes, [], {}, now, actor),
       t.nodeLevels,
       t.relationTypes,
+      undefined,
+      t.examPlan,
     );
     writes.push(...stored.statements);
     writes.push(

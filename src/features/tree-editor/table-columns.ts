@@ -7,10 +7,14 @@ export type TableColumns = {
   quizVisibilityVersion?: 1;
   auditVisibilityVersion?: 1;
   widths?: Record<string, number>;
+  simpleHeader?: boolean;
+  fitContent?: boolean;
 };
-export const minColumnWidth = 120;
+// Narrow columns use a name-only header; the full controls need more room.
+export const minColumnWidth = 48;
+export const fullColumnHeaderMinWidth = 144;
 export const maxColumnWidth = 1000;
-const minStoredWidth = 48;
+const minStoredWidth = minColumnWidth;
 export function clampColumnWidth(width: number, minimum = minColumnWidth) {
   return Math.round(Math.max(minimum, Math.min(maxColumnWidth, width)));
 }
@@ -30,11 +34,29 @@ export function normalizeColumnWidths(value: unknown): Record<string, number> {
       .map(([key, width]) => [key, clampColumnWidth(width, minStoredWidth)]),
   );
 }
+export function contentColumnWidths<T>(keys: readonly string[], rows: readonly T[],
+  value: (row: T, key: string) => { text: string; extra: number },
+  measure: (text: string) => number,
+): Record<string, number> {
+  return Object.fromEntries(keys.map(key => {
+    let widest = minColumnWidth;
+    for (const row of rows) {
+      const { text, extra } = value(row, key);
+      for (const line of text.split(/\r?\n/)) {
+        widest = Math.max(widest, measure(line) + extra);
+        if (widest >= maxColumnWidth) break;
+      }
+      if (widest >= maxColumnWidth) break;
+    }
+    return [key, clampColumnWidth(Math.ceil(widest))];
+  }));
+}
 const unique = (values: string[]) => [...new Set(values)];
 export function normalizeColumns(
   value: unknown,
   keys: string[],
   auditKeys: string[] = [],
+  defaultHidden: string[] = [],
 ): TableColumns {
   const record = value && typeof value === "object" ? (value as Partial<TableColumns>) : {};
   const strings = (v: unknown) =>
@@ -42,13 +64,17 @@ export function normalizeColumns(
       ? unique(v.filter((key): key is string => typeof key === "string" && key.length <= 500))
       : [];
   const widths = normalizeColumnWidths(record.widths);
+  const previousKeys = new Set([...strings(record.freeOrder), ...strings(record.pinnedOrder)]);
+  const defaults = defaultHidden.filter((key) => keys.includes(key) && !previousKeys.has(key));
   return {
     ...(Object.keys(widths).length ? { widths } : {}),
+    ...(record.simpleHeader === true ? { simpleHeader: true } : {}),
+    ...(record.fitContent === true ? { fitContent: true } : {}),
     pinned: Array.isArray(record.pinned) ? strings(record.pinned) : null,
     hidden:
       record.auditVisibilityVersion === 1
-        ? strings(record.hidden)
-        : unique([...strings(record.hidden), ...auditKeys]),
+        ? unique([...strings(record.hidden), ...defaults])
+        : unique([...strings(record.hidden), ...auditKeys, ...defaults]),
     ...(record.auditVisibilityVersion === 1 || auditKeys.length > 0
       ? { auditVisibilityVersion: 1 as const }
       : {}),
@@ -77,6 +103,21 @@ export function toggleColumn(
   pinned.has(key) ? pinned.delete(key) : pinned.add(key);
   return { ...state, pinned: [...pinned] };
 }
+export function bulkColumnVisibility(
+  state: TableColumns, keys: readonly string[], required: readonly string[], visible: boolean,
+): TableColumns {
+  const hidden = state.hidden.filter((key) => !keys.includes(key));
+  return { ...state, hidden: visible ? hidden : [...hidden, ...keys.filter((key) => !required.includes(key))] };
+}
+
+export function bulkColumnPinning(
+  state: TableColumns, keys: readonly string[], mobile: boolean, pinned: boolean,
+): TableColumns {
+  const previous = state.pinned ?? (mobile ? [] : ["name"]);
+  const other = previous.filter((key) => !keys.includes(key));
+  return { ...state, pinned: pinned ? [...other, ...keys] : other };
+}
+
 export function moveColumn(
   state: TableColumns,
   source: string,

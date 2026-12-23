@@ -42,6 +42,7 @@ export async function prepareExport(
   popup: Window | null,
   target?: ExportLanguage,
   onWordReady?: (file: PreparedWord) => void,
+  fullTreeNodes: readonly Node[] = tree.nodes,
 ) {
   try {
     const { source, output, localized } = projectExport(
@@ -66,6 +67,7 @@ export async function prepareExport(
         localized,
         source,
         target?.messages,
+        fullTreeNodes,
       );
     }
     if (["json", "yaml", "txt"].includes(format)) {

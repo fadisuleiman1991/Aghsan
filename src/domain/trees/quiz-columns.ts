@@ -39,6 +39,13 @@ export function quizKindLabel(kind: QuizKind, t: Translate) {
         : messages.quizValue,
   );
 }
+/** Preserve individual option boundaries for views that display them as a list. */
+export function quizOptionValues(node: Node, displayText: Translate = (source) => source): string[] {
+  const quiz = node.kind === "item" ? node.quiz : undefined;
+  return quiz && hasQuizOptions(quiz.kind)
+    ? quiz.choices.filter((choice) => choice.trim()).map(displayText)
+    : [];
+}
 export function quizColumnValue(
   node: Node,
   key: QuizColumn,
@@ -69,12 +76,7 @@ export function quizColumnValue(
     case "quizPrompt":
       return displayText(quiz.prompt);
     case "quizOptions":
-      return hasQuizOptions(quiz.kind)
-        ? quiz.choices
-            .filter((choice) => choice.trim())
-            .map(displayText)
-            .join(" · ")
-        : "";
+      return quizOptionValues(node, displayText).join(" · ");
     case "quizCorrect":
       return displayAnswer(quiz.correct, true);
     case "quizYourAnswer":

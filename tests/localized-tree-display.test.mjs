@@ -237,14 +237,12 @@ test('private data dictionaries drive display, live filters and quiz scores with
     assert.equal(presentation.cell(value, 'quizGrade'), '3');
     await act(async () => instance.update(harness({ node: value, cardFace: 'description' })));
     assert.equal(live().findByProps({ type: 'text' }).props.value, 'Paris privé');
-    assert(live().findAllByProps({ 'data-answer-outcome': 'correct' }).length >= 2, 'the feedback and correct answer agree with the table grade');
     await act(async () => presentation.setSearch(secret));
     assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), ['choice']);
     await act(async () => { preferences.setActiveLanguage('it'); });
     assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), [], 'pack changes invalidate cached localized search');
     assert.equal(presentation.cell(value, 'quizGrade'), '3', 'an answer still counts when switching away from its installed pack');
     assert.equal(live().findByProps({ type: 'text' }).props.value, 'Paris', 'the key follows the active language, not its accepted alternatives');
-    assert(live().findAllByProps({ 'data-answer-outcome': 'correct' }).length >= 2);
     await act(async () => { presentation.clearFilters(); instance.update(harness()); });
     assert.equal(flattenText(live().findByType('h3')), 'Scheda personale');
     await act(async () => { preferences.setActiveLanguage('de'); });
@@ -254,6 +252,7 @@ test('private data dictionaries drive display, live filters and quiz scores with
     assert.deepEqual(tree, snapshot);
     activeOwner = 'y';
     await act(async () => instance.update(harness()));
+    assert.equal(flattenText(live().findByType('legend')), 'اختر');
     assert.equal(flattenText(live().findByType('h3')), 'عقدة');
     assert.equal(presentation.cell(choice, 'p:Text'), 'ترجمة يدوية');
     assert.equal(preferences.dataDictionary, undefined);

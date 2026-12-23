@@ -7,6 +7,7 @@ import FileField from "../../../../shared/ui/FileField";
 import ColorField from "../../../../shared/ui/ColorField";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import RequiredMark from "../../../../shared/ui/RequiredMark";
+import NameField from "../../../../shared/ui/NameField";
 import DataTranslationEditor from "../../../../shared/ui/DataTranslationEditor";
 import {
   findTranslation,
@@ -141,18 +142,11 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
           }
         >
           <div className="form-grid">
-            <label>
-              <span>
-                {$tr(messages.name)}
-                <RequiredMark />
-              </span>
-              <input
-                required
-                maxLength={200}
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              />
-            </label>
+            <NameField
+              label={$tr(messages.name)}
+              value={draft.name}
+              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+            />
             <label>
               {$tr(messages.representation)}
               {isMetaTree(tree) ? (

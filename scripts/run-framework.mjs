@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readExecutionProfile } from "./execution-profile.mjs";
@@ -5,7 +6,25 @@ import { readExecutionProfile } from "./execution-profile.mjs";
 const [command, ...args] = process.argv.slice(2);
 process.env.NEXT_PUBLIC_AGHSAN_BUILD_ID ||= new Date().toISOString();
 if (!["dev", "build"].includes(command)) throw new Error("Expected dev or build.");
+const { verifyCatalog } = await import("./generate-test-tree.mjs");
+verifyCatalog();
 await import("./generate-code-tree.mjs");
+
+if (command === "build") {
+  const parity = spawnSync(process.execPath, ["--test", fileURLToPath(new URL("../tests/system-tree-parity.test.mjs", import.meta.url))], {
+    stdio: "inherit",
+  });
+  if (parity.error) throw parity.error;
+  if (parity.status !== 0) process.exit(parity.status ?? 1);
+}
+
+const guides = new URL("../public/guides/", import.meta.url);
+mkdirSync(guides, { recursive: true });
+for (const language of ["AR", "EN", "DE"]) {
+  const name = `Aghsan-User-Guide-${language}.pdf`;
+  copyFileSync(new URL(`../docs/user-guide/${name}`, import.meta.url), new URL(name, guides));
+}
+
 const managedLinux = readExecutionProfile() === "managed-linux";
 
 if (managedLinux && command === "build") {

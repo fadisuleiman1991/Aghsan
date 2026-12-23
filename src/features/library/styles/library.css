@@ -512,3 +512,11 @@
   color: var(--muted);
   padding-inline-start: var(--ui-space-8);
 }
+
+.library [data-library-drag-source] { opacity: 0.45; }
+.library-row-carry > :is(.library-entry, .library-folder) {
+  background: var(--selected-bg);
+  color: var(--text);
+  border-radius: 0.375rem;
+  padding-inline-end: var(--ui-space-8);
+}

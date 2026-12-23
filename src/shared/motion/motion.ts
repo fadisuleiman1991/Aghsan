@@ -1,6 +1,7 @@
 import { createMotionSnapshot, type MotionItem } from "./motion-snapshot";
 import {
   branchFrames,
+  gridBranchZoomFrames,
   collapseFrames,
   movementFrames,
   navigationMotion,
@@ -287,7 +288,8 @@ export function installMotion(root: HTMLElement) {
 
     // Keep the outgoing cards visible only while they converge into the parent.
     // The local fullscreen container keeps the inert visual copies visible there too.
-    if (!inward && leaving.length) {
+    const zoomBranch = (current.view === "grid" || current.view === "slides") && branch?.clone && raw === anchor ? branch : null;
+    if ((!inward && leaving.length) || zoomBranch) {
       const holder = document.createElement("div");
       holder.setAttribute("data-motion-ghost", "");
       holder.setAttribute("aria-hidden", "true");
@@ -309,7 +311,12 @@ export function installMotion(root: HTMLElement) {
       host.appendChild(holder);
       ghosts.add(holder);
       const exits: Promise<unknown>[] = [];
-      for (const { clone, rect } of leaving.slice(0, 16)) {
+      const exiting = inward ? [] : leaving.slice(0, 16);
+      const visuals = [
+        ...exiting.map(item => ({ item, zoom: false })),
+        ...(zoomBranch ? [{ item: zoomBranch, zoom: true }] : []),
+      ];
+      for (const { item: { clone, rect }, zoom } of visuals) {
         if (!clone?.animate) continue;
         clone.setAttribute("data-motion-ghost", "");
         Object.assign(clone.style, {
@@ -324,7 +331,7 @@ export function installMotion(root: HTMLElement) {
           overflow: "hidden",
         });
         holder.appendChild(clone);
-        const animation = clone.animate(branchFrames(rect, anchor, false), {
+        const animation = clone.animate(zoom ? gridBranchZoomFrames(rect, viewport, inward) : branchFrames(rect, anchor, false), {
           duration,
           easing: "cubic-bezier(.2,.7,.2,1)",
           fill: "forwards",
@@ -361,6 +368,14 @@ export function installMotion(root: HTMLElement) {
       return;
     }
     const nav = navigationMotion(previous, current, document.documentElement.dir === "rtl");
+    const pinchStage = root.querySelector<HTMLElement>(".canvas-scroll");
+    if (current.view === "grid" && nav && (nav.kind === "enter" || nav.kind === "leave") &&
+        pinchStage?.getAttribute?.("data-card-pinch-commit") === current.scope) {
+      // The gesture already owns the branch animation; do not restart with
+      // an automatic navigation ghost or FLIP on the newly revealed cards.
+      pinchStage.removeAttribute("data-card-pinch-commit");
+      old=next;previous=current;return;
+    }
     const animated = new Set<HTMLElement>();
     let count = 0;
     const branchMove = !!current.branchMove && current.branchMove !== previous.branchMove;

@@ -7,11 +7,11 @@ import {
   ArrowLeft,
   Bookmark,
   ChartNoAxesColumnIncreasing,
+  ClipboardList,
   Ellipsis,
   Filter,
   Languages,
   Link2,
-  PanelsTopLeft,
   Plus,
   Redo2,
   Save,
@@ -42,9 +42,9 @@ import {
 import { useTreeCommandActions } from "../../hooks/useTreeCommandActions";
 
 type Screen = "actions" | "translation" | "filter" | "shortcuts";
-type DialogName = "saved" | "report" | "results";
+type DialogName = "saved" | "report" | "results" | "exam";
 
-export default function FullscreenMoreActions() {
+export default function FullscreenMoreActions({ hideHistory = false }: { hideHistory?: boolean }) {
   const { profile, shows } = useInterfaceProfile();
   const enabled = profile.shown[profile.active];
   const {
@@ -59,7 +59,6 @@ export default function FullscreenMoreActions() {
     proposesEdits,
     busy,
     layoutHistory,
-    openCardFaces,
     canToggleNodeShortcuts,
   } = useWorkspace();
   const commands = useTreeCommandActions();
@@ -229,20 +228,6 @@ export default function FullscreenMoreActions() {
                       {$tr(messages.favoriteNodes)}
                     </ActionButton>
                   )}
-                  {shows("cardFaces") && openCardFaces && (
-                    <ActionButton
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        launchingDialog.current = true;
-                        changeOpen(false);
-                        openCardFaces();
-                      }}
-                    >
-                      <PanelsTopLeft size={16} aria-hidden="true" />
-                      {$tr(messages.slideAndGridCardFaces)}
-                    </ActionButton>
-                  )}
                   {shows("translation") && audit && (
                     <button
                       className="action-button"
@@ -267,6 +252,12 @@ export default function FullscreenMoreActions() {
                     >
                       <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" />
                       {resultsLabel}
+                    </ActionButton>
+                  )}
+                  {shows("results") && quiz && (
+                    <ActionButton type="button" onClick={() => launch("exam")}>
+                      <ClipboardList size={16} aria-hidden />
+                      {$tr(messages.quizExam)}
                     </ActionButton>
                   )}
                   {shows("shortcuts") && canToggleNodeShortcuts && (
@@ -323,24 +314,28 @@ export default function FullscreenMoreActions() {
                       )}
                     </ActionButton>
                   )}
-                  <ActionButton
-                    type="button"
-                    {...managedShortcutProps($tr(messages.undo), "undo", shortcuts)}
-                    disabled={commands.undo.disabled}
-                    onClick={commands.undo.run}
-                  >
-                    <Undo2 size={16} aria-hidden="true" />
-                    {$tr(messages.undo)}
-                  </ActionButton>
-                  <ActionButton
-                    type="button"
-                    {...managedShortcutProps($tr(messages.redo), "redo", shortcuts)}
-                    disabled={commands.redo.disabled}
-                    onClick={commands.redo.run}
-                  >
-                    <Redo2 size={16} aria-hidden="true" />
-                    {$tr(messages.redo)}
-                  </ActionButton>
+                  {!hideHistory && (
+                    <>
+                      <ActionButton
+                        type="button"
+                        {...managedShortcutProps($tr(messages.undo), "undo", shortcuts)}
+                        disabled={commands.undo.disabled}
+                        onClick={commands.undo.run}
+                      >
+                        <Undo2 size={16} aria-hidden="true" />
+                        {$tr(messages.undo)}
+                      </ActionButton>
+                      <ActionButton
+                        type="button"
+                        {...managedShortcutProps($tr(messages.redo), "redo", shortcuts)}
+                        disabled={commands.redo.disabled}
+                        onClick={commands.redo.run}
+                      >
+                        <Redo2 size={16} aria-hidden="true" />
+                        {$tr(messages.redo)}
+                      </ActionButton>
+                    </>
+                  )}
                 </>
               ) : screen === "shortcuts" ? (
                 <>
@@ -388,7 +383,12 @@ export default function FullscreenMoreActions() {
       </Popover.Root>
       {dialog === "saved" && <SavedViews onClose={closeDialog} />}
       {dialog === "report" && <WorkspaceTranslationAuditReport onClose={closeDialog} />}
-      {dialog === "results" && <TreeProgress onClose={closeDialog} />}
+      {(dialog === "results" || dialog === "exam") && (
+        <TreeProgress
+          onClose={closeDialog}
+          initialDialog={dialog === "exam" ? "exam" : "progress"}
+        />
+      )}
     </>
   );
 }

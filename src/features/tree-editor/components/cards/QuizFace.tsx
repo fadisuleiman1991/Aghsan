@@ -21,34 +21,38 @@ export default function QuizFace({
   node,
   back,
   measure = false,
+  allowUngraded = false,
 }: {
   node: Node;
   back: boolean;
   measure?: boolean;
+  allowUngraded?: boolean;
 }) {
   const state = useNodeTypeState();
-  const q = state?.quiz && configuredQuiz(node);
+  const configured = state?.quiz ? configuredQuiz(node) : undefined;
+  const q = configured ?? (state?.quiz && allowUngraded && node.quiz?.prompt.trim() ? node.quiz : undefined);
   if (!q || !state) return null;
   const answer = Object.hasOwn(state.answers, node.id) ? state.answers[node.id] : "";
   return (
-    <Question
+    <QuizQuestion
       key={node.id}
       node={node}
       q={q}
       back={back}
       measure={measure}
       answer={answer}
-      ready={state.ready}
+      ready={state.ready && !!configured}
       save={(value) => state.setAnswer(node.id, value)}
     />
   );
 }
 
-function Question({
+export function QuizQuestion({
   node,
   q,
   back,
-  measure,
+  measure = false,
+  exam = false,
   answer,
   ready,
   save,
@@ -56,7 +60,8 @@ function Question({
   node: Node;
   q: Quiz;
   back: boolean;
-  measure: boolean;
+  measure?: boolean;
+  exam?: boolean;
   answer: string;
   ready: boolean;
   save: (answer: string) => void;
@@ -68,15 +73,14 @@ function Question({
     translatedTreeText(node, source, activeLanguage, dataDictionary);
   const single = q.kind === "singleChoice";
   const group = useId();
-  const correctChoices = hasQuizOptions(q.kind)
-    ? new Set(quizChoiceIndices(q, q.correct))
-    : new Set<number>();
+  const correctChoices =
+    back && hasQuizOptions(q.kind) ? new Set(quizChoiceIndices(q, q.correct)) : new Set<number>();
   const selectedChoices = hasQuizOptions(q.kind)
     ? new Set(quizChoiceIndices(q, answer))
     : new Set<number>();
   const [pending, setPending] = useState(answer);
   useEffect(() => setPending(answer), [answer]);
-  const grade = scoreNodeAnswer(node, q, answer, answerDictionaries);
+  const grade = back ? scoreNodeAnswer(node, q, answer, answerDictionaries) : undefined;
   const frozen = measure || back || !ready;
   const feedback = grade === undefined ? undefined : grade ? "correct" : "incorrect";
   return (
@@ -143,9 +147,13 @@ function Question({
             readOnly={frozen}
             disabled={measure}
             data-answer-outcome={back ? "correct" : undefined}
-            value={back ? displayText(q.correct) : pending}
+            value={back ? displayText(q.correct) : exam ? answer : pending}
             onChange={(event) => {
               const value = event.target.value;
+              if (exam) {
+                save(value);
+                return;
+              }
               setPending(value);
               if (!value.trim() && answer) save("");
             }}
@@ -153,6 +161,7 @@ function Question({
               if (
                 event.key === "Enter" &&
                 !event.nativeEvent.isComposing &&
+                !exam &&
                 !frozen &&
                 pending.trim()
               ) {
@@ -163,7 +172,7 @@ function Question({
           />
         </label>
       )}
-      {!back ? (
+      {!back && !exam && (
         <div className="inline quiz-answer-actions">
           {q.kind === "value" && (
             <button
@@ -186,7 +195,8 @@ function Question({
             </button>
           )}
         </div>
-      ) : (
+      )}
+      {back && (
         <>
           {grade === false && q.kind === "value" && (
             <p data-answer-outcome="incorrect">

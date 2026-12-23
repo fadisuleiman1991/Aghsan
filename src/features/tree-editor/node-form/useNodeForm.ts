@@ -123,7 +123,10 @@ export function useNodeForm({
     };
     try {
       const next = validateNodes(
-        editId ? tree.nodes.map((n) => (n.id === editId ? draft : n)) : [...tree.nodes, draft],
+        editId ? tree.nodes.map((n) => {
+          if (n.id !== editId) return n;
+          return n.name !== draft.name.trim() ? { ...draft, temporaryLevel: undefined } : draft;
+        }) : [...tree.nodes, draft],
       );
       if (!isMetaTree(tree)) {
         try {

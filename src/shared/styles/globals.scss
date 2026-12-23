@@ -20,9 +20,11 @@
 @use "../../features/tree-editor/styles/card-layout";
 @use "../../features/tree-editor/styles/task-board.scss";
 @use "../../features/tree-editor/styles/table-tools.css";
+@use "./property-field-tree.css";
 
 @use "./primitives.css";
 @use "../motion/motion.css";
+@use "../ui/drag-visual.css";
 
 @use "../../workspace/styles/workspace-header-rows.css";
 @use "../../features/tree-editor/styles/workspace-search.css";
@@ -84,4 +86,28 @@
   display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.import-language-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-4) var(--ui-space-8);
+  padding: var(--ui-space-8) var(--ui-space-12);
+}
+
+.import-language-row > .check-label,
+.import-language-row > small,
+.import-language-source,
+.import-language-filename {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.import-language-filename {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-8);
 }

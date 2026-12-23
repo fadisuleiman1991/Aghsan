@@ -9,6 +9,7 @@ import { libraryName } from "../../../domain/library/localized-library-name";
 import { collaboratorRole, treeAccessMessage } from "../../collaboration/collaboration-ui-model";
 import { treeAudience } from "../../library/library-view";
 import { usePreferences } from "../../preferences/preferences";
+import { canonicalPropertySourceId } from "../../../domain/properties/property-tree";
 import { messages } from "../../../shared/i18n/translations";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
 import ShareTreeButton from "./tree-settings/ShareTreeButton";
@@ -45,26 +46,28 @@ function ActiveTreeHeading({
   activeLanguage: string;
   system: boolean;
 }) {
-  const { activeType, $tr, tree, trees, user } = useWorkspace();
+  const { activeType, $tr, tree, trees, user, propertySource } = useWorkspace();
   const layout = useTreeHeadingFit();
   if (!tree) return null;
   const meta = isMetaTree(tree);
-  const systemHeading = meta || system;
+  const systemHeading = meta || system || !!propertySource;
   const audience = treeAudience(tree, user?.id ?? tree.owner);
   const role = collaboratorRole(tree);
   const scopeLabel = $tr(audience === "others" ? messages.shared : messages[audience]);
   const audienceLabel = role ? scopeLabel + " · " + $tr(treeAccessMessage[role]) : scopeLabel;
   const AudienceIcon = audience === "public" ? Globe : audience === "private" ? Lock : Users;
-  const title = meta
-    ? $tr(messages.systemLibraryTree)
-    : libraryName(
-        {
-          name: tree.name,
-          localizedName:
-            tree.localizedName ?? trees.find((item) => item.id === tree.id)?.localizedName,
-        },
-        activeLanguage,
-      );
+  const title = propertySource
+    ? propertySource.id === canonicalPropertySourceId ? $tr(messages.systemPropertiesOfProperties) : $tr(messages.treeProperties) + " · " + libraryName(propertySource, activeLanguage)
+    : meta
+      ? $tr(messages.systemLibraryTree)
+      : libraryName(
+          {
+            name: tree.name,
+            localizedName:
+              tree.localizedName ?? trees.find((item) => item.id === tree.id)?.localizedName,
+          },
+          activeLanguage,
+        );
   const type = meta
     ? $tr(messages.systemLibraryTree)
     : displayTreeTypeName(activeType, activeLanguage, $tr);

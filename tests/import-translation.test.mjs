@@ -38,12 +38,112 @@ const { default: ImportPreviewDialog } = await import("../src/features/import/co
 const { defaultImportSettings } = await import("../src/features/import/import-mapping.ts");
 const { messages } = await import("../src/shared/i18n/translations.ts");
 
+test("the import language shortcut opens the same dialog with and without text", async () => {
+  const { default: ImportDialog } = await import("../src/features/import/components/ImportDialog.tsx");
+  const calls = [];
+  let instance;
+  const make = (importText, importFormat = "auto") => React.createElement(
+    WorkspaceContext.Provider,
+    { value: {
+      modal: "import", $tr: x => x, newTree: { type: "default" }, types: [],
+      importFlow: {
+        importText, importFormat, importTarget: "current",
+        selectFile: async (file, manual, options) => calls.push([await file.text(), manual, options]),
+        fileRef: { current: { click: () => calls.push("picker") } },
+        importSettings: defaultImportSettings,
+      },
+    }},
+    React.createElement(ImportDialog),
+  );
+  try {
+    await act(async () => { instance = create(make("Sample data")); });
+    const translationButton = () => instance.root.findAllByType("button").find(
+      button => button.props["aria-label"] === messages.importFileLanguages,
+    );
+    for (const text of ["Sample data", ""]) {
+      await act(async () => instance.update(make(text)));
+      await act(async () => translationButton().props.onClick());
+      const dialog = instance.root.findByType("dialog");
+      assert.deepEqual(dialog.findAllByType("bdi").map(node => node.props.lang), ["ar", "en", "de"]);
+      const inputs = dialog.findAllByProps({ type: "file" });
+      assert.equal(inputs.length, 3);
+      assert.equal(calls.length, 0, "opening never initiates a picker or preview");
+      if (!text) {
+        const de = new File(["Deutscher Inhalt"], "Deutsch.txt");
+        await act(async () => inputs[2].props.onChange({ currentTarget: { files: [de] } }));
+        const preview = dialog.findAllByType("button").find(button =>
+          button.children.includes(messages.previewImportedData));
+        await act(async () => preview.props.onClick());
+        assert.deepEqual(calls, [["Deutscher Inhalt", false, { base: "de", alternatives: [] }]]);
+      }
+      const close = dialog.findAllByType("button").find(button => button.props["aria-label"] === messages.close);
+      await act(async () => close.props.onClick());
+    }
+    await act(async () => instance.update(make("", "zip")));
+    assert.equal(translationButton(), undefined);
+  } finally {
+    if (instance) await act(async () => instance.unmount());
+  }
+});
+
+test("typed text and files remain selectable without one overwriting the other", async () => {
+  const { default: ImportDialog } = await import("../src/features/import/components/ImportDialog.tsx");
+  const { default: FieldMenu } = await import("../src/shared/ui/FieldMenu.tsx");
+  const calls = [];
+  let instance;
+  const make = React.createElement(WorkspaceContext.Provider, { value: {
+    modal: "import", $tr: value => value, types: [], newTree: { type: "default" },
+    importFlow: {
+      importText: "النص اليدوي", importFormat: "auto", importTarget: "current",
+      selectFile: async (file, manual, options) => calls.push({file, manual, options}),
+      importSettings: defaultImportSettings,
+    },
+  }}, React.createElement(ImportDialog));
+  try {
+    await act(async () => { instance = create(make); });
+    const trigger = instance.root.findAllByType("button").find(
+      button => button.props["aria-label"] === messages.importFileLanguages,
+    );
+    await act(async () => trigger.props.onClick());
+    const dialog = instance.root.findByType("dialog");
+    const fileInputs = dialog.findAllByProps({ type: "file" });
+    const setFile = (i, file) => fileInputs[i].props.onChange({ currentTarget: { files: [file] } });
+    const preview = () => dialog.findAllByType("button").find(
+      button => button.children.includes(messages.previewImportedData),
+    ).props.onClick();
+    const base = (i) => dialog.findAllByProps({ type: "radio" })[i];
+    const ar = new File(["نص الملف"], "Arabic.txt");
+    const de = new File(["Dateiinhalt"], "Deutsch.txt");
+    await act(async () => { setFile(0, ar); setFile(2, de); });
+    await act(async () => preview());
+    assert.equal(calls[0].manual, true);
+    assert.equal(await calls[0].file.text(), "النص اليدوي");
+    assert.deepEqual(calls[0].options, { base: "ar", alternatives: [["de", de]] });
+    await act(async () => base(2).props.onChange());
+    await act(async () => preview());
+    assert.equal(calls[1].file, de);
+    assert.equal(calls[1].options.manualAlternativeLanguage, "ar");
+    assert.equal(await calls[1].options.alternatives[0][1].text(), "النص اليدوي");
+    const menu = label => dialog.findAllByType(FieldMenu).find(node => node.props["aria-label"] === label);
+    await act(async () => menu(messages.importSourceForLanguage).props.onValueChange("file"));
+    await act(async () => preview());
+    assert.deepEqual(calls[2].options, { base: "de", alternatives: [["ar", ar]] });
+    await act(async () => menu(messages.importManualTextLanguage).props.onValueChange("en"));
+    await act(async () => preview());
+    assert.equal(calls[3].options.manualAlternativeLanguage, "en");
+    assert.equal(calls[3].options.alternatives.find(([code]) => code === "ar")[1], ar);
+    assert.equal(await calls[3].options.alternatives.find(([code]) => code === "en")[1].text(), "النص اليدوي");
+  } finally {
+    if (instance) await act(async () => instance.unmount());
+  }
+});
+
 test("the import translation editor stages multiple languages, copies the app language, and preserves the source", async () => {
   const calls = [];
   const original = { id: "n", name: "Original node", description: "Original description", props: [], parentId: null, kind: "item", order: 0 };
-  const make = (modal = "importPreview", initial = false) => React.createElement(WorkspaceContext.Provider, { value: {
+  const make = (modal = "importPreview") => React.createElement(WorkspaceContext.Provider, { value: {
     modal, $tr: x => x, importFlow: {
-      importTranslationsOpen: initial, importTarget: "new", importName: "Original tree", importSource: null,
+      importTarget: "new", importName: "Original tree", importSource: null,
       importNodes: [original], importSettings: defaultImportSettings,
       confirmImport(edits) { calls.push(edits); },
     },
@@ -58,7 +158,7 @@ test("the import translation editor stages multiple languages, copies the app la
     assert.deepEqual(calls, [undefined]);
     const trigger = () => instance.root.findAllByType("button").find(button =>
       button.props["aria-label"] === messages.dataTranslationEdit);
-    const group = () => instance.root.findByType("section");
+    const group = () => instance.root.findByProps({ className: "data-translation-form" });
     const toggle = (language) => group().findAllByType("button").find(button =>
       button.findAllByType("bdi").some(span => span.props.lang === language));
     const inputs = (language) => group().findAllByProps({ lang: language }).filter(field =>
@@ -109,7 +209,8 @@ test("the import translation editor stages multiple languages, copies the app la
     await act(async () => submit().props.onClick());
     assert.equal(calls[2], undefined);
     await act(async () => instance.update(make("import")));
-    await act(async () => instance.update(make("importPreview", true)));
+    await act(async () => instance.update(make()));
+    await act(async () => trigger().props.onClick());
     assert.equal(toggle("ar").props["aria-expanded"], true);
     assert.equal(toggle("de").props["aria-expanded"], false);
     await act(async () => { edit("ar", 0, "غير محفوظ"); back().props.onClick(); });
@@ -195,7 +296,12 @@ test("manual translation stays with imported nodes after remapping and does not 
 
     await act(async () => workspace.setDirty(true));
     await act(async () => workspace.startImport());
-    await act(async () => workspace.importFlow.selectFile(new File(["Category:\n    - Leaf"], "New tree.txt"), true));
+    const baseFile = new File(["Category:\n    - Leaf"], "New tree.txt");
+    const wrong = new File(["Kategorie:\n    - Blatt\n    - Extra"], "Falsch.txt");
+    await act(async () => workspace.importFlow.selectFile(baseFile, true, { base: "en", alternatives: [["de", wrong]] }));
+    assert.equal(workspace.modal, "import", "mismatched files stay unimported");
+    const de = new File(["Kategorie:\n    - Blatt"], "Neuer Baum.txt");
+    await act(async () => workspace.importFlow.selectFile(baseFile, true, { base: "en", alternatives: [["de", de]] }));
     assert.equal(workspace.modal, "importPreview");
     assert.equal(workspace.importFlow.importNeedsPreview, false);
     await act(async () => workspace.importFlow.confirmImport());
@@ -211,6 +317,20 @@ test("manual translation stays with imported nodes after remapping and does not 
     assert.equal(workspace.tree.visibility, "private");
     assert.equal(created[0].name, "New tree");
     assert.deepEqual(created[0].nodes.map(node => node.name), ["Category", "Leaf"]);
+    assert.deepEqual(created[0].nameVariants, { en: "New tree", de: "Neuer Baum" });
+    assert.equal(created[0].nodes[0].dataTranslations[0].values.de, "Kategorie");
+    assert.equal(created[0].nodes[1].dataTranslations[0].values.de, "Blatt");
+    await act(async () => workspace.startImport());
+    await act(async () => workspace.importFlow.selectFile(de, false, {
+      base: "de",
+      alternatives: [["en", baseFile]],
+      manualAlternativeLanguage: "en",
+    }));
+    assert.equal(workspace.modal, "importPreview");
+    assert.deepEqual(workspace.importFlow.importNodes.map(node => node.name), ["Kategorie", "Blatt"]);
+    await act(async () => workspace.importFlow.confirmImport());
+    assert.deepEqual(created[1].nameVariants, { de: "Neuer Baum" });
+    assert.equal(created[1].nodes[1].dataTranslations[0].values.en, "Leaf");
     assert.equal(calls.length, 0, "manual text is never sent for translation");
   } finally {
     if (instance) await act(async () => instance.unmount());

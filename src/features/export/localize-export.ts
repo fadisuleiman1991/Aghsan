@@ -3,7 +3,7 @@ import { findTranslation } from "../../domain/trees/manual-data-translations";
 import { translatedTreeText } from "../../domain/trees/translated-tree-text";
 import { localizedPropertyValue } from "../../domain/properties/localized-tree-properties";
 import { isTextPropertyType } from "../../domain/properties/property-types";
-import { definitionColumns } from "../../domain/properties/tree-properties";
+import { definitionEntries } from "../../domain/properties/tree-properties";
 import type { Property, Tree } from "../../domain/trees/model";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
 import type { Language } from "../../shared/i18n/locales";
@@ -29,7 +29,7 @@ function bounded(value: string, original: string, max: number) {
 export function localizeExport(tree: Tree, locale: ExportLanguage, structured = false): Tree {
   const schema = tree.propertyDefinitions || [];
   const definitions = new Map(
-    definitionColumns(schema).map(({ definition }) => [definition.id, definition]),
+    definitionEntries(schema).map(({ definition }) => [definition.id, definition]),
   );
   // Legacy expressions can reference property names and option values as literals.
   const keepSchema =

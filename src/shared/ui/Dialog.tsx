@@ -26,6 +26,7 @@ type Props = Omit<ComponentPropsWithoutRef<"dialog">, "title" | "open"> & {
   ref?: Ref<HTMLDialogElement>;
   title: ReactNode;
   headingActions?: ReactNode;
+  footer?: ReactNode;
   open?: boolean;
   navigationKey?: string;
   onCloseRequest?: () => void;
@@ -61,29 +62,38 @@ export function useDialogAdvanced() {
   return useContext(AdvancedLayoutContext);
 }
 
-export function DialogAdvancedToggle() {
+export function DialogAdvancedToggle({ labelSuffix }: { labelSuffix?: string } = {}) {
   const panel = useDialogAdvanced();
   const { t } = usePreferences();
   if (!panel) return null;
   return (
-    <button
-      type="button"
-      className="dialog-advanced-toggle"
-      aria-expanded={panel.expanded}
-      aria-controls={panel.controls}
-      disabled={panel.busy}
-      onClick={(event) => (panel.expanded ? panel.collapse() : panel.reveal(event.currentTarget))}
-    >
-      {panel.expanded ? (
-        <ChevronUp size={16} aria-hidden="true" />
-      ) : (
-        <ChevronDown size={16} aria-hidden="true" />
-      )}
-      <span>
-        {t(panel.expanded ? messages.dialogHideAdvancedSettings : messages.dialogAdvancedSettings)}
-      </span>
+    <DialogDisclosureToggle expanded={panel.expanded} controls={panel.controls} disabled={panel.busy}
+      data-dialog-advanced-toggle=""
+      onClick={(event) => panel.expanded ? panel.collapse() : panel.reveal(event.currentTarget)}>
+      {t(panel.expanded ? messages.dialogHideAdvancedSettings : messages.dialogAdvancedSettings)}
+      {labelSuffix ? " (" + labelSuffix + ")" : ""}
+    </DialogDisclosureToggle>
+  );
+}
+
+export function DialogDisclosureToggle({
+  expanded, controls, children, ...props
+}: ComponentPropsWithoutRef<"button"> & { expanded: boolean; controls: string }) {
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  return (
+    <button {...props} type="button" className="dialog-advanced-toggle"
+      aria-expanded={expanded} aria-controls={controls}>
+      <Chevron size={16} aria-hidden="true" />
+      <span>{children}</span>
     </button>
   );
+}
+
+export function revealDialogSection(body: HTMLElement, anchor: HTMLElement) {
+  const bounds = body.getBoundingClientRect();
+  const toggle = anchor.getBoundingClientRect();
+  if (body.scrollHeight > body.clientHeight && bounds.bottom - toggle.bottom < 64)
+    body.scrollTop += toggle.top - bounds.top - 8;
 }
 
 // Keeping the fields mounted preserves entered values when a section is
@@ -124,6 +134,7 @@ export default function Dialog({
   ref,
   title,
   headingActions,
+  footer,
   open,
   navigationKey,
   onCloseRequest,
@@ -198,11 +209,7 @@ export default function Dialog({
     if (anchor?.isConnected) {
       // Let the dialog grow with its content. When the viewport caps its
       // height, reveal the start of the new section in the body scroll area.
-      const bounds = body.getBoundingClientRect();
-      const toggle = anchor.getBoundingClientRect();
-      if (body.scrollHeight > body.clientHeight && bounds.bottom - toggle.bottom < 64) {
-        body.scrollTop += toggle.top - bounds.top - 8;
-      }
+      revealDialogSection(body, anchor);
       if (advancedView) advancedView.scroll = body.scrollTop;
     } else if (advancedView) body.scrollTop = advancedView.scroll;
   }, [expanded, layoutKey, advancedView]);
@@ -423,6 +430,11 @@ export default function Dialog({
             </DialogChildLayer.Provider>
           </DialogHeadingSlot.Provider>
         </div>
+        {footer && (
+          <footer className="dialog-footer" data-focus-group={keyboardGroups ? "dialog-footer" : undefined}>
+            {footer}
+          </footer>
+        )}
       </dialog>
       {allowChild && <div ref={setChildHost} className="dialog-child-host" />}
     </>

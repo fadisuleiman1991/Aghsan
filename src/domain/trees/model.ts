@@ -2,6 +2,7 @@ import { libraryName, type LibraryNameItem } from "../library/localized-library-
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
 import type { PropertyDefinition } from "../properties/tree-properties";
+import type { ExamPlan } from "./quiz-exam-plan";
 import type { Quiz } from "./quiz";
 import type { TreeTextTranslation } from "./translated-tree-text";
 import type { TaskStatus } from "./tasks";
@@ -21,6 +22,10 @@ export type Node = {
   parentId: string | null;
   kind: "category" | "item";
   levelId?: string;
+  /** Ordinal of a helper explicitly saved without converting it to a regular node. */
+  temporaryLevel?: number;
+  /** Keep actual outline order for a sibling group after an explicitly confirmed deletion. */
+  preserveSiblingOrder?: true;
   relationTypeId?: string;
   allowedChildRelationTypeIds?: string[];
   allowedParentRelationTypeIds?: string[];
@@ -45,7 +50,15 @@ export type Node = {
   quizPassMinimum?: number;
   dataTranslations?: TreeTextTranslation[];
 };
+export function renameTreeNode(node: Node, name: string): Node {
+  if (name === node.name) return node;
+  const { temporaryLevel: _cleared, ...content } = node;
+  return { ...content, name };
+}
+
 export type Tree = {
+  /** Local projection baseline; never sent as a tree record to the server. */
+  propertyViewBaseline?: Record<string,Record<string,string>>;
   draftNodeAudit?: import("./node-audit").NodeAuditIndex;
   nodeAudit?: import("./node-audit").NodeAuditIndex;
   imageAttachments?: Record<string, true>;
@@ -63,6 +76,7 @@ export type Tree = {
   updated: number;
   propertyDefinitions?: PropertyDefinition[];
   taskStages?: TaskStages;
+  examPlan?: ExamPlan;
   nodeLevels?: NodeLevel[];
   relationTypes?: RelationType[];
   metaSnapshot?: string;
@@ -98,6 +112,7 @@ export const baseTypes = [
     color: dataColors.properties,
     semantics: "properties",
   },
+  { id: "stem", name: messages.stemTreeType, icon: "⌘", color: dataColors.node, semantics: "content" },
 ];
 export function displayTreeTypeName(
   type: LibraryNameItem & { id: string },

@@ -1,11 +1,12 @@
 "use client";
 import { SettingsStore, useSettings } from "./settings-store";
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useCallback, useMemo, useRef, useState } from "react";
 import { translateText } from "../../shared/i18n/i18n";
 import { catalog, messages } from "../../shared/i18n/translations";
 import type { LanguagePack } from "../../shared/i18n/language-packs";
+import { startupRequestDeadline } from "../../infrastructure/browser/startup-request";
 import { api } from "../../infrastructure/browser/workspace-api";
-import { getLocale, isLanguage } from "../../shared/i18n/locales";
+import { defaultLanguage, getLocale, isLanguage } from "../../shared/i18n/locales";
 import type { Language } from "../../shared/i18n/locales";
 export type { Language } from "../../shared/i18n/locales";
 export type Theme = "dark" | "light" | "forest";
@@ -14,7 +15,7 @@ export function translate(text: string, language?: Language, values: unknown[] =
     language ||
     (typeof document !== "undefined" && isLanguage(document.documentElement.lang)
       ? document.documentElement.lang
-      : "ar");
+      : defaultLanguage);
   return translateText(text, lang, values);
 }
 const catalogIdsBySource = new Map<string, string[]>();
@@ -45,6 +46,7 @@ const Context = createContext({
   languagePacks: noPacks,
   dataDictionary: undefined as Readonly<Record<string, string>> | undefined,
   answerDictionaries: [] as readonly Readonly<Record<string, string>>[],
+  finishWorkspaceStartup: () => {},
   setActiveLanguage: (_code: string) => {},
   installLanguagePack: async (_pack: unknown) => {},
   removeLanguagePack: async (_code: string) => {},
@@ -52,19 +54,26 @@ const Context = createContext({
   setTheme: (_v: Theme) => {},
   t: (v: string, ...args: unknown[]) => v,
 });
-export function Preferences({ children }: { children: React.ReactNode }) {
+export function Preferences({ children, initialLanguage = defaultLanguage }: {
+  children: React.ReactNode;
+  initialLanguage?: Language;
+}) {
   return (
     <SettingsStore>
-      <PreferenceContent>{children}</PreferenceContent>
+      <PreferenceContent initialLanguage={initialLanguage}>{children}</PreferenceContent>
     </SettingsStore>
   );
 }
-function PreferenceContent({ children }: { children: React.ReactNode }) {
+function PreferenceContent({ children, initialLanguage }: { children: React.ReactNode; initialLanguage: Language }) {
   const settings = useSettings();
-  const [language, setLanguage] = useState<Language>("ar"),
+  const [language, setLanguage] = useState<Language>(initialLanguage),
     [theme, setTheme] = useState<Theme>("dark"),
     [ready, setReady] = useState(false);
   const [extraCode, setExtraCode] = useState<string | undefined>();
+  const [workspaceRequired, setWorkspaceRequired] = useState(true);
+  const [workspaceSettled, setWorkspaceSettled] = useState(false);
+  const finishWorkspaceStartup = useCallback(() => setWorkspaceSettled(true), []);
+  const [appliedLocale, setAppliedLocale] = useState<{owner:string|null; locale:unknown}>();
   const [packState, setPackState] = useState<{ owner: string; packs: LanguagePack[] }>();
   const accountOwner = settings.ready ? settings.owner : null;
   const ownerRef = useRef(accountOwner);
@@ -87,18 +96,15 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
     }
     let current = true;
     const revision = packRevision.current;
-    void api("/api/language-packs").then(
-      (response) => {
-        if (
-          current &&
-          ownerRef.current === accountOwner &&
-          revision === packRevision.current &&
-          Array.isArray(response?.packs)
-        )
-          setPackState({ owner: accountOwner, packs: response.packs });
-      },
-      () => {},
-    );
+    const deadline = startupRequestDeadline();
+    const settle = (packs: LanguagePack[]) => {
+      if (current && ownerRef.current === accountOwner && revision === packRevision.current)
+        setPackState({owner:accountOwner,packs});
+    };
+    void api("/api/language-packs", undefined, "POST", deadline.signal).then(
+      response => settle(Array.isArray(response?.packs) ? response.packs : []),
+      () => settle([]),
+    ).finally(deadline.finish);
     return () => {
       current = false;
     };
@@ -148,24 +154,39 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
       if (isLanguage(lang)) setLanguage(lang);
       if (["dark", "light", "forest"].includes(mode || "")) setTheme(mode as Theme);
     } catch {}
+    // Privacy/account-deletion pages have no workspace controller to signal.
+    const path = typeof window !== "undefined" ? window.location?.pathname : undefined;
+    if (typeof path === "string") setWorkspaceRequired(path.replace(/\/+$/, "") === "");
     setReady(true);
   }, []);
-  useEffect(() => {
+  const accountLocale = settings.values["account:locale"];
+  const localeApplied = !settings.ready ||
+    (appliedLocale?.owner === accountOwner && appliedLocale?.locale === accountLocale);
+  const packSettled = !accountOwner || typeof accountLocale?.extraLanguage !== "string" ||
+    packState?.owner === accountOwner;
+  const startupSettled = ready && (!workspaceRequired || (workspaceSettled && localeApplied && packSettled));
+  useLayoutEffect(() => {
     const locale = getLocale(baseLanguage);
     document.documentElement.lang = activeLanguage;
     document.documentElement.dir = locale.direction;
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.localeBase = baseLanguage;
     document.title = packMessage(activePack, messages.siteTitle, []) ?? locale.title;
-    if (ready)
+    // The mask disappears only after this same commit applied the actual locale
+    // and theme; no intermediate/default-styled frame is revealed.
+    if (startupSettled) {
+      delete document.documentElement.dataset.startupPending;
+      delete document.documentElement.dataset.startupFailed;
+    }
+    if (ready && (!settings.ready || localeApplied))
       try {
         localStorage.setItem("aghsan-language", language);
         localStorage.setItem("aghsan-theme", theme);
       } catch {}
-  }, [language, baseLanguage, activeLanguage, activePack, theme, ready]);
+  }, [language, baseLanguage, activeLanguage, activePack, theme, ready, startupSettled, settings.ready, localeApplied]);
   useEffect(() => {
     if (!settings.ready) return;
-    const locale = settings.values["account:locale"];
+    const locale = accountLocale;
     setExtraCode(
       accountOwner && typeof locale?.extraLanguage === "string" ? locale.extraLanguage : undefined,
     );
@@ -173,17 +194,18 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
       if (isLanguage(locale.language)) setLanguage(locale.language);
       if (["dark", "light", "forest"].includes(locale.theme)) setTheme(locale.theme);
     }
-  }, [settings.ready, accountOwner, settings.values["account:locale"]]);
+    setAppliedLocale({owner:accountOwner,locale});
+  }, [settings.ready, accountOwner, accountLocale]);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const reset = () => {
-      setLanguage("ar");
+      setLanguage(initialLanguage);
       setExtraCode(undefined);
       setTheme("dark");
     };
     window.addEventListener("aghsan-settings-reset", reset);
     return () => window.removeEventListener("aghsan-settings-reset", reset);
-  }, []);
+  }, [initialLanguage]);
   return (
     <Context.Provider
       value={{
@@ -193,6 +215,7 @@ function PreferenceContent({ children }: { children: React.ReactNode }) {
         languagePacks,
         dataDictionary: activePack ? (activePack.data ?? noPrivateTranslations) : undefined,
         answerDictionaries,
+        finishWorkspaceStartup,
         setActiveLanguage: selectLanguage,
         installLanguagePack,
         removeLanguagePack,

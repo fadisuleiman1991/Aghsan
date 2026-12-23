@@ -110,7 +110,7 @@
   }
 
   .welcome .type-showcase {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: clamp(6px, 1cqw, 14px);
   }
 
@@ -119,9 +119,6 @@
     overflow-wrap: anywhere;
   }
 
-  .welcome .type-showcase > div > span {
-    margin-block-end: clamp(3px, 1cqh, 10px);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -154,13 +151,9 @@
   }
 
   .app-shell[data-desktop-workspace] .welcome .type-showcase > div > span {
-    display: inline-grid;
     inline-size: 24px;
     block-size: 24px;
-    margin: 0;
-    margin-inline-end: var(--ui-space-4);
     font-size: 1rem;
-    vertical-align: middle;
   }
 }
 
@@ -170,9 +163,9 @@
   > :is(.workspace-fullscreen-toolbar, .canvas-layout) {
     inline-size: min(calc(100% - var(--ui-space-24)), var(--ui-desktop-presentation-width));
     margin-inline: auto;
-    padding-inline: 0;
   }
   > .canvas-layout {
+    padding-inline: 0;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     transition: none;
   }

@@ -112,6 +112,7 @@ export const desktopMenuIcons: Record<string, LucideIcon> = {
   [m.desktopExpandCollapse]: ChevronsUpDown,
   [m.cardsPerRow]: LayoutGrid,
   [m.desktopViewFormat]: PanelsTopLeft,
+  [m.formatGridView]: PanelsTopLeft,
   [m.slideAndGridCardFaces]: PanelsTopLeft,
   [m.searchNodes]: Search,
   [m.filterOptions]: Filter,

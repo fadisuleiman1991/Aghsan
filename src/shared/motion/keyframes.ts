@@ -60,3 +60,14 @@ export function collapseFrames(distance: number) {
     { opacity: 0, transform: `translateY(${distance}px)` },
   ];
 }
+
+/** A grid branch itself expands to cover the workspace before its children
+ * take over. Returning runs the same geometry in reverse. */
+export function gridBranchZoomFrames(card: Rect, viewport: Rect, inward: boolean): Keyframe[] {
+  const x = viewport.left + viewport.width / 2 - (card.left + card.width / 2);
+  const y = viewport.top + viewport.height / 2 - (card.top + card.height / 2);
+  const scale = Math.max(1, viewport.width / Math.max(1, card.width), viewport.height / Math.max(1, card.height));
+  const near = { opacity: 1, transform: "translate(0px, 0px) scale(1)" };
+  const far = { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${scale})` };
+  return inward ? [near, far] : [far, near];
+}

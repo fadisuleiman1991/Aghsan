@@ -92,7 +92,7 @@ export function lessonCopy(t: Translate, step: TourStep): readonly [string, stri
     account: [messages.accountSettings, messages.trainingAccountHint],
     preferences: [messages.trainingPreferencesTitle, messages.trainingPreferencesHint],
     advanced: [messages.trainingAdvancedTitle, messages.trainingAdvancedHint],
-    system: [messages.trainingSystemTitle, messages.trainingSystemHint],
+    system: [messages.advancedManagementTrees, messages.trainingSystemHint],
     privacy: [messages.trainingPrivacyTitle, messages.trainingPrivacyHint],
     done: [messages.trainingDone, messages.trainingDoneHint],
   };

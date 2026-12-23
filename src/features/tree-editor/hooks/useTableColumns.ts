@@ -2,6 +2,8 @@
 import { useSavedState } from "../../preferences/settings-store";
 import { useEffect, useState } from "react";
 import {
+  bulkColumnVisibility,
+  bulkColumnPinning,
   columnRegions,
   moveColumn,
   normalizeColumnWidths,
@@ -10,7 +12,10 @@ import {
 } from "../table-columns";
 import type { TableColumns } from "../table-columns";
 import { isNodeAuditColumn } from "../../../domain/trees/node-audit-columns";
+import { isRetiredInterfaceConditionColumn } from "../../app-management/interface-condition-keys";
 import { isCapabilityColumn } from "../../app-management/interface-capabilities";
+import { nodeCountColumns } from "../../../domain/trees/node-count-columns";
+import { temporaryLevelColumn } from "../../../domain/trees/presentation-columns";
 import { isQuizColumn } from "../../../domain/trees/quiz-columns";
 
 export function useTableColumns(keys: string[], identity: string, required: string[] = []) {
@@ -29,12 +34,23 @@ export function useTableColumns(keys: string[], identity: string, required: stri
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  // Retired condition enums cannot be interpreted as the new row-associated
+  // categories. Keep other saved order/pinning/widths, replace only their keys.
+  const source = treeId==="system-interface" && saved ? {
+    ...saved,
+    pinned:saved.pinned?.filter(key=>!isRetiredInterfaceConditionColumn(key))??null,
+    hidden:(saved.hidden??[]).filter(key=>!isRetiredInterfaceConditionColumn(key)),
+    pinnedOrder:(saved.pinnedOrder??[]).filter(key=>!isRetiredInterfaceConditionColumn(key)),
+    freeOrder:(saved.freeOrder??[]).filter(key=>!isRetiredInterfaceConditionColumn(key)),
+    widths:Object.fromEntries(Object.entries(saved.widths??{}).filter(([key])=>!isRetiredInterfaceConditionColumn(key))),
+  } : saved;
   const state = normalizeColumns(
-    saved,
+    source,
     keys,
     keys.filter(
       (key) => isNodeAuditColumn(key) || (treeId === "system-interface" && isCapabilityColumn(key)),
     ),
+    [temporaryLevelColumn, ...nodeCountColumns],
   );
   // Older quiz layouts pre-populated hidden fields. Show them on first use
   // of the new layout, then honor any visibility choices the user saves.
@@ -53,13 +69,18 @@ export function useTableColumns(keys: string[], identity: string, required: stri
   const regions = columnRegions(state, keys, mobile);
   return {
     ...regions,
+    pinnedKeys: allRegions.pinned,
     hidden: state.hidden,
     filterOrder,
     required,
     widths: state.widths ?? {},
+    simpleHeader: !!state.simpleHeader,
+    fitContent: !!state.fitContent,
+    setSimpleHeader: (simpleHeader: boolean) => persist({ ...state, simpleHeader }),
+    setFitContent: (fitContent: boolean) => persist({ ...state, fitContent }),
     setWidths: (widths: Record<string, number>) =>
-      persist({ ...state, widths: normalizeColumnWidths(widths) }),
-    resetWidths: () => persist({ ...state, widths: {} }),
+      persist({ ...state, fitContent: false, widths: normalizeColumnWidths(widths) }),
+    resetWidths: () => persist({ ...state, fitContent: false, widths: {} }),
 
     toggleVisibility: (key: string) => {
       if (!keys.includes(key) || required.includes(key)) return;
@@ -70,7 +91,24 @@ export function useTableColumns(keys: string[], identity: string, required: stri
           : [...state.hidden, key],
       });
     },
-    showAll: () => persist({ ...state, hidden: [] }),
+    setVisibilityFor: (members: readonly string[], visible: boolean) =>
+      persist(
+        bulkColumnVisibility(
+          state,
+          members.filter((key) => keys.includes(key)),
+          required,
+          visible,
+        ),
+      ),
+    setPinningFor: (members: readonly string[], pinned: boolean) =>
+      persist(
+        bulkColumnPinning(
+          state,
+          members.filter((key) => keys.includes(key)),
+          mobile,
+          pinned,
+        ),
+      ),
     ordered: [...regions.pinned, ...regions.free],
     togglePin: (key: string) => persist(toggleColumn(state, key, keys, mobile)),
     move: (source: string, target: string) =>

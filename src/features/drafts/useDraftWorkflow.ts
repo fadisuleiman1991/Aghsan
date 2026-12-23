@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
 import type { User } from "../../shared/accounts/user";
+import { validateDefinitions } from "../../domain/properties/tree-properties";
 import type { Tree } from "../../domain/trees/model";
 import type { Run, Refresh, Translate } from "../../workspace/contracts";
 
@@ -39,6 +40,7 @@ export function useDraftWorkflow({
   workspace,
   openTree,
   $tr,
+  restoreProjectedDraft,
 }: Pick<Dialogs, "modal" | "setModal"> &
   Pick<Editor, "tree" | "owned" | "dirty" | "setTree" | "setDirty" | "setPast" | "setFuture"> & {
     user: User | null;
@@ -48,6 +50,7 @@ export function useDraftWorkflow({
     workspace: Refresh;
     openTree: OpenTree;
     $tr: Translate;
+    restoreProjectedDraft?: (draft: Draft) => Promise<boolean>;
   }) {
   const { confirmAction } = useAppPrompts();
   const [draftTreeId, setDraftTreeId] = useState<string | null>(null);
@@ -108,7 +111,8 @@ export function useDraftWorkflow({
       return;
     }
     await run(async () => {
-      if (asCopy && isMetaTree(item.tree))
+      if (!asCopy && (await restoreProjectedDraft?.(item))) return;
+      if (asCopy && (isMetaTree(item.tree) || item.treeId.startsWith("property_tree_")))
         throw Error(messages.theAdvancedManagementTreeCannotBeCopied);
       if (asCopy) {
         const result = await api("/api/trees", {
@@ -118,6 +122,7 @@ export function useDraftWorkflow({
           nodes: item.tree.nodes,
           propertyDefinitions: item.tree.propertyDefinitions,
           taskStages: item.tree.taskStages,
+          examPlan: item.tree.examPlan,
           nodeLevels: item.tree.nodeLevels,
           relationTypes: item.tree.relationTypes,
         });
@@ -139,8 +144,9 @@ export function useDraftWorkflow({
         ...fresh,
         nodes: item.tree.nodes,
         draftNodeAudit: item.tree.draftNodeAudit,
-        propertyDefinitions: item.tree.propertyDefinitions,
+        propertyDefinitions: item.tree.propertyDefinitions === undefined ? undefined : validateDefinitions(item.tree.propertyDefinitions,true),
         taskStages: item.tree.taskStages,
+        examPlan: item.tree.examPlan,
         nodeLevels: item.tree.nodeLevels,
         relationTypes: item.tree.relationTypes,
         name: item.tree.name,
@@ -177,13 +183,13 @@ export function useDraftWorkflow({
   async function discardSnapshot(owner: string, treeId: string) {
     await draftQueue.current;
     await removeDraft(owner, treeId);
+    await refreshDrafts();
   }
 
   async function clearAfterSave(treeId: string) {
     if (!user) return;
     try {
       await discardSnapshot(user.id, treeId);
-      await refreshDrafts();
     } catch {
       setDraftError(messages.unableToSaveTheDraftOnThis);
     }

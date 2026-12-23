@@ -1,15 +1,15 @@
 # Shared interface architecture
 
-| Concern | Source of truth |
-| --- | --- |
-| Interface messages | src/shared/i18n/translations.ts |
-| Locale direction, font fallback | src/shared/i18n/locales.ts |
-| Theme roles and color palettes | src/shared/theme/colors.ts |
-| Spacing/control/dialog dimensions | src/shared/styles/tokens.css |
-| Modal lifecycle, title/close/body | src/shared/ui/Dialog.tsx |
-| Icon/text operations | src/shared/ui/ActionButton.tsx |
-| Shared presentation rules | src/shared/styles/primitives.css |
-| Fixed/scroll boundaries | ui-fixed-region, ui-scroll-region, ui-viewport-column |
+| Concern                           | Source of truth                                       |
+| --------------------------------- | ----------------------------------------------------- |
+| Interface messages                | src/shared/i18n/translations.ts                       |
+| Locale direction, font fallback   | src/shared/i18n/locales.ts                            |
+| Theme roles and color palettes    | src/shared/theme/colors.ts                            |
+| Spacing/control/dialog dimensions | src/shared/styles/tokens.css                          |
+| Modal lifecycle, title/close/body | src/shared/ui/Dialog.tsx                              |
+| Icon/text operations              | src/shared/ui/ActionButton.tsx                        |
+| Shared presentation rules         | src/shared/styles/primitives.css                      |
+| Fixed/scroll boundaries           | ui-fixed-region, ui-scroll-region, ui-viewport-column |
 
 ## Dialog contract
 
@@ -21,7 +21,7 @@ Only dialog-body scrolls. Long labels wrap; header/control spacing uses tokens. 
 
 Root scrolling remains disabled. Fixed toolbars and sidebar boundaries use ui-fixed-region; changing lists use ui-scroll-region. The shared min-width/min-height:0 contract prevents flexible children from forcing viewport overflow. Existing tree-grid-table-slides behavior and inspector sizing are preserved.
 
-Existing spacing measurements have been moved to --ui-space-* rem tokens without changing their ratios. Named dialog/control tokens provide one place for density adjustments; themes use the existing central semantic colors. Screen-specific breakpoints remain literal CSS media/container queries. Special offsets, indentation, chart/image dimensions and safe-area calculations remain local where their meaning is specific.
+Existing spacing measurements have been moved to --ui-space-\* rem tokens without changing their ratios. Named dialog/control tokens provide one place for density adjustments; themes use the existing central semantic colors. Screen-specific breakpoints remain literal CSS media/container queries. Special offsets, indentation, chart/image dimensions and safe-area calculations remain local where their meaning is specific.
 
 ## Future changes
 
@@ -39,7 +39,7 @@ Library grouping is a local per-user preference (folders, visibility, type). Vis
 
 Property definitions optionally carry defaultMode (constant/expression), defaultValue and readOnly. Missing values are initialized when applying a schema or saving a node; existing editable values, including explicit empty edits, are preserved. Read-only values are recomputed by the shared normalizer in the node preview, editor commits and server save/read paths. Schema changes retain undo/redo. Definition settings remain in the existing JSON schema, so no database migration is needed.
 
-The expression language accepts numbers, double-quoted strings, + - * / %, parentheses, general field references such as {{name}}, and custom references such as {{السعر}} or stable {{p:ID}}. Numeric properties supply numbers; + joins text when either operand is text. It disallows JavaScript/function/object access, bounds expression length/depth/output, and rejects missing/ambiguous references, cycles, invalid numeric results and disallowed select values. Import/copy remaps stable property references and rejects conflicting configurations.
+The expression language accepts numbers, double-quoted strings, + - \* / %, parentheses, general field references such as {{name}}, and custom references such as {{السعر}} or stable {{p:ID}}. Numeric properties supply numbers; + joins text when either operand is text. It disallows JavaScript/function/object access, bounds expression length/depth/output, and rejects missing/ambiguous references, cycles, invalid numeric results and disallowed select values. Import/copy remaps stable property references and rejects conflicting configurations.
 
 ## Library moves
 
@@ -73,3 +73,55 @@ The library group in the tour uses an isolated practice catalog with its own scr
 The application menu, compact library and side-by-side inspector use the desktop layout from 761 CSS pixels of viewport width. Pointer precision and hover are not
 layout requirements. The sidebar drawer closes when that same breakpoint
 changes to desktop.
+
+## Tree creation
+
+The tree type still determines the default example (20 nodes). In the new-tree
+dialog, select **Add sample data → Customize sample** to set total nodes, maximum
+depth, properties per original node and their data type, typed parent–child
+links, and shortcuts. Shortcuts count toward the total and point to originals in
+the same tree. **Import** opens the existing new-tree import flow; cancelling it
+returns to the creation draft.
+
+### Direct entry and column headers
+
+The outline and table share a toolbar toggle for direct entry. Enter adds the
+first child of a row that already has children, expanding it if necessary. A row
+without children (including an empty category) gets a new sibling directly below
+it, at the same depth and node level.
+Enter, Backspace or Delete on a blank nested draft outdents it. It keeps its
+position whenever allowed by the category and level rules, and may adopt the
+following siblings on commit. Space indents a blank draft. A root draft stays
+editable until typed into or cancelled with Escape. Enter in a non-name column
+commits the cell and moves to the next writable row in the same column. Tab and
+Shift+Tab move between writable cells. Up and Down move the caret through
+wrapped text before crossing to the adjacent row at the first or last line.
+Opening a field places
+the caret at the end without selecting its text. Inputs retain native editing
+shortcuts, including clipboard operations and undo. Outside fields, standalone
+Shift indents the checked or focused rows and Alt+Shift outdents.
+Stored rows still pass through the normal permission, validation, undo, and save
+paths. Drag a column by its title within its pinned or free region. A separate
+arrow button cycles ascending, descending and off. Each active column receives
+a sort priority automatically. Select its number to change precedence. The
+arrow and priority sit beside the title; AND/OR stays at the end of the header.
+
+Leaving a named inline draft commits it to the tree while allowing other cells
+in its row to be filled first. Direct entry hides unrelated row controls.
+Branch disclosure and inline removal still work. The pen follows
+the format control. The button inside the name field discards a plain draft.
+Raising a row that already picked up descendants inserts a temporary row to
+preserve their depth. Restoring the indentation removes the corresponding
+empty temporary row. A temporary row can also be raised with Backspace or
+Delete; it leaves a replacement level for its children. Enter advances to the
+next empty temporary row or starts a new row after committing the completed
+branch. Closing direct entry removes genuinely empty temporary rows and moves
+their descendants to the nearest surviving ancestor that accepts their level
+and relationship. Named rows and any existing descendants are preserved. A
+row containing notes or property values still needs a name.
+For an existing node it confirms a single-node removal with its children
+promoted to the former parent; it does not run the delete-branch command.
+
+A branch cut is a reversible clipboard preview: the affected branches disappear
+from the outline and table, but the model stays intact until paste. Cancel cut
+restores the rows. Copy and text-field clipboard behavior are unchanged.

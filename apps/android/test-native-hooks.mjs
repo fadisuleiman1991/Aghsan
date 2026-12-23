@@ -22,3 +22,20 @@ assert.equal(appWindow.aghsanRequestClose(), true);
 assert.equal(closed,0,'opening the app confirmation alone cannot exit');
 request.finish();
 assert.equal(closed,1,'confirmed callback keeps the bridge nonce inside native hooks');
+
+let guideLanguage;
+context.NativeFiles.supportsDirectGuideDownload = token => token === 'native-guide-test';
+context.NativeFiles.downloadGuide = (token, language) => {
+  assert.equal(token, 'native-guide-test');
+  guideLanguage = language;
+  return true;
+};
+const hook = readFileSync(new URL('./app/src/main/assets/native-hooks.js', import.meta.url), 'utf8');
+const oldWindow = { open: appWindow.open };
+vm.runInNewContext(hook.replace('TOKEN_PLACEHOLDER', '"legacy"'), { ...context, window: oldWindow });
+assert.equal(oldWindow.aghsanDownloadGuide, undefined);
+const supportedWindow = { open: appWindow.open };
+vm.runInNewContext(hook.replace('TOKEN_PLACEHOLDER', '"native-guide-test"'), { ...context, window: supportedWindow });
+assert.equal(supportedWindow.aghsanDownloadGuide('DE'), true);
+assert.equal(guideLanguage, 'DE');
+console.log('PASS native hooks: localized guide dispatch with legacy fallback');

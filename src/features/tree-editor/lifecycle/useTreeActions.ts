@@ -10,7 +10,8 @@ import type { Run, Setter, Refresh, Translate } from "../../../workspace/contrac
 
 import type { RequestLeave, OpenTree } from "../../../workspace/contracts";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
-import { initialTreeExample } from "../../../domain/trees/tree-example";
+import type { TreeExampleOptions } from "../../../domain/trees/configurable-tree-example";
+import { treeCreationExample } from "../../../domain/trees/tree-example";
 import { dataColors } from "../../../shared/theme/colors";
 import type { useDialogNavigation } from "../../../workspace/hooks/useDialogNavigation";
 import type { useTreeEditor } from "../hooks/useTreeEditor";
@@ -57,7 +58,7 @@ export function useTreeActions({
   Pick<Dialogs, "setModal" | "setOps"> &
   Pick<Presentation, "setFilters" | "setSort" | "setSearchOptions" | "filteredTreeNodes"> & {
     user: User | null;
-    types: Parameters<typeof initialTreeExample>[2];
+    types: Parameters<typeof treeCreationExample>[2];
     run: Run;
     protect: () => boolean;
     requestLeave: RequestLeave;
@@ -99,6 +100,7 @@ export function useTreeActions({
         nodes: current.nodes,
         propertyDefinitions: current.propertyDefinitions,
         taskStages: current.taskStages ?? null,
+        examPlan: current.examPlan,
         nodeLevels: current.nodeLevels,
         relationTypes: current.relationTypes ?? null,
         version: current.version,
@@ -154,18 +156,23 @@ export function useTreeActions({
     e: React.FormEvent,
     includeExample = false,
     nameVariants?: NameVariants,
+    exampleOptions?: TreeExampleOptions,
   ) {
     e.preventDefault();
     if (!protect()) return;
-    requestLeave(() => performCreateTree(includeExample, nameVariants));
+    requestLeave(() => performCreateTree(includeExample, nameVariants, exampleOptions));
   }
-  async function performCreateTree(includeExample: boolean, nameVariants?: NameVariants) {
+  async function performCreateTree(
+    includeExample: boolean,
+    nameVariants?: NameVariants,
+    exampleOptions?: TreeExampleOptions,
+  ) {
     await run(async () => {
       const t = await api("/api/trees", {
         ...newTree,
         nameVariants,
         folder: newTree.folder || null,
-        ...initialTreeExample(includeExample, newTree.type, types, $tr),
+        ...treeCreationExample(includeExample, newTree.type, types, $tr, exampleOptions),
       });
       setModal(null);
       await workspace();
@@ -199,6 +206,7 @@ export function useTreeActions({
           : tree.nodes,
         propertyDefinitions: tree.propertyDefinitions,
         taskStages: tree.taskStages ?? null,
+        examPlan: tree.examPlan,
         nodeLevels: tree.nodeLevels,
         relationTypes: tree.relationTypes,
       });

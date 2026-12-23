@@ -3,10 +3,15 @@ import { useDialogAdvanced } from "../../../shared/ui/Dialog";
 import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
-import { importFields } from "../import-mapping";
+import { importFields, importTemplatePropertyReferences } from "../import-mapping";
 import ExpressionInput from "../../../shared/ui/ExpressionInput";
+import { usePreferences } from "../../preferences/preferences";
+import { groupedPropertyFields } from "../../tree-editor/property-field-tree";
+import { PropertyFieldBranch, PropertyFieldBranches } from "../../../shared/ui/PropertyFieldBranches";
+import { importPropertyFieldTree } from "../import-field-tree";
 export default function ImportOptions() {
   const { $tr, definitions, importFlow } = useWorkspace();
+  const { activeLanguage } = usePreferences();
   const advanced = useDialogAdvanced();
   const {
     importSettings: s,
@@ -30,15 +35,15 @@ export default function ImportOptions() {
     depth: $tr(messages.depthWithoutParent),
   };
   const m = s.mapping;
+  const templateDefinitions = importTarget === "current" ? definitions ?? [] : [];
+  const { references: customReferences, definitionKey } = importTemplatePropertyReferences(templateDefinitions, activeLanguage);
   const templateReferences = [
     { key: "name", label: labels.name },
     { key: "description", label: labels.description },
     { key: "color", label: labels.color },
     { key: "image", label: labels.image },
     { key: "props", label: $tr(messages.customProperties) },
-    ...(importTarget === "current" ? definitions || [] : [])
-      .filter((field) => field.type !== "tree" && !field.readOnly && !/[{}\r\n]/.test(field.name))
-      .map((field) => ({ key: "p:" + field.name, label: field.name })),
+    ...customReferences,
   ];
   return (
     <details className="import-options" open={!!source || !!advanced?.expanded}>
@@ -55,68 +60,48 @@ export default function ImportOptions() {
       )}
       {!!source?.columns.length && m && (
         <>
-          <div className="mapping-grid">
-            {importFields.map((k) => (
-              <label key={k}>
-                {labels[k]}
-                <FieldMenu
-                  value={m[k]}
-                  onValueChange={(fieldValue) =>
-                    set({
-                      ...s,
-                      useMetadata: false,
-                      mapping: { ...m, [k]: fieldValue },
-                    })
-                  }
-                >
-                  <option value="">{$tr(messages.notMapped)}</option>
-                  {source.columns.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </FieldMenu>
-              </label>
+          <div className="property-field-selection import-field-mappings">
+            {groupedPropertyFields(importFields.map(key => ({ key, label: labels[key] })), [], $tr)
+              .filter(group => group.fields.length > 0).map(group => (
+              <PropertyFieldBranch key={group.id} name={group.label} label={$tr(messages.expandOrCollapse) + group.label}
+                row={<strong>{group.label}</strong>}>
+                <PropertyFieldBranches fields={group.fields} depth={1} disclosureLabel={name => $tr(messages.expandOrCollapse) + name}
+                  render={({ key: k }, name) => (
+                    <label className="property-field-mapping-row">
+                      <bdi>{name}</bdi>
+                      <FieldMenu value={m[k]} aria-label={labels[k]}
+                        onValueChange={(fieldValue) => set({ ...s, useMetadata: false, mapping: { ...m, [k]: fieldValue } })}>
+                        <option value="">{$tr(messages.notMapped)}</option>
+                        {source.columns.map(c => <option key={c} value={c}>{c}</option>)}
+                      </FieldMenu>
+                    </label>
+                  )} />
+              </PropertyFieldBranch>
             ))}
           </div>
           <label>
             {$tr(messages.valueMeaningCategory)}
             <input
               value={m.categoryValue}
-              onChange={(e) =>
-                set({
-                  ...s,
-                  useMetadata: false,
-                  mapping: { ...m, categoryValue: e.target.value },
-                })
-              }
+              onChange={(e) => set({ ...s, useMetadata: false, mapping: { ...m, categoryValue: e.target.value } })}
             />
           </label>
-          <h4>{$tr(messages.fieldsImportedAsCustomProperties)}</h4>
-          <div className="check-grid">
-            {source.columns
-              .filter((c) => !c.startsWith("__"))
-              .map((c) => (
-                <label key={c} className="check-label">
-                  <input
-                    type="checkbox"
-                    checked={m.properties.includes(c)}
-                    onChange={(e) =>
-                      set({
-                        ...s,
-                        useMetadata: false,
-                        mapping: {
-                          ...m,
-                          properties: e.target.checked
-                            ? [...m.properties, c]
-                            : m.properties.filter((k) => k !== c),
-                        },
-                      })
-                    }
-                  />
-                  {c}
-                </label>
-              ))}
+          <div className="property-field-selection import-field-properties">
+            <PropertyFieldBranch name={$tr(messages.fieldsImportedAsCustomProperties)}
+              label={$tr(messages.expandOrCollapse) + $tr(messages.fieldsImportedAsCustomProperties)}
+              row={<strong>{$tr(messages.fieldsImportedAsCustomProperties)}</strong>}>
+              <PropertyFieldBranches fields={importPropertyFieldTree(source.columns, source.definitions ?? [], importFields.map(key => m[key]), activeLanguage)}
+                depth={1} disclosureLabel={name => $tr(messages.expandOrCollapse) + name}
+                render={({ key: c, label }, name) => (
+                  <label className="check-label" title={label}>
+                    <input type="checkbox" checked={m.properties.includes(c)}
+                      onChange={(e) => set({ ...s, useMetadata: false, mapping: { ...m,
+                        properties: e.target.checked ? [...m.properties, c] : m.properties.filter(k => k !== c),
+                      } })} />
+                    <bdi>{name}</bdi>
+                  </label>
+                )} />
+            </PropertyFieldBranch>
           </div>
         </>
       )}
@@ -202,6 +187,7 @@ export default function ImportOptions() {
               value={s.template}
               onChange={(template) => set({ ...s, template })}
               references={templateReferences}
+              referenceGroups={groupedPropertyFields(templateReferences, templateDefinitions, $tr, false, activeLanguage, definitionKey)}
               referenceGroupLabel={$tr(messages.insertFieldIntoImportTemplate)}
               adjacentTokenSeparator=" | "
               placeholder="{{name}} | {{description}} | {{p:Property}}"

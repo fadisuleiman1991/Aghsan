@@ -1,3 +1,4 @@
+import { normalizeExamPlan } from "../../domain/trees/quiz-exam-plan";
 import { readTaskStages } from "../../domain/trees/task-stages";
 import { attachNodeAudit, separateNodeAudit, stampNodeAudit } from "../../domain/trees/node-audit";
 import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
@@ -9,6 +10,7 @@ import {
   readAuditedNodes,
   readNodeLevels,
   readRelationTypes,
+  readExamPlan,
   storeNodes,
 } from "../../infrastructure/cloudflare/server";
 import { normalizeRelationTypes, validateNodeRelations } from "../../domain/trees/node-relations";
@@ -207,6 +209,7 @@ async function createUnlocked(token: string) {
       nodes: attachNodeAudit(nodes, nodeAudit),
       nodeLevels: await readNodeLevels(t),
       relationTypes: await readRelationTypes(t),
+      examPlan: await readExamPlan(t),
     });
     manifest.trees.push({ id: t.id, name: t.name, nodes: nodes.length, file, sha256 });
   }
@@ -252,7 +255,7 @@ export async function maintenance() {
     await renew(token);
     const result = await db()
       .prepare(
-        "DELETE FROM tree_chunks WHERE created<? AND NOT EXISTS (SELECT 1 FROM trees WHERE trees.id=tree_chunks.tree_id AND (trees.data='@chunks:'||tree_chunks.revision OR (tree_chunks.revision IN ('audit:'||substr(trees.data,9), 'levels:'||substr(trees.data,9), 'relations:'||substr(trees.data,9)) AND trees.data LIKE '@chunks:%')))",
+        "DELETE FROM tree_chunks WHERE created<? AND NOT EXISTS (SELECT 1 FROM trees WHERE trees.id=tree_chunks.tree_id AND (trees.data='@chunks:'||tree_chunks.revision OR (tree_chunks.revision IN ('audit:'||substr(trees.data,9), 'levels:'||substr(trees.data,9), 'relations:'||substr(trees.data,9), 'exam:'||substr(trees.data,9)) AND trees.data LIKE '@chunks:%')))",
       )
       .bind(backup.created - DAY)
       .run();
@@ -305,6 +308,7 @@ export async function inspectTreeBackup(backupId: string, treeId: string) {
     archived: legacy.archived,
     nodeLevels: legacy.nodeLevels,
     relationTypes: legacy.relationTypes,
+    examPlan: normalizeExamPlan(legacy.examPlan),
     ...resolveProperties(legacy, validateNodes(legacy.nodes)),
   };
   validateRankedTree(tree.nodes, normalizeNodeLevels(tree.nodeLevels));
@@ -347,6 +351,7 @@ export async function restoreTree(backupId: string, treeId: string, owner: strin
         stampNodeAudit(nodes, [], {}, Date.now(), await readAuditActor(owner)),
         normalizeNodeLevels(tree.nodeLevels),
         normalizeRelationTypes(tree.relationTypes),
+        tree.examPlan,
       );
     // Missing custom types fall back to content; never mutate somebody else's type or folder.
     const custom = await db()

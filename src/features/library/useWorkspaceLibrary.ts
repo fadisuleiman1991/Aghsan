@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { startupRequestDeadline } from "../../infrastructure/browser/startup-request";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
 import type { User } from "../../shared/accounts/user";
@@ -66,8 +67,8 @@ export function useWorkspaceLibrary({
   }>({ id: null, name: "", parent: "", color: folderColor, position: 0 });
   const [libraryOrder, setLibraryOrder] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
-  async function workspace() {
-    const data = await api("/api/workspace");
+  async function workspace(signal?: AbortSignal) {
+    const data = await api("/api/workspace", undefined, "POST", signal);
     setUser(data.user);
     await loadPreferences(data.user?.id || null);
     setTrees(data.trees);
@@ -79,9 +80,10 @@ export function useWorkspaceLibrary({
     return data;
   }
   useEffect(() => {
-    workspace()
+    const deadline = startupRequestDeadline();
+    workspace(deadline.signal)
       .catch((e) => setError(e instanceof Error ? e.message : messages.anErrorOccurred))
-      .finally(() => setLoading(false));
+      .finally(() => { deadline.finish(); setLoading(false); });
   }, []);
   function newFolder(parent = "", fromPicker = false) {
     if (!protect()) return;

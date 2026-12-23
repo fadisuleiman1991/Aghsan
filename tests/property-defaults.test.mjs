@@ -39,6 +39,26 @@ for(const value of ['globalThis.fetch("https://x")','1; alert(1)','constructor.c
 assert.throws(()=>parsePropertyExpression('1 / 0').evaluate(()=>0));
 assert.throws(()=>validateDefinitions([d('state','State','select',{options:['A'],defaultMode:'constant',defaultValue:'B'})]));
 assert.throws(()=>validateDefinitions([d('a','A','number',{readOnly:true})]));
+// Type checks are static, even before a tree has nodes. Numeric expressions
+// use the bounded arithmetic grammar without implicit coercion/concatenation.
+const formula=(type,defaultValue,extra={})=>d('formula','Formula',type,{defaultMode:'expression',defaultValue,...extra});
+const refs=[d('a','Amount','number'),d('txt','Text','text'),d('choice','Choice','select',{options:['1']}),d('group','Group','tree',{children:[d('nestedNum','Nested number','number')]})];
+for(const value of ['"1" + 2','"1" * 2','{{name}} + 2','{{p:txt}} * 2','{{p:choice}}','{{p:group}}','1 < 2','1 && 2','1 == 2','1e999','2 +','1 ** 2']) assert.throws(()=>validateDefinitions([...refs,formula('number',value)]),undefined,value);
+const arithmetic=validateDefinitions([...refs,formula('number','-(2 + +3) * .5e2 % 7 + {{p:nestedNum}}')]);
+assert.equal(propertyValue(normalizeProperties([node],arithmetic)[0].props,'formula'),'-5');
+const invalidRuntime=validateDefinitions([formula('number','1 / 0')]);
+assert.throws(()=>normalizeProperties([node],invalidRuntime));
+assert.throws(()=>validateDefinitions([formula('select','"1"',{options:['1']})]));
+assert.throws(()=>validateDefinitions([formula('category','"1"')]));
+assert.equal(validateDefinitions([formula('tree','"1"')])[0].type,'text');
+assert.equal(propertyValue(normalizeProperties([node],validateDefinitions([formula('multiline','{{name}} + "!"')]))[0].props,'formula'),'Notebook!');
+const legacy=validateDefinitions([...refs,formula('number','{{p:txt}} * 2')],true);
+assert.deepEqual(validateDefinitions(legacy,legacy),legacy,'existing legacy definition remains intact');
+assert.throws(()=>validateDefinitions([...refs,formula('number','{{p:txt}} * 3')],legacy),'changed invalid formula must be rejected');
+const priorValid=validateDefinitions([d('a','Amount','number'),formula('number','{{p:a}} * 2')]);
+assert.throws(()=>validateDefinitions([d('a','Amount','text'),formula('number','{{p:a}} * 2')],priorValid),'changing referenced field type cannot bypass validation');
+const legacySelect=validateDefinitions([formula('select','"1"',{options:['1']})],true);
+assert.deepEqual(validateDefinitions(legacySelect,legacySelect),legacySelect);
 const nested=validateDefinitions([d('group','Group','tree',{children:[d('nested','Nested','text',{defaultMode:'constant',defaultValue:'Ready'})]})]);
 assert.equal(propertyValue(normalizeProperties([node],nested)[0].props,'nested'),'Ready');
 const transferred=mergePropertySchemas([],schema,[filled]);
@@ -71,7 +91,13 @@ await act(async()=>instance.unmount());delete globalThis.localStorage;
 console.log('PASS editor/default integration: source edits recalculate results, undo/redo restore them; library grouping preference persists and is isolated by user');
 const {WorkspaceContext}=await import('../src/workspace/context.tsx');
 const {default:PropertySchemaDialog}=await import('../src/features/tree-editor/components/tree-settings/PropertySchemaDialog.tsx');
-const {messages}=await import('../src/shared/i18n/translations.ts');
+const {messages,dictionary}=await import('../src/shared/i18n/translations.ts');
+for(const key of ['numericPropertyExpressionOnly','unsupportedPropertyExpressionType','invalidDefaultValueExpression','theExpressionResultDoesNotMatchThe']) {
+ const localized=dictionary[messages[key]];
+ assert(localized.ar && localized.en && localized.de);
+ assert.equal(new Set(Object.values(localized)).size,3);
+}
+
 let applied;
 const schemaContext={tree:{nodes:[node]},definitions:[],owned:true,busy:false,$tr:v=>v,clearFilters(){},setModal(){},commitSchema:v=>(applied=v,true)};
 await act(async()=>{instance=create(withPrompts(React.createElement(WorkspaceContext.Provider,{value:schemaContext},React.createElement(PropertySchemaDialog))))});
@@ -106,6 +132,14 @@ const expressionArea=instance.root.findByProps({'aria-label':'تعبير الق�
 await act(async()=>expressionArea.props.onChange({target:{value:'{{name}} + "\n" + "Text"'}}));
 assert(instance.root.findByProps({'aria-label':'تعبير القيمة الافتراضية'}).props.value.includes('Text'));
 assert(instance.root.findAllByType('button').some(b=>b.props.className?.includes('schema-remove')));
+const changeType=type=>instance.root.findAllByType(FieldMenu).find(s=>s.props.value===type);
+await act(async()=>changeType('text').props.onValueChange('select'));
+const modesSelect=instance.root.findAllByType(FieldMenu).find(s=>s.props.value==='none');
+assert(modesSelect);
+assert.equal(optionsOf(modesSelect).includes('expression'),false);
+await act(async()=>changeType('select').props.onValueChange('number'));
+assert(optionsOf(instance.root.findAllByType(FieldMenu).find(s=>s.props.value==='none')).includes('expression'));
+
 await act(async()=>instance.unmount());
 console.log('PASS schema layout controls: multiline expression textarea retains text, delete button has a dedicated field-alignment class');
 // Deliberate touch movement and cancellation are covered in library-touch.test.mjs.

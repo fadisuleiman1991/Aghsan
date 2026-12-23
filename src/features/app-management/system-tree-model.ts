@@ -1,16 +1,20 @@
+import { catalog } from "../../shared/i18n/translations";
 import type { Tree } from "../../domain/trees/model";
 import { arrangeOperationNodes, normalizeOperationPositions } from "./operation-layout";
 import type { ManagementConfig, ToolbarSize } from "../../shared/preferences/management-config";
 import type { Translate } from "../../workspace/contracts";
 import {
   createSystemTreeBuilder,
+  interfaceLevelLabels,
   systemTitles,
   systemTreeOwner,
   type SettingKey,
   type SystemTreeKind,
 } from "./system-tree-builder";
+import { addInterfaceConditions } from "./interface-conditions";
 import { buildInterfaceTree } from "./system-interface-tree";
 import { buildOperationsTree } from "./system-operations-tree";
+import { buildTestTree } from "./system-test-tree";
 import { buildCodeTree } from "./system-code-tree";
 
 export { knownSystemCodePath } from "./system-code-catalog";
@@ -37,6 +41,7 @@ export function makeSystemTree(
   );
   if (kind === "interface") buildInterfaceTree(builder, t, config);
   else if (kind === "operations") buildOperationsTree(builder);
+  else if (kind === "tests") buildTestTree(builder, t, displayLanguage);
   else buildCodeTree(builder, t);
   const { nodes, entries, propertyDefinitions, sourceReview } = builder.finish();
   const tree: Tree = {
@@ -44,7 +49,7 @@ export function makeSystemTree(
     owner: systemTreeOwner,
     folder: null,
     name: t(systemTitles[kind]),
-    type: "content",
+    type: "stem",
     visibility: "private",
     pending: 0,
     version: 0,
@@ -54,6 +59,15 @@ export function makeSystemTree(
         ? arrangeOperationNodes(nodes, normalizeOperationPositions(config.operationPositions))
         : nodes,
     propertyDefinitions,
+    // A generated interface is not editable content: semantic representation
+    // and structural kind are independent. Ordinary ranked trees are unchanged.
+    ...(kind === "interface" ? {
+      nodeLevels: Object.entries(interfaceLevelLabels).map(([id, key]) => {
+        const labels = catalog[key];
+        const label = t(labels.ar);
+        return { id, label, localizedName: { source: label, variants: { ...labels } } };
+      }),
+    } : {}),
   };
-  return { tree, entries, sourceReview };
+  return { tree: addInterfaceConditions(tree,t), entries, sourceReview };
 }

@@ -159,7 +159,7 @@ export default function BulkActions({
               anchor &&
               !anchor.shortcutTo &&
               !grouped &&
-              anchor.kind === "category" && (
+              anchor.kind === "category" && !model.tree?.id?.startsWith("property_tree_") && (
                 <ActionButton onClick={() => addNode(anchor.id, "category")}>
                   <Folder size={16} />
                   {$tr(messages.addSubcategory)}

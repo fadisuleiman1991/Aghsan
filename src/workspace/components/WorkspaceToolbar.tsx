@@ -4,7 +4,6 @@ import { useManagementConfig } from "../../features/app-management/useManagement
 import { placedUtilities } from "../../features/app-management/interface-layout";
 import { desktopGroups } from "../../shared/preferences/management-config";
 import { useInterfaceProfile } from "../../features/preferences/hooks/useInterfaceProfile";
-import CardFacesControl from "../../features/tree-editor/components/cards/CardFacesControl";
 import ShortcutVisibilityControl from "../../features/tree-editor/components/toolbar/ShortcutVisibilityControl";
 import TreeViewTabs from "../../features/tree-editor/components/toolbar/TreeViewTabs";
 import { useWorkspace } from "../context";
@@ -28,7 +27,7 @@ export default function WorkspaceToolbar({
   readOnlySystem?: boolean;
   layoutOptions?: ReactNode;
 }) {
-  const { tree, owned, layoutHistory, canToggleNodeShortcuts } = useWorkspace();
+  const { tree, owned, layoutHistory, canToggleNodeShortcuts, openPropertyTree } = useWorkspace();
   const { shows } = useInterfaceProfile();
   const { config } = useManagementConfig();
   const size = desktop ? "desktop" : "compact";
@@ -46,24 +45,12 @@ export default function WorkspaceToolbar({
     <TreeProgress labeled={desktop} key={"progress:" + tree.id} />
   );
   const utilityControls = { favorites, savedViews, translation, results: progress };
-  const faces = shows("cardFaces") && <CardFacesControl />;
   const shortcutIds = placedUtilities(config, size, "primary", true).filter(shows);
   const secondaryIds = placedUtilities(config, size, "secondary", true).filter(shows);
-  const facesInSecondary = secondaryIds.includes("favorites");
-  const facesAfterPrimary = shortcutIds.includes("favorites")
-    ? "favorites"
-    : shortcutIds.includes("savedViews")
-      ? "savedViews"
-      : null;
-
   const shortcuts = (
     <div className="workspace-view-shortcuts" data-focus-group="view-actions">
-      {!facesInSecondary && facesAfterPrimary === null && faces}
       {shortcutIds.map((id) => (
-        <Fragment key={id}>
-          {utilityControls[id]}
-          {!facesInSecondary && id === facesAfterPrimary && faces}
-        </Fragment>
+        <Fragment key={id}>{utilityControls[id]}</Fragment>
       ))}
       {shows("shortcuts") && canToggleNodeShortcuts && (
         <span className="workspace-additional-view-control">
@@ -80,10 +67,7 @@ export default function WorkspaceToolbar({
       data-focus-group="view-actions"
     >
       {secondaryIds.map((id) => (
-        <Fragment key={id}>
-          {utilityControls[id]}
-          {id === "favorites" && faces}
-        </Fragment>
+        <Fragment key={id}>{utilityControls[id]}</Fragment>
       ))}
     </div>
   );
@@ -120,8 +104,8 @@ export default function WorkspaceToolbar({
       <div className="workspace-actions-row">
         {!desktop && <SearchControl />}
         {!desktop && secondaryShortcuts}
-        {(!readOnlySystem || layoutHistory) && (
-          <TreeActions labeled={desktop} layoutOptions={layoutOptions} />
+        {(!readOnlySystem || layoutHistory || typeof openPropertyTree === "function") && (
+          <TreeActions labeled={desktop} layoutOptions={layoutOptions} readOnlySystem={readOnlySystem} />
         )}
       </div>
     ),

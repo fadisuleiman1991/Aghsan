@@ -3,6 +3,33 @@ import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
 import type { Node, Property } from "../../domain/trees/model";
 import { validateNodes } from "../../domain/trees/model";
+import { definitionColumns, type PropertyDefinition } from "../../domain/properties/tree-properties";
+
+/** Text imports use human names for legacy root scalar fields and stable IDs
+ * for tree-valued/nested fields, without ambiguity across branches. */
+export function importTemplatePropertyReferences(definitions: PropertyDefinition[], language?: string) {
+  const roots = new Set(definitions.map(({ id }) => id));
+  const columns = definitionColumns(definitions, "", language);
+  const ids = new Set(columns.map(({ definition }) => definition.id));
+  const safe = (value: string) => value.trim() === value && !!value && !/[{}\r\n]/.test(value);
+  const definitionKey = (d: PropertyDefinition) => "p:" + (roots.has(d.id) && !d.children.length && String(d.type) !== "tree" && d.type !== "heading" && safe(d.name) &&
+    (!ids.has(d.name) || d.name === d.id) ? d.name : d.id);
+  const writable = new Set<string>();
+  function collect(fields: PropertyDefinition[]) {
+    for (const field of fields) {
+      if (!field.readOnly && field.type !== "heading") writable.add(field.id);
+      collect(field.children);
+    }
+  }
+  collect(definitions);
+  return {
+    definitionKey,
+    references: columns.flatMap(({ definition, label }) => {
+      const key = definitionKey(definition);
+      return writable.has(definition.id) && safe(key.slice(2)) ? [{ key, label }] : [];
+    }),
+  };
+}
 export type ImportMapping = {
   name: string;
   id: string;

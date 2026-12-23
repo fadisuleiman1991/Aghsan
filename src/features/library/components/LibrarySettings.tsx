@@ -1,4 +1,6 @@
 "use client";
+import CheckForUpdatesAction from "../../../workspace/components/CheckForUpdatesAction";
+import { InstallSettingsAction } from "../../install/InstallApp";
 import { DialogAdvanced, DialogAdvancedToggle } from "../../../shared/ui/Dialog";
 import {
   Archive,
@@ -44,6 +46,8 @@ export default function LibrarySettings({
           {$tr(messages.settingsDisplayGroup)}
         </h3>
         <ThemeOptions showLabel />
+        <InstallSettingsAction />
+        <CheckForUpdatesAction />
         <ActionButton onClick={() => openChildModal("languageSettings")}>
           <Languages aria-hidden="true" />
           {$tr(messages.languageSettings)}

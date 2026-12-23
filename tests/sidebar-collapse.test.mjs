@@ -134,6 +134,38 @@ function ArchiveToggleProbe(){
   return React.createElement('button',{'aria-label':'Show archived','aria-pressed':showArchived,onClick:()=>setShowArchived(value=>!value)});
 }
 const {default:LibraryCatalog} = await import('../src/features/library/components/LibraryCatalog.tsx');
+const {default:CompactLibrary}=await import('../src/features/library/components/CompactLibrary.tsx');
+const {baseTypes}=await import('../src/domain/trees/model.ts');
+const {systemTreeOptions}=await import('../src/features/app-management/system-tree-options.ts');
+const stemFixture={...desktopContext,types:baseTypes,trees:[{...sample,id:"custom-stem",type:"stem",name:"Custom origin"}]};
+const openedStem=[];
+const stemRoute=id=>openedStem.push(id);
+function StemProbe({compact=false,search=""}) {
+  return React.createElement(WorkspaceContext.Provider,{value:{...stemFixture,librarySearch:search}},
+    compact?React.createElement(CompactLibrary,{onOpenSystemTree:stemRoute,activeSystemTree:"tests"}):
+      React.createElement(LibraryCatalog,{view:"type",onOpenSystemTree:stemRoute,activeSystemTree:"tests"}));
+}
+await act(async()=>{instance=create(React.createElement(StemProbe));});
+const treeButtons=()=>instance.root.findAllByType('button').filter(b=>b.props['data-library-system-tree']);
+assert.deepEqual(treeButtons().map(b=>b.props['data-library-system-tree']),systemTreeOptions.map(o=>o.id));
+assert.ok(instance.root.findByProps({'aria-label':'Custom origin'}));
+assert.equal(treeButtons().find(b=>b.props['data-library-system-tree']==='tests').props['aria-current'],'page');
+await act(async()=>treeButtons().find(b=>b.props['data-library-system-tree']==='properties').props.onClick());
+assert.deepEqual(openedStem,['properties']);
+await act(async()=>instance.update(React.createElement(StemProbe,{search:systemTreeOptions.find(o=>o.id==='tests').label})));
+assert.deepEqual(treeButtons().map(b=>b.props['data-library-system-tree']),['tests']);
+await act(async()=>instance.unmount());
+await act(async()=>{instance=create(React.createElement(StemProbe,{compact:true}));});
+const originButton=instance.root.findAllByType('button').find(b=>b.props['className']==='compact-library-trigger'&&b.props['aria-label']==='الأصول');
+assert.ok(originButton);
+assert.equal(treeButtons().length,0);
+await act(async()=>originButton.props.onClick({currentTarget:{focus(){}}}));
+assert.equal(treeButtons().length,6);
+await act(async()=>treeButtons().find(b=>b.props['data-library-system-tree']==='interface').props.onClick());
+assert.deepEqual(openedStem,['properties','interface']);
+await act(async()=>instance.unmount());
+console.log('PASS origin trees use one type group and safe destination routing in the normal and compact library');
+
 const archiveFixture = {
   ...desktopContext, user:{id:'local-user', role:'user'}, folderExpanded:new Set(['archived-folder']),
   folders:[{id:'archived-folder',parent:null,name:'Hidden folder',sort_order:0,color:'#73dcc5',archived:1}],

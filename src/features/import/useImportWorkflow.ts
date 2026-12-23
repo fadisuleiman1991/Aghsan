@@ -15,6 +15,11 @@ import type { ImportInsertion } from "./prepare-import";
 import { defaultImportSettings, detectMapping } from "./import-mapping";
 import type { ImportSettings } from "./import-mapping";
 import type { ImportSource } from "./import-source";
+import {
+  importFileNameVariants,
+  mergeLanguagePreviews,
+  type ImportLanguageFiles,
+} from "./language-files";
 
 type ImportWorkspace = {
   tree: Tree | null;
@@ -103,7 +108,8 @@ export function useImportWorkflow({
     [ocrLanguage, setOcrLanguage] = useSavedState("account:ocrLanguage", "ara+eng");
   const fileRef = useRef<HTMLInputElement>(null);
   const [importFormat, setImportFormat] = useState("auto");
-  const [importTranslationsOpen, setImportTranslationsOpen] = useState(false);
+  const languageFilesRef = useRef<ImportLanguageFiles | null>(null);
+  const [nameVariants, setNameVariants] = useState<NameVariants | undefined>();
   const allowLibraryZip = isMetaTree(tree) && importTarget === "new";
   const [archivePreview, setArchivePreview] = useState<Awaited<
     ReturnType<typeof import("./import-library").prepareLibraryImport>
@@ -119,7 +125,8 @@ export function useImportWorkflow({
     if (!protect()) return;
     if (intoCurrent && (!tree || !owned)) return;
     setImportTarget(intoCurrent ? "current" : "new");
-    setImportTranslationsOpen(false);
+    languageFilesRef.current = null;
+    setNameVariants(undefined);
     setArchivePreview(null);
     setImportFormat((current) => (current === "zip" ? "auto" : current));
     importTreeId.current = intoCurrent ? tree!.id : null;
@@ -134,14 +141,44 @@ export function useImportWorkflow({
     openImportDialog("import");
   }
   async function showImportPreview(source: ImportSource, settings: ImportSettings) {
-    const { previewImport } = await import("./import-source");
-    const result = previewImport(
-      source,
-      settings,
-      importTarget === "current" && tree?.id === importTreeId.current ? definitions : undefined,
+    const { previewImport, readImportSource } = await import("./import-source");
+    const destination =
+      importTarget === "current" && tree?.id === importTreeId.current ? definitions : undefined;
+    const result = previewImport(source, settings, destination);
+    const languageFiles = languageFilesRef.current;
+    const alternatives = [];
+    for (const [code, file] of languageFiles?.alternatives ?? []) {
+      const translatedSource = await readImportSource(
+        file,
+        "auto",
+        {
+          ...settings,
+          rtl: code === "ar" ? true : code === "en" || code === "de" ? false : settings.rtl,
+        },
+        { ocrLanguage, forceOcr, progress: setImportProgress },
+      );
+      const mapping = translatedSource.columns.length
+        ? translatedSource.columns.includes(settings.mapping?.name ?? "")
+          ? settings.mapping
+          : detectMapping(translatedSource.columns)
+        : null;
+      alternatives.push({
+        ...previewImport(translatedSource, { ...settings, mapping }, destination),
+        code,
+      });
+    }
+    const localized = alternatives.length ? mergeLanguagePreviews(result, alternatives) : result;
+    setImportNodes(localized.nodes);
+    setImportDefinitions(localized.definitions);
+    setNameVariants(
+      languageFiles && importFileRef.current
+        ? importFileNameVariants(
+            languageFiles.base,
+            importFileRef.current.name.replace(/\.[^.]+$/, ""),
+            languageFiles.alternatives.filter(([code]) => code !== languageFiles.manualAlternativeLanguage),
+          )
+        : undefined,
     );
-    setImportNodes(result.nodes);
-    setImportDefinitions(result.definitions);
     setImportColor(result.color || null);
     setImportWarnings(result.warnings);
     importImages.current = result.images;
@@ -151,10 +188,12 @@ export function useImportWorkflow({
     setImportProgress("");
     openImportDialog("importPreview");
   }
-  async function selectFile(file: File, manual = false) {
+  async function selectFile(file: File, manual = false, languageFiles?: ImportLanguageFiles) {
     if (!protect()) return;
     await run(async () => {
       setImportProgress("");
+      languageFilesRef.current = languageFiles ?? null;
+      setNameVariants(undefined);
       setImportDefinitions(undefined);
       setImportColor(null);
       setImportNodes(null);
@@ -175,6 +214,7 @@ export function useImportWorkflow({
           /\.zip$/i.test(file.name) ||
           /^(application\/(x-zip-compressed|zip))$/i.test(file.type));
       if (zip) {
+        if (languageFiles) throw Error(messages.chooseFileTypeManually);
         if (!allowLibraryZip) throw Error(messages.libraryImportOnlyInManagement);
         if (dirty) throw Error(messages.libraryArchiveSaveFirst);
         if (file.size > 24 * 1024 * 1024) throw Error(messages.libraryArchiveTooLarge);
@@ -207,9 +247,14 @@ export function useImportWorkflow({
       setImportSource(source);
       setImportSettings(settings);
       setImportName(file.name.replace(/\.[^.]+$/, ""));
-      // Open the mapper even if the first automatic guess requires correction.
-      openImportDialog("importPreview");
-      await showImportPreview(source, settings);
+      // Keep mapping available even if the first automatic guess requires correction.
+      try {
+        await showImportPreview(source, settings);
+      } catch (error) {
+        if (!languageFiles) openImportDialog("importPreview");
+        setImportProgress("");
+        throw error;
+      }
     });
   }
   async function refreshPreview() {
@@ -294,7 +339,11 @@ export function useImportWorkflow({
       }
       const result = await api("/api/trees", {
         name: importName,
-        nameVariants: translations?.nameVariants,
+        nameVariants:
+          translations?.nameVariants ??
+          (nameVariants && languageFilesRef.current
+            ? { ...nameVariants, [languageFilesRef.current.base]: importName }
+            : undefined),
         type: newTreeType,
         folder: null,
         nodes: prepared.nodes,
@@ -360,7 +409,9 @@ export function useImportWorkflow({
     fileRef,
     importFormat,
     setImportFormat,
-    importTranslationsOpen,
-    setImportTranslationsOpen,
+    importNameVariants:
+      nameVariants && languageFilesRef.current
+        ? { ...nameVariants, [languageFilesRef.current.base]: importName }
+        : undefined,
   };
 }

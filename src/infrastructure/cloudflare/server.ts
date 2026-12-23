@@ -1,3 +1,4 @@
+import { normalizeExamPlan, type ExamPlan } from "../../domain/trees/quiz-exam-plan";
 import type { User } from "../../shared/accounts/user";
 import { readTaskStages } from "../../domain/trees/task-stages";
 import { accountAvailableSql, suspensionKey } from "./account-access";
@@ -159,6 +160,11 @@ function chunkStatements(
   }
   return statements;
 }
+export async function readExamPlan(t: { id: string; data: string }) {
+  if (!t.data.startsWith("@chunks:")) return undefined;
+  const data = await readChunkText(t.id, "exam:" + t.data.slice(8));
+  return data ? normalizeExamPlan(JSON.parse(data)) : undefined;
+}
 export async function readRelationTypes(t: { id: string; data: string }) {
   if (!t.data.startsWith("@chunks:")) return undefined;
   const data = await readChunkText(t.id, "relations:" + t.data.slice(8));
@@ -170,6 +176,7 @@ export function prepareStoredNodes(
   nodeLevels?: NodeLevel[],
   relationTypes?: RelationType[],
   guard?: TreeWriteGuard,
+  examPlan?: ExamPlan,
 ) {
   const { nodes, nodeAudit } = separateNodeAudit(content);
   const encoder = new TextEncoder();
@@ -206,6 +213,8 @@ export function prepareStoredNodes(
         guard,
       ),
     );
+  if (examPlan)
+    statements.push(...chunkStatements(treeId, "exam:" + revision, encoder.encode(JSON.stringify(examPlan)), guard));
   const mediaRefs = JSON.stringify([
     ...new Set(
       nodes.map((n) => n.image?.match(/^\/api\/media\?id=([a-f0-9-]+)$/)?.[1]).filter(Boolean),
@@ -218,16 +227,18 @@ export async function storeNodes(
   content: StoredNode[],
   nodeLevels?: NodeLevel[],
   relationTypes?: RelationType[],
+  examPlan?: ExamPlan,
 ) {
-  const { statements, ...stored } = prepareStoredNodes(treeId, content, nodeLevels, relationTypes);
+  const { statements, ...stored } = prepareStoredNodes(treeId, content, nodeLevels, relationTypes, undefined, examPlan);
   await db().batch(statements);
   return stored;
 }
 export async function treeJson(t: any, includeAudit = false) {
-  const [raw, nodeLevels, relationTypes] = await Promise.all([
+  const [raw, nodeLevels, relationTypes, examPlan] = await Promise.all([
     includeAudit ? readAuditedNodes(t) : readNodes(t),
     readNodeLevels(t),
     readRelationTypes(t),
+    readExamPlan(t),
   ]);
   const { nodes, nodeAudit } = separateNodeAudit(raw);
   return {
@@ -238,6 +249,7 @@ export async function treeJson(t: any, includeAudit = false) {
     nodeLevels,
     relationTypes,
     taskStages: readTaskStages(t.task_stages),
+    examPlan,
     data: undefined,
     media_refs: undefined,
     property_schema: undefined,

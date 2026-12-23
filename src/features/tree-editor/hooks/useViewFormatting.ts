@@ -1,4 +1,5 @@
 "use client";
+import { cardFacesPreferenceKey, defaultCardFaces, linkedCardView, type CardFacesSettings } from "../../../domain/trees/card-faces";
 import { useState } from "react";
 import { useSavedState } from "../../preferences/settings-store";
 
@@ -35,8 +36,26 @@ export function useViewFormatting(treeId?: string) {
     key + ":taskBoardLayout",
     "auto",
   );
+  const [gridFlip, setGridFlip] = useSavedState<boolean>(
+    key + ":gridFlipOnClick",
+    false,
+  );
+  const [slideFlip, setSlideFlip] = useSavedState<boolean>(
+    key + ":slideFlipOnClick",
+    false,
+  );
+  const [cardFaces] = useSavedState<CardFacesSettings>(cardFacesPreferenceKey(treeId), defaultCardFaces);
+  const linkedTo = linkedCardView(cardFaces);
   const [autoGridColumns, setAutoGridColumns] = useState<number>();
   return {
+    ownGridFlipOnClick: gridFlip === true,
+    ownSlideFlipOnClick: slideFlip === true,
+    gridFlipOnClick: (linkedTo === "slides" ? slideFlip : gridFlip) === true,
+    gridCardSettingsReadOnly: linkedTo === "slides",
+    setGridFlipOnClick: (value: boolean) => { if (linkedTo !== "slides") setGridFlip(value); },
+    slideFlipOnClick: (linkedTo === "grid" ? gridFlip : slideFlip) === true,
+    slideCardSettingsReadOnly: linkedTo === "grid",
+    setSlideFlipOnClick: (value: boolean) => { if (linkedTo !== "grid") setSlideFlip(value); },
     taskBoardLayout,
     setTaskBoardLayout,
     outlineFormat,

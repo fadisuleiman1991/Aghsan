@@ -5,10 +5,12 @@ import ColorField from "../../../../shared/ui/ColorField";
 import { useAppPrompts } from "../../../../shared/ui/AppPrompts";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import { selectableTreeTypes } from "../../../../domain/trees/model";
+import { propertyTreeBackLabel } from "../../../../domain/properties/property-tree";
 import { messages } from "../../../../shared/i18n/translations";
 import { isMetaTree } from "../../../../domain/meta/meta-tree";
 import ActionButton from "../../../../shared/ui/ActionButton";
 import {
+  ArrowLeft,
   Archive,
   ArchiveRestore,
   RotateCcw,
@@ -16,6 +18,7 @@ import {
   Copy,
   FileDown,
   Globe,
+  History,
   ListTree,
   Link2,
   MessageSquare,
@@ -60,9 +63,28 @@ export default function TreeOpsDialog() {
     folderRequest,
     run,
     workspace,
+    propertySource,
+    returnToPropertySource,
   } = useWorkspace();
   const { shows } = useInterfaceProfile();
   const meta = isMetaTree(tree);
+  if (modal === "treeOps" && propertySource)
+    return (
+      <div className="operation-menu embedded tree-operations-menu">
+        <ActionButton disabled={busy} onClick={returnToPropertySource}>
+          <ArrowLeft size={18} className="property-tree-return-icon" />
+          {$tr(propertyTreeBackLabel(propertySource))}
+        </ActionButton>
+        <ActionButton disabled={busy} onClick={() => openChildModal("export")}>
+          <FileDown size={18} />
+          {$tr(messages.export)}
+        </ActionButton>
+        <ActionButton disabled={!owned || busy} onClick={resetTreePreferences}>
+          <RotateCcw size={18} />
+          {$tr(messages.restoreThisTreeSDefaultSettings)}
+        </ActionButton>
+      </div>
+    );
   const archived = trees?.find((item) => item.id === tree?.id)?.archived === 1;
   return (
     modal === "treeOps" &&
@@ -261,6 +283,12 @@ export default function TreeOpsDialog() {
                 {$tr(messages.makePrivate)}
               </ActionButton>
             ))}
+          {owned && !!tree.version && !meta && (
+            <ActionButton aria-haspopup="dialog" onClick={() => openChildModal("treeActivity")}>
+              <History size={18} />
+              {$tr(messages.treeActivity)}
+            </ActionButton>
+          )}
           {user && !user.must_change && !meta && (
             <ActionButton aria-haspopup="dialog" onClick={() => openChildModal("treePermissions")}>
               <ShieldCheck size={18} />
@@ -272,7 +300,7 @@ export default function TreeOpsDialog() {
         <div className="operation-menu embedded" data-focus-group="tree-advanced">
           {shows("schema") && (
             <DialogAdvanced>
-              <ActionButton disabled={meta} onClick={() => openChildModal("properties")}>
+              <ActionButton onClick={() => openChildModal("properties")}>
                 <ListTree size={18} />
                 {$tr(messages.treeProperties)}
               </ActionButton>

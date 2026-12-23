@@ -1,7 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import { useManagementConfig } from "../../../app-management/useManagementConfig";
-import { Ellipsis, Save, Plus, Undo2, Redo2 } from "lucide-react";
+import { Ellipsis, Save, Plus, Undo2, Redo2, ListTree } from "lucide-react";
+import { isMetaTree } from "../../../../domain/meta/meta-tree";
 import { messages } from "../../../../shared/i18n/translations";
 import ActionButton from "../../../../shared/ui/ActionButton";
 import { managedShortcutProps } from "../../editor-shortcuts";
@@ -11,17 +12,20 @@ import { useWorkspace } from "../../../../workspace/context";
 export default function TreeActions({
   labeled = false,
   layoutOptions,
-}: { labeled?: boolean; layoutOptions?: ReactNode } = {}) {
+  readOnlySystem = false,
+}: { labeled?: boolean; layoutOptions?: ReactNode; readOnlySystem?: boolean } = {}) {
   const {
     config: { shortcuts },
   } = useManagementConfig();
-  const { $tr, tree, setModal, canEdit, proposesEdits, busy, layoutHistory } = useWorkspace();
+  const { $tr, tree, setModal, canEdit, proposesEdits, busy, layoutHistory, openPropertyTree, propertySource } = useWorkspace();
   const commands = useTreeCommandActions();
   if (!tree) return null;
+  const showEditing = !readOnlySystem || !!layoutHistory;
+  const advanced = readOnlySystem || isMetaTree(tree);
   const saveLabel = proposesEdits ? messages.collaborationSubmit : messages.saveChanges;
   return (
     <div className="tree-heading-actions workspace-tree-actions" data-focus-group="edit-actions">
-      {canEdit && (
+      {showEditing && canEdit && (
         <ActionButton
           className="button accent add-node-action"
           aria-label={$tr(labeled ? messages.addNode : messages.addBranch)}
@@ -37,7 +41,7 @@ export default function TreeActions({
           <span>{labeled ? $tr(messages.addNode) : $tr(messages.nodes)}</span>
         </ActionButton>
       )}
-      {(canEdit || layoutHistory) && (
+      {showEditing && (canEdit || layoutHistory) && (
         <ActionButton
           className="button primary tree-save-action"
           aria-label={busy ? $tr(messages.saving) : $tr(saveLabel)}
@@ -53,29 +57,33 @@ export default function TreeActions({
           </span>
         </ActionButton>
       )}
-      <button
-        className="icon-button"
-        aria-label={$tr(messages.undo)}
-        {...managedShortcutProps($tr(messages.undo), "undo", shortcuts)}
-        disabled={commands.undo.disabled}
-        onClick={commands.undo.run}
-      >
-        <Undo2 size={18} />
-        {labeled && <span className="workspace-action-label">{$tr(messages.undo)}</span>}
-      </button>
-      <button
-        className="icon-button"
-        aria-label={$tr(messages.redo)}
-        {...managedShortcutProps($tr(messages.redo), "redo", shortcuts)}
-        disabled={commands.redo.disabled}
-        onClick={commands.redo.run}
-      >
-        <Redo2 size={18} />
-        {labeled && <span className="workspace-action-label">{$tr(messages.redo)}</span>}
-      </button>
+      {showEditing && (
+        <>
+          <button
+            className="icon-button"
+            aria-label={$tr(messages.undo)}
+            {...managedShortcutProps($tr(messages.undo), "undo", shortcuts)}
+            disabled={commands.undo.disabled}
+            onClick={commands.undo.run}
+          >
+            <Undo2 size={18} />
+            {labeled && <span className="workspace-action-label">{$tr(messages.undo)}</span>}
+          </button>
+          <button
+            className="icon-button"
+            aria-label={$tr(messages.redo)}
+            {...managedShortcutProps($tr(messages.redo), "redo", shortcuts)}
+            disabled={commands.redo.disabled}
+            onClick={commands.redo.run}
+          >
+            <Redo2 size={18} />
+            {labeled && <span className="workspace-action-label">{$tr(messages.redo)}</span>}
+          </button>
+        </>
+      )}
       {layoutHistory ? (
         layoutOptions
-      ) : (
+      ) : !readOnlySystem && (
         <button
           className="button tree-operations-action"
           aria-label={$tr(messages.treeOperations)}
@@ -85,6 +93,19 @@ export default function TreeActions({
         >
           <Ellipsis size={18} />
           <span>{$tr(messages.treeOperations)}</span>
+        </button>
+      )}
+      {advanced && !propertySource && openPropertyTree && (
+        <button
+          type="button"
+          className="button tree-properties-action"
+          aria-label={$tr(messages.treeProperties)}
+          title={$tr(messages.treeProperties)}
+          onClick={openPropertyTree}
+          disabled={busy}
+        >
+          <ListTree size={18} />
+          <span>{$tr(messages.treeProperties)}</span>
         </button>
       )}
     </div>

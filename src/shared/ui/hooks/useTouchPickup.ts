@@ -124,6 +124,7 @@ export function useTouchPickup(
       reset(false);
     };
     const cancel = () => reset(true);
+    const additionalTouch = (e:TouchEvent) => {if(e.touches.length>1)reset(true);};
     const contextMenu = (e: Event) => {
       if (state) e.preventDefault();
     };
@@ -132,11 +133,13 @@ export function useTouchPickup(
     // Listen only for a gesture that began on this surface. On a quick swipe,
     // unregister on its first movement and leave scrolling to the browser.
     function attachTouch() {
+      document.addEventListener("touchstart", additionalTouch, { capture: true, passive: true });
       document.addEventListener("touchmove", move, { capture: true, passive: false });
       document.addEventListener("touchend", end, { capture: true, passive: false });
       document.addEventListener("touchcancel", cancel, true);
     }
     function detachTouch() {
+      document.removeEventListener("touchstart", additionalTouch, true);
       document.removeEventListener("touchmove", move, true);
       document.removeEventListener("touchend", end, true);
       document.removeEventListener("touchcancel", cancel, true);

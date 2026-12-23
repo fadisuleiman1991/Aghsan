@@ -3,7 +3,7 @@ import { DialogAdvanced, DialogAdvancedToggle } from "../../../shared/ui/Dialog"
 import FieldMenu from "../../../shared/ui/FieldMenu";
 import { selectableTreeTypes } from "../../../domain/trees/model";
 import { useId } from "react";
-import { DataTranslationTrigger } from "../../../shared/ui/DataLanguagePicker";
+import ImportLanguageTrigger from "./ImportLanguagesDialog";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
@@ -28,10 +28,14 @@ export default function ImportDialog() {
     importProgress,
     importText,
     setImportText,
-    importTranslationsOpen,
-    setImportTranslationsOpen,
     allowLibraryZip,
   } = importFlow;
+  function previewText() {
+    return selectFile(
+      new File([importText], $tr(messages.treeFromText) + ".txt", { type: "text/plain" }),
+      true,
+    );
+  }
   return (
     modal === "import" && (
       <div>
@@ -94,25 +98,13 @@ export default function ImportDialog() {
             <button
               className="button full"
               disabled={busy || !importText.trim()}
-              onClick={() =>
-                selectFile(
-                  new File([importText], $tr(messages.treeFromText) + ".txt", {
-                    type: "text/plain",
-                  }),
-                  true,
-                )
-              }
+              onClick={previewText}
             >
               {$tr(messages.previewTextAsATree)}
             </button>
           </>
         )}
-        <DataTranslationTrigger
-          label={$tr(messages.dataTranslationEdit)}
-          active={importTranslationsOpen}
-          onClick={() => setImportTranslationsOpen(!importTranslationsOpen)}
-          disabled={busy}
-        />
+        {importFormat !== "zip" && <ImportLanguageTrigger text={importText} />}
         <DialogAdvancedToggle />
         <DialogAdvanced>
           {["image", "pdf", "zip"].includes(importFormat) && (

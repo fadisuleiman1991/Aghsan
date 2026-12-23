@@ -34,3 +34,7 @@ See [code structure and rollback](docs/CODE-STRUCTURE.md) for directory ownershi
 - `app/mcp/route.ts`: owner-only unattended maintenance tools.
 
 Production still uses React/TypeScript with Vinext, Cloudflare Workers, D1 (SQLite), and R2. This deployment is not running Spring/PostgreSQL/Docker; that separate stack requires a host supporting those services.
+
+### Public application version
+
+For a new public app release, advance the three-part version in `src/shared/app-release.ts` (following 3.5.4 is 3.5.5 for a patch). Hosting revision numbers are not app versions. Keep the machine build ID backward compatible in `/api/release` so clients already open can update without reinstalling.

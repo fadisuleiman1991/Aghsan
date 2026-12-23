@@ -182,8 +182,12 @@ assert.equal(instance.root.findByType('article').props['data-card-face'],'front'
 assert.equal(instance.root.findAllByProps({className:'card-face-toggle'}).length,0,'title is not a flip control');
 await act(async()=>instance.root.findByProps({className:'card-face-indicator'}).props.onClick({stopPropagation(){}}));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);await act(async()=>instance.unmount());
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor)))});
-const field=instance.root.findAllByType('textarea').find(t=>t.props.value==='{{name}}\n{{p:text}}');
-await act(async()=>field.props.onChange({target:{value:'Value:\n{{p:text}}'}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[1].expression,'Value:\n{{p:text}}');await act(async()=>instance.unmount());
+const field=instance.root.findByProps({'data-field-key':'card-template-front'});
+await act(async()=>field.props.onChange({target:{value:'Value:\n{{p:text}}'}}));
+const configuredFaces=JSON.parse(memory.get('tree:t:cardFaces'));
+assert.equal(configuredFaces.templates.front,'Value:\n{{p:text}}');
+assert.equal(configuredFaces.front[1].expression,faces.front[1].expression,'legacy formatting remains as the fallback');
+await act(async()=>instance.unmount());
 console.log('PASS card UI: persisted front/back fields, hidden name, image presence per face, labels, multiline template rendering and editing');
 const inspectorDrag={current:null};const inspectorContext={...cardContext,owned:true,drag:inspectorDrag};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:inspectorContext},React.createElement(NodeCard,{node:{...clean,image:'/image.jpg'},inspector:true})))});
@@ -202,10 +206,54 @@ let animationElement={};await act(async()=>flipSurface(instance).props.onAnimati
 assert.equal(instance.root.findByType('article').props['data-card-face'],'back');assert(flipSurface(instance).props.className.includes('card-flip-in'));assert.equal(liveRoot(instance).findAllByType('h3').length,0,'back title can be hidden');assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findAllByType('bdi')[0].children[0],'translated','name remains in content when back title is hidden');
 await act(async()=>flipSurface(instance).props.onAnimationEnd({target:animationElement,currentTarget:animationElement}));assert(flipSurface(instance).props.className.includes('card-flip-idle'));await act(async()=>instance.unmount());
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor)))});
-await act(async()=>instance.root.findByProps({'data-focus-group':'card-back'}).findAllByType('input')[0].props.onChange({target:{checked:true}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).showBackTitle,true);assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[0].expression,'Name in content: {{name}}');await act(async()=>instance.unmount());
+await act(async()=>instance.root.findByProps({'data-card-title-setting':'back'}).props.onChange({target:{checked:true}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).showBackTitle,true);assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[0].expression,'Name in content: {{name}}');await act(async()=>instance.unmount());
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:clean})))});assert.equal(liveRoot(instance).findByType('h3').findByType('bdi').children[0],'translated');await act(async()=>instance.unmount());
 console.log('PASS independent card titles: fixed front name, optional back title, repeated name in content, persisted setting and outgoing/midpoint/incoming flip phases');
 
 function liveRoot(instance){return instance.root.findAllByProps({className:"card-live-face"})[0]||instance.root;}
 
 function flipSurface(instance){return instance.root.findAll(n=>typeof n.props.className==='string' && n.props.className.includes('card-fixed-faces'))[0];}
+
+// A normal move keeps its type. An invalid hierarchy is planned without mutating
+// the tree and becomes one undoable operation only after explicit acceptance.
+let accepted = false, typedQuestions = [];
+await act(async () => { instance = create(withPrompts(React.createElement(Probe), {
+  confirmAction: async (question, destructive, details) => {
+    typedQuestions.push({ question, details }); return accepted;
+  },
+})); });
+const manual = { preserveSiblingOrder: true };
+const parentItem = { ...node('item-parent', null, 0, 'item'), ...manual };
+const changingCat = { ...node('moving-category', null, 1, 'category'), ...manual };
+const subcategory = node('nested-category', changingCat.id);
+const unaffected = node('unaffected', null, 2, 'item');
+const forFit = [parentItem, changingCat, subcategory, unaffected];
+await act(async () => { controller.setUser({id:'u',must_change:0}); controller.setTree({id:'f',owner:'u',nodes:forFit,version:1,propertyDefinitions:[]}); });
+assert.equal(controller.performBranchMove(changingCat.id, 'indent', true), true);
+assert.equal(typedQuestions.length, 0);
+await act(async () => { controller.performBranchMove(changingCat.id, 'indent'); });
+assert.equal(typedQuestions.length, 1);
+assert(typedQuestions[0].question.startsWith(messages.moveRepresentationQuestion));
+assert.equal(typedQuestions[0].question.split(messages.moveRepresentationDetail).length, 3);
+assert.deepEqual(controller.tree.nodes, forFit);
+assert.equal(controller.past.length, 0);
+accepted = true;
+await act(async () => { controller.performBranchMove(changingCat.id, 'indent'); });
+assert.equal(controller.tree.nodes.find(n=>n.id===changingCat.id).kind, 'item');
+assert.equal(controller.tree.nodes.find(n=>n.id===changingCat.id).parentId, parentItem.id);
+assert.equal(controller.tree.nodes.find(n=>n.id===subcategory.id).kind, 'item');
+assert.equal(controller.tree.nodes.find(n=>n.id===unaffected.id).kind, 'item');
+assert.equal(controller.past.length, 1);
+await act(async () => controller.undo());
+assert.deepEqual(controller.tree.nodes, forFit);
+const section = node('section');
+const deepItem = { ...node('deep', section.id, 0, 'item'), levelId: 'deep' };
+const shallowItem = node('shallow', section.id, 1, 'item');
+await act(async () => controller.setTree({id:'o',owner:'u',nodes:[section,deepItem,shallowItem],version:1,propertyDefinitions:[],
+  nodeLevels:[{id:'category'},{id:'item'},{id:'deep',label:'Deep item'}]}));
+await act(async () => { controller.performBranchMove(deepItem.id, 'outdentMerge'); });
+assert.equal(controller.tree.nodes.find(n=>n.id===deepItem.id).parentId, null);
+assert.equal(controller.tree.nodes.find(n=>n.id===shallowItem.id).levelId, 'deep');
+assert.equal(controller.tree.nodes.find(n=>n.id===shallowItem.id).parentId, deepItem.id);
+await act(async () => instance.unmount());
+console.log('PASS representation changes: preview, Cancel, Accept, descendant conversion, undo and outdent-merge');

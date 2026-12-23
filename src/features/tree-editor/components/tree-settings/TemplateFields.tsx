@@ -1,10 +1,15 @@
 "use client";
+import { isPropertyTree } from "../../../../domain/properties/property-tree";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import { messages } from "../../../../shared/i18n/translations";
 import { useRef, useState } from "react";
 import { useWorkspace } from "../../../../workspace/context";
 import { propertyTokens } from "../../../../domain/properties/template-fields";
 import ExpressionInput, { type ExpressionInputControls } from "../../../../shared/ui/ExpressionInput";
+import { fieldsWithParentKeys, groupedPropertyFields } from "../../property-field-tree";
+import { PropertyFieldBranches } from "../../../../shared/ui/PropertyFieldBranches";
+import { usePreferences } from "../../../preferences/preferences";
+import { libraryArchiveMode } from "../../../library/archive-dialog-mode";
 export default function TemplateFields({
   overrideKeys,
   overrideLabel,
@@ -14,9 +19,15 @@ export default function TemplateFields({
     exportOptions: o,
     setExportOptions: set,
     keys: standardKeys,
+    tree,
+    definitions,
+    modal,
+    archiveParentKeys,
+    archiveLabels,
     label: standardLabel,
   } = useWorkspace();
 
+  const { activeLanguage } = usePreferences();
   const keys = overrideKeys ?? standardKeys,
     label = overrideLabel ?? standardLabel;
   const [chosen, setChosen] = useState<string[]>([]),
@@ -27,6 +38,21 @@ export default function TemplateFields({
   const customKeys = keys.filter((k) => k.startsWith("p:")),
     selected = chosen.filter((k) => customKeys.includes(k));
   const delimiter = separator === "custom" ? customSeparator : separator;
+  const fields = [...new Set([...keys, "depth"])].map((key) => ({
+    key, label: key === "depth" ? $tr(messages.depth) : label(key),
+  }));
+  // Archive keys can span multiple trees. Do not borrow the open tree's
+  // unrelated schema if they were calculated from the library archive.
+  const archive = libraryArchiveMode(modal);
+  const schema = archive ? [] : definitions ?? tree?.propertyDefinitions ?? [];
+  const customReferences = fields.filter(({ key }) => customKeys.includes(key));
+  const managed = !archive && !!(tree?.id?.startsWith("system-") || isPropertyTree(tree));
+  const customGroups = groupedPropertyFields(customReferences, schema, $tr, managed, activeLanguage);
+  const customFields = archive && archiveParentKeys
+    ? fieldsWithParentKeys(customReferences, archiveParentKeys, archiveLabels)
+    : customGroups.flatMap(({ fields }) => fields);
+  const groups = groupedPropertyFields(fields, schema, $tr, managed, activeLanguage)
+    .map(group => archive && group.id === "custom" ? { ...group, fields: customFields } : group);
   return (
     <>
       <ExpressionInput
@@ -36,13 +62,11 @@ export default function TemplateFields({
         value={o.template}
         onChange={(template) => set({ ...o, template })}
         referenceJoiner=" "
-        references={[...keys, "depth"].map((key) => ({
-          key,
-          label: key === "depth" ? $tr(messages.depth) : label(key),
-        }))}
+        references={fields}
+        referenceGroups={groups}
       />
       <fieldset className="template-property-picker">
-        <legend>{$tr(messages.selectedCustomProperties)}</legend>
+        <legend>{$tr(managed ? messages.tableColumnsTreeType : messages.selectedCustomProperties)}</legend>
         {customKeys.length ? (
           <>
             <div className="export-actions">
@@ -58,19 +82,15 @@ export default function TemplateFields({
                 {$tr(messages.clearSelection)}
               </button>
             </div>
-            <div className="check-grid">
-              {customKeys.map((k) => (
-                <label key={k} className="check-label">
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(k)}
-                    onChange={(e) =>
-                      setChosen(e.target.checked ? [...chosen, k] : chosen.filter((c) => c !== k))
-                    }
-                  />
-                  {label(k)}
-                </label>
-              ))}
+            <div className="expression-reference-tree">
+              <PropertyFieldBranches fields={customFields} disclosureLabel={(name) => $tr(messages.expandOrCollapse) + ": " + name}
+                defaultOpen render={({ key }, name) => (
+                  <label key={key} className="check-label">
+                    <input type="checkbox" checked={selected.includes(key)}
+                      onChange={(e) => setChosen(e.target.checked ? [...chosen, key] : chosen.filter((c) => c !== key))} />
+                    <bdi>{name}</bdi>
+                  </label>
+                )} />
             </div>
             <div className="form-grid">
               <label>

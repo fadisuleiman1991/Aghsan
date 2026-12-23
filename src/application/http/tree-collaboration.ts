@@ -1,3 +1,5 @@
+import { activityStatements } from "../../infrastructure/cloudflare/tree-activity";
+import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
 import { displayProfileKey } from "../../shared/accounts/display-profile";
 import {
   collaborationFail,
@@ -150,18 +152,27 @@ export async function PUT(r: Request) {
       !(await d.prepare("SELECT id FROM trees WHERE id=? AND owner=?").bind(treeId, u!.id).first())
     )
       return collaborationFail(r, "restricted", 403);
+    const at = Date.now();
+    const actor = await readAuditActor(u!.id);
+    const ownerGuard = `EXISTS (SELECT 1 FROM trees WHERE id=? AND owner=?) AND ${activeAccountSql("?")}`;
+    const currentRole = "(SELECT role FROM tree_grants WHERE tree_id=? AND user_id=?)";
     if (role === null) {
-      await d
-        .prepare(
+      const update = d.prepare(
           `DELETE FROM tree_grants WHERE tree_id=?1 AND user_id=?2
         AND EXISTS (SELECT 1 FROM trees WHERE id=?1 AND owner=?3) AND ${activeAccountSql("?3")}`,
         )
-        .bind(treeId, userId, u!.id)
-        .run();
+        .bind(treeId, userId, u!.id);
+      await d.batch([
+        ...activityStatements({
+          treeId, at, kind: "permission", actor,
+          guard: { sql: `${ownerGuard} AND ${currentRole} IS NOT NULL`,
+            args: [treeId, u!.id, u!.id, treeId, userId] },
+        }),
+        update,
+      ]);
       return reply({ ok: true });
     }
-    const result = await d
-      .prepare(
+    const update = d.prepare(
         `INSERT INTO tree_grants(tree_id,user_id,role,updated)
       SELECT t.id,?2,?3,?4 FROM trees t WHERE t.id=?1 AND t.owner=?5
       AND ${activeAccountSql("?5")} AND ${activeAccountSql("?2")}
@@ -169,9 +180,18 @@ export async function PUT(r: Request) {
         (SELECT 1 FROM user_preferences WHERE owner=?2 AND key=?6 AND value='true'))
       ON CONFLICT(tree_id,user_id) DO UPDATE SET role=excluded.role,updated=excluded.updated`,
       )
-      .bind(treeId, userId, role, Date.now(), u!.id, communityVisibilityKey)
-      .run();
-    return result.meta.changes
+      .bind(treeId, userId, role, at, u!.id, communityVisibilityKey);
+    const results = await d.batch([
+      ...activityStatements({
+        treeId, at, kind: "permission", actor,
+        guard: { sql: `${ownerGuard} AND ${activeAccountSql("?")}
+          AND ${currentRole} IS NOT ? AND (${currentRole} IS NOT NULL OR EXISTS
+            (SELECT 1 FROM user_preferences WHERE owner=? AND key=? AND value='true'))`,
+          args: [treeId, u!.id, u!.id, userId, treeId, userId, role, treeId, userId, userId, communityVisibilityKey] },
+      }),
+      update,
+    ]);
+    return results.at(-1)?.meta.changes
       ? reply({ ok: true })
       : collaborationFail(r, "targetUnavailable", 404);
   } catch {

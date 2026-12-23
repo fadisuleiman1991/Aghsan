@@ -10,7 +10,8 @@ import type { Node } from "../../../../domain/trees/model";
 export default function GridView({
   onShowDetails,
   onOpenFullDetails,
-}: { onShowDetails?: (node: Node) => void; onOpenFullDetails?: (node: Node) => void } = {}) {
+  previewLevel,
+}: { onShowDetails?: (node: Node) => void; onOpenFullDetails?: (node: Node) => void; previewLevel?: {nodes:Node[];taskBoard:boolean;target?:string|null} } = {}) {
   const {
     view,
     levelNodes,
@@ -23,14 +24,18 @@ export default function GridView({
     taskBoard,
   } = useWorkspace();
   const { grid: regularGridNodes, board: taskBoardNodes } = partitionLevelCards(
-    levelNodes ?? [],
-    !!taskBoard,
+    previewLevel?.nodes ?? levelNodes ?? [],
+    previewLevel?.taskBoard ?? !!taskBoard,
   );
   const grid = useRef<HTMLDivElement>(null);
+  const boardVisible=previewLevel?.taskBoard ?? taskBoard;
+  // The actual parent card must exist in the preview even if it is beyond the
+  // usual preview budget; rendering its preceding siblings preserves geometry.
+  const previewLimit=previewLevel?Math.max(80,regularGridNodes.findIndex(n=>n.id===previewLevel.target)+1):displayLimit;
   useEffect(() => {
     const el = grid.current;
     if (
-      view !== "grid" ||
+      !!previewLevel || view !== "grid" ||
       (taskBoard && !regularGridNodes.length) ||
       gridColumns ||
       !el ||
@@ -44,10 +49,16 @@ export default function GridView({
       window.addEventListener("resize", measure);
       return () => window.removeEventListener("resize", measure);
     }
-    const observer = new ResizeObserver(measure);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    });
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [view, taskBoard, regularGridNodes.length, gridColumns, setAutoGridColumns]);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [view, taskBoard, regularGridNodes.length, gridColumns, setAutoGridColumns, previewLevel]);
   const count =
     Number.isInteger(gridColumns) && gridColumns >= 1 && gridColumns <= 8 ? gridColumns : 0;
   const gridStyle = {
@@ -63,9 +74,9 @@ export default function GridView({
   return (
     view === "grid" && (
       <>
-        {(!taskBoard || !!regularGridNodes.length) && (
+        {(!boardVisible || !!regularGridNodes.length) && (
           <div ref={grid} className="grid-view" style={gridStyle}>
-            {regularGridNodes.slice(0, displayLimit).map((n) => (
+            {regularGridNodes.slice(0,previewLimit).map((n) => (
               <React.Fragment key={n.id}>
                 {
                   <NodeCard
@@ -73,6 +84,7 @@ export default function GridView({
                     onShowDetails={onShowDetails}
                     onOpenFullDetails={onOpenFullDetails}
                     inspector={false}
+                    pinchPreview={!!previewLevel}
                     dropEdge={
                       n.id === neighbour
                         ? nodeDropTarget?.zone === "before"
@@ -86,9 +98,10 @@ export default function GridView({
             ))}
           </div>
         )}
-        {taskBoard && (
+        {boardVisible && (
           <TaskBoard
             nodes={taskBoardNodes}
+            pinchPreview={!!previewLevel}
             onShowDetails={onShowDetails}
             onOpenFullDetails={onOpenFullDetails}
           />

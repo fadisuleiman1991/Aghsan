@@ -1,7 +1,12 @@
 import { catalog, documentContentsTitles, languageNames } from "./translations";
-export const defaultLanguage = "ar" as const;
+export const defaultLanguage = "de" as const;
 export const supportedLanguages = ["ar", "en", "de"] as const;
 export type Language = (typeof supportedLanguages)[number];
+const ordinalLocales: Record<Language, string> = { ar: "ar-EG", en: "en", de: "en" };
+export function formatOrdinal(value: number, language: Language) {
+  return new Intl.NumberFormat(ordinalLocales[language], { useGrouping: false }).format(value);
+}
+
 export const fontStacks = {
   arabic: '"Aghsan Arabic", "Aghsan Latin", Tahoma, Arial, sans-serif',
   latin: '"Aghsan Latin", "Aghsan Arabic", system-ui, -apple-system, "Segoe UI", sans-serif',
@@ -54,6 +59,19 @@ export const locales: Record<
 export function isLanguage(value: unknown): value is Language {
   return supportedLanguages.includes(value as Language);
 }
+/** Resolve the first supported language the browser actually accepts. */
+export function languageFromHeader(header: string | null): Language {
+  const candidates = (header ?? "").split(",").map((part) => {
+    const [tag, ...params] = part.trim().toLowerCase().split(";");
+    const weight = params.map((value) => value.trim()).find((value) => value.startsWith("q="));
+    return { base: tag.split("-")[0], quality: weight ? Number(weight.slice(2)) : 1 };
+  });
+  const choice = candidates
+    .filter(({ base, quality }) => quality > 0 && quality <= 1 && isLanguage(base))
+    .sort((a, b) => b.quality - a.quality)[0]?.base;
+  return isLanguage(choice) ? choice : defaultLanguage;
+}
+
 export function getLocale(value: unknown) {
   return locales[isLanguage(value) ? value : defaultLanguage];
 }

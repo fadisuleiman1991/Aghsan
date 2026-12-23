@@ -1,5 +1,6 @@
 import { interfaceProfileKey, normalizeInterfaceProfiles } from "./interface-profiles";
 import { managedConfigKey, normalizeManagementConfig } from "./management-config";
+import { cleanExamRecord, cleanExamSettings, validExamHistory } from "./quiz-exam-history";
 import { messages } from "../i18n/translations";
 import { displayProfileKey, normalizeDisplayProfile } from "../accounts/display-profile";
 // Preferences are isolated by account; they never modify shared tree content or permissions.
@@ -7,7 +8,7 @@ export function validPreferenceKey(key: unknown): key is string {
   return (
     typeof key === "string" &&
     key.length <= 180 &&
-    /^(account:(locale|library|showArchivedLibrary|folders|export|import|ocrForce|ocrLanguage|motion|displayProfile|appManagement|interfaceProfiles)|tree:[a-zA-Z0-9_-]+:(view|columns|export|exportColumns|views|propertyPanel|cardFaces|favorites|quizAnswers|taskEffects|outlineFormat|slideFormat|taskBoardLayout))$/.test(
+    /^(account:(locale|library|showArchivedLibrary|folders|export|import|ocrForce|ocrLanguage|motion|displayProfile|appManagement|interfaceProfiles)|tree:[a-zA-Z0-9_-]+:(view|columns|export|exportColumns|views|propertyPanel|cardFaces|favorites|quizAnswers|quizExam|taskEffects|outlineFormat|slideFormat|taskBoardLayout|gridFlipOnClick|slideFlipOnClick|gridCardActionsDialogOnly|slideCardActionsDialogOnly))$/.test(
       key,
     )
   );
@@ -17,6 +18,12 @@ const validNodeId = (id: unknown): id is string =>
 
 export function validatePreferenceValue(value: unknown, key?: string) {
   if (key === "account:showArchivedLibrary" && typeof value !== "boolean")
+    throw Error(messages.unableToSavePreferences);
+  if (
+    (key?.endsWith(":gridFlipOnClick") || key?.endsWith(":slideFlipOnClick") ||
+      key?.endsWith(":gridCardActionsDialogOnly") || key?.endsWith(":slideCardActionsDialogOnly")) &&
+    typeof value !== "boolean"
+  )
     throw Error(messages.unableToSavePreferences);
   if (key === interfaceProfileKey) return JSON.stringify(normalizeInterfaceProfiles(value));
   if (key === managedConfigKey) return JSON.stringify(normalizeManagementConfig(value));
@@ -65,6 +72,25 @@ export function validatePreferenceValue(value: unknown, key?: string) {
   if (key?.endsWith(":favorites")) {
     if (!Array.isArray(value) || !value.every(validNodeId))
       throw Error(messages.unableToSavePreferences);
+  }
+  if (key?.endsWith(":quizExam")) {
+    if (!validExamHistory(value)) throw Error(messages.unableToSavePreferences);
+    const { passed, completed, settings, draft, records } = value;
+    const encoded = JSON.stringify({
+      passed,
+      completed,
+      settings: settings && cleanExamSettings(settings),
+      records: records?.map(cleanExamRecord),
+      draft: draft && {
+        settings: cleanExamSettings(draft.settings),
+        questionIds: draft.questionIds,
+        index: draft.index,
+        answers: draft.answers,
+      },
+    });
+    if (new TextEncoder().encode(encoded).byteLength > 1_000_000)
+      throw Error(messages.unableToSavePreferences);
+    return encoded;
   }
   if (key?.endsWith(":quizAnswers")) {
     if (

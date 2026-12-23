@@ -14,10 +14,12 @@ export default function PdfAttachmentView({
   file,
   name,
   t,
+  thumbnail = false,
 }: {
   file: Blob;
   name: string;
   t: Translate;
+  thumbnail?: boolean;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -112,10 +114,10 @@ export default function PdfAttachmentView({
     setPage((value) => value + offset);
     scroll.current?.scrollTo({ top: 0, left: 0 });
   };
-  if (failed) return <p role="status">{t(m.systemFileNoPreview)}</p>;
+  if (failed) return thumbnail ? null : <p role="status">{t(m.systemFileNoPreview)}</p>;
   return (
     <div className="code-document-preview">
-      {pdf && (
+      {pdf && !thumbnail && (
         <div className="code-pdf-controls">
           <div className="code-pdf-control-group code-pdf-page-nav">
             <ActionButton
@@ -170,7 +172,7 @@ export default function PdfAttachmentView({
           </div>
         </div>
       )}
-      {!ready && (
+      {!ready && !thumbnail && (
         <p className="code-pdf-loading" role="status">
           {t(m.manageSourceLoading)}
         </p>
@@ -179,7 +181,7 @@ export default function PdfAttachmentView({
         className="code-pdf-scroll"
         ref={scroll}
         dir="ltr"
-        tabIndex={0}
+        tabIndex={thumbnail ? -1 : 0}
         role="region"
         aria-label={name}
         aria-busy={!ready}

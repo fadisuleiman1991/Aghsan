@@ -12,9 +12,11 @@ import {
 } from "../editor-shortcuts";
 import { useManagementConfig } from "../../app-management/useManagementConfig";
 import { useTreeCommandActions } from "./useTreeCommandActions";
+import { useModifierBranchMovement } from "./useModifierBranchMovement";
 
 export function useTreeKeyboardShortcuts(enabled = true) {
-  const { tree, canEdit, busy, modal, ops, selected, setOps, layoutHistory } = useWorkspace();
+  useModifierBranchMovement(enabled);
+  const { tree, canEdit, busy, modal, ops, selected, setOps, layoutHistory, clipboard, cancelCut } = useWorkspace();
   const {
     config: { shortcuts },
   } = useManagementConfig();
@@ -105,9 +107,9 @@ export function useTreeKeyboardShortcuts(enabled = true) {
         const checkbox = [
           ...(area?.querySelectorAll<HTMLInputElement>("[data-tree-select-all]") ?? []),
         ].find((box) => box.getClientRects().length > 0);
-        if (!checkbox) return;
+        if (!checkbox || checkbox.disabled) return;
         event.preventDefault();
-        if (!checkbox.disabled && !checkbox.checked) checkbox.click();
+        if (!checkbox.checked) checkbox.click();
         return;
       }
       const id = target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId ?? selected;
@@ -133,7 +135,18 @@ export function useTreeKeyboardShortcuts(enabled = true) {
         if (!commands[action].disabled) void commands[action].run();
       }
     }
-    const keydown = (event: KeyboardEvent) => run(managedKeyCommand(event, shortcuts), event);
+    const keydown = (event: KeyboardEvent) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (event.key === "Escape" && clipboard?.cut && cancelCut && !event.defaultPrevented &&
+          target && (target === document.body || target.closest(".workspace")) &&
+          !isShortcutTextControl(target) &&
+          !document.querySelector("dialog[open],[role=menu][data-state=open],.preference-menu[data-state=open]")) {
+        event.preventDefault();
+        cancelCut();
+        return;
+      }
+      run(managedKeyCommand(event, shortcuts), event);
+    };
     const copy = (event: ClipboardEvent) => run("copy", event);
     const cut = (event: ClipboardEvent) => run("cut", event);
     const paste = (event: ClipboardEvent) => run("paste", event);
@@ -157,6 +170,8 @@ export function useTreeKeyboardShortcuts(enabled = true) {
     selected,
     setOps,
     layoutHistory,
+    clipboard,
+    cancelCut,
     commands,
     nodeCommands,
     shortcuts,

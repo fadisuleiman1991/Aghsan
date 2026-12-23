@@ -1,3 +1,5 @@
+import { isNodeCountColumn, nodeCountColumnLabels, nodeCounts, nodeCountValue } from "../../domain/trees/node-count-columns";
+import { temporaryLevelColumn } from "../../domain/trees/presentation-columns";
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
 import { download } from "../../infrastructure/browser/download";
@@ -35,6 +37,7 @@ const labels: Record<string, string> = {
   name: messages.name,
   [allowedParentRelationsColumn]: messages.allowedParentRelations,
   [childRelationsColumn]: messages.allowedChildRelations,
+  [temporaryLevelColumn]: messages.directEntryTemporaryColumn,
   [parentRelationColumn]: messages.relationToParent,
   kind: messages.representation,
   description: messages.description,
@@ -44,8 +47,11 @@ const labels: Record<string, string> = {
   metaVisibility: messages.visibility,
   metaType: messages.type,
   ...quizColumnLabels,
+  ...nodeCountColumnLabels,
 };
 function value(n: Node, k: string, t: (key: string) => string): string {
+  if (k === temporaryLevelColumn)
+    return t(n.temporaryLevel ? messages.directEntryTemporaryStatus : messages.directEntryPermanentStatus);
   if (k === "kind") return t(n.kind === "category" ? messages.category : messages.item);
   if (k === "status") return t(taskLabels[taskStatus(n)]);
   if (k === "metaVisibility")
@@ -77,6 +83,7 @@ export async function createExcel(
   options?: Options,
   source: Tree = tree,
   messageOverrides?: Readonly<Record<string, string>>,
+  fullTreeNodes: readonly Node[] = source.nodes,
 ) {
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
@@ -137,6 +144,8 @@ export async function createExcel(
     "__order",
     "__done",
     "__status",
+    "__temporaryLevel",
+    "__preserveSiblingOrder",
     "__quiz",
     "__quizPassMinimum",
     ...glossaryColumns,
@@ -153,6 +162,7 @@ export async function createExcel(
   const relations = new Map(
     tree.relationTypes?.map((type) => [type.id, relationTypeLabel(type, language)]),
   );
+  const counts = columns.some(isNodeCountColumn) ? nodeCounts(fullTreeNodes) : null;
   const rows = exportRows(tree.nodes, options?.orderedRows);
   rows.forEach(({ node: n }) => {
     const original = originals.get(n.id) || n;
@@ -168,6 +178,8 @@ export async function createExcel(
       __order: n.order,
       __done: !!n.done,
       __status: n.status ?? "",
+      __temporaryLevel: n.temporaryLevel ?? "",
+      __preserveSiblingOrder: n.preserveSiblingOrder ? "1" : "",
       __quiz: original.quiz ? JSON.stringify(original.quiz) : "",
       __quizPassMinimum: n.quizPassMinimum ?? "",
     };
@@ -184,13 +196,15 @@ export async function createExcel(
     }
     columns.forEach((k) => {
       const raw =
-        k === "image"
-          ? imageUrl(n.image, window.location.origin)
-          : k === parentRelationColumn ||
-              k === allowedParentRelationsColumn ||
-              k === childRelationsColumn
-            ? relationCellText(n, k, relations, tr)
-            : value(n, k, tr);
+        counts && isNodeCountColumn(k)
+          ? nodeCountValue(counts, n.id, k)
+          : k === "image"
+            ? imageUrl(n.image, window.location.origin)
+            : k === parentRelationColumn ||
+                k === allowedParentRelationsColumn ||
+                k === childRelationsColumn
+              ? relationCellText(n, k, relations, tr)
+              : value(n, k, tr);
       row[k] = raw.trim() !== "" && /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw;
       if (k === "image" && raw && options?.imageMode !== "icon")
         row[k] = { text: raw, hyperlink: raw };

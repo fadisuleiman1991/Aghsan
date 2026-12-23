@@ -64,6 +64,14 @@ export function buildOperationsTree({ category, item, operation, setting }: Syst
     "Save",
     "src/features/drafts/useDraftWorkflow.ts",
   );
+  item("operation-activity", history, m.treeActivity, m.systemOpSave, "ListChecks",
+    "src/domain/trees/activity.ts");
+  item("operation-direct-entry", edit, m.directEntry, m.systemOpEdit, "Pencil",
+    "src/features/tree-editor/components/DirectEntry.tsx");
+  item("operation-node-levels", edit, m.nodeLevels, m.systemNodeFieldsDescription, "ListTree",
+    "src/features/tree-editor/components/tree-settings/NodeLevelsDialog.tsx");
+  item("operation-relations", edit, m.relationTypes, m.systemNodeFieldsDescription, "ListTree",
+    "src/features/tree-editor/components/tree-settings/NodeRelationsDialog.tsx");
   const organize = category(
     "operation-organize",
     root,
@@ -157,6 +165,14 @@ export function buildOperationsTree({ category, item, operation, setting }: Syst
     "Languages",
     "src/domain/trees/manual-data-translations.ts",
   );
+  item("operation-view-format", preferences, m.desktopViewFormat, m.systemDescriptionDisplay,
+    "LayoutGrid", "src/features/tree-editor/components/toolbar/ViewFormatControl.tsx");
+  item("operation-card-faces", preferences, m.slideAndGridCardFaces, m.systemCardFacesDescription,
+    "LayoutGrid", "src/domain/trees/card-faces.ts");
+  item("operation-shortcut-display", find, m.nodeShortcutDisplay, m.systemDescriptionDisplay,
+    "ListTree", "src/domain/trees/node-shortcuts.ts");
+  item("operation-logic-filter", find, m.logicFilterTitle, m.logicFilterHelp,
+    "Search", "src/features/tree-editor/components/toolbar/LogicFilterEditor.tsx");
   const results = category(
     "operation-results",
     root,
@@ -181,6 +197,12 @@ export function buildOperationsTree({ category, item, operation, setting }: Syst
     "ChartNoAxesColumn",
     "src/features/tree-editor/components/toolbar/TreeProgress.tsx",
   );
+  item("operation-quiz-exam", results, m.quizExam, m.systemOpResults,
+    "ListChecks", "src/domain/trees/quiz-exam.ts");
+  item("operation-quiz-exam-plan", results, m.quizExamApplyPlan, m.systemOpResults,
+    "Settings", "src/domain/trees/quiz-exam-plan.ts");
+  item("operation-node-counts", results, m.nodeDescendantCount, m.systemOpResults,
+    "ListTree", "src/features/tree-editor/components/TreeNodeCounts.tsx");
   const transfer = category(
     "operation-transfer",
     root,

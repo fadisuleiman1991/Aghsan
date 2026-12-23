@@ -105,6 +105,7 @@ export async function importTree(
             });
         });
       const status = text(row, index("__status"));
+      const temporaryLevel = Number(text(row, index("__temporaryLevel")));
       const quiz = text(row, index("__quiz"));
       const minimum = text(row, index("__quizPassMinimum"));
       const glossary = glossaryColumns.map(({ column }) => text(row, column)).join("");
@@ -112,6 +113,8 @@ export async function importTree(
         id: text(row, idCol) || crypto.randomUUID(),
         parentId: text(row, parentCol) || null,
         name: text(row, nameCol),
+        ...(text(row, index("__preserveSiblingOrder")) === "1" ? { preserveSiblingOrder: true as const } : {}),
+        ...(Number.isSafeInteger(temporaryLevel) && temporaryLevel > 0 ? { temporaryLevel } : {}),
         kind: ["category", messages.category].includes(kind) ? "category" : "item",
         description: text(row, index("__description", messages.description, "description")),
         color: text(row, index("__color", messages.color, "color")) || dataColors.node,

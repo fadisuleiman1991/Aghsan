@@ -33,8 +33,10 @@ function technicalImportToken(file, text, node) {
     (file === "src/features/export/export-data.ts" && text === "، ");
 }
 
+// Authored install copy has a dedicated catalog shared by metadata and the banner.
+const copyCatalogs = new Set(["src/shared/i18n/translations.ts", "src/shared/i18n/install-copy.ts", "src/features/app-management/interface-conditions.ts", "src/features/app-management/interface-desktop-conditions.ts", "src/features/app-management/interface-dialog-conditions.ts"]);
 let references = 0;
-for (const file of [...paths("app"), ...paths("src")].filter((file) => file !== "src/shared/i18n/translations.ts")) {
+for (const file of [...paths("app"), ...paths("src")].filter((file) => !copyCatalogs.has(file))) {
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   function visit(node) {
     const line = () => `${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}`;

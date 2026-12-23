@@ -7,7 +7,7 @@ import { useTouchPickup } from "../../shared/ui/hooks/useTouchPickup";
 import { useSpatialFocus, workspaceFocusOrder } from "../../shared/ui/spatial-focus";
 import { filterActive } from "../../domain/filtering/filtering";
 import { messages as m } from "../../shared/i18n/translations";
-import { baseTypes, children, type Node } from "../../domain/trees/model";
+import { baseTypes, children, type Node, type Tree } from "../../domain/trees/model";
 import { usePreferences } from "../preferences/preferences";
 import { useSavedState } from "../preferences/settings-store";
 import type { MotionMode } from "../../shared/motion/motion";
@@ -25,6 +25,7 @@ import type { ReactNode, RefObject } from "react";
 import WorkspaceToolbar from "../../workspace/components/WorkspaceToolbar";
 import { isShortcutTextControl } from "../tree-editor/editor-shortcuts";
 import { useTreePresentation } from "../tree-editor/hooks/useTreePresentation";
+import { isInterfaceConditionColumn } from "./interface-condition-keys";
 import { useViewFormatting } from "../tree-editor/hooks/useViewFormatting";
 import {
   makeSystemTree,
@@ -51,11 +52,13 @@ export default function SystemTreeWorkspace({
   application,
   navigationGuard,
   librarySidebar,
+  onProperties,
 }: {
   kind: SystemTreeKind;
   onExit: () => void;
   application?: DesktopApplicationRoutes;
   librarySidebar: ReactNode;
+  onProperties?: (tree: Tree) => void;
   navigationGuard?: RefObject<((action: () => void) => void) | null>;
 }) {
   // Read only the account identity; never inherit the real editor's mutation callbacks.
@@ -66,7 +69,7 @@ export default function SystemTreeWorkspace({
   const [library] = useSavedState<LibraryView>("account:library", "folders");
   const desktop = useDesktopWorkspace();
   const interfaceMode = kind === "interface";
-  const editLayout = kind !== "code";
+  const editLayout = kind === "interface" || kind === "operations";
   const layout = useInterfaceLayoutEditor(
     editLayout,
     desktop ? "desktop" : "compact",
@@ -112,7 +115,7 @@ export default function SystemTreeWorkspace({
     tree,
     baseTypes,
     user?.id ?? null,
-    interfaceMode ? isCapabilityColumn : undefined,
+    interfaceMode ? (key) => key === "kind" || isCapabilityColumn(key) || isInterfaceConditionColumn(tree.id,key) : undefined,
   );
   const capabilities = selectedCapabilities(presentation.filters);
   const [capabilityFilterOpen, setCapabilityFilterOpen] = useState(false);
@@ -127,7 +130,6 @@ export default function SystemTreeWorkspace({
   const [file, setFile] = useState<string | null>(null);
   const [applied, setApplied] = useState("");
   const [positionsOpen, setPositionsOpen] = useState(false);
-  const [cardFacesOpen, setCardFacesOpen] = useState(false);
   const [desktopInspectorCollapsed, setDesktopInspectorCollapsed] = useState(false);
   const [gridColumns, setGridColumns] = useState(0);
   const [autoGridColumns, setAutoGridColumns] = useState<number | undefined>(1);
@@ -237,6 +239,7 @@ export default function SystemTreeWorkspace({
     if (canReadSource && knownSystemCodePath(path)) setFile(path);
   }
   function activate(node: Node) {
+    if (node.shortcutTo && presentation.openNodeShortcut(node)) return;
     const definition = entries.get(node.id);
     if (editLayout && layout.movable(node.id)) setOptions(node.id);
     else if (interfaceMode && definition?.shortcutCommand) setOptions(node.id);
@@ -248,6 +251,7 @@ export default function SystemTreeWorkspace({
   function dispatchNodeAction(id: string) {
     const node = tree.nodes.find((node) => node.id === id);
     if (!node) return;
+    if (node.shortcutTo && presentation.openNodeShortcut(node)) return;
     presentation.setSelected(id);
     if (editLayout) setOptions(node.id);
     else activate(node);
@@ -259,7 +263,7 @@ export default function SystemTreeWorkspace({
     user,
     current,
     types: baseTypes,
-    activeType: baseTypes[0],
+    activeType: baseTypes.find(type => type.id === tree.type) ?? baseTypes[0],
     $tr: t,
     owned: false,
     busy: false,
@@ -269,8 +273,8 @@ export default function SystemTreeWorkspace({
     setTheme,
     sidebar,
     setSidebar,
-    openCardFaces: () => setCardFacesOpen(true),
     goHome: () => leaveFor(onExit),
+    openPropertyTree: onProperties ? () => onProperties(tree) : undefined,
     layoutHistory: editLayout
       ? {
           canSave: layout.canSave,
@@ -296,15 +300,13 @@ export default function SystemTreeWorkspace({
     modal:
       editing ||
       file ||
-      (cardFacesOpen
-        ? "cardFaces"
-        : capabilityFilterOpen
-          ? "interfaceCapabilities"
-          : positionsOpen
-            ? "interfacePositions"
-            : leave
-              ? "interfaceLeave"
-              : null),
+      (capabilityFilterOpen
+        ? "interfaceCapabilities"
+        : positionsOpen
+          ? "interfacePositions"
+          : leave
+            ? "interfaceLeave"
+            : null),
     inspectorSize: 25,
     desktopInspectorCollapsed,
     setDesktopInspectorCollapsed,
@@ -381,13 +383,13 @@ export default function SystemTreeWorkspace({
                 file ||
                 options ||
                 positionsOpen ||
-                cardFacesOpen ||
                 capabilityFilterOpen ||
                 event.defaultPrevented ||
                 isShortcutTextControl(event.target as Element)
               )
                 return;
               if (
+                current.shortcutTo ||
                 layout.movable(current.id) ||
                 entry?.binding ||
                 entry?.shortcutCommand ||
@@ -405,7 +407,6 @@ export default function SystemTreeWorkspace({
                 <DesktopApplicationMenu
                   application={application}
                   system
-                  onCardFaces={() => setCardFacesOpen(true)}
                   onLayoutOptions={interfaceMode ? () => setPositionsOpen(true) : undefined}
                 />
               )}
@@ -473,7 +474,6 @@ export default function SystemTreeWorkspace({
             capabilityFilterOpen={capabilityFilterOpen}
             capabilities={capabilities}
             positionsOpen={positionsOpen}
-            cardFacesOpen={cardFacesOpen}
             leave={leave}
             file={file}
             setFile={setFile}
@@ -481,7 +481,6 @@ export default function SystemTreeWorkspace({
             setEditingShortcut={setEditingShortcut}
             setCapabilityFilterOpen={setCapabilityFilterOpen}
             setPositionsOpen={setPositionsOpen}
-            setCardFacesOpen={setCardFacesOpen}
             setFilters={presentation.setFilters}
             applyMove={applyMove}
             closeOptions={closeOptions}

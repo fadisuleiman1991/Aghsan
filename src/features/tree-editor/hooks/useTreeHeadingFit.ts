@@ -38,10 +38,16 @@ export function useTreeHeadingFit() {
     }
     fitRow();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fitRow);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; fitRow(); });
+    });
     for (const element of [row, name, type, expanded, button, share])
       if (element) observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, []);
   return { heading, title, identity, full, compact, fit };
 }

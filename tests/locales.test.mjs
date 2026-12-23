@@ -42,7 +42,7 @@ registerHooks({
     return next(url, c);
   },
 });
-const { getLocale, locales, localeCss, supportedLanguages, fontStacks } =
+const { getLocale, languageFromHeader, locales, localeCss, supportedLanguages, fontStacks } =
   await import("../src/shared/i18n/locales.ts");
 const { translateText } = await import("../src/shared/i18n/i18n.ts");
 const { dictionary, messages } = await import("../src/shared/i18n/translations.ts");
@@ -55,7 +55,13 @@ for (const lang of supportedLanguages) {
   for (const entry of Object.values(dictionary))
     assert.equal(typeof entry[lang === "ar" ? "en" : lang], "string");
 }
-assert.equal(getLocale("unknown").direction, "rtl");
+assert.equal(getLocale("unknown"), locales.de);
+assert.equal(languageFromHeader("de-DE,de;q=0.9,en;q=0.8"), "de");
+assert.equal(languageFromHeader("ar-SY,en-US;q=0.7"), "ar");
+assert.equal(languageFromHeader("fr-FR, EN-GB;q=0.8,de;q=0.4"), "en");
+assert.equal(languageFromHeader("ar;q=0.2, en;q=0.9"), "en");
+assert.equal(languageFromHeader("en;q=0, fr-FR"), "de");
+assert.equal(languageFromHeader(null), "de");
 assert.equal(locales.en.direction, "ltr");
 assert.equal(locales.de.direction, "ltr");
 assert.notEqual(locales.ar.fontStack, locales.en.fontStack);
@@ -88,8 +94,12 @@ for (const file of [...sourceFiles("src/workspace"), ...sourceFiles("src/feature
   f.endsWith(".tsx"),
 )) {
   const code = readFileSync(file, "utf8");
+  // A custom card template contains user text, not interface chrome.
+  const layoutCode = file === "src/features/tree-editor/components/cards/NodeCard.tsx"
+    ? code.replace('<div className="card-face-template" dir="auto">', '<div className="card-face-template">')
+    : code;
   assert(
-    !code.includes('dir="auto"'),
+    !layoutCode.includes('dir="auto"'),
     file + ": content-driven block alignment",
   );
   assert(
@@ -119,7 +129,7 @@ function Probe() {
 let instance;
 await act(async () => {
   instance = create(
-    React.createElement(Preferences, null, React.createElement(Probe)),
+    React.createElement(Preferences, {initialLanguage: "ar"}, React.createElement(Probe)),
   );
 });
 assert.equal(document.documentElement.lang, "en");

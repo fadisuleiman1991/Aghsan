@@ -84,7 +84,7 @@ export function nodeTranslationFields(
       if (!field) continue;
       if (isTextPropertyType(def.type) && !def.readOnly && def.defaultMode !== "expression")
         add("property." + def.id, label, field.value);
-      if (def.type === "tree") visit(field.children, def.children, label);
+      if (def.children?.length) visit(field.children, def.children, label);
     }
   };
   visit(node.props || [], definitions);

@@ -61,6 +61,13 @@ test("required values accept zero/defaults but reject whitespace and new gaps", 
   assert.deepEqual(normalized[1].props,[]);
   validateRequiredPropertyChanges(normalized,[],defs);
 });
+test("temporary structural parents need required values only when made permanent", () => {
+  const marker = { ...project, temporaryLevel: 1 };
+  validateRequiredPropertyChanges([marker], [], schema);
+  assert.throws(() => validateRequiredPropertyChanges([project], [marker], schema),
+    { message: messages.requiredPropertiesMissing });
+  validateRequiredPropertyChanges([raw], [marker], schema);
+});
 test("a shortcut stores no node data, accepts no children, and stays after the original is removed", () => {
   const link=node("link",{shortcutTo:task.id,props:[prop("owner","copy")]});
   const normalized = validateNodes([task,link]);
@@ -179,4 +186,24 @@ test("shortcut target picker keeps the real tree order and search retains ancest
   ]);
   const matches = searchShortcutNodes(targets, "riginal", (entry) => entry.name);
   assert.deepEqual(projected(matches, [], true), [["branch", 0], ["nested", 1], ["deep", 2]]);
+});
+
+
+test("grouped shortcut selection preserves distinct IDs and excludes hidden descendants", async () => {
+  const { toggleNodeSelection, nodeActionTargets, selectedTargets } = await import("../src/domain/trees/bulk-branches.ts");
+  const rows = [
+    node("original", {kind: "category"}),
+    node("hidden-child", {parentId: "original"}),
+    node("alias", {shortcutTo: "original"}),
+    node("other"),
+  ];
+  let selected = toggleNodeSelection(rows, new Set(), "original", false);
+  assert.deepEqual([...selected], ["original"]);
+  selected = toggleNodeSelection(rows, selected, "alias", false);
+  assert.deepEqual([...selected], ["original", "alias"]);
+  assert.deepEqual([...nodeActionTargets(rows, selected, "alias")], ["original", "alias"]);
+  assert.equal(selectedTargets(rows, selected, new Set(["original", "alias"])).hidden, 0);
+  selected = toggleNodeSelection(rows, selected, "original", false);
+  assert.deepEqual([...selected], ["alias"]);
+  assert.deepEqual([...toggleNodeSelection(rows, new Set(), "original", true)].sort(), ["hidden-child", "original"]);
 });

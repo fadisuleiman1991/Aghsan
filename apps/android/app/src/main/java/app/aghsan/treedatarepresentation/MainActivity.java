@@ -1,11 +1,13 @@
 package app.aghsan.treedatarepresentation;
 
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Message;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
@@ -39,6 +41,7 @@ public final class MainActivity extends Activity {
     static final String SITE = "https://quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site/";
     static final String HOST = "quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site";
     static final Pattern SHARE_TREE_URL = Pattern.compile(Pattern.quote(SITE + "?tree=") + "[a-zA-Z0-9_-]{1,128}");
+    static final Pattern GUIDE_LANGUAGE = Pattern.compile("AR|DE|EN");
     static final int PICK_FILE = 41, SAVE_FILE = 42, MAX_EXPORT = 32 * 1024 * 1024;
     WebView web;
     WebView printWeb;
@@ -142,6 +145,32 @@ public final class MainActivity extends Activity {
 
     boolean authentic(String supplied){return trusted && !token.isEmpty() && token.equals(supplied);}
     final class FilesBridge {
+        @JavascriptInterface public boolean supportsDirectGuideDownload(String supplied) {
+            return authentic(supplied) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+        }
+
+        @JavascriptInterface public boolean downloadGuide(String supplied, String language) {
+            if (!supportsDirectGuideDownload(supplied) || language == null
+                || !GUIDE_LANGUAGE.matcher(language).matches()) return false;
+            String name = "Aghsan-User-Guide-" + language;
+            try {
+                DownloadManager manager = getSystemService(DownloadManager.class);
+                if (manager == null) return false;
+                DownloadManager.Request request = new DownloadManager.Request(
+                    Uri.parse(SITE + "guides/" + name + ".pdf"));
+                request.setTitle(name + ".pdf");
+                request.setMimeType("application/pdf");
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                // Don't replace a previous edition already saved in Downloads.
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,
+                    name + "-" + System.currentTimeMillis() + ".pdf");
+                manager.enqueue(request);
+                return true;
+            } catch (RuntimeException error) {
+                return false;
+            }
+        }
+
         @JavascriptInterface public void closeApp(String supplied) {
             if (!authentic(supplied)) return;
             runOnUiThread(() -> { if (authentic(supplied)) MainActivity.this.finish(); });

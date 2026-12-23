@@ -114,6 +114,47 @@ export function validateRankedTree(
   }
 }
 
+/**
+ * Suggest the smallest compatible level for each affected row, in parent-first
+ * order. A conversion that would discard saved quiz rules is not offered.
+ * The caller still validates the full structure, relations and required fields.
+ */
+export function fitMovedNodeLevels<T extends RankedNode & { quizPassMinimum?: number }>(
+  nodes: T[], levels: readonly NodeLevel[] = defaultNodeLevels,
+): T[] {
+  const rules = nodeLevelRules(levels);
+  const childrenByParent = new Map<string | null, T[]>();
+  for (const node of nodes) {
+    const siblings = childrenByParent.get(node.parentId) ?? [];
+    siblings.push(node);
+    childrenByParent.set(node.parentId, siblings);
+  }
+  const fitted = new Map<string, T>();
+  const visited = new Set<string>();
+  const stack = [...(childrenByParent.get(null) ?? [])];
+  while (stack.length) {
+    const row = stack.pop()!;
+    if (visited.has(row.id)) throw Error(messages.aTreeCannotContainACycle);
+    visited.add(row.id);
+    const parent = row.parentId ? fitted.get(row.parentId) : undefined;
+    const parentLevel = parent ? levelIdFor(parent) : null;
+    const old = levelIdFor(row);
+    let next = row;
+    if (!rules.permits(parentLevel, old)) {
+      if (!parentLevel || !rules.role(old)) throw Error(messages.invalidNodeLevel);
+      const kind = rules.role(parentLevel);
+      if (!kind || (kind !== row.kind && row.quizPassMinimum != null))
+        throw Error(messages.invalidParentLevel);
+      next = { ...row, kind, levelId: parentLevel === kind ? undefined : parentLevel };
+    }
+    fitted.set(row.id, next);
+    for (const child of childrenByParent.get(row.id) ?? []) stack.push(child);
+  }
+  if (fitted.size !== nodes.length) throw Error(messages.invalidParentLevel);
+  return fitted.size && nodes.some((node) => fitted.get(node.id) !== node)
+    ? nodes.map((node) => fitted.get(node.id)!) : nodes;
+}
+
 /** Split visible cards in the same scope without dropping either group.
  * Board stages apply only to item-and-below cards in a task tree. */
 export function partitionLevelCards<T extends RankedNode>(

@@ -1,5 +1,7 @@
 "use client";
+import { startupRequestDeadline } from "../../infrastructure/browser/startup-request";
 import { displayProfileKey } from "../../shared/accounts/display-profile";
+import { propertyPresentationPreference } from "../../domain/properties/property-tree";
 import { messages } from "../../shared/i18n/translations";
 import React, { createContext, useContext, useRef, useState, useCallback } from "react";
 type Values = Record<string, any>;
@@ -34,8 +36,9 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     timers.current.forEach(clearTimeout);
     timers.current.clear();
     setState({ owner, ready: false, values: {}, error: "" });
+    const deadline = startupRequestDeadline();
     try {
-      const response = await fetch("/api/preferences", { cache: "no-store" });
+      const response = await fetch("/api/preferences", { cache: "no-store", signal: deadline.signal });
       if (!response.ok) throw Error();
       const data: any = await response.json();
       if (gen !== generation.current) return;
@@ -86,6 +89,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ owner, key, value }),
+              signal: deadline.signal,
             });
             if (!response.ok) throw Error();
             if (gen !== generation.current) return;
@@ -112,6 +116,8 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
           values: {},
           error: messages.unableToLoadPreferencesTryAgain,
         });
+    } finally {
+      deadline.finish();
     }
   }, []);
   const set = useCallback((key: string, value: any) => {
@@ -345,7 +351,8 @@ export function useSavedState<T>(
     setFallback({ key: fallbackKey, value });
   }, [fallbackKey, settings.provided]);
   const fallbackValue = fallback?.key === fallbackKey ? fallback.value : initial;
-  const value = settings.values[key] === undefined ? initial : (settings.values[key] as T);
+  const inherited = propertyPresentationPreference(settings.values, key);
+  const value = inherited === undefined ? initial : inherited as T;
   const valueRef = useRef(value);
   valueRef.current = value;
   const setter: React.Dispatch<React.SetStateAction<T>> = (next) =>

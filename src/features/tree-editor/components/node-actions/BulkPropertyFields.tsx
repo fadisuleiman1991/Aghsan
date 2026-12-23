@@ -29,7 +29,7 @@ export default function BulkPropertyFields({
         const value = values.get(def.id);
         return (
           <div key={def.id}>
-            <BulkField
+            {def.type === "heading" ? <strong>{label}</strong> : <BulkField
               label={label}
               enabled={value !== undefined}
               locked={locked || (def.defaultMode === "childrenSum" && disabledSums)}
@@ -66,7 +66,7 @@ export default function BulkPropertyFields({
                   onChange={(e) => set(def.id, e.target.value)}
                 />
               )}
-            </BulkField>
+            </BulkField>}
             {def.children.length > 0 && (
               <BulkPropertyFields
                 definitions={def.children}
@@ -74,7 +74,7 @@ export default function BulkPropertyFields({
                 set={set}
                 disabledSums={disabledSums}
                 prefix={label}
-                ancestorLocked={locked}
+                ancestorLocked={ancestorLocked}
               />
             )}
           </div>

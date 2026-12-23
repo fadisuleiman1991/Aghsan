@@ -1,4 +1,5 @@
 "use client";
+import { isPropertyTree } from "../../../domain/properties/property-tree";
 import { DialogAdvanced, DialogAdvancedToggle } from "../../../shared/ui/Dialog";
 import ColorField from "../../../shared/ui/ColorField";
 import FieldMenu from "../../../shared/ui/FieldMenu";
@@ -12,6 +13,9 @@ import { useWorkspace } from "../../../workspace/context";
 import { libraryArchiveMode } from "../../library/archive-dialog-mode";
 import { exportScopes, type ExportScope } from "../export-scope";
 import { exportFields } from "../export-data";
+import { usePreferences } from "../../preferences/preferences";
+import { groupedPropertyFields, fieldsWithParentKeys, selectablePropertyFields } from "../../tree-editor/property-field-tree";
+import { PropertyFieldBranch, PropertyFieldBranches } from "../../../shared/ui/PropertyFieldBranches";
 export default function ExportDialog() {
   const {
     $tr,
@@ -23,6 +27,9 @@ export default function ExportDialog() {
     archiveKeys,
     keys: standardKeys,
     archiveLabels,
+    archiveParentKeys,
+    tree,
+    definitions,
     columns,
     setColumns,
     label: standardLabel,
@@ -32,6 +39,7 @@ export default function ExportDialog() {
     canSortExport,
   } = useWorkspace();
 
+  const { activeLanguage } = usePreferences();
   const keys = archiveKeys ?? standardKeys;
   const label = (key: string) => archiveLabels?.[key] || standardLabel(key);
   const check = (
@@ -59,6 +67,31 @@ export default function ExportDialog() {
     dataTranslations: $tr(messages.treeDataTranslations),
   };
   const archive = libraryArchiveMode(modal);
+  const appManaged = !archive && ((tree?.id?.startsWith("system-") || isPropertyTree(tree)) ?? false);
+  const fieldGroups = (fieldKeys: readonly string[], labelFor: (key:string)=>string) => {
+    const groups = groupedPropertyFields(fieldKeys.map(key => ({ key, label: labelFor(key) })),
+      archive ? [] : tree?.propertyDefinitions ?? definitions ?? [], $tr, appManaged, activeLanguage);
+    // Archive metadata supplies actual parent field identities; do not infer
+    // grouping by splitting a user-authored display name on punctuation.
+    return archive && archiveParentKeys ? groups.map(group => ({
+      ...group, fields: fieldsWithParentKeys(selectablePropertyFields(group.fields), archiveParentKeys, archiveLabels),
+    })) : groups;
+  };
+  const excelGroups = fieldGroups(keys, label);
+  const dataGroups = fieldGroups([...exportFields.filter(k => k !== "props"), ...keys.filter(k => k.startsWith("p:"))], k => names[k] || label(k));
+  function dataField(k: string, name: string) {
+    return <label className="check-label">
+      <input type="checkbox" checked={o.fields.includes(k) || (k.startsWith("p:") && o.fields.includes("props"))}
+        onChange={(e) => {
+          let fields = o.fields;
+          if (k.startsWith("p:") && fields.includes("props"))
+            fields = [...fields.filter(c => c !== "props"), ...keys.filter(c => c.startsWith("p:"))];
+          if (k === "props" && e.target.checked) fields = fields.filter(c => !c.startsWith("p:"));
+          set({ ...o, fields: e.target.checked ? [...new Set([...fields, k])] : fields.filter(c => c !== k) });
+        }} />
+      <bdi>{name}</bdi>
+    </label>;
+  }
   const [scope, setScope] = useState<ExportScope>("all");
   const [sortExport, setSortExport] = useState(false);
   const [includeShortcuts, setIncludeShortcuts] = useState(true);
@@ -313,18 +346,19 @@ export default function ExportDialog() {
           aria-labelledby="export-advanced-excel"
         >
           <h3 id="export-advanced-excel">Excel</h3>
-          <div className="check-grid">
-            {keys.map((k) => (
-              <label className="check-label" key={k}>
-                <input
-                  type="checkbox"
-                  checked={columns.includes(k)}
-                  onChange={(e) =>
-                    setColumns(e.target.checked ? [...columns, k] : columns.filter((c) => c !== k))
-                  }
-                />
-                {label(k)}
-              </label>
+          <div className="property-field-selection export-field-selection" data-export-field-tree="excel">
+            {excelGroups.filter(group => group.fields.length > 0).map(group => (
+              <PropertyFieldBranch key={group.id} name={group.label} label={$tr(messages.expandOrCollapse) + group.label}
+                row={<strong>{group.label}</strong>}>
+                <PropertyFieldBranches fields={group.fields} depth={1} disclosureLabel={name => $tr(messages.expandOrCollapse) + name}
+                  render={({ key: k, label: fullLabel }, name) => (
+                    <label className="check-label" title={fullLabel}>
+                      <input type="checkbox" checked={columns.includes(k)} onChange={(e) =>
+                        setColumns(e.target.checked ? [...columns, k] : columns.filter(c => c !== k))} />
+                      <bdi>{name}</bdi>
+                    </label>
+                  )} />
+              </PropertyFieldBranch>
             ))}
           </div>
           <div className="check-grid">
@@ -340,33 +374,14 @@ export default function ExportDialog() {
           aria-labelledby="export-advanced-data"
         >
           <h3 id="export-advanced-data">JSON / YAML</h3>
-          <div className="check-grid">
-            {[...exportFields, ...keys.filter((k) => k.startsWith("p:"))].map((k) => (
-              <label className="check-label" key={k}>
-                <input
-                  type="checkbox"
-                  checked={
-                    o.fields.includes(k) || (k.startsWith("p:") && o.fields.includes("props"))
-                  }
-                  onChange={(e) => {
-                    let fields = o.fields;
-                    if (k.startsWith("p:") && fields.includes("props"))
-                      fields = [
-                        ...fields.filter((c) => c !== "props"),
-                        ...keys.filter((c) => c.startsWith("p:")),
-                      ];
-                    if (k === "props" && e.target.checked)
-                      fields = fields.filter((c) => !c.startsWith("p:"));
-                    set({
-                      ...o,
-                      fields: e.target.checked
-                        ? [...new Set([...fields, k])]
-                        : fields.filter((c) => c !== k),
-                    });
-                  }}
-                />
-                {names[k] || label(k)}
-              </label>
+          <div className="property-field-selection export-field-selection" data-export-field-tree="data">
+            {dataGroups.filter(group => group.fields.length > 0 || group.id === "custom").map(group => (
+              <PropertyFieldBranch key={group.id} name={group.label} label={$tr(messages.expandOrCollapse) + group.label}
+                row={group.id === "custom" ? dataField("props", names.props) : <strong>{group.label}</strong>}>
+                {group.fields.length > 0 ? <PropertyFieldBranches fields={group.fields} depth={1}
+                  disclosureLabel={name => $tr(messages.expandOrCollapse) + name}
+                  render={({ key }, name) => dataField(key, name)} /> : undefined}
+              </PropertyFieldBranch>
             ))}
           </div>
         </section>

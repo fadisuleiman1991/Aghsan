@@ -1,3 +1,4 @@
+import { createDragCarry } from "../../../shared/ui/drag-visual";
 import { selectedBranchRoots } from "../../../domain/trees/bulk-branches";
 import { flatten, type Node } from "../../../domain/trees/model";
 
@@ -101,6 +102,10 @@ function createVisualDragPreview(
   panel.inert = true;
   panel.dir = doc.defaultView?.getComputedStyle(anchor).direction || doc.documentElement.dir;
   panel.style.width = `${box.width}px`;
+  // The shared fixed shell carries this panel; keep the rows in its flow so
+  // its overflow, border and shadow follow the visible stack.
+  panel.style.position = "static";
+  panel.style.opacity = "1";
   // Keep the grabbed node anchored under the finger/cursor. Pack the rest
   // immediately with it without changing their order in the actual tree.
   const ordered = [
@@ -125,13 +130,8 @@ function createVisualDragPreview(
     }
     panel.appendChild(item);
   }
-  (doc.fullscreenElement || doc.body).appendChild(panel);
-  const x = Math.max(0, Math.min(box.width, origin.clientX - box.left));
-  const y = Math.max(0, Math.min(box.height, origin.clientY - box.top));
-  function move({ clientX, clientY }: DragPoint) {
-    panel.style.transform = `translate3d(${Math.round(clientX - x)}px,${Math.round(clientY - y)}px,0)`;
-  }
-  move(origin);
+  const carried = createDragCarry(anchor, origin, { content: panel });
+  if (!carried) return null;
   let blank: HTMLCanvasElement | undefined;
   if (origin.dataTransfer) {
     // Use a real transparent element for browsers that ignore detached drag images.
@@ -147,10 +147,10 @@ function createVisualDragPreview(
     }
   }
   return {
-    move,
+    move: carried.move,
     remove: () => {
       blank?.remove();
-      panel.remove();
+      carried.remove();
     },
   };
 }

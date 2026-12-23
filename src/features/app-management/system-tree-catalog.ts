@@ -10,7 +10,7 @@ const files = {
   node: editComponents + "node-actions/NodeDialog.tsx",
   newTree: editComponents + "tree-settings/TreeDialog.tsx",
   folder: library + "components/FolderDialog.tsx",
-  schema: editComponents + "tree-settings/PropertySchemaDialog.tsx",
+  schema: "src/features/tree-editor/property-management/PropertyNodeDialog.tsx",
   cardFaces: editComponents + "cards/CardFacesEditor.tsx",
   settings: library + "components/LibrarySettings.tsx",
   accounts: accounts + "AccountDialog.tsx",
@@ -57,6 +57,7 @@ export const interfaceSources = {
     search: editComponents + "toolbar/SearchControl.tsx",
     selectAll: editComponents + "toolbar/CanvasActions.tsx",
     nodeMenu: editComponents + "node-actions/NodeOperations.tsx",
+    directEntry: editComponents + "DirectEntry.tsx",
   },
 };
 
@@ -123,7 +124,16 @@ export const interfaceDialogs: CatalogNode = component(
         ["name", m.treeName, m.treeNameRequired],
         ["type", m.treeType, m.systemTreeTypeFieldDescription],
         ["example", m.systemExampleField, m.systemExampleFieldDescription],
+        ["import", m.import, m.systemTreeExampleImport, "FileUp"],
       ]).concat(
+        fields("tree-example", editor + "components/tree-settings/TreeExampleFields.tsx", [
+          ["nodes", m.sampleNodeCount, m.sampleNodeCount],
+          ["depth", m.sampleDepth, m.sampleDepth],
+          ["properties", m.samplePropertyCount, m.samplePropertyCount],
+          ["relations", m.sampleRelationCount, m.sampleRelationCount],
+          ["shortcuts", m.sampleShortcutCount, m.sampleShortcutCount],
+          ["values", m.sampleValueType, m.sampleValueType],
+        ]),
         fields("tree-destination", library + "components/FolderPickerField.tsx", [
           ["folder", m.folder, m.systemFolderFieldDescription, "Folder"],
         ]),
@@ -186,10 +196,17 @@ export const interfaceDialogs: CatalogNode = component(
       m.systemCardFacesDescription,
       files.cardFaces,
       "LayoutGrid",
-      fields("card-face", files.cardFaces, [
-        ["front", m.frontFace, m.systemCardFacesDescription],
-        ["back", m.backFace, m.systemCardFacesDescription],
-      ]),
+      (["front", "back"] as const).map(side => component(
+        "card-face-" + side, side === "front" ? m.frontFace : m.backFace, m.systemCardFacesDescription,
+        files.cardFaces, "LayoutGrid", [
+          component("card-face-" + side + "-studio", m.cardStudio, m.systemCardFacesDescription, files.cardFaces, "Image", [
+            ...fields("card-face-" + side + "-studio", files.cardFaces, [
+              ["tap", m.cardStudioFlip, m.cardStudioTap], ["hold", m.cardStudioOpen, m.cardStudioHold],
+              ["double", m.downloadAttachment, m.cardStudioDouble],
+            ]),
+          ]),
+        ],
+      )),
     ),
     component(
       "dialog-keyboard-shortcut",
@@ -207,6 +224,53 @@ export const interfaceDialogs: CatalogNode = component(
       m.systemTreeOpsDescription,
       editComponents + "tree-settings/TreeOpsDialog.tsx",
       "Ellipsis",
+      fields("tree-ops", editComponents + "tree-settings/TreeOpsDialog.tsx", [
+        ["type", m.treeType, m.systemTreeTypeFieldDescription],
+      ]),
+    ),
+    component(
+      "dialog-node-levels", m.nodeLevels, m.systemNodeFieldsDescription,
+      editComponents + "tree-settings/NodeLevelsDialog.tsx", "ListTree",
+    ),
+    component(
+      "dialog-node-relations", m.relationTypes, m.systemNodeFieldsDescription,
+      editComponents + "tree-settings/NodeRelationsDialog.tsx", "ListTree",
+    ),
+    component(
+      "dialog-view-format", m.desktopViewFormat, m.systemDescriptionDisplay,
+      editComponents + "toolbar/ViewFormatControl.tsx", "LayoutGrid",
+      [
+        component("dialog-column-settings", m.tableSettingsMenu, m.systemDescriptionDisplay,
+          editComponents + "table/TableSettingsPanel.tsx", "Table2",
+          fields("column-settings", editComponents + "table/TableSettingsPanel.tsx", [
+            ["fit-content", m.fitTableColumnContents, m.systemDescriptionDisplay],
+            ["simple-header", m.simpleTableHeader, m.systemDescriptionDisplay],
+          ])),
+      ],
+    ),
+    component(
+      "dialog-quiz-exam", m.quizExam, m.systemOpResults,
+      editComponents + "toolbar/QuizExam.tsx", "ListChecks",
+      fields("exam-plan", editComponents + "toolbar/QuizExam.tsx", [
+        ["count", m.quizExamCount, m.systemOpResults],
+        ["points", m.quizExamTotalPoints, m.systemOpResults],
+        ["pass", m.quizExamPassMode, m.systemOpResults],
+        ["resume", m.quizExamResume, m.systemOpResults],
+        ["start", m.quizExamStart, m.systemOpResults],
+        ["finish", m.quizExamFinish, m.systemOpResults],
+      ]).concat([
+        component("dialog-exam-history", m.quizExamHistory, m.systemOpResults,
+          editComponents + "toolbar/QuizExamHistory.tsx", "ChartNoAxesColumn"),
+      ]),
+    ),
+    component(
+      "dialog-activity", m.treeActivity, m.systemOpSave,
+      editComponents + "tree-settings/TreeActivityDialog.tsx", "ListChecks",
+      fields("activity-field", editComponents + "tree-settings/TreeActivityDialog.tsx", [
+        ["period", m.treeActivityPeriod, m.systemFieldDescription],
+        ["delete", m.treeActivityDelete, m.treeActivityDeleteConfirm, "Trash2"],
+        ["clear", m.treeActivityClear, m.treeActivityClearConfirm, "Trash2"],
+      ]),
     ),
     component(
       "dialog-saved-views",
@@ -219,6 +283,8 @@ export const interfaceDialogs: CatalogNode = component(
       ...fields("import-field", files.import, [
         ["file", m.chooseAFileToImport, m.systemAttachmentFieldDescription],
       ]),
+      component("dialog-import-languages", m.languageSettings, m.systemImportDialogDescription,
+        "src/features/import/components/ImportLanguagesDialog.tsx", "Languages"),
       ...fields("import-option", files.importOptions, [
         ["mapping", m.importSettingsAndFieldMapping, m.systemImportDialogDescription],
       ]),
@@ -252,9 +318,20 @@ export const interfaceDialogs: CatalogNode = component(
         component(
           "dialog-system-trees",
           m.advancedManagementTrees,
-          m.systemDescriptionAdvanced,
+          m.advancedManagementTrees,
           "src/features/app-management/SystemTreePicker.tsx",
           "FolderTree",
+          [
+            ["library", m.systemLibraryTree, "FolderTree"],
+            ["interface", m.manageInterface, "PanelsTopLeft"],
+            ["operations", m.systemSettingsOperations, "Settings"],
+            ["code", m.manageCode, "CodeXml"],
+            ["tests", m.manageTests, "ListChecks"],
+            ["properties", m.systemPropertiesOfProperties, "ListTree"],
+          ].map(([id, title, glyph]) => component(
+            "system-picker-" + id, title, id === "library" ? m.systemDescriptionAdvanced : title,
+            "src/features/app-management/SystemTreePicker.tsx", glyph,
+          )),
         ),
         component(
           "dialog-language-packs",

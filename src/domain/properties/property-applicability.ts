@@ -85,10 +85,12 @@ export function validateRequiredPropertyChanges(
     return;
   const before = new Map(previous.map((node) => [node.id, node]));
   for (const node of nodes) {
+    // A structural placeholder has no user data until it becomes a regular row.
+    if (node.temporaryLevel) continue;
     const prior = before.get(node.id);
     const missing = missingRequiredProperties(node, defs);
     if (!missing.length) continue;
-    if (!prior || levelIdFor(node) !== levelIdFor(prior))
+    if (!prior || prior.temporaryLevel || levelIdFor(node) !== levelIdFor(prior))
       throw Error(messages.requiredPropertiesMissing);
     const preexisting = new Set(missingRequiredProperties(prior, defs).map(({ id }) => id));
     if (missing.some(({ id }) => !preexisting.has(id)))

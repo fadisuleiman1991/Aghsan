@@ -17,9 +17,24 @@ import { useWorkspace } from "../../../../workspace/context";
 import type { TableColumns } from "../../table-columns";
 import type { GlobalFilterOptions } from "../../../../domain/filtering/advanced-filter";
 import type { FilterRule } from "../../../../domain/filtering/filtering";
-import type { TaskBoardLayout } from "../../hooks/useViewFormatting";
+import type { OutlineFormat, SlideFormat, TaskBoardLayout } from "../../hooks/useViewFormatting";
+import {
+  snapshotCardFaces,
+  cardFacesPreferenceKey,
+  defaultCardFaces,
+  type CardFacesSettings,
+} from "../../../../domain/trees/card-faces";
 import Dialog from "../../../../shared/ui/Dialog";
 import ActionButton from "../../../../shared/ui/ActionButton";
+type SavedViewFormats = {
+  outline: OutlineFormat;
+  slides: SlideFormat;
+  gridColumns: number;
+  taskBoardLayout: TaskBoardLayout;
+  cardFaces: CardFacesSettings;
+  gridFlipOnClick: boolean;
+  slideFlipOnClick: boolean;
+};
 type SavedView = {
   id: string;
   name: string;
@@ -31,6 +46,7 @@ type SavedView = {
   sort: TreeSort | null;
   columns?: TableColumns | null;
   taskBoardLayout?: TaskBoardLayout;
+  formats?: SavedViewFormats;
 };
 export default function SavedViews({
   labeled = false,
@@ -48,6 +64,41 @@ export default function SavedViews({
   const { activeLanguage } = usePreferences();
   const [localizedName, setLocalizedName] = useState<LocalizedLibraryName>();
   const close = onClose ?? (() => setOpen(false));
+  const cardKey = cardFacesPreferenceKey(w.tree?.id);
+  function captureFormats(): SavedViewFormats {
+    const faces = (settings.values[cardKey] as CardFacesSettings | undefined) ?? defaultCardFaces;
+    return structuredClone({
+      outline: w.outlineFormat,
+      slides: w.slideFormat,
+      gridColumns: w.gridColumns ?? 0,
+      taskBoardLayout: w.taskBoardLayout ?? "auto",
+      cardFaces: snapshotCardFaces(faces),
+      gridFlipOnClick: settings.values[key + ":gridFlipOnClick"] === true,
+      slideFlipOnClick: settings.values[key + ":slideFlipOnClick"] === true,
+    });
+  }
+  function apply(v: SavedView) {
+    if (w.setView(v.view) === false) return;
+    w.setSearch(v.search);
+    w.setSearchOptions(v.searchOptions);
+    w.setFilters(v.filters);
+    w.setSort(v.sort);
+    if (v.columns !== undefined) settings.set(key + ":columns", v.columns);
+    const format = v.formats;
+    if (format) {
+      w.setOutlineFormat(format.outline);
+      w.setSlideFormat(format.slides);
+      w.setGridColumns(format.gridColumns);
+      w.setTaskBoardLayout(format.taskBoardLayout);
+      settings.set(cardKey, format.cardFaces);
+      settings.set(key + ":gridFlipOnClick", format.gridFlipOnClick);
+      settings.set(key + ":slideFlipOnClick", format.slideFlipOnClick);
+    } else if (v.taskBoardLayout) {
+      // Old snapshots only stored the board layout (and occasionally omitted it).
+      w.setTaskBoardLayout(v.taskBoardLayout);
+    }
+    close();
+  }
   return (
     <>
       {!onClose && (
@@ -86,16 +137,8 @@ export default function SavedViews({
               <div className="inline" key={v.id}>
                 <ActionButton
                   className="button"
-                  onClick={() => {
-                    w.setView(v.view);
-                    w.setSearch(v.search);
-                    w.setSearchOptions(v.searchOptions);
-                    w.setFilters(v.filters);
-                    w.setSort(v.sort);
-                    if (v.taskBoardLayout) w.setTaskBoardLayout(v.taskBoardLayout);
-                    if (v.columns !== undefined) settings.set(key + ":columns", v.columns);
-                    close();
-                  }}
+                  disabled={!settings.ready}
+                  onClick={() => apply(v)}
                 >
                   {libraryName(v, activeLanguage)}
                 </ActionButton>
@@ -113,7 +156,8 @@ export default function SavedViews({
             className="saved-view-form"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!name.trim()) return;
+              if (!name.trim() || !settings.ready) return;
+              const formats = captureFormats();
               setViews((old) => [
                 ...old,
                 {
@@ -125,7 +169,8 @@ export default function SavedViews({
                   searchOptions: w.searchOptions,
                   filters: w.filters,
                   sort: w.sort,
-                  ...(w.taskBoard ? { taskBoardLayout: w.taskBoardLayout ?? "auto" } : {}),
+                  taskBoardLayout: formats.taskBoardLayout,
+                  formats,
                   columns: (settings.values[key + ":columns"] as TableColumns | undefined) ?? null,
                 },
               ]);

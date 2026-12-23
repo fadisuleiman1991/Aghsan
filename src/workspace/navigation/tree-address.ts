@@ -1,7 +1,8 @@
+import { propertySourceId } from "../../domain/properties/property-tree";
 import { isMetaTree } from "../../domain/meta/meta-tree";
 
 export function validTreeAddressId(id: string | null): id is string {
-  return !!id && /^[a-zA-Z0-9_-]{1,128}$/.test(id) && !isMetaTree({ id });
+  return !!id && /^[a-zA-Z0-9_-]{1,128}$/.test(id) && !isMetaTree({ id }) && !propertySourceId(id);
 }
 
 export function treeShareUrl(id: string, page: string): string {

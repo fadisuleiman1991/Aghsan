@@ -31,11 +31,25 @@ import {
   type CatalogNode,
 } from "./system-tree-catalog";
 
-export type SystemTreeKind = "interface" | "operations" | "code";
+export const interfaceLevelLabels = {
+  part: "interfacePartLevel",
+  operation: "interfaceOperationLevel",
+  "dialog-operation": "interfaceOperationDialogLevel",
+  "dialog-confirmation": "interfaceConfirmationDialogLevel",
+  "dialog-information": "interfaceInformationDialogLevel",
+  "dialog-selection": "interfaceSelectionDialogLevel",
+  "message-success": "interfaceSuccessMessageLevel",
+  "message-error": "interfaceErrorMessageLevel",
+  "message-warning": "interfaceWarningMessageLevel",
+  "message-info": "interfaceInfoMessageLevel",
+} as const;
+export type InterfaceLevel = keyof typeof interfaceLevelLabels;
+export type SystemTreeKind = "interface" | "operations" | "code" | "tests";
 export const systemTitles: Record<SystemTreeKind, string> = {
   interface: m.manageInterface,
   operations: m.systemSettingsOperations,
   code: m.manageCode,
+  tests: m.manageTests,
 };
 export type SettingKey = "theme" | "locale" | "motion" | "library";
 export type Binding =
@@ -147,6 +161,7 @@ export function createSystemTreeBuilder(
       shortcut?: string;
       shortcutCommand?: EditableCommand;
       value?: string;
+      shortcutTo?: string;
     } = {},
   ) {
     const order = nextOrder.get(parentId) ?? 0;
@@ -201,7 +216,9 @@ export function createSystemTreeBuilder(
     nodes.push({
       id,
       parentId,
+      ...(options.shortcutTo ? { shortcutTo: options.shortcutTo } : {}),
       kind: category ? "category" : "item",
+      ...(kind === "interface" ? { levelId: category ? "part" : "operation" } : {}),
       name,
       description,
       order,
@@ -254,7 +271,72 @@ export function createSystemTreeBuilder(
     put(node.id, parent, !!node.children?.length, t(node.label), t(node.description), node.glyph, {
       path: node.path,
     });
+    if (kind === "interface") classify(node.id, "part");
     node.children?.forEach((child) => addCatalog(node.id, child));
+  }
+  // Secondary surfaces are actual tree links; they never acquire layout or setting
+  // bindings from the original node. Clicking one reveals the canonical node.
+  function shortcut(id: string, parent: string, targetId: string, path: string, label?: string) {
+    const target = nodes.find(node => node.id === targetId);
+    const entry = entries.get(targetId);
+    if (!target || target.shortcutTo || !entry)
+      throw new Error("Invalid system shortcut: " + id + " → " + targetId);
+    return put(id, parent, false, label === undefined ? target.name : t(label),
+      target.description, entry.glyph, { path, shortcutTo: targetId });
+  }
+  function getNode(id: string) {
+    const node = nodes.find(node => node.id === id);
+    if (!node) throw new Error("Missing interface node: " + id);
+    return node;
+  }
+  function classify(id: string, level: InterfaceLevel) {
+    if (kind !== "interface") throw new Error("Semantic levels are exclusive to the virtual interface tree");
+    getNode(id).levelId = level;
+  }
+  function attach(parentId: string, childId: string) {
+    const parent = getNode(parentId);
+    const child = getNode(childId);
+    if (parent.shortcutTo) throw new Error("Interface shortcuts cannot own children: " + parentId);
+    parent.kind = "category";
+    parent.color = baseTypes[0].color;
+    if (child.parentId !== parentId) {
+      child.parentId = parentId;
+      child.order = nextOrder.get(parentId) ?? 0;
+      nextOrder.set(parentId, child.order + 1);
+    }
+  }
+  function dialogRoute(operationId: string, dialogId: string, level: Extract<InterfaceLevel, `dialog-${string}`> = "dialog-operation") {
+    const action = getNode(operationId);
+    delete action.shortcutTo;
+    classify(operationId, "operation");
+    classify(dialogId, level);
+    attach(operationId, dialogId);
+  }
+  function materializeDialogRoutes() {
+    // Primary operations contain the real dialog. At each secondary location,
+    // the operation itself owns a leaf shortcut to that dialog, never a copy.
+    const dialogs = nodes.filter(node => node.levelId?.startsWith("dialog-"));
+    const direct = new Map<string, Node[]>();
+    for (const dialog of dialogs) {
+      if (!dialog.parentId) continue;
+      const list = direct.get(dialog.parentId) ?? [];
+      list.push(dialog);
+      direct.set(dialog.parentId, list);
+    }
+    for (const action of [...nodes]) {
+      if (!action.shortcutTo) continue;
+      const target = getNode(action.shortcutTo);
+      const destinations = target.levelId?.startsWith("dialog-")
+        ? [target] : direct.get(target.id) ?? [];
+      if (!destinations.length) continue;
+      delete action.shortcutTo;
+      classify(action.id, "operation");
+      for (const dialog of destinations) {
+        const link = shortcut(action.id + "-to-" + dialog.id, action.id, dialog.id, entries.get(action.id)!.path!);
+        classify(link, dialog.levelId as InterfaceLevel);
+        attach(action.id, link);
+      }
+    }
   }
   function operation(parent: string, id: CommandId, prefix = "op") {
     const [glyph, description] = commandDetails[id];
@@ -305,6 +387,11 @@ export function createSystemTreeBuilder(
     item,
     put,
     addCatalog,
+    classify,
+    attach,
+    dialogRoute,
+    materializeDialogRoutes,
+    shortcut,
     operation,
     setting,
     utilities,

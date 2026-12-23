@@ -1,53 +1,62 @@
 "use client";
+import { appBuildId, releaseLabel } from "../../shared/app-release";
 import { messages } from "../../shared/i18n/translations";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import { useWorkspace } from "../context";
 import {
+  appReleaseStatus,
   UPDATE_INTERVAL,
   UPDATE_SNOOZE,
+  snoozedUntilForRelease,
   updateAvailable,
 } from "../../features/tree-editor/update-policy";
 export default function UpdateNotice() {
   const { $tr, dirty, updateApplication, busy, leaving } = useWorkspace();
-  const [available, setAvailable] = useState(false);
+  const [available, setAvailable] = useState<{ build: string; label?: string } | null>(null);
   const last = useRef(0);
 
   useEffect(() => {
     let alive = true;
-    const check = async () => {
-      if (document.visibilityState === "hidden" || Date.now() - last.current < 60_000) return;
-      last.current = Date.now();
+    let fetching = false;
+    const check = async (now = Date.now()) => {
+      if (document.visibilityState === "hidden" || fetching || now - last.current < 5_000) return;
+      last.current = now;
+      fetching = true;
       try {
-        const response = await fetch("/api/release", { cache: "no-store" });
+        const response = await fetch("/api/release", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(10_000),
+        });
         if (!response.ok) return;
-        const data: any = await response.json();
+        const data: { version?: unknown; release?: unknown } = await response.json();
+        if (!alive || typeof data.version !== "string") return;
+        const build = data.version;
         let snooze = 0;
         try {
-          snooze = Number(localStorage.getItem("aghsan-update-snooze")) || 0;
+          snooze = snoozedUntilForRelease(localStorage.getItem("aghsan-release-snooze"), build);
         } catch {}
-        if (alive)
-          setAvailable(
-            updateAvailable(
-              process.env.NEXT_PUBLIC_AGHSAN_BUILD_ID || "development",
-              data.version,
-              Date.now(),
-              snooze,
-            ),
-          );
+        setAvailable(appReleaseStatus(appBuildId, build) === "available" &&
+          updateAvailable(appBuildId, build, Date.now(), snooze)
+          ? { build, label: releaseLabel(data.release) } : null);
       } catch {
         /* Silent offline failure; never interrupt editing. */
+      } finally {
+        fetching = false;
       }
     };
-    void check();
-    const timer = setInterval(check, UPDATE_INTERVAL);
-    window.addEventListener("focus", check);
-    document.addEventListener("visibilitychange", check);
+    const recheck = () => void check();
+    recheck();
+    const timer = setInterval(recheck, UPDATE_INTERVAL);
+    window.addEventListener("focus", recheck);
+    window.addEventListener("pageshow", recheck);
+    document.addEventListener("visibilitychange", recheck);
     return () => {
       alive = false;
       clearInterval(timer);
-      window.removeEventListener("focus", check);
-      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", recheck);
+      window.removeEventListener("pageshow", recheck);
+      document.removeEventListener("visibilitychange", recheck);
     };
   }, []);
   if (!available) return null;
@@ -56,7 +65,9 @@ export default function UpdateNotice() {
       <span>
         {dirty
           ? $tr(messages.updateReadyYourChangesWillBeSaved)
-          : $tr(messages.anUpdateIsAvailable)}
+          : available.label
+            ? $tr(messages.appUpdateVersionAvailable, available.label)
+            : $tr(messages.anUpdateIsAvailable)}
       </span>
       <button
         className="button"
@@ -72,9 +83,12 @@ export default function UpdateNotice() {
         title={$tr(messages.later24Hours)}
         onClick={() => {
           try {
-            localStorage.setItem("aghsan-update-snooze", String(Date.now() + UPDATE_SNOOZE));
+            localStorage.setItem("aghsan-release-snooze", JSON.stringify({
+              build: available.build,
+              until: Date.now() + UPDATE_SNOOZE,
+            }));
           } catch {}
-          setAvailable(false);
+          setAvailable(null);
         }}
       >
         <X size={16} />

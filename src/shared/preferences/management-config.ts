@@ -27,7 +27,8 @@ export const optionalHeaderControls = ["theme", "help"] as const;
 export type OptionalHeaderControl = (typeof optionalHeaderControls)[number];
 export const utilityPlacements = ["primary", "secondary"] as const;
 export type UtilityPlacement = (typeof utilityPlacements)[number];
-export const viewTabIds = ["tree", "grid", "table", "slides"] as const;
+export const viewTabIds = ["tree", "table", "grid", "slides"] as const;
+const previousDefaultViewTabs = ["tree", "grid", "table", "slides"] as const;
 export type ViewTab = (typeof viewTabIds)[number];
 export type ToolbarSize = "desktop" | "compact";
 export type ManagementConfig = {
@@ -99,7 +100,10 @@ export function normalizeManagementConfig(value: unknown): ManagementConfig {
     groups: ordered(data.groups, desktopGroups),
     headerControls: ordered(data.headerControls, headerControlIds),
     hiddenHeader: pick(data.hiddenHeader, optionalHeaderControls),
-    viewTabs: ordered(data.viewTabs, viewTabIds),
+    viewTabs:
+      Array.isArray(data.viewTabs) && data.viewTabs.join() === previousDefaultViewTabs.join()
+        ? [...viewTabIds]
+        : ordered(data.viewTabs, viewTabIds),
     utilities: {
       desktop: utilityOrder(utilities.desktop, "desktop"),
       compact: utilityOrder(utilities.compact, "compact"),

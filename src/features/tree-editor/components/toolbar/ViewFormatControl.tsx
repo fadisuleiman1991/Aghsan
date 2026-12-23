@@ -1,136 +1,159 @@
 "use client";
-import KeyboardPopover from "../../../../shared/ui/KeyboardPopover";
+import Dialog from "../../../../shared/ui/Dialog";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import { useState } from "react";
-import { Check, Columns3, LayoutGrid, ListTree, Presentation } from "lucide-react";
-import { DropdownMenu, Popover } from "radix-ui";
+import { Columns3, LayoutGrid, ListTree, Presentation } from "lucide-react";
+import { useInterfaceProfile } from "../../../preferences/hooks/useInterfaceProfile";
 import { useWorkspace } from "../../../../workspace/context";
-import { usePreferences } from "../../../preferences/preferences";
-import { getLocale } from "../../../../shared/i18n/locales";
 import TaskStageFormatControl from "../tasks/TaskStageFormatControl";
 import TableSettingsPanel from "../table/TableSettingsPanel";
+import CardFacesEditor, { cardFaceKeyboardGroups } from "../cards/CardFacesEditor";
 import { gridColumnOptions } from "../../hooks/useViewFormatting";
 import { messages } from "../../../../shared/i18n/translations";
 
+type ViewMode = "tree" | "table" | "grid" | "slides";
+
+const formatNames = {
+  tree: messages.formatOutlineView,
+  table: messages.tableSettingsMenu,
+  grid: messages.formatGridView,
+  slides: messages.formatSlideView,
+};
+const formatIcons = { tree: ListTree, table: Columns3, grid: LayoutGrid, slides: Presentation };
+export const gridFormatKeyboardGroups = ["grid-format", ...cardFaceKeyboardGroups] as const;
+const slideFormatKeyboardGroups = ["slide-format", ...cardFaceKeyboardGroups] as const;
+
 export default function ViewFormatControl({ labeled = false }: { labeled?: boolean } = {}) {
-  const {
-    $tr,
-    view,
-    gridColumns = 0,
-    setGridColumns,
-    autoGridColumns,
-    taskBoard,
-    tree,
-  } = useWorkspace();
-  const { language } = usePreferences();
-  const direction = getLocale(language).direction;
-  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
-  const bindTrigger = (button: HTMLButtonElement | null) => {
-    if (button) setPortalHost(button.closest<HTMLElement>("[data-workspace-fullscreen]"));
-  };
+  const { $tr, view, gridColumns = 0, autoGridColumns, taskBoard, tree } = useWorkspace();
+  const [dialog, setDialog] = useState<ViewMode | null>(null);
   if (taskBoard) return <TaskStageFormatControl key={tree?.id} />;
-  if (view === "grid") {
-    const count = gridColumns || autoGridColumns;
-    const label = $tr(messages.cardsPerRow);
-    const auto = $tr(messages.automatic);
-    const accessibleLabel =
-      label + ": " + (gridColumns ? count : auto + (count ? " (" + count + ")" : ""));
-    return (
-      <DropdownMenu.Root dir={direction} modal={false}>
-        <DropdownMenu.Trigger
-          data-desktop-menu-view-format=""
-          ref={bindTrigger}
-          className="icon-button grid-columns-control"
-          type="button"
-          title={accessibleLabel}
-          aria-label={accessibleLabel}
-          data-count={count}
-        >
-          <LayoutGrid size={15} aria-hidden="true" />
-          <span aria-hidden="true">{count ?? "–"}</span>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal container={portalHost ?? undefined}>
-          <DropdownMenu.Content
-            className="preference-menu grid-columns-menu"
-            loop
-            align="start"
-            sideOffset={5}
-            collisionPadding={8}
-          >
-            <DropdownMenu.Label className="preference-menu-title">{label}</DropdownMenu.Label>
-            <DropdownMenu.RadioGroup
-              value={String(gridColumns)}
-              onValueChange={(value) => setGridColumns(Number(value))}
-              aria-label={label}
-            >
-              {gridColumnOptions.map((n) => (
-                <DropdownMenu.RadioItem
-                  key={n}
-                  value={String(n)}
-                  className="preference-menu-option"
-                >
-                  <span className="preference-menu-check">
-                    <DropdownMenu.ItemIndicator>
-                      <Check size={14} />
-                    </DropdownMenu.ItemIndicator>
-                  </span>
-                  <bdi>{n || auto}</bdi>
-                </DropdownMenu.RadioItem>
-              ))}
-            </DropdownMenu.RadioGroup>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
-    );
-  }
-  const outline = view === "tree";
+  const grid = view === "grid";
   const table = view === "table";
-  if (!table && !outline && view !== "slides") return null;
-  const label = $tr(
-    table
-      ? messages.tableSettingsMenu
-      : outline
-        ? messages.formatOutlineView
-        : messages.formatSlideView,
-  );
-  const Icon = table ? Columns3 : outline ? ListTree : Presentation;
+  const count = gridColumns || autoGridColumns;
+  const auto = $tr(messages.automatic);
+  const title = $tr(formatNames[view]);
+  const label = grid
+    ? $tr(messages.cardsPerRow) +
+      ": " +
+      (gridColumns ? count : auto + (count ? " (" + count + ")" : ""))
+    : title;
+  const Icon = formatIcons[view];
+  const className = grid
+    ? "grid-columns-control"
+    : table
+      ? "table-settings-button"
+      : "view-format-trigger";
+
   return (
-    <Popover.Root key={view}>
-      <Popover.Trigger
+    <>
+      <button
         data-desktop-menu-view-format=""
-        ref={bindTrigger}
         type="button"
-        className={"icon-button " + (table ? "table-settings-button" : "view-format-trigger")}
+        className={"icon-button " + className}
         title={label}
         aria-label={label}
+        aria-haspopup="dialog"
+        data-count={grid ? count : undefined}
+        onClick={() => setDialog(view)}
       >
-        <Icon size={17} aria-hidden="true" />
+        <Icon size={grid ? 15 : 17} aria-hidden="true" />
+        {grid && <span aria-hidden="true">{count ?? "–"}</span>}
         {table && labeled && <span className="workspace-action-label">{label}</span>}
-      </Popover.Trigger>
-      <Popover.Portal container={portalHost ?? undefined}>
-        <KeyboardPopover
-          className={
-            "preference-menu view-format-popover" +
-            (table ? " table-format-popover" : " outline-slide-format-popover")
-          }
-          dir={direction}
-          align="start"
-          sideOffset={5}
-          collisionPadding={8}
-          aria-label={label}
-        >
-          <div className="preference-menu-title">{label}</div>
-          {table ? <TableSettingsPanel /> : <ViewFormatFields />}
-        </KeyboardPopover>
-      </Popover.Portal>
-    </Popover.Root>
+      </button>
+      {dialog && <ViewFormatDialog open mode={dialog} onClose={() => setDialog(null)} />}
+    </>
   );
 }
 
-export function ViewFormatFields() {
+export function ViewFormatDialog({
+  open,
+  onClose,
+  mode,
+}: {
+  open: boolean;
+  onClose: () => void;
+  mode?: ViewMode;
+}) {
+  const { $tr, view, tree } = useWorkspace();
+  const current = mode ?? view;
+  if (!open) return null;
+  return (
+    <Dialog
+      className="modal view-format-dialog"
+      data-view-format={current}
+      open
+      title={$tr(formatNames[current])}
+      keyboardGroups={
+        current === "grid"
+          ? gridFormatKeyboardGroups
+          : current === "slides"
+            ? slideFormatKeyboardGroups
+            : undefined
+      }
+      onCloseRequest={onClose}
+    >
+      {current === "table" ? (
+        <TableSettingsPanel />
+      ) : current === "grid" ? (
+        <GridFormatFields key={tree?.id} />
+      ) : current === "slides" ? (
+        <SlideFormatFields key={tree?.id} />
+      ) : (
+        <div className="view-format-fields">
+          <ViewFormatFields mode={current} />
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+export function GridFormatFields() {
+  const {
+    $tr,
+    gridColumns = 0,
+    setGridColumns,
+  } = useWorkspace();
+  const countLabel = $tr(messages.cardsPerRow);
+  const { shows } = useInterfaceProfile();
+  return (
+    <div className="grid-format-fields">
+      <div className="view-format-fields" data-focus-group="grid-format">
+        <label>
+          {countLabel}
+          <FieldMenu
+            aria-label={countLabel}
+            value={String(gridColumns)}
+            onValueChange={(value) => setGridColumns(Number(value))}
+          >
+            {gridColumnOptions.map((count) => (
+              <option key={count} value={count}>
+                {count || $tr(messages.automatic)}
+              </option>
+            ))}
+          </FieldMenu>
+        </label>
+      </div>
+      {shows("cardFaces") && <CardFacesEditor mode="grid" />}
+    </div>
+  );
+}
+
+function SlideFormatFields() {
+  const { shows } = useInterfaceProfile();
+  return (
+    <div className="slide-format-fields">
+      <div className="view-format-fields" data-focus-group="slide-format">
+        <ViewFormatFields mode="slides" />
+      </div>
+      {shows("cardFaces") && <CardFacesEditor mode="slides" />}
+    </div>
+  );
+}
+
+export function ViewFormatFields({ mode }: { mode?: "tree" | "slides" } = {}) {
   const { $tr, view, outlineFormat, setOutlineFormat, slideFormat, setSlideFormat } =
     useWorkspace();
-  const outline = view === "tree";
+  const outline = (mode ?? view) === "tree";
   return outline ? (
     <>
       <label>

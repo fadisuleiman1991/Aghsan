@@ -40,7 +40,10 @@ export function useCardActionFit(grouped: boolean, hasDetails: boolean, hasFixed
       window.addEventListener("resize", measure);
       return () => window.removeEventListener("resize", measure);
     }
-    const observer = new ResizeObserver(measure);
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    });
     let observed = new Set<Element>();
     function syncControls() {
       const current = new Set([
@@ -66,6 +69,7 @@ export function useCardActionFit(grouped: boolean, hasDetails: boolean, hasFixed
     children?.observe(row, { childList: true });
     return () => {
       children?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
     };
   }, [grouped, hasDetails, hasFixedAction]);

@@ -37,7 +37,7 @@ test("every interface and operation node corresponds to a real allowlisted file"
 test("dialogs describe nested visible content; operations classify actions independently", () => {
   const ui = makeSystemTree("interface", t, config);
   function node(id) { return ui.tree.nodes.find(n => n.id === id); }
-  assert.equal(node("dialog-tree").parentId, "interface-dialogs");
+  assert.equal(node("dialog-tree").parentId, "sidebar-new-tree");
   assert.equal(node("tree-field-type").parentId, "dialog-tree");
   assert.equal(node("node-field-attachment").parentId, "dialog-node");
   assert.equal(node("export-field-language").parentId, "dialog-export");
@@ -59,7 +59,7 @@ test("system trees reuse the regular workspace controls without exposing content
   }
   assert.match(source, /owned\s*:\s*false/);
   assert.match(source, /shortcuts\s*=\s*\{\s*editLayout\s*\}/);
-  assert.match(source, /const\s+editLayout\s*=\s*kind\s*!==\s*"code"/);
+  assert.match(source, /const\s+editLayout\s*=\s*kind\s*===\s*"interface"\s*\|\|\s*kind\s*===\s*"operations"/);
   assert.match(source, /readOnlySystem/);
   assert.doesNotMatch(source, /<LibrarySidebar/);
 });
@@ -95,6 +95,10 @@ test("card faces use separate preferences and expose each advanced tree's own fi
 test("interface positions are complete, distinct, and reflected in the system tree", async () => {
   const { normalizeManagementConfig, interfacePositionsMatch, resetInterfacePositions } = await import("../src/shared/preferences/management-config.ts");
   const defaultConfig = defaultManagementConfig();
+  assert.deepEqual(defaultConfig.viewTabs, ["tree", "table", "grid", "slides"]);
+  const previous = normalizeManagementConfig({ viewTabs: ["tree", "grid", "table", "slides"] });
+  assert.deepEqual(previous.viewTabs, defaultConfig.viewTabs, "migrate the old default");
+
   const custom = normalizeManagementConfig({
     headerControls: ["home", "home", "nonsense"],
     viewTabs: ["slides", "table", "slides", "wrong"],
@@ -108,7 +112,8 @@ test("interface positions are complete, distinct, and reflected in the system tr
   assert.equal(interfacePositionsMatch(custom,defaultConfig),false);
   const {tree}=makeSystemTree("interface", t, custom);
   const beneath = id=>tree.nodes.filter(n=>n.parentId===id).map(n=>n.id);
-  assert.deepEqual(beneath("interface-header"), ["header-home","header-locale","header-theme","header-help","interface-desktop-menu"]);
+  assert.deepEqual(beneath("interface-header"), ["header-home","header-locale","header-theme","header-help","interface-desktop-menu","header-property-source"]);
+  assert.ok(beneath("group-edit").includes("header-system-properties"));
   assert.deepEqual(beneath("interface-desktop-menu"),
     ["file","edit","view","tools","settings","help"].map(id => "desktop-menu-" + id));
   assert.deepEqual(beneath("group-views"), ["toolbar-slides","toolbar-table","toolbar-tree","toolbar-grid"]);
@@ -216,4 +221,94 @@ test("code tree keeps private source access separate from its structural catalog
   const file = admin.tree.nodes.find(node => node.id === "file-src/features/app-management/system-code-tree.ts");
   assert.equal(file.parentId, "dir-src/features/app-management");
   assert.equal(systemSourcePath(file.image), "src/features/app-management/system-code-tree.ts");
+});
+
+test("desktop, fullscreen and tree-dialog occurrences are genuine same-tree shortcuts", async () => {
+  const { shortcutOriginalIds, shortcutsTo, nodeShortcutIsVisible } = await import("../src/domain/trees/node-shortcuts.ts");
+  const { interfaceItem } = await import("../src/features/app-management/interface-layout.ts");
+  const { tree, entries } = makeSystemTree("interface", t, config, {}, true);
+  const byId = new Map(tree.nodes.map(node => [node.id, node]));
+  const links = tree.nodes.filter(node => node.shortcutTo);
+  assert.ok(links.length >= 35);
+  for (const link of links) {
+    const target = byId.get(link.shortcutTo);
+    assert.ok(target && !target.shortcutTo, link.id);
+    assert.equal(link.kind, "item");
+    assert.equal(byId.get(link.parentId).kind, "category", link.id);
+    assert.ok(!tree.nodes.some(node => node.parentId === link.id), link.id);
+    assert.ok(!entries.get(link.id).binding, link.id);
+    assert.ok(!entries.get(link.id).shortcutCommand, link.id);
+    assert.equal(interfaceItem(link.id), null, link.id);
+    assert.ok(shortcutsTo(tree.nodes, target.id).some(node => node.id === link.id));
+    assert.equal(nodeShortcutIsVisible(link, "without"), false);
+  }
+  for (const [section, nodeId, target] of [
+    ["file", "menu-file-save", "toolbar-save"],
+    ["edit", "menu-edit-undo", "toolbar-undo"],
+    ["view", "menu-view-table", "toolbar-table"],
+    ["view", "menu-view-favorites", "utility-favorites"],
+    ["settings", "menu-settings-theme", "header-theme"],
+
+  ]) {
+    assert.equal(byId.get(nodeId).parentId, "desktop-menu-" + section);
+    assert.equal(byId.get(nodeId).shortcutTo, target);
+  }
+  const originals = shortcutOriginalIds(tree.nodes);
+  assert.ok(originals.has("toolbar-save"));
+  assert.equal(byId.get("fullscreen-save").shortcutTo, "toolbar-save");
+  assert.equal(byId.get("dialog-activity").parentId, "tree-actions-activity");
+  assert.equal(byId.get("dialog-card-faces").parentId, "dialog-view-format");
+  assert.equal(byId.get("menu-edit-add-to-dialog-new-node").shortcutTo, "dialog-new-node");
+  assert.equal(byId.get("menu-tools-results-to-dialog-results").shortcutTo,"dialog-results");
+  assert.equal(byId.get("menu-help-guide-to-dialog-help").shortcutTo,"dialog-help");
+});
+
+test("current advanced trees include updated features and real sources in every language", async () => {
+  const { dictionary } = await import("../src/shared/i18n/translations.ts");
+  for (const language of ["ar", "en", "de"]) {
+    const translate = key => dictionary[key]?.[language] ?? key;
+    for (const [kind, ids] of [
+      ["interface", ["dialog-activity", "activity-field-clear", "dialog-quiz-exam",
+        "dialog-exam-history", "dialog-column-settings", "dialog-import-languages",
+        "interface-direct-entry", "interface-node-descendant-count", "dialog-node-relations"]],
+      ["operations", ["operation-activity", "operation-direct-entry", "operation-quiz-exam",
+        "operation-quiz-exam-plan", "operation-card-faces", "operation-shortcut-display"]],
+      ["code", ["file-src/domain/trees/activity.ts", "file-src/domain/trees/quiz-exam-plan.ts",
+        "file-src/features/app-management/system-interface-tree.ts"]],
+    ]) {
+      const {tree, sourceReview} = makeSystemTree(kind, translate, config, {}, false, "compact", language);
+      assert.deepEqual(sourceReview.missing, [], kind + ":" + language);
+      for (const id of ids) {
+        const node = tree.nodes.find(node => node.id === id);
+        assert.ok(node?.name?.trim(), kind + ":" + id);
+        assert.equal(node.image, "");
+      }
+    }
+  }
+});
+
+
+test("interface selection is limited to movable originals and never grants movement to aliases", async () => {
+  const { interfaceItem } = await import("../src/features/app-management/interface-layout.ts");
+  const { interfaceCapabilityValues } = await import("../src/features/app-management/interface-capabilities.ts");
+  const { tree, entries } = makeSystemTree("interface", t, config);
+  assert.ok(interfaceItem("toolbar-grid"));
+  assert.equal(interfaceItem("toolbar-save"), null);
+  const movableOriginals = tree.nodes.filter(node => !node.shortcutTo && interfaceItem(node.id));
+  assert.ok(movableOriginals.length);
+  for (const node of tree.nodes.filter(node => node.shortcutTo)) {
+    assert.equal(interfaceItem(node.id), null, node.id);
+    assert.equal(interfaceCapabilityValues(node.id, entries.get(node.id), false).move, false, node.id);
+  }
+  for (const node of movableOriginals)
+    assert.equal(interfaceCapabilityValues(node.id, entries.get(node.id), false).move, true, node.id);
+});
+
+test("generated origin trees use the stem type without changing destination IDs", () => {
+  for (const kind of ["interface","operations","code","tests"]) {
+    const {tree}=makeSystemTree(kind,t,config);
+    assert.equal(tree.type,"stem");
+    assert.equal(tree.id,"system-"+kind);
+    assert.equal(tree.version,0);
+  }
 });

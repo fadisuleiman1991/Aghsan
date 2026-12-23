@@ -53,3 +53,87 @@
     display: none;
   }
 }
+
+.grid-card-scroll .card-face-content :is(.node-image, .node-cover) {
+  inline-size: 100%;
+  margin-inline: 0;
+}
+
+/* Small cards keep their data, not either of the action strips. */
+@container node-card (max-width: 9rem) {
+  .compact-node-card .card-preview-header,
+  .compact-node-card .card-action-footer,
+  .compact-node-card .shortcut-original-icon { display: none; }
+  // Retain a title as data, without mounting it twice or displaying a strip.
+  .compact-node-card .card-preview-header:has(.card-title) { display: contents; }
+  .compact-node-card .card-preview-controls { display: none; }
+  .compact-node-card .card-preview-controls:has(.card-title) { display: contents; }
+  .compact-node-card .card-preview-controls > :not(.card-title) { display: none; }
+  // With display:contents on the header, its title becomes a direct flex
+  // child of the face. Do not let the normal header's flex:1 claim its height.
+  .compact-node-card .card-live-face .card-preview-header .card-title {
+    display: block;
+    flex: none;
+    align-self: stretch;
+    min-block-size: 0;
+    margin: 0;
+    padding: var(--ui-space-2);
+    gap: 0;
+  }
+  .compact-node-card .card-title h3 { margin: 0; line-height: 1.15; overflow-wrap: anywhere; }
+  // Ordinary faces only: the studio uses a separate full-bleed media surface.
+  .compact-node-card :is(.grid-card-scroll, .slide-card-scroll) {
+    padding: var(--ui-space-2);
+    .card-body { padding: 0; }
+    > .muted { margin: var(--ui-space-2) 0; }
+    :is(.card-face-content p, .description, .properties) { margin-block: var(--ui-space-2); }
+    .prop-pair { gap: var(--ui-space-3); }
+    .properties > div { padding-block: var(--ui-space-2); }
+    .quiz-face { padding: var(--ui-space-2); margin-block: var(--ui-space-2); }
+    .quiz-face .quiz-option { column-gap: var(--ui-space-3); padding-block: var(--ui-space-2); }
+
+    // Keep the actual picture as a small, clickable thumbnail instead of
+    // reserving an entire row at the card's original media height.
+    .media-image-preview-trigger:has(> img.node-image) {
+      display: inline-flex;
+      inline-size: max-content;
+      max-inline-size: 100%;
+      vertical-align: middle;
+    }
+    .media-image-preview-trigger > img.node-image {
+      inline-size: clamp(1.25rem, 18cqi, 1.5rem);
+      block-size: clamp(1.25rem, 18cqi, 1.5rem);
+      object-fit: contain;
+      margin: 0;
+      padding: 0;
+    }
+    .node-cover {
+      display: inline-flex;
+      flex-direction: row;
+      inline-size: auto;
+      max-inline-size: 100%;
+      block-size: auto;
+      margin: 0;
+      padding: var(--ui-space-2);
+      gap: var(--ui-space-2);
+      border: 0;
+      > svg { flex: none; inline-size: 1rem; block-size: 1rem; }
+      > span { padding: 0; border: 0; background: transparent; overflow-wrap: anywhere; }
+    }
+  }
+}
+
+/* Two fingers navigate branches in this workspace; one finger still scrolls.
+   Native pinch zoom remains unchanged outside the card workspace. */
+.card-zoom-surface {
+  touch-action: pan-x pan-y;
+}
+
+/* A pinch preview owns the pixels, never the cards or their layout. */
+.compact-node-card[data-card-pinch-hidden] { opacity: 0 !important; }
+.card-pinch-preview { isolation: isolate; }
+.card-pinch-plane { pointer-events: none; }
+
+/* Both layers own the visible grid until the gesture finishes. */
+.canvas-scroll[data-card-pinch-cover] > :is(.grid-view,.task-board,.empty-canvas) { opacity:0!important; }
+.card-pinch-incoming { pointer-events:none; scrollbar-gutter:stable; }

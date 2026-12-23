@@ -3,8 +3,6 @@ import { useSpatialFocus, workspaceFocusOrder } from "../../shared/ui/spatial-fo
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { messages } from "../../shared/i18n/translations";
-import CardFacesInfo from "../../features/tree-editor/components/cards/CardFacesInfo";
-import CardFacesEditor from "../../features/tree-editor/components/cards/CardFacesEditor";
 import LeaveTreeDialog from "../../features/tree-editor/components/tree-settings/LeaveTreeDialog";
 import DraftsDialog from "../../features/drafts/components/DraftsDialog";
 import Dialog, { type DialogViewStore } from "../../shared/ui/Dialog";
@@ -43,6 +41,8 @@ import { resolveWorkspaceDialog } from "../workspace-dialogs";
 import { libraryArchiveMode } from "../../features/library/archive-dialog-mode";
 import type { SystemTreeDestination } from "../../features/app-management/system-tree-options";
 import type { SystemTreeKind } from "../../features/app-management/system-tree-model";
+import { canonicalPropertySource, canonicalPropertySourceId } from "../../domain/properties/property-tree";
+import { openSystemTreeDestination } from "../../features/app-management/useSystemTreeNavigation";
 import LibrarySettings from "../../features/library/components/LibrarySettings";
 import LibrarySidebar from "../../features/library/components/LibrarySidebar";
 import InterfaceProfileSettings from "../../features/preferences/components/InterfaceProfileSettings";
@@ -50,7 +50,7 @@ import NodeRelationsDialog from "../../features/tree-editor/components/tree-sett
 import NodeLevelsDialog from "../../features/tree-editor/components/tree-settings/NodeLevelsDialog";
 import NodeDialog from "../../features/tree-editor/components/node-actions/NodeDialog";
 import NodeOperations from "../../features/tree-editor/components/node-actions/NodeOperations";
-import PropertySchemaDialog from "../../features/tree-editor/components/tree-settings/PropertySchemaDialog";
+import PropertyNodeDialog from "../../features/tree-editor/property-management/PropertyNodeDialog";
 import LanguagePacksDialog from "../../features/preferences/components/LanguagePacksDialog";
 import ResetDialog from "../../features/preferences/components/ResetDialog";
 import TreeCreationInfo from "../../features/tree-editor/components/tree-settings/TreeCreationInfo";
@@ -68,6 +68,9 @@ const SystemTreePicker = lazy(() => import("../../features/app-management/System
 const SystemTreeWorkspace = lazy(() => import("../../features/app-management/SystemTreeWorkspace"));
 const CommunityDirectory = lazy(
   () => import("../../features/accounts/components/CommunityDirectory"),
+);
+const TreeActivityDialog = lazy(
+  () => import("../../features/tree-editor/components/tree-settings/TreeActivityDialog"),
 );
 const TreePermissionsDialog = lazy(
   () => import("../../features/collaboration/components/TreePermissionsDialog"),
@@ -139,12 +142,14 @@ export default function WorkspaceScreen() {
     } else run();
   }
   function openSystemTree(kind: SystemTreeDestination) {
-    setModal(null);
-    if (kind === systemTree) return;
-    inLibrary(() => {
-      if (kind === "library") openMetaTree();
-      else setSystemTree(kind);
-    });
+    openSystemTreeDestination(
+      kind, systemTree, () => workspace.setSidebar(false), () => setModal(null),
+      inLibrary, openMetaTree, setSystemTree,
+      () => workspace.openAdvancedPropertyTree(
+        canonicalPropertySource(),
+        systemTree ? () => setSystemTree(systemTree) : undefined,
+      ),
+    );
   }
   function openFromLibrary(id: string) {
     if (busy) return;
@@ -171,6 +176,7 @@ export default function WorkspaceScreen() {
     onSystemTree: openSystemTree,
     onTraining: startTraining,
   };
+  const activeSystemTree = systemTree ?? (workspace.propertySource?.id === canonicalPropertySourceId ? "properties" : isMetaTree(tree) ? "library" : null);
   const systemSidebar = systemTree && (
     <WorkspaceContext.Provider
       value={{
@@ -186,6 +192,8 @@ export default function WorkspaceScreen() {
         desktop={desktop}
         recoveryRequests={recoveryRequests}
         onCreateTree={inLibrary}
+        onOpenSystemTree={openSystemTree}
+        activeSystemTree={activeSystemTree}
       />
     </WorkspaceContext.Provider>
   );
@@ -218,8 +226,6 @@ export default function WorkspaceScreen() {
           headingActions={
             modal === "tree" ? (
               <TreeCreationInfo />
-            ) : modal === "cardFaces" ? (
-              <CardFacesInfo />
             ) : archive || modal === "importArchivePreview" ? (
               <TransferInfo kind={archive?.operation ?? "import"} archive />
             ) : ["import", "importPreview", "export"].includes(modal) ? (
@@ -244,12 +250,15 @@ export default function WorkspaceScreen() {
               )}
             </Suspense>
           )}
+          {modal === "treeActivity" && dialog?.canRender && !!tree?.version && tree.owner === user?.id && (
+            <Suspense fallback={<p role="status">{$tr(messages.preparingYourWorkspace)}</p>}>
+              <TreeActivityDialog key={tree.id} />
+            </Suspense>
+          )}
           {modal === "archivedTrees" && dialog?.canRender && (
             <ArchivedTreesDialog onOpen={openFromLibrary} />
           )}
           {modal === "openTreePicker" && <OpenTreePicker onOpen={openFromLibrary} />}
-          {modal === "cardFaces" && <CardFacesEditor key={tree?.id} />}
-          {modal === "properties" && <PropertySchemaDialog key={tree?.id} />}
           {modal === "interfaceModes" && <InterfaceProfileSettings />}
           {modal === "nodeLevels" && <NodeLevelsDialog key={tree?.id} />}
           {modal === "relationTypes" && <NodeRelationsDialog key={tree?.id} />}
@@ -259,10 +268,15 @@ export default function WorkspaceScreen() {
           {user && !user.must_change && <LibraryTransferScope />}
           {modal === "backups" && dialog?.canRender && <BackupsDialog />}
           {<AuthenticationDialog />}
-          {(modal === "tree" || modal === "folderFromTree" || modal === "folderParent") && (
-            <TreeDialog />
-          )}
-          {<NodeDialog />}
+          {[
+            "tree",
+            "folderFromTree",
+            "folderParent",
+            "import",
+            "importPreview",
+            "importArchivePreview",
+          ].includes(modal) && <TreeDialog />}
+          {workspace.propertySource ? <PropertyNodeDialog /> : <NodeDialog />}
           {<TreeOpsDialog />}
           {modal === "treeName" && <TreeNameDialog key={tree?.id} />}
           {<ExportDialog />}
@@ -331,7 +345,7 @@ export default function WorkspaceScreen() {
               {$tr(messages.operationInProgress)}
             </div>
           )}
-          {!systemTree && <LibrarySidebar desktop={desktop} recoveryRequests={recoveryRequests} />}
+          {!systemTree && <LibrarySidebar desktop={desktop} recoveryRequests={recoveryRequests} onOpenSystemTree={openSystemTree} activeSystemTree={activeSystemTree} />}
           <div className="workspace">
             <WorkspaceHeader />
             {desktop && !away && <DesktopApplicationMenu application={applicationMenu} />}
@@ -364,6 +378,9 @@ export default function WorkspaceScreen() {
             application={applicationMenu}
             navigationGuard={systemLeaveGuard}
             librarySidebar={systemSidebar}
+            onProperties={(source) => inLibrary(() =>
+              workspace.openAdvancedPropertyTree(source, () => setSystemTree(systemTree))
+            )}
           />
         </Suspense>
       )}

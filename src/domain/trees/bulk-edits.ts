@@ -58,10 +58,11 @@ export function applyBulkEdits(
   ): Property[] {
     const next = new Map(props.map((prop) => [prop.id, prop]));
     for (const def of defs) {
-      if (def.readOnly) continue;
       const prior = next.get(def.id);
+      if (def.type === "heading" && edits.properties?.has(def.id))
+        throw Error(messages.propertyCategoryCannotHaveValue);
       const edit =
-        def.defaultMode === "childrenSum" && hasChildren
+        def.readOnly || (def.defaultMode === "childrenSum" && hasChildren)
           ? undefined
           : edits.properties?.get(def.id);
       const children = def.children.length
@@ -97,6 +98,7 @@ export function applyBulkEdits(
             : {}),
         ...(edits.color !== undefined ? { color: edits.color } : {}),
       };
+      if (updated.name.trim() !== node.name) delete updated.temporaryLevel;
       if (edits.kind !== undefined && edits.kind !== node.kind) {
         if (
           (meta && (node.metaSource || /^(?:tree|folder):/.test(node.id))) ||

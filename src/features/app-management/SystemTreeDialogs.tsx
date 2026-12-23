@@ -6,10 +6,6 @@ import { messages as m } from "../../shared/i18n/translations";
 import Dialog from "../../shared/ui/Dialog";
 import ActionButton from "../../shared/ui/ActionButton";
 import ConfirmationContent from "../../shared/ui/ConfirmationContent";
-import CardFacesEditor, {
-  cardFaceKeyboardGroups,
-} from "../tree-editor/components/cards/CardFacesEditor";
-import CardFacesInfo from "../tree-editor/components/cards/CardFacesInfo";
 import type { DropZone } from "../tree-editor/drop-zone";
 import type { useTreePresentation } from "../tree-editor/hooks/useTreePresentation";
 import type { Binding, SystemEntry } from "./system-tree-model";
@@ -36,7 +32,6 @@ export default function SystemTreeDialogs({
   capabilityFilterOpen,
   capabilities,
   positionsOpen,
-  cardFacesOpen,
   leave,
   file,
   setFile,
@@ -44,7 +39,6 @@ export default function SystemTreeDialogs({
   setEditingShortcut,
   setCapabilityFilterOpen,
   setPositionsOpen,
-  setCardFacesOpen,
   setFilters,
   applyMove,
   closeOptions,
@@ -69,7 +63,6 @@ export default function SystemTreeDialogs({
   capabilityFilterOpen: boolean;
   capabilities: InterfaceCapability[];
   positionsOpen: boolean;
-  cardFacesOpen: boolean;
   leave: boolean;
   file: string | null;
   setFile: (value: string | null) => void;
@@ -77,7 +70,6 @@ export default function SystemTreeDialogs({
   setEditingShortcut: (value: boolean) => void;
   setCapabilityFilterOpen: (value: boolean) => void;
   setPositionsOpen: (value: boolean) => void;
-  setCardFacesOpen: (value: boolean) => void;
   setFilters: ReturnType<typeof useTreePresentation>["setFilters"];
   applyMove: (id: string, zone: DropZone) => void;
   closeOptions: () => void;
@@ -170,19 +162,6 @@ export default function SystemTreeDialogs({
             layout.changeSize(size);
           }}
         />
-      )}
-      {cardFacesOpen && (
-        <Dialog
-          open
-          allowChild
-          expandable
-          title={t(m.slideAndGridCardFaces)}
-          keyboardGroups={cardFaceKeyboardGroups}
-          headingActions={<CardFacesInfo />}
-          onCloseRequest={() => setCardFacesOpen(false)}
-        >
-          <CardFacesEditor key={treeId} />
-        </Dialog>
       )}
       {leave && (
         <Dialog open title={t(m.systemLayoutPending)} onCloseRequest={cancelNavigation}>

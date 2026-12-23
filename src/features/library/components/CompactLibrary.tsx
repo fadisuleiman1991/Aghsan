@@ -5,17 +5,22 @@ import { LibraryBig, X } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
 import type { LibraryTree } from "../library-view";
-import { useLibraryCatalogGroups } from "../hooks/useLibraryCatalogGroups";
+import { useLibraryCatalogGroups, type StemTreeOption } from "../hooks/useLibraryCatalogGroups";
 import LibraryCatalog from "./LibraryCatalog";
 import LibraryGroupIcon from "./LibraryGroupIcon";
 import LibraryTrees from "./LibraryTrees";
+import LibrarySystemTrees from "./LibrarySystemTrees";
+import type { SystemTreeDestination } from "../../app-management/system-tree-options";
 
-type CollectionItem = { id: string; title: string; icon: ReactNode; trees: LibraryTree[] | null };
+type CollectionItem = { id: string; title: string; icon: ReactNode; trees: LibraryTree[] | null; stemTrees?: readonly StemTreeOption[] };
 
-export default function CompactLibrary() {
-  const { $tr } = useWorkspace();
+export default function CompactLibrary({ onOpenSystemTree, activeSystemTree }: {
+  onOpenSystemTree?: (destination: SystemTreeDestination) => void;
+  activeSystemTree?: SystemTreeDestination | null;
+} = {}) {
+  const { $tr, libraryItemDropProps } = useWorkspace();
   const visibility = useLibraryCatalogGroups("visibility", true).groups;
-  const types = useLibraryCatalogGroups("type", true).groups;
+  const types = useLibraryCatalogGroups("type", true, !!onOpenSystemTree).groups;
   const names = {
     library: $tr(messages.mainLibrary),
     visibility: $tr(messages.visibility),
@@ -41,6 +46,7 @@ export default function CompactLibrary() {
         id: kind + ":" + group.id,
         title: group.title,
         trees: group.trees,
+        stemTrees: group.stemTrees,
         icon: <LibraryGroupIcon id={group.id} typeView={kind === "type"} type={group.type} />,
       })),
     })),
@@ -160,6 +166,7 @@ export default function CompactLibrary() {
             </button>
           </div>
           <nav
+            {...libraryItemDropProps?.("")}
             className="library compact-library-scroll ui-scroll-region"
             aria-label={openItem.title}
             onClick={(event) => {
@@ -168,8 +175,11 @@ export default function CompactLibrary() {
           >
             {openItem.trees === null ? (
               <LibraryCatalog view="folders" />
-            ) : openItem.trees.length ? (
-              <LibraryTrees folder={null} items={openItem.trees} />
+            ) : openItem.trees.length || openItem.stemTrees?.length ? (
+              <>
+                <LibrarySystemTrees items={openItem.stemTrees ?? []} active={activeSystemTree} onOpen={onOpenSystemTree} />
+                <LibraryTrees folder={null} items={openItem.trees} />
+              </>
             ) : (
               <p className="sidebar-empty">{$tr(messages.noTreesInThisGroup)}</p>
             )}

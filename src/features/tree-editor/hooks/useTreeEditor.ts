@@ -69,7 +69,7 @@ export function useTreeEditor(
   ) {
     if (!canEdit || !tree) return false;
     try {
-      const propertyDefinitions = validateDefinitions(definitions),
+      const propertyDefinitions = validateDefinitions(definitions, tree.propertyDefinitions),
         clean = normalizeProperties(
           isMetaTree(tree) ? validateMetaNodes(nodes) : validateNodes(nodes),
           isMetaTree(tree) ? [] : propertyDefinitions,

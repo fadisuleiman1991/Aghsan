@@ -32,7 +32,7 @@ export default function PropertyList({
                     $tr(messages.property2)}
                 </bdi>
               </dt>
-              <dd>
+              {def?.type !== "heading" && <dd>
                 <bdi>
                   {localizedPropertyValue(
                     node,
@@ -43,7 +43,7 @@ export default function PropertyList({
                     def,
                   ) || "—"}
                 </bdi>
-              </dd>
+              </dd>}
             </div>
             {p.children.length > 0 && (
               <PropertyList

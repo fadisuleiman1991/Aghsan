@@ -96,13 +96,15 @@ const {useWorkspaceController}=await import('../src/workspace/controller.tsx');
 const {messages}=await import('../src/shared/i18n/translations.ts');
 globalThis.location={hash:''};
 globalThis.document = menuDocument({documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''});
-let failSave=false,putCount=0,controller;
+let failSave=false,failLoad=false,putCount=0,controller;
 const source={...tree,type:'content',folder:null,color:'#73dcc5',visibility:'private',updated:1,nodes:[],propertyDefinitions:[]};
 globalThis.fetch=async(url,options)=>{
  if(url==='/api/workspace')return Response.json({user:{id:'u',email:'test@example.test',role:'user',must_change:0},trees:[],folders:[],types:[]});
  if(url==='/api/preferences')return Response.json(options?.method?{ok:true}:{owner:'u',values:{}});
  if(url==='/api/trees'&&options?.method==='PUT'){putCount++;return Response.json(failSave?{error:messages.saveConflict}:{version:4},{status:failSave?409:200});}
- if(String(url).startsWith('/api/trees?id='))return Response.json({...source,id:'b'});
+ if(String(url).startsWith('/api/trees?id='))return failLoad
+   ? Response.json({error:messages.treeUnavailable},{status:503})
+   : Response.json({...source,id:decodeURIComponent(String(url).split('=')[1])});
  if(url==='/api/auth')return Response.json({ok:true});
  return Response.json({});
 };
@@ -110,7 +112,39 @@ let confirmForTest = async () => false;
 function ControllerProbe(){controller=useWorkspaceController();return null}
 await act(async()=>{instance=create(React.createElement(Preferences,null,withPrompts(React.createElement(ControllerProbe), { confirmAction: () => confirmForTest() })));});
 const dirtyTree=async()=>act(async()=>{controller.setTree(structuredClone(source));controller.setDirty(true)});
-await dirtyTree();await act(async()=>controller.goHome());assert(controller.leaveOpen);assert(controller.dirty);await act(async()=>controller.cancelLeave());assert.equal(controller.tree.id,'a');assert(controller.dirty);
+await saveDraft('u',{...source,name:'Earlier local draft'});
+await dirtyTree();
+await act(async()=>{controller.setTree({...source,name:'Unsaved title'});controller.setView('table');});
+const beforeDiscard=controller.discardRevision;
+await act(async()=>controller.openSaveOptions());
+assert(controller.leaveOpen && controller.savingInPlace);
+failLoad=true;
+await act(async()=>controller.resolveLeave('discard'));
+assert(controller.leaveOpen && controller.dirty && controller.tree.name==='Unsaved title');
+assert((await listDrafts('u')).some(d=>d.treeId==='a'), 'failed restore leaves its recovery draft intact');
+failLoad=false;
+await act(async()=>controller.resolveLeave('discard'));
+assert(!controller.leaveOpen && !controller.dirty);
+assert.equal(controller.discardRevision,beforeDiscard+1);
+assert.equal(controller.tree.id,'a','discard keeps the tree open');
+assert.equal(controller.tree.name,'A','discard restores the saved version');
+assert.equal(controller.view,'table','discard preserves the view');
+assert.equal(putCount,0,'discard does not write to the server');
+assert(!(await listDrafts('u')).some(d=>d.treeId==='a'),'discarded work must not reappear as a recovery draft');
+assert((await listDrafts('u')).some(d=>d.treeId==='b'),'other trees keep their recovery drafts');
+await dirtyTree();
+await act(async()=>controller.openSaveOptions());
+await act(async()=>controller.resolveLeave('draft'));
+assert.equal(controller.tree.id,'a','saving a draft from status keeps the tree open');
+assert(controller.dirty && !controller.leaveOpen);
+assert((await listDrafts('u')).some(d=>d.treeId==='a'));
+await act(async()=>controller.openSaveOptions());
+await act(async()=>controller.resolveLeave('save'));
+assert.equal(controller.tree.id,'a','saving from status keeps the tree open');
+assert(!controller.dirty && !controller.leaveOpen);
+assert.equal(putCount,1);
+putCount=0;
+await dirtyTree();await act(async()=>controller.goHome());assert(controller.leaveOpen && !controller.savingInPlace);assert(controller.dirty);await act(async()=>controller.cancelLeave());assert.equal(controller.tree.id,'a');assert(controller.dirty);
 await act(async()=>controller.goHome());await act(async()=>controller.resolveLeave('draft'));assert.equal(controller.tree,null);assert((await listDrafts('u')).some(d=>d.treeId==='a'));assert.equal(putCount,0);
 await dirtyTree();await act(async()=>controller.goHome());await act(async()=>controller.resolveLeave('discard'));assert.equal(controller.tree,null);assert(!(await listDrafts('u')).some(d=>d.treeId==='a'));
 await dirtyTree();failSave=true;await act(async()=>controller.openTree('b'));await act(async()=>controller.resolveLeave('save'));assert.equal(controller.tree.id,'a');assert(controller.dirty);assert(controller.leaveOpen);

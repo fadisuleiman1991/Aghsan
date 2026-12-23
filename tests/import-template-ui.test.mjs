@@ -103,11 +103,11 @@ test("text import buttons offer parser-backed fields and use existing property n
   }
   await act(async () => { instance = create(React.createElement(Probe)); });
   const group = instance.root.findByProps({ "aria-label": messages.insertFieldIntoImportTemplate });
-  const buttons = group.findAllByType("button");
+  const buttons = group.findAllByType("button").filter(b => b.props["data-expression-reference"]);
   const button = name => buttons.find(b => b.findByType("bdi").children[0] === name);
-  assert.equal(buttons.length, 6);
+  assert.equal(buttons.length, 7);
   assert.equal(button(messages.id), undefined);
-  assert.equal(button("Nested"), undefined);
+  assert.equal(button("Nested").props["data-expression-reference"], "p:category");
   await act(async () => button(messages.description).props.onClick());
   await act(async () => button("Review status").props.onClick());
   assert.equal(value, "{{name}} | {{description}} | {{p:Review status}}");
@@ -152,4 +152,100 @@ test("template previews preserve existing typed fields by name or export ID, and
     assert.equal(structured.definitions[0].name, "Stage");
     assert.equal(structured.definitions[0].type, "text");
   } finally { globalThis.location = oldLocation; }
+});
+
+
+test("nested expression palettes collapse independently and insert stable tree-valued import references", async () => {
+  const { previewImport } = await import("../src/features/import/import-source.ts");
+  const { importIntoTree } = await import("../src/features/import/import-into-tree.ts");
+  const oldLocation = globalThis.location;
+  globalThis.location = { origin: "https://aghsan.test" };
+  const branch = { id: "shipping-id", name: "Shipping", type: "tree", options: [], children: [
+    { id: "cost-id", name: "Cost", type: "number", children: [], options: [] },
+    { id: "unit-id", name: "Unit", type: "select", children: [], options: ["EUR", "USD"] },
+  ] };
+  const another = { ...branch, id: "tax-id", name: "Tax", children: [{ ...branch.children[0], id: "tax-cost-id" }] };
+  const definitions = [branch, another];
+  let value, instance;
+  function Probe() {
+    const [settings,set] = React.useState(defaultImportSettings);
+    value = settings.template;
+    return React.createElement(WorkspaceContext.Provider, { value: {
+      $tr: text => text, definitions, importFlow: { importSettings: settings, setImportSettings: set, importTarget: "current" },
+    } }, React.createElement(ImportOptions));
+  }
+  try {
+    await act(async () => { instance = create(React.createElement(Probe)); });
+    const btn = key => instance.root.findByProps({ "data-expression-reference": key });
+    const shipping = btn("p:shipping-id");
+    assert.equal(shipping.findByType("bdi").children[0], "Shipping");
+    assert.equal(btn("p:cost-id").findByType("bdi").children[0], "Cost");
+    assert.equal(btn("p:tax-cost-id").findByType("bdi").children[0], "Cost");
+    const toggle = instance.root.findAllByType("button").find(b => b.props["aria-expanded"] === true && b.props["aria-label"]?.endsWith(": Shipping"));
+    assert.ok(toggle);
+    const panel = instance.root.findByProps({id: toggle.props["aria-controls"]});
+    await act(async() => toggle.props.onClick());
+    assert.equal(panel.props.hidden,true);
+    assert.equal(value,"{{name}}", "folding a property never inserts it");
+    await act(async() => toggle.props.onClick());
+    assert.equal(panel.props.hidden,false);
+    for (const key of ["p:shipping-id","p:cost-id","p:unit-id","p:tax-cost-id"]) await act(async() => btn(key).props.onClick());
+    assert.equal(value,"{{name}} | {{p:shipping-id}} | {{p:cost-id}} | {{p:unit-id}} | {{p:tax-cost-id}}");
+    const source={ format:"txt", columns:[], text:"Parcel | Express | 3.50 | EUR | 2", warnings:[], images:{}, metadata:false };
+    const result=previewImport(source,{...defaultImportSettings,template:value},definitions);
+    assert.deepEqual(result.nodes[0].props.map(p=>[p.id,p.value,p.children.map(c=>[c.id,c.value])]),[
+      ["shipping-id","Express",[["cost-id","3.50"],["unit-id","EUR"]]],
+      ["tax-id","",[["tax-cost-id","2"]]],
+    ]);
+    const imported=importIntoTree({id:"target",propertyDefinitions:definitions,nodes:[]},result.nodes,result.definitions,null,0);
+    assert.deepEqual(imported.nodes[0].props,result.nodes[0].props);
+    assert.equal(imported.propertyDefinitions.length,2);
+    assert.throws(()=>previewImport({...source,text:"Parcel | Express | invalid"},{...defaultImportSettings,template:"{{name}} | {{p:shipping-id}} | {{p:cost-id}}"},definitions));
+  } finally {
+    if(instance) await act(async()=>instance.unmount());
+    globalThis.location=oldLocation;
+  }
+});
+
+test("export and computed defaults use the same nested reference tree and preserve expression grammar", async () => {
+  const { default: TemplateFields } = await import("../src/features/tree-editor/components/tree-settings/TemplateFields.tsx");
+  const { default: PropertyDefaultExpressionInput } = await import("../src/features/tree-editor/components/tree-settings/PropertyDefaultExpressionInput.tsx");
+  const schema = [{ id:"parent-id", name:"Parent", type:"tree", options:[], children:[
+    { id:"child-id", name:"Child", type:"number", options:[], children:[] },
+  ] }];
+  const keys=["name","p:parent-id","p:child-id"];
+  const labels={name:"Name","p:parent-id":"Parent","p:child-id":"Parent / Child"};
+  let value, instance;
+  function Probe() {
+    const [options,set]=React.useState({template:"{{name}}"});
+    value=options.template;
+    return React.createElement(WorkspaceContext.Provider,{value:{
+      $tr:text=>text, keys, archiveKeys:keys, modal:"export", label:key=>labels[key], definitions:schema,
+      tree:{id:"target",propertyDefinitions:schema},exportOptions:options,setExportOptions:set,
+    }},React.createElement(TemplateFields));
+  }
+  await act(async()=>{instance=create(React.createElement(Probe));});
+  try {
+    const button=key=>instance.root.findByProps({"data-expression-reference":key});
+    assert.equal(button("p:child-id").findByType("bdi").children[0],"Child");
+    const ancestor=instance.root.findAllByType("button").find(b=>b.props["aria-expanded"]===true && b.props["aria-label"]?.endsWith(": Parent"));
+    assert.ok(ancestor);
+    await act(async()=>{button("p:parent-id").props.onClick();});
+    await act(async()=>{button("p:child-id").props.onClick();});
+    assert.equal(value,"{{name}} {{p:parent-id}} {{p:child-id}}");
+  } finally {await act(async()=>instance.unmount());}
+  function DefaultProbe(){
+    const [expression,set]=React.useState("1 + "); value=expression;
+    return React.createElement(PropertyDefaultExpressionInput,{definitionId:"parent-id",definitionType:"number",definitions:schema,value:expression,onChange:set});
+  }
+  await act(async()=>{instance=create(React.createElement(DefaultProbe));});
+  try {
+    assert.equal(instance.root.findAllByProps({"data-expression-reference":"p:parent-id"}).length,0,"do not allow inserting self");
+    assert.equal(instance.root.findAllByProps({"data-expression-reference":"name"}).length,0,"numeric palette does not include text properties");
+    const child=instance.root.findByProps({"data-expression-reference":"p:child-id"});
+    assert.equal(child.findByType("bdi").children[0],"Child");
+    assert.ok(instance.root.findAllByType("button").some(b=>b.props["aria-label"]?.endsWith(": Parent")),"omitted self still provides structural parent");
+    await act(async()=>child.props.onClick());
+    assert.equal(value,"1 + {{p:child-id}}");
+  } finally {await act(async()=>instance.unmount());}
 });

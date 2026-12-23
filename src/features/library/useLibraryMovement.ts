@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createDragCarry, dragHitAt, dragLayoutRect } from "../../shared/ui/drag-visual";
 import { messages } from "../../shared/i18n/translations";
 import type { User } from "../../shared/accounts/user";
 import type { Run, Setter } from "../../workspace/contracts";
@@ -107,66 +108,97 @@ export function useLibraryMovement({
       return false;
     }
   }
+  const [libraryDrag, storeLibraryDrag] = useState<LibraryDrag | null>(null);
+  const [libraryDropTarget, setLibraryDropTarget] = useState<string | null | undefined>(undefined);
+  const sourceRow = useRef<HTMLElement | null>(null);
+  const nativeCarry = useRef<ReturnType<typeof createDragCarry>>(null);
+  const removeVisuals = () => {
+    nativeCarry.current?.remove();
+    nativeCarry.current = null;
+    sourceRow.current?.removeAttribute("data-library-drag-source");
+    sourceRow.current = null;
+  };
+  useEffect(() => removeVisuals, []);
+  const setLibraryDrag = (item: LibraryDrag, element?: HTMLElement) => {
+    removeVisuals();
+    sourceRow.current = element ?? null;
+    element?.setAttribute("data-library-drag-source", "");
+    storeLibraryDrag(item);
+  };
+  const finishLibraryDrag = () => {
+    removeVisuals();
+    setLibraryZone(null);
+    storeLibraryDrag(null);
+    setLibraryDropTarget(undefined);
+  };
+  const sourceLibrary = () => sourceRow.current?.closest<HTMLElement>(".library");
+  const rowsWithin = (library: HTMLElement) =>
+    Array.from(library.querySelectorAll<HTMLElement>("[data-library-item]"))
+      .filter((row) => row.getClientRects().length > 0);
+  function pinLibraryHit(point: { clientX: number; clientY: number }, fallback?: HTMLElement) {
+    const library = sourceLibrary();
+    if (!library) return fallback;
+    const bounds = library.getBoundingClientRect();
+    if (point.clientX < bounds.left || point.clientX >= bounds.right ||
+        point.clientY < bounds.top || point.clientY >= bounds.bottom) return;
+    return dragHitAt(rowsWithin(library), point);
+  }
+  function placementAt(point: { clientX: number; clientY: number }, source: string, fallback?: HTMLElement) {
+    const row = pinLibraryHit(point, fallback);
+    if (!row?.dataset.libraryItem) return null;
+    const rect = dragLayoutRect(row);
+    return inspectLibraryRowPlacement(libraryNodeList, source, row.dataset.libraryItem,
+      (point.clientY - rect.top) / rect.height);
+  }
   function libraryItemDropProps(id: string) {
     return {
-      "data-library-item": id,
-      onDragLeave: (e: React.DragEvent) => {
+      "data-library-item": id || undefined,
+      // Let the list receive dragover in the preview gap. Hit testing uses original slots.
+      onDragLeave: (e: React.DragEvent<HTMLElement>) => {
+        if (id) return;
         if (!e.currentTarget.contains(e.relatedTarget as globalThis.Node | null))
           setLibraryZone(null);
       },
-      "data-drop-invalid": (libraryZone?.id === id && !!libraryZone.reason) || undefined,
-      "data-drop-zone": libraryZone?.id === id ? libraryZone.zone : undefined,
-      onDragOver: (e: React.DragEvent) => {
+      "data-drop-invalid": (!!id && libraryZone?.id === id && !!libraryZone.reason) || undefined,
+      "data-drop-zone": !!id && libraryZone?.id === id ? libraryZone.zone : undefined,
+      onDragOver: (e: React.DragEvent<HTMLElement>) => {
         if (!libraryDrag || busy) return;
         e.preventDefault();
         e.stopPropagation();
-        const rect = e.currentTarget.getBoundingClientRect();
-        const placement = inspectLibraryRowPlacement(
-          libraryNodeList,
-          libraryDrag.kind + ":" + libraryDrag.id,
-          id,
-          (e.clientY - rect.top) / rect.height,
-        );
+        const placement = placementAt(e, libraryDrag.kind + ":" + libraryDrag.id, e.currentTarget);
         e.dataTransfer.dropEffect = placement && "parent" in placement ? "move" : "none";
         setLibraryDropTarget(undefined);
         setLibraryZone(placement ? { ...placement.marker, reason: placement.reason } : null);
       },
-      onDrop: (e: React.DragEvent) => {
+      onDrop: (e: React.DragEvent<HTMLElement>) => {
         const source = readLibraryDrag(e.dataTransfer.getData(libraryDragType));
         if (!source || busy) return;
         e.preventDefault();
         e.stopPropagation();
-        const rect = e.currentTarget.getBoundingClientRect();
         const key = source.kind + ":" + source.id;
-        const placement = inspectLibraryRowPlacement(
-          libraryNodeList,
-          key,
-          id,
-          (e.clientY - rect.top) / rect.height,
-        );
-        if (!placement || !("parent" in placement)) {
-          finishLibraryDrag();
-          return;
-        }
-        void performLibraryMove(key, undefined, placement.parent, placement.before);
+        const placement = placementAt(e, key, e.currentTarget);
+        finishLibraryDrag();
+        if (placement && "parent" in placement)
+          void performLibraryMove(key, undefined, placement.parent, placement.before);
       },
     };
   }
-  const [libraryDrag, setLibraryDrag] = useState<LibraryDrag | null>(null);
-  const [libraryDropTarget, setLibraryDropTarget] = useState<string | null | undefined>(undefined);
-  const finishLibraryDrag = () => {
-    setLibraryZone(null);
-    setLibraryDrag(null);
-    setLibraryDropTarget(undefined);
-  };
-  function startLibraryDrag(e: React.DragEvent, item: LibraryDrag) {
+  function startLibraryDrag(e: React.DragEvent<HTMLElement>, item: LibraryDrag) {
     if (busy || !user || user.must_change) {
       e.preventDefault();
       return;
     }
     e.dataTransfer.setData(libraryDragType, JSON.stringify(item));
     e.dataTransfer.effectAllowed = "move";
-    setLibraryDrag(item);
+    setLibraryDrag(item, e.currentTarget);
+    if (e.dataTransfer.setDragImage) {
+      const carry = createDragCarry(e.currentTarget, e, { className: "library-row-carry" });
+      if (carry) {
+        nativeCarry.current = carry;
+        e.dataTransfer.setDragImage(carry.element, carry.offsetX, carry.offsetY);
+        requestAnimationFrame(() => { carry.remove(); if (nativeCarry.current === carry) nativeCarry.current = null; });
+      }
+    }
   }
   async function moveLibraryItem(item: LibraryDrag, target: string | null) {
     await performLibraryMove(

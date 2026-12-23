@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { ChevronUp, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { nodeIndex } from "../../../../domain/trees/model";
 import { useInterfaceProfile } from "../../../preferences/hooks/useInterfaceProfile";
+import { DirectEntryToggle, useDirectEntry } from "../DirectEntry";
 import ViewFormatControl from "./ViewFormatControl";
 import { useWorkspace } from "../../../../workspace/context";
 
@@ -48,7 +49,9 @@ export default function CanvasActions({
     $tr,
   } = useWorkspace();
   const checkbox = useRef<HTMLInputElement>(null);
-  const showSelection = canEdit && part !== "view";
+  const entry = useDirectEntry();
+  const selectionEnabled = canEdit && !entry?.active && part !== "view";
+  const showSelection = part !== "view" && (fullscreen || selectionEnabled);
   const showViewTools = part !== "selection";
   const showParent = !flatShortcutView && showViewTools && (view === "grid" || view === "slides");
   const parent = showParent && scope && tree ? nodeIndex(tree.nodes).byId.get(scope) : null;
@@ -56,7 +59,7 @@ export default function CanvasActions({
     (!flatShortcutView || groupedShortcutView) &&
     showViewTools &&
     (view === "tree" || view === "table");
-  const available = !showSelection
+  const available = !showSelection || !canEdit
     ? []
     : view === "tree"
       ? outlineRows.map(({ node }) => node)
@@ -109,10 +112,11 @@ export default function CanvasActions({
       {...managedShortcutProps($tr(messages.selectAll), "selectAll", shortcuts)}
       data-tree-select-all
       checked={allSelected}
-      disabled={!available.length}
-      onChange={() =>
-        setMultiIds(allSelected ? new Set() : new Set(available.map((node) => node.id)))
-      }
+      disabled={!selectionEnabled || !available.length}
+      onChange={() => {
+        if (selectionEnabled && available.length)
+          setMultiIds(allSelected ? new Set() : new Set(available.map((node) => node.id)));
+      }}
     />
   );
   return (
@@ -126,9 +130,6 @@ export default function CanvasActions({
         ) : (
           selectAll
         ))}
-      {fullscreen && !showSelection && (
-        <span className="fullscreen-selection-spacer" aria-hidden="true" />
-      )}
       {(showParent || showExpansion) && (
         <button
           type="button"
@@ -144,10 +145,8 @@ export default function CanvasActions({
           {labeled && <span className="workspace-action-label">{levelActionLabel}</span>}
         </button>
       )}
-      {fullscreen && !showParent && !showExpansion && (
-        <span className="fullscreen-level-spacer" aria-hidden="true" />
-      )}
       {showViewTools && shows("formatting") && <ViewFormatControl labeled={labeled} />}
+      {showViewTools && <DirectEntryToggle keepVisible={fullscreen} />}
     </div>
   );
 }

@@ -6,14 +6,26 @@ import Dialog from "../../../../shared/ui/Dialog";
 import ConfirmationContent from "../../../../shared/ui/ConfirmationContent";
 import ActionButton from "../../../../shared/ui/ActionButton";
 export default function LeaveTreeDialog() {
-  const { $tr, leaveOpen, leaving, busy, cancelLeave, resolveLeave, error, owned, proposesEdits } =
-    useWorkspace();
+  const {
+    $tr,
+    leaveOpen,
+    leaving,
+    busy,
+    cancelLeave,
+    resolveLeave,
+    error,
+    owned,
+    proposesEdits,
+    savingInPlace,
+  } = useWorkspace();
   if (!leaveOpen) return null;
   const disabled = leaving || busy;
   return (
     <Dialog open title={$tr(messages.unsavedChanges)} busy={disabled} onCloseRequest={cancelLeave}>
       <ConfirmationContent
-        question={$tr(messages.whatWouldYouLikeToDoWith)}
+        question={$tr(
+          savingInPlace ? messages.unsavedChangesSaveOptions : messages.whatWouldYouLikeToDoWith,
+        )}
         details={
           error && (
             <p className="form-error" role="alert">

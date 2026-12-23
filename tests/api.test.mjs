@@ -186,6 +186,29 @@ for(const type of ['content','tasks','knowledge','properties']){
   r=await request(trees,'DELETE',{id:exampleId},user1);assert.equal(r.status,200);
 }
 console.log('PASS new tree examples persist privately across supported tree types');
+{
+  const { treeCreationExample } = await import('../src/domain/trees/tree-example.ts');
+  const { baseTypes, flatten } = await import('../src/domain/trees/model.ts');
+  const { translateText } = await import('../src/shared/i18n/i18n.ts');
+  const t = (message, ...args) => translateText(message, 'en', args);
+  const options = { nodes: 1000, depth: 8, properties: 20, relations: 235, shortcuts: 180, valueType: 'mixed' };
+  const generated = treeCreationExample(true, 'tasks', baseTypes, t, options);
+  r = await request(trees, 'POST', { name: 'Large configurable sample', type: 'tasks', ...generated }, user1);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const id = r.body.id;
+  r = await request(trees, 'GET', null, user1, '?id=' + id);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.nodes.length, options.nodes);
+  assert.equal(r.body.nodes.filter(n => n.shortcutTo).length, options.shortcuts);
+  assert.equal(r.body.nodes.filter(n => n.relationTypeId).length, options.relations);
+  assert.equal(Math.max(...flatten(r.body.nodes).map(row => row.depth)) + 1, options.depth);
+  assert.equal(r.body.propertyDefinitions.length, options.properties);
+  assert.equal(r.body.relationTypes.length, 3);
+  assert.equal((await request(trees, 'GET', null, user2, '?id=' + id)).status, 404);
+  assert.equal((await request(trees, 'DELETE', { id }, user1)).status, 200);
+}
+console.log('PASS configurable 1,000-node sample persists with its properties, links and shortcuts');
+
 const imageMediaId = crypto.randomUUID(), pdfMediaId = crypto.randomUUID(), unknownMediaId = crypto.randomUUID();
 const addMedia = sqlite.prepare("INSERT INTO media(id,owner,mime) VALUES (?,?,?)");
 addMedia.run(imageMediaId,"owner-only-fixture","image/png");
@@ -240,9 +263,10 @@ globalThis.fetch=originalFetch;
 console.log('PASS upgrades: hashed one-use email tokens, delivery adapter, expiry/replay rejection, password reset and session revocation, unconfigured-service behavior, 12000-node UTF-8 chunk round trip, chatbot ownership and plan validation');
 // Shared typed definitions are tree-owned; nodes can supply values but cannot define fields.
 const definitions=[{id:'cost',name:'Cost',type:'number',options:[],children:[]},{id:'state',name:'State',type:'select',options:['Open','Closed'],children:[]},{id:'details',name:'Details',type:'tree',options:[],children:[{id:'weight',name:'Weight',type:'number',options:[],children:[]}]}];
-const typedNode={...node('typed-root',null,'category'),props:[{id:'cost',name:'Cost',value:'10.5',children:[]},{id:'state',name:'State',value:'Open',children:[]},{id:'details',name:'Details',value:'',children:[{id:'weight',name:'Weight',value:'0',children:[]}]}]};
+const canonicalDefs=definitions.map(d=>d.type==='tree'?{...d,type:'text'}:d);
+const typedNode={...node('typed-root',null,'category'),props:[{id:'cost',name:'Cost',value:'10.5',children:[]},{id:'state',name:'State',value:'Open',children:[]},{id:'details',name:'Details',value:'Parent value',children:[{id:'weight',name:'Weight',value:'0',children:[]}]}]};
 r=await request(trees,'POST',{name:'Typed',type:'content',propertyDefinitions:definitions,nodes:[typedNode]},upgradedUser);assert.equal(r.status,201);const typedId=r.body.id;
-r=await request(trees,'GET',null,upgradedUser,'?id='+typedId);assert.deepEqual(r.body.propertyDefinitions,definitions);assert.equal(r.body.nodes[0].props[2].children[0].value,'0');
+r=await request(trees,'GET',null,upgradedUser,'?id='+typedId);assert.deepEqual(r.body.propertyDefinitions,canonicalDefs);assert.equal(r.body.nodes[0].props[2].value,"Parent value");assert.equal(r.body.nodes[0].props[2].children[0].value,'0');
 for(const value of ['not-a-number','Infinity']){r=await request(trees,'POST',{name:'Bad',type:'content',propertyDefinitions:definitions,nodes:[{...typedNode,props:[{id:'cost',name:'Cost',value,children:[]}]}]},upgradedUser);assert.equal(r.status,400);}
 r=await request(trees,'POST',{name:'Bad enum',type:'content',propertyDefinitions:definitions,nodes:[{...typedNode,props:[{id:'state',name:'State',value:'Other',children:[]}]}]},upgradedUser);assert.equal(r.status,400);
 r=await request(trees,'POST',{name:'Unknown field',type:'content',propertyDefinitions:definitions,nodes:[{...typedNode,props:[{id:'unknown',name:'Unknown',value:'x',children:[]}]}]},upgradedUser);assert.equal(r.status,400);
@@ -251,7 +275,7 @@ const renamed=definitions.map(d=>d.id==='cost'?{...d,name:'Price'}:d);
 r=await request(trees,'PUT',{id:typedId,name:'Typed',version:1,nodes:[typedNode],propertyDefinitions:renamed},upgradedUser);assert.equal(r.status,200);
 r=await request(trees,'GET',null,upgradedUser,'?id='+typedId);assert.equal(r.body.nodes[0].props[0].name,'Price');assert.equal(r.body.nodes[0].props[0].value,'10.5');
 r=await request(trees,'PUT',{id:typedId,action:'detach',nodeId:'typed-root',version:2},upgradedUser);assert.equal(r.status,200);const typedDetached=r.body.id;
-r=await request(trees,'GET',null,upgradedUser,'?id='+typedDetached);assert.deepEqual(r.body.propertyDefinitions,renamed);
+r=await request(trees,'GET',null,upgradedUser,'?id='+typedDetached);assert.deepEqual(r.body.propertyDefinitions,renamed.map(d=>d.type==="tree"?{...d,type:"text"}:d));
 r=await request(trees,'POST',{name:'Typed transfer target',type:'content',propertyDefinitions:[],nodes:[]},upgradedUser);const target=r.body.id;
 r=await request(trees,'PUT',{id:target,version:1,action:'transfer',sourceId:typedDetached,sourceVersion:1,nodeId:'typed-root',parentId:null},upgradedUser);assert.equal(r.status,200);
 r=await request(trees,'GET',null,upgradedUser,'?id='+target);assert.equal(r.body.propertyDefinitions[0].name,'Price');assert.equal(r.body.propertyDefinitions[0].type,'number');assert.equal(r.body.nodes[0].props[0].id,r.body.propertyDefinitions[0].id);assert.equal(r.body.nodes[0].props[0].value,'10.5');
@@ -338,6 +362,13 @@ const sharedFavorites='tree:'+sharedForFolder+':favorites',sharedAnswers='tree:'
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedFavorites,value:['shared-root']},upgradedUser)).status,200);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedAnswers,value:{'shared-root':'42'}},upgradedUser)).status,200);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedEffects,value:{strikeDone:false,redBlocked:true}},upgradedUser)).status,200);
+const sharedExam='tree:'+sharedForFolder+':quizExam';
+const examHistory={passed:2,completed:3,settings:{count:5,minimumPercent:80}};
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedExam,value:examHistory},upgradedUser)).status,200);
+assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[sharedExam],examHistory);
+assert.equal((await request(prefs,'GET',null,user2)).body.values[sharedExam],undefined);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedExam,value:examHistory},user2)).status,409);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:sharedExam,value:{passed:4,completed:3}},upgradedUser)).status,400);
 assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[sharedFavorites],['shared-root']);
 assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[sharedAnswers],{'shared-root':'42'});
 assert.deepEqual((await request(prefs,'GET',null,user2)).body.values,{});

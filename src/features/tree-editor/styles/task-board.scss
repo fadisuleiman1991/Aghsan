@@ -50,7 +50,8 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0;
 }
-.task-board .task-board-cards > .node-card {
+.task-board .task-board-cards > .node-card,
+.task-board-carry > .node-card {
   aspect-ratio: auto;
   block-size: 12rem;
 }
@@ -147,32 +148,28 @@
   border: 2px solid var(--error-text);
   background: color-mix(in srgb, var(--error-bg) 34%, transparent);
 }
-.task-board-drag-preview {
-  position: fixed;
-  z-index: 20;
-  pointer-events: none;
-  transform: translate(-50%, calc(-100% - 0.8rem));
-  padding: 0.35rem 0.7rem;
-  max-inline-size: min(50vw, 14rem);
-  border-radius: 7px;
-  border: 1px solid var(--accent);
-  background: var(--panel, Canvas);
-  color: var(--text, CanvasText);
-  opacity: 0.84;
+.task-board .node-card[data-task-carry-origin] {
+  opacity: 0.4;
+}
+
+.task-board-carry-labels {
   display: grid;
+  padding: 0.35rem 0.7rem;
   gap: var(--ui-space-3);
-  box-shadow: 0 4px 12px var(--shadow);
   bdi {
     text-overflow: ellipsis;
     overflow: hidden;
     white-space: nowrap;
   }
 }
-.preference-menu.view-format-popover.task-stage-format {
+.view-format-dialog.task-stage-format {
   --ui-stage-control-size: 32px;
-  inline-size: min(19.5rem, var(--radix-popover-content-available-width, 90vw));
-  max-inline-size: min(19.5rem, var(--radix-popover-content-available-width, 90vw));
-  gap: var(--ui-space-4);
+  --ui-dialog-width: 30rem;
+  .dialog-body,
+  .task-board-format-general {
+    display: grid;
+    gap: var(--ui-space-8);
+  }
 
   .preference-menu-title,
   .task-stage-order-region h3 {
@@ -261,7 +258,7 @@
   }
 }
 @media (pointer: coarse), (max-width: 580px) {
-  .preference-menu.view-format-popover.task-stage-format {
+  .view-format-dialog.task-stage-format {
     --ui-stage-control-size: 36px;
     .column-order-row input {
       font-size: 1rem;

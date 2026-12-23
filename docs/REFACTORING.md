@@ -282,3 +282,25 @@ against displaying an empty switch.
 - Browser fixture: moved the empty value first, pinned and unpinned a numeric
   column, then reset fixed-value order while retaining ordinary column sort.
   Next web milestone: **340**.
+
+## Catch-up: milestones 340, 350, 360, 370, 380, 390 and 400
+
+- Confirmed successful web checkpoints at v340, v350, v360, v370, v380,
+  v390 and v400. Keep v401 (`2db7935a2592d634c29d37c13dcfdb91a3c877cc`)
+  as the rollback checkpoint. No intervening deployment is replaced.
+- Re-ran the source inventory across web routes, app services, domain,
+  features, shared UI and styles, workspace, persisted schema, worker,
+  Android wrapper and tests. The inventory found no higher-layer domain
+  runtime imports. Recent changes concentrate in the edit outline, quiz
+  workflow and card settings; those flows were checked without rewriting
+  their interaction or persistence logic.
+- Moved ordinal localization out of the editor and shared identical translated
+  messages without changing their keys or copy. Replaced an undefined drag
+  radius variable with its existing visual fallback. Updated the workspace
+  fixture to supply the separately stored card flip setting.
+- Synchronized the 84-model references in Arabic, German and English: tree
+  exam plan and private attempt history, saved view snapshots, card metadata
+  and sibling-order flag. No table migration or user-data change. The three
+  practical user guides are unchanged.
+- Centralized the existing install text and kept browser-native picker and bidirectional template content in scope of focused tests.
+- Next successful web milestone: **410**.

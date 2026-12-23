@@ -82,7 +82,7 @@ export function useExportWorkflow({
         archive.scope === "selected" ? selectionFromManagement(tree?.nodes || [], multiIds) : null,
       )
     : "";
-  const [fields, setFields] = useState<{ key: string; labels: Record<string, string> } | null>(
+  const [fields, setFields] = useState<{ key: string; labels: Record<string, string>; parents: Record<string, string | null>; categories: string[] } | null>(
     null,
   );
   useEffect(() => {
@@ -92,7 +92,12 @@ export function useExportWorkflow({
       .then(({ readLibraryFields }) => readLibraryFields(JSON.parse(scopeKey)))
       .then((items) => {
         if (active)
-          setFields({ key: (tree?.id || "") + scopeKey, labels: Object.fromEntries(items) });
+          setFields({
+            key: (tree?.id || "") + scopeKey,
+            labels: Object.fromEntries(items),
+            parents: Object.fromEntries(items.map(([key, , parent]) => [key, parent ?? null])),
+            categories: items.filter(([, , , category])=>category).map(([key])=>key),
+          });
       })
       .catch(() => {});
     return () => {
@@ -100,8 +105,9 @@ export function useExportWorkflow({
     };
   }, [scopeKey, tree?.id, tree?.version]);
   const batchLabels = fields?.key === (tree?.id || "") + scopeKey ? fields?.labels : undefined;
+  const batchParents = fields?.key === (tree?.id || "") + scopeKey ? fields?.parents : undefined;
   const archiveKeys = archive
-    ? ["name", "kind", "description", "color", "image", "status", ...Object.keys(batchLabels || {})]
+    ? ["name", "kind", "description", "color", "image", "status", ...Object.keys(batchLabels || {}).filter(key => !fields?.categories.includes(key))]
     : keys;
   async function exportFile(
     format: string,
@@ -173,6 +179,7 @@ export function useExportWorkflow({
           popup,
           target,
           setPreparedWord,
+          tree.nodes,
         ),
       );
     });
@@ -184,6 +191,7 @@ export function useExportWorkflow({
     canSortExport: !!compareExportNodes,
     archiveKeys,
     archiveLabels: batchLabels,
+    archiveParentKeys: batchParents,
     setExportOptions,
     columns,
     setColumns,

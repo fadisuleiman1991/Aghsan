@@ -69,9 +69,10 @@ export function moveSelectedBranchesOneLevel(
           new Set(branches.map((node) => node.id)),
           destination,
           before,
+          validate,
         );
         if (updated === next) return;
-        next = validate(updated);
+        next = updated;
         branches.forEach((node) => moved.add(node.id));
       } catch {
         // An incompatible branch must not stop other eligible ones.
@@ -111,7 +112,7 @@ export function moveSelectedBranchesOneLevel(
       // would violate category/item or advanced-management rules.
       const applyExtras = (ids: string[]) => {
         try {
-          next = validate(relocateSelectedBranches(next, new Set(ids), extrasParent, extrasBefore));
+          next = relocateSelectedBranches(next, new Set(ids), extrasParent, extrasBefore, validate);
         } catch {
           if (ids.length > 1) ids.forEach((id) => applyExtras([id]));
         }

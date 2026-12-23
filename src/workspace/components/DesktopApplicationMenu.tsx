@@ -26,8 +26,10 @@ import { useManagementConfig } from "../../features/app-management/useManagement
 import { interfaceItemHidden } from "../../features/app-management/interface-layout";
 import { viewTabNames } from "../../features/app-management/catalog";
 import { desktopSearchShortcut, viewShortcut } from "../../features/tree-editor/editor-shortcuts";
-import { useTreeCommandActions, useTreeViewCommand } from "../../features/tree-editor/hooks/useTreeCommandActions";
-import { gridColumnOptions } from "../../features/tree-editor/hooks/useViewFormatting";
+import {
+  useTreeCommandActions,
+  useTreeViewCommand,
+} from "../../features/tree-editor/hooks/useTreeCommandActions";
 import { useNodeClipboardCommands } from "../../features/tree-editor/hooks/useNodeClipboardCommands";
 import { useInterfaceProfile } from "../../features/preferences/hooks/useInterfaceProfile";
 import { useSavedState } from "../../features/preferences/settings-store";
@@ -50,12 +52,10 @@ export type DesktopApplicationRoutes = {
 export default function DesktopApplicationMenu({
   application,
   system = false,
-  onCardFaces,
   onLayoutOptions,
 }: {
   application?: DesktopApplicationRoutes;
   system?: boolean;
-  onCardFaces?: () => void;
   onLayoutOptions?: () => void;
 }) {
   const w = useWorkspace();
@@ -98,6 +98,7 @@ export default function DesktopApplicationMenu({
   const chooseView = useTreeViewCommand();
   const nodeCommands = useNodeClipboardCommands();
   const meta = isMetaTree(w.tree);
+  const propertyWorkspace = !!w.propertySource;
   const editable = w.canEdit && !system;
   const canManageAccount = !!w.user && !w.user.must_change;
   const admin = canManageAccount && w.user?.role === "admin";
@@ -199,9 +200,11 @@ export default function DesktopApplicationMenu({
             <>
               {active &&
                 !meta &&
+                !propertyWorkspace &&
                 item(m.saveAsPrivateCopy, { disabled: w.busy, run: () => w.saveAs() })}
               {active &&
                 !meta &&
+                !propertyWorkspace &&
                 item(m.saveACopyUsingCurrentFilters, {
                   disabled: w.busy,
                   run: () => w.saveAs(true),
@@ -225,6 +228,7 @@ export default function DesktopApplicationMenu({
               {w.owned &&
                 !system &&
                 !meta &&
+                !propertyWorkspace &&
                 item(
                   w.tree?.visibility === "public"
                     ? m.makePrivate
@@ -257,6 +261,7 @@ export default function DesktopApplicationMenu({
               {w.owned &&
                 !system &&
                 !meta &&
+                !propertyWorkspace &&
                 item(m.desktopImportIntoTree, { disabled: w.busy, run: () => w.startImport(true) })}
             </MenuBranch>
           )}
@@ -281,6 +286,14 @@ export default function DesktopApplicationMenu({
               {item(m.desktopPaste, { ...clipboard.paste, shortcut: "paste" })}
               {item(m.desktopDuplicate, { ...clipboard.duplicate, shortcut: "duplicate" })}
               <MenuDivider />
+              {active &&
+                w.canEdit &&
+                !meta &&
+                (w.view === "tree" || w.view === "table") &&
+                item(m.directEntry, {
+                  disabled: w.busy,
+                  run: () => activate("[data-direct-entry-toggle]"),
+                })}
               {item(m.addNode, { ...commands.add, shortcut: "add" })}
               {item(m.addBranch, {
                 disabled: !editable || !target || w.busy,
@@ -301,21 +314,24 @@ export default function DesktopApplicationMenu({
               <MenuDivider />
               {shows("schema") &&
                 item(m.treeProperties, {
-                  disabled: !active || meta || w.busy,
+                  disabled: !active || w.busy || propertyWorkspace,
                   run: nav("properties"),
                 })}
               {shows("schema") &&
                 item(m.nodeLevels, {
-                  disabled: !editable || meta || w.busy,
+                  disabled: !editable || meta || w.busy || propertyWorkspace,
                   run: nav("nodeLevels"),
                 })}
               {shows("schema") &&
                 item(m.relationTypes, {
                   icon: Link2,
-                  disabled: !editable || meta || w.busy,
+                  disabled: !editable || meta || w.busy || propertyWorkspace,
                   run: nav("relationTypes"),
                 })}
-              {item(m.rename, { disabled: !w.owned || meta || w.busy, run: nav("treeName") })}
+              {item(m.rename, {
+                disabled: !w.owned || meta || w.busy || propertyWorkspace,
+                run: nav("treeName"),
+              })}
               {item(m.desktopTreeSettings, { disabled: !active || w.busy, run: nav("treeOps") })}
             </>
           )}
@@ -361,24 +377,10 @@ export default function DesktopApplicationMenu({
             run: () => activate(quick + "[data-level-action]"),
           })}
           {shows("formatting") &&
-            (active && w.view === "grid" && !w.taskBoard ? (
-              <MenuBranch label={t(m.cardsPerRow)} icon={icons[m.cardsPerRow]}>
-                {gridColumnOptions.map((count) => (
-                  <MenuItem
-                    key={count}
-                    label={count ? new Intl.NumberFormat(language).format(count) : t(m.automatic)}
-                    icon={LayoutGrid}
-                    active={(w.gridColumns || 0) === count}
-                    run={() => w.setGridColumns(count)}
-                  />
-                ))}
-              </MenuBranch>
-            ) : (
-              item(m.desktopViewFormat, {
-                disabled: !active,
-                run: () => activate(quick + "[data-desktop-menu-view-format]"),
-              })
-            ))}
+            item(m.desktopViewFormat, {
+              disabled: !active,
+              run: () => activate(quick + "[data-desktop-menu-view-format]"),
+            })}
           {item(m.searchNodes, {
             disabled: !active,
             shortcut: !system || w.layoutHistory ? "search" : undefined,
@@ -401,12 +403,6 @@ export default function DesktopApplicationMenu({
               active: w.favoritesOnly,
               shortcut: !system || w.layoutHistory ? "favorites" : undefined,
               run: () => activate(utility("favorites")),
-            })}
-          {shows("cardFaces") &&
-            (onCardFaces || !system) &&
-            item(m.slideAndGridCardFaces, {
-              disabled: !active,
-              run: onCardFaces ?? nav("cardFaces"),
             })}
           {active && !system && audit && toolAvailable("translation") && (
             <MenuBranch

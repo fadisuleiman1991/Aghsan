@@ -14,13 +14,13 @@ export function nodeIndex(nodes: Node[]): Index {
     siblings.push(n);
     byParent.set(n.parentId, siblings);
   }
-  for (const siblings of byParent.values())
-    siblings.sort(
-      (a, b) =>
-        (a.kind === "category" ? 0 : 1) - (b.kind === "category" ? 0 : 1) ||
-        a.order - b.order ||
-        a.name.localeCompare(b.name),
+  for (const siblings of byParent.values()) {
+    const manual = siblings.some((node) => node.preserveSiblingOrder);
+    siblings.sort((a, b) =>
+      (manual ? 0 : Number(a.kind === "item") - Number(b.kind === "item")) ||
+      a.order - b.order || a.name.localeCompare(b.name),
     );
+  }
   index = { byId, byParent };
   indexes.set(nodes, index);
   return index;

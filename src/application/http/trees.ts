@@ -1,3 +1,5 @@
+import { summarizeTreeActivity } from "../../domain/trees/activity";
+import { activityRevisionGuard, activityStatements } from "../../infrastructure/cloudflare/tree-activity";
 import { saveCollaborativeEdit } from "../tree-collaboration-service";
 import {
   validatePropertyLevels,
@@ -9,6 +11,7 @@ import {
   validateNodeRelations,
 } from "../../domain/trees/node-relations";
 import { normalizeNodeLevels, validateRankedTree } from "../../domain/trees/node-levels";
+import { normalizeExamPlan } from "../../domain/trees/quiz-exam-plan";
 import { validateTaskStages } from "../../domain/trees/task-stages";
 import { attachNodeAudit, separateNodeAudit, stampNodeAudit } from "../../domain/trees/node-audit";
 import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
@@ -38,6 +41,7 @@ import {
   storeNodes,
   readNodeLevels,
   readRelationTypes,
+  readExamPlan,
 } from "../../infrastructure/cloudflare/server";
 import { validateNodes, baseTypes, descendants, treeColor } from "../../domain/trees/model";
 async function availableTreeType(type: unknown, owner: string) {
@@ -91,6 +95,7 @@ export async function POST(r: Request) {
       stampNodeAudit(nodes, [], {}, now, actor),
       nodeLevels,
       relationTypes,
+      normalizeExamPlan(b.examPlan),
     );
     const insert = db()
       .prepare(
@@ -109,16 +114,36 @@ export async function POST(r: Request) {
         taskStages ? JSON.stringify(taskStages) : null,
         now,
       );
-    if (Object.keys(variants).length) {
-      await db().batch([
-        insert,
-        insertLibraryName("tree", u!.id, id, { source: b.name.trim(), variants }),
-      ]);
-    } else await insert.run();
+    await db().batch([
+      insert,
+      ...(Object.keys(variants).length
+        ? [insertLibraryName("tree", u!.id, id, { source: b.name.trim(), variants })]
+        : []),
+      ...activityStatements({
+        treeId: id, at: now, kind: "save", actor: await readAuditActor(u!.id),
+        summary: summarizeTreeActivity([], nodes),
+        guard: { sql: "EXISTS (SELECT 1 FROM trees WHERE id=?)", args: [id] },
+      }),
+    ]);
     return reply({ id }, 201);
   } catch (e) {
     return fail(e instanceof Error ? e.message : messages.createFailed);
   }
+}
+async function updateTreeSharing(
+  treeId: string, actorId: string, visibility: string | null, pending: number,
+) {
+  const marker = crypto.randomUUID();
+  const at = Date.now();
+  await db().batch([
+    db().prepare(`UPDATE trees SET visibility=COALESCE(?,visibility),pending=?,version=version+1,updated=?,last_op=?
+      WHERE id=? AND (visibility<>COALESCE(?,visibility) OR pending<>?)`)
+      .bind(visibility, pending, at, marker, treeId, visibility, pending),
+    ...activityStatements({
+      treeId, at, kind: "sharing", actor: await readAuditActor(actorId),
+      guard: activityRevisionGuard(treeId, marker),
+    }),
+  ]);
 }
 export async function PUT(r: Request) {
   try {
@@ -130,10 +155,7 @@ export async function PUT(r: Request) {
       if (u!.role !== "admin") return fail(messages.administratorsOnly, 403);
       const t = await db().prepare("SELECT * FROM trees WHERE id=?").bind(b.id).first<any>();
       if (!t) return fail(messages.notFound, 404);
-      await db()
-        .prepare("UPDATE trees SET visibility=?,pending=0,version=version+1,updated=? WHERE id=?")
-        .bind(b.action === "approve" ? "public" : "private", Date.now(), b.id)
-        .run();
+      await updateTreeSharing(t.id, u!.id, b.action === "approve" ? "public" : "private", 0);
       return reply({ ok: true });
     }
     const t = await ownerTree(b.id, u);
@@ -152,21 +174,21 @@ export async function PUT(r: Request) {
           .first())
       )
         return fail(messages.invalidFolder);
-      const result = await db()
+      const at = Date.now();
+      const marker = crypto.randomUUID();
+      const update = db()
         .prepare(
-          "UPDATE trees SET folder=?,version=version+1,updated=? WHERE id=? AND owner=? AND version=? AND (? IS NULL OR EXISTS (SELECT 1 FROM folders WHERE id=? AND owner=?))",
+          "UPDATE trees SET folder=?,version=version+1,updated=?,last_op=? WHERE id=? AND owner=? AND version=? AND (? IS NULL OR EXISTS (SELECT 1 FROM folders WHERE id=? AND owner=?))",
         )
-        .bind(
-          b.folder || null,
-          Date.now(),
-          t.id,
-          u!.id,
-          b.version,
-          b.folder || null,
-          b.folder || null,
-          u!.id,
-        )
-        .run();
+        .bind(b.folder || null, at, marker, t.id, u!.id, b.version,
+          b.folder || null, b.folder || null, u!.id);
+      const [result] = await db().batch([
+        update,
+        ...((t.folder || null) !== (b.folder || null) ? activityStatements({
+          treeId: t.id, at, kind: "save", actor: await readAuditActor(u!.id),
+          guard: activityRevisionGuard(t.id, marker),
+        }) : []),
+      ]);
       return result.meta.changes
         ? reply({ version: t.version + 1 })
         : fail(messages.saveConflict, 409);
@@ -231,6 +253,7 @@ export async function PUT(r: Request) {
         attachNodeAudit(next, { ...destData.nodeAudit, ...transferredAudit }),
         destLevels,
         mergedRelations,
+        await readExamPlan(t),
       );
       const sourceStored = await storeNodes(
         source.id,
@@ -240,8 +263,11 @@ export async function PUT(r: Request) {
         ),
         sourceLevels,
         sourceRelations,
+        await readExamPlan(source),
       );
       const marker = crypto.randomUUID();
+      const sourceMarker = crypto.randomUUID();
+      const activityActor = await readAuditActor(u!.id);
       const result = await db().batch([
         db()
           .prepare(
@@ -261,36 +287,39 @@ export async function PUT(r: Request) {
           ),
         db()
           .prepare(
-            "UPDATE trees SET data=?,media_refs=?,property_schema=?,version=version+1,updated=? WHERE id=? AND version=? AND EXISTS (SELECT id FROM trees WHERE id=? AND last_op=?)",
+            "UPDATE trees SET data=?,media_refs=?,property_schema=?,version=version+1,updated=?,last_op=? WHERE id=? AND version=? AND EXISTS (SELECT id FROM trees WHERE id=? AND last_op=?)",
           )
           .bind(
             sourceStored.data,
             sourceStored.mediaRefs,
             JSON.stringify(sourceState.propertyDefinitions),
             now,
+            sourceMarker,
             source.id,
             b.sourceVersion,
             t.id,
             marker,
           ),
+        ...activityStatements({
+          treeId: t.id, at: now, kind: "save", actor: activityActor,
+          summary: summarizeTreeActivity(destNodes, next),
+          guard: activityRevisionGuard(t.id, marker),
+        }),
+        ...activityStatements({
+          treeId: source.id, at: now, kind: "save", actor: activityActor,
+          summary: summarizeTreeActivity(sourceNodes, sourceNodes.filter((n) => !branchIds.has(n.id))),
+          guard: activityRevisionGuard(source.id, sourceMarker),
+        }),
       ]);
       if (!result[0].meta.changes) return fail(messages.saveConflict, 409);
       return reply({ id: ids.get(root.id) });
     }
     if (b.action === "requestPublic") {
-      await db()
-        .prepare("UPDATE trees SET pending=1,version=version+1,updated=? WHERE id=?")
-        .bind(Date.now(), b.id)
-        .run();
+      await updateTreeSharing(t.id, u!.id, null, 1);
       return reply({ ok: true });
     }
     if (b.action === "private") {
-      await db()
-        .prepare(
-          "UPDATE trees SET visibility='private',pending=0,version=version+1,updated=? WHERE id=?",
-        )
-        .bind(Date.now(), b.id)
-        .run();
+      await updateTreeSharing(t.id, u!.id, "private", 0);
       return reply({ ok: true });
     }
     if (b.action === "detach") {
@@ -307,12 +336,15 @@ export async function PUT(r: Request) {
         .map((n) => (n.id === root.id ? { ...n, parentId: null, relationTypeId: undefined } : n));
       const id = crypto.randomUUID();
       const now = Date.now();
+      const marker = crypto.randomUUID();
+      const activityActor = await readAuditActor(u!.id);
       const actor = await readAuditActor(u!.id, u!.email);
       const movedAudit = Object.fromEntries(
         branch.map((n) => [n.id, { ...data.nodeAudit[n.id], updatedAt: now, updatedBy: actor }]),
       );
       const nodeLevels = await readNodeLevels(t);
       const relationTypes = await readRelationTypes(t);
+      const examPlan = await readExamPlan(t);
       const destStored = await storeNodes(
         id,
         attachNodeAudit(branch, movedAudit),
@@ -327,6 +359,7 @@ export async function PUT(r: Request) {
         ),
         nodeLevels,
         relationTypes,
+        examPlan,
       );
       // The INSERT is conditional on the same revision as the source update, within one atomic batch.
       const result = await db().batch([
@@ -346,16 +379,27 @@ export async function PUT(r: Request) {
           ),
         db()
           .prepare(
-            "UPDATE trees SET data=?,media_refs=?,property_schema=?,version=version+1,updated=? WHERE id=? AND version=?",
+            "UPDATE trees SET data=?,media_refs=?,property_schema=?,version=version+1,updated=?,last_op=? WHERE id=? AND version=?",
           )
           .bind(
             sourceStored.data,
             sourceStored.mediaRefs,
             JSON.stringify(resolved.propertyDefinitions),
             now,
+            marker,
             t.id,
             b.version,
           ),
+        ...activityStatements({
+          treeId: t.id, at: now, kind: "save", actor: activityActor,
+          summary: summarizeTreeActivity(nodes, nodes.filter((n) => !set.has(n.id))),
+          guard: activityRevisionGuard(t.id, marker),
+        }),
+        ...activityStatements({
+          treeId: id, at: now, kind: "save", actor: activityActor,
+          summary: summarizeTreeActivity([], branch),
+          guard: { sql: "EXISTS (SELECT 1 FROM trees WHERE id=?)", args: [id] },
+        }),
       ]);
       if (!result[0].meta.changes) return fail(messages.saveConflict, 409);
       return reply({ id });
@@ -371,7 +415,7 @@ export async function PUT(r: Request) {
     const propertyDefinitions =
       b.propertyDefinitions === undefined
         ? baseline.propertyDefinitions
-        : validateDefinitions(b.propertyDefinitions);
+        : validateDefinitions(b.propertyDefinitions, baseline.propertyDefinitions);
     const nodes = normalizeProperties(validateNodes(b.nodes), propertyDefinitions);
     if (
       b.folder &&
@@ -391,17 +435,17 @@ export async function PUT(r: Request) {
     const now = Date.now();
     const actor = nodes.length ? await readAuditActor(u!.id, u!.email) : undefined;
     const audited = stampNodeAudit(nodes, baseline.nodes, previous.nodeAudit, now, actor);
-    const nodeLevels =
-      b.nodeLevels === undefined ? await readNodeLevels(t) : normalizeNodeLevels(b.nodeLevels);
+    const [priorLevels, priorRelations, priorExam] = await Promise.all([
+      readNodeLevels(t), readRelationTypes(t), readExamPlan(t),
+    ]);
+    const nodeLevels = b.nodeLevels === undefined ? priorLevels : normalizeNodeLevels(b.nodeLevels);
     validateRankedTree(nodes, nodeLevels);
-    const relationTypes =
-      b.relationTypes === undefined
-        ? await readRelationTypes(t)
-        : normalizeRelationTypes(b.relationTypes);
+    const relationTypes = b.relationTypes === undefined ? priorRelations : normalizeRelationTypes(b.relationTypes);
     validateNodeRelations(nodes, relationTypes);
     validatePropertyLevels(propertyDefinitions, nodeLevels);
     validateRequiredPropertyChanges(nodes, baseline.nodes, propertyDefinitions);
-    const stored = await storeNodes(t.id, audited, nodeLevels, relationTypes);
+    const examPlan = b.examPlan === undefined ? priorExam : normalizeExamPlan(b.examPlan);
+    const stored = await storeNodes(t.id, audited, nodeLevels, relationTypes, examPlan);
     const marker = crypto.randomUUID();
     const update = db()
       .prepare(
@@ -422,22 +466,21 @@ export async function PUT(r: Request) {
         u!.id,
         b.version,
       );
-    const [result] =
-      variants === undefined
-        ? [await update.run()]
-        : await db().batch([
-            update,
-            updateLibraryName(
-              "tree",
-              u!.id,
-              t.id,
-              { source: b.name.trim(), variants },
-              {
-                sql: "EXISTS (SELECT 1 FROM trees WHERE id=? AND owner=? AND last_op=?)",
-                binds: [t.id, u!.id, marker],
-              },
-            ),
-          ]);
+    const summary = summarizeTreeActivity(baseline.nodes, nodes);
+    const changed = Object.values(summary.counts).some(Boolean) ||
+      JSON.stringify([b.name.trim(), b.folder || null, type, color, taskStages, propertyDefinitions, nodeLevels, relationTypes, examPlan]) !==
+      JSON.stringify([t.name, t.folder || null, t.type, t.color, t.task_stages ?? null, baseline.propertyDefinitions, priorLevels, priorRelations, priorExam]);
+    const guard = activityRevisionGuard(t.id, marker);
+    const [result] = await db().batch([
+      update,
+      ...(variants === undefined ? [] : [
+        updateLibraryName("tree", u!.id, t.id, { source: b.name.trim(), variants },
+          { sql: guard.sql, binds: [t.id, marker] }),
+      ]),
+      ...(changed ? activityStatements({
+        treeId: t.id, at: now, kind: "save", actor: await readAuditActor(u!.id), summary, guard,
+      }) : []),
+    ]);
     return result.meta.changes
       ? reply({
           version: t.version + 1,

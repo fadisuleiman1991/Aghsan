@@ -8,6 +8,7 @@ Native Android Java/WebView was selected instead of Capacitor's development `ser
 
 - First-party session cookies, DOM storage and responsive website UI.
 - System file picker without broad storage permissions.
+- The public PDF guide downloads to the system Downloads folder on Android 10+. Older devices and older installed builds retain the document picker. Other exports still use the picker.
 - Chunked Blob export to the Android document picker, retaining the filename and MIME type.
 - Android print service / Save as PDF for the site's HTML print output.
 - System share chooser for canonical tree links; the receiving app is selected by the user.

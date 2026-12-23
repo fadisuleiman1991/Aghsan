@@ -184,7 +184,7 @@
   margin: var(--ui-space-8) 0 0;
 }
 
-.node-card details summary {
+.node-card details summary:not(.property-outline-row) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -201,11 +201,11 @@
   }
 }
 
-.node-card details[open] summary::before {
+.node-card details[open] summary:not(.property-outline-row)::before {
   content: "−";
 }
 
-.node-card details summary > span {
+.node-card details summary:not(.property-outline-row) > span {
   margin-inline-start: auto;
   background: var(--count-bg);
   padding: 0 var(--ui-space-6);
@@ -242,11 +242,26 @@
   margin-block: var(--ui-space-8);
 }
 .card-faces-editor {
-  padding-block: var(--ui-space-8);
+  border-block-start: 1px solid var(--border);
+  margin-block-start: var(--ui-space-12);
+  padding-block: var(--ui-space-12) var(--ui-space-8);
 
   & summary {
     cursor: pointer;
   }
+}
+.card-face-copy-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card-face-title-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-4);
 }
 .card-field-editor {
   padding-block: var(--ui-space-8);
@@ -449,4 +464,258 @@
 .media-image-preview-trigger:focus-visible > img {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+.quiz-exam-setup {
+  display: grid;
+  gap: var(--ui-space-12);
+}
+.quiz-exam-setup label {
+  display: grid;
+  gap: var(--ui-space-4);
+}
+.quiz-exam-actions {
+  flex-wrap: wrap;
+  margin-block-start: var(--ui-space-8);
+}
+.quiz-exam-media {
+  block-size: min(36dvh, 18rem);
+  object-fit: contain;
+}
+
+.app-dialog.quiz-exam-active {
+  block-size: min(42rem, calc(100dvh - var(--ui-space-24)));
+}
+.quiz-exam-answer-count {
+  margin: 0 0 var(--ui-space-4);
+  font-size: 0.875rem;
+}
+.quiz-exam-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max(var(--ui-dialog-action-min), 2.75rem);
+  gap: var(--ui-space-4);
+}
+.quiz-exam-nav > * {
+  justify-content: center;
+  min-block-size: var(--ui-dialog-action-min);
+  min-inline-size: 0;
+  white-space: normal;
+  text-align: center;
+}
+:dir(rtl) .quiz-exam-direction { rotate: 180deg; }
+.quiz-exam-history > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+}
+.quiz-exam-history-entry {
+  border-block-start: 1px solid var(--border);
+  padding-block: var(--ui-space-6);
+}
+.quiz-exam-history-entry > summary { cursor: pointer; }
+
+.card-side-settings {
+  min-inline-size: 0;
+
+  .card-face-title-choice {
+    flex-wrap: wrap;
+  }
+
+  .card-side-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-4);
+    margin-inline-start: auto;
+  }
+
+  .column-visibility-option {
+    flex: 1;
+    min-inline-size: 0;
+    border-block-end: 0;
+  }
+}
+
+.card-template-editor {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--ui-space-12);
+
+  textarea {
+    inline-size: 100%;
+    box-sizing: border-box;
+  }
+
+  [data-card-template-active] textarea {
+    border-color: var(--accent);
+  }
+}
+
+.card-face-template {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card-template-back-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  margin-block-end: var(--ui-space-4);
+
+  &[aria-expanded="true"] svg {
+    rotate: 180deg;
+  }
+}
+
+.card-reset-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  margin-block: var(--ui-space-8);
+}
+
+.card-setting-sections {
+  display: grid;
+  gap: var(--ui-space-6);
+}
+
+.card-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-8) var(--ui-space-12);
+  border-block-start: 1px solid var(--border);
+  padding-block-start: var(--ui-space-8);
+}
+
+.app-dialog.full-node-dialog {
+  --ui-dialog-viewport-inset: var(--ui-space-6);
+  --ui-dialog-padding: var(--ui-space-6);
+}
+
+.full-node-dialog .node-card {
+  border: 0;
+  border-radius: 0;
+  background: var(--color-clear);
+  cursor: default;
+}
+.full-node-dialog .node-card > .card-body { padding: 0; }
+
+.full-node-property-groups {
+  --ui-property-outline-depth: 0;
+  container-type: inline-size;
+  min-inline-size: 0;
+  user-select: text;
+  cursor: default;
+
+  // Native summaries do not get the ordinary card's +/- marker or count chip.
+  // Explicit grid areas also prevent any incidental content shifting a label
+  // into the narrow disclosure track.
+  .property-outline-row {
+    --ui-property-indent: min(var(--ui-node-indent), calc(4px + var(--ui-property-outline-depth) * 3cqi));
+    display: grid;
+    grid-template-columns: 20px 18px minmax(0, 1fr);
+    grid-template-areas: "disclosure kind label";
+    align-items: start;
+    gap: var(--ui-space-2) var(--ui-space-4);
+    min-block-size: var(--ui-control-height);
+    padding-block: var(--ui-space-2);
+    padding-inline-start: var(--ui-property-indent);
+    padding-inline-end: 0;
+    border-inline-start: 0;
+    margin: 0;
+    font-weight: normal;
+  }
+
+  // Align values at the same logical column, allowing very deep labels or
+  // narrow dialogs to wrap without sacrificing the outline indentation.
+  .property-outline-content {
+    grid-area: label;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--ui-space-12);
+    min-inline-size: 0;
+  }
+
+  summary.property-outline-row {
+    list-style: none;
+    cursor: pointer;
+  }
+  summary.property-outline-row::-webkit-details-marker { display: none; }
+  summary.property-outline-row::before { content: none; }
+  details > summary.property-outline-row { justify-content: start; }
+  details[open] > summary.property-outline-row .disclosure svg { transform: rotate(-90deg); }
+
+  [data-property-outline-kind="category"] > summary.property-outline-row .node-name {
+    color: var(--text);
+    font-weight: 600;
+  }
+  [data-property-outline-kind="heading"] > summary.property-outline-row .node-name {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+
+  .node-name, .property-outline-value {
+    min-inline-size: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.45;
+    font-size: 0.875rem;
+  }
+
+  .disclosure { grid-area: disclosure; }
+  .kind-icon { grid-area: kind; color: var(--icon); padding-block-start: var(--ui-space-3); }
+  .property-outline-content > :is(.node-name, .property-outline-value) {
+    flex: 0 1 auto;
+    max-inline-size: 100%;
+  }
+  [data-property-outline-value] .property-outline-content > .node-name {
+    color: var(--property-label-text);
+    // Deduct the disclosure, kind, gaps and depth so sibling and nested
+    // value columns remain vertically aligned whenever space permits.
+    flex: 0 1 max(4rem, calc(52cqi - 20px - 18px - 2 * var(--ui-space-4) - var(--ui-property-indent) - var(--ui-space-12)));
+  }
+  .property-outline-content > .property-outline-value {
+    flex: 1 1 7rem;
+    color: var(--text);
+    padding-block: var(--ui-space-3);
+  }
+  // Multiline fields keep the same logical start as their labels (LTR/RTL)
+  // instead of squeezing prose into the scalar-value column.
+  [data-property-outline-multiline] .property-outline-content > :is(.node-name, .property-outline-value) {
+    flex: 0 0 100%;
+  }
+  .property-outline-options {
+    list-style: disc outside;
+    display: grid;
+    gap: var(--ui-space-3);
+    margin: 0;
+    padding: 0;
+    padding-inline-start: 1.2em;
+    text-align: start;
+  }
+  .property-outline-value > * { max-inline-size: 100%; }
+  // Media needs its own full-width line rather than a tiny neighboring column.
+  .property-outline-value:has(:is(.media-image-preview-trigger, .media-attachment, img, video, audio, iframe)) {
+    flex-basis: 100%;
+  }
+  .property-outline-value .node-image { inline-size: 100%; block-size: auto; }
+}
+
+.card-faces-editor[data-card-settings-read-only] {
+  .card-setting-sections,
+  .card-settings-actions {
+    filter: grayscale(1);
+    color: var(--muted);
+  }
+
+  .dialog-advanced-toggle,
+  .card-side-settings legend,
+  .card-template-editor legend {
+    color: var(--muted);
+  }
 }

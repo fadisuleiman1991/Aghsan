@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "أغصان",
+  "short_name": "أغصان",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#17382e",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/icons/aghsan-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/aghsan-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "lang": "ar",
+  "dir": "rtl"
+}

@@ -5,10 +5,9 @@ import type { TreeSort } from "../fixed-value-order";
 import {
   cycleColumnSort,
   moveSortPriority,
-  pinnedSortColumns,
   setColumnValueOrder,
-  toggleSortPin,
   treeSortColumns,
+  toggleSimpleColumnSort,
 } from "../sort-priority";
 
 /** The table remembers value order per tree; the current view owns the active sort. */
@@ -22,7 +21,6 @@ export function useTableSorting(
     {},
   );
   const columns = treeSortColumns(sort);
-  const pinned = pinnedSortColumns(sort);
 
   function sortForColumn(key: string, supportsValueOrder: boolean) {
     const criterion = columns.find((column) => column.key === key);
@@ -58,14 +56,14 @@ export function useTableSorting(
 
     return {
       criterion,
-      priority: pinned.findIndex((column) => column.key === key),
+      priority: columns.findIndex((column) => column.key === key),
       ariaSort,
       valueOrder,
+      simpleCycle: () => setSort(current => toggleSimpleColumnSort(current, key)),
       cycle: () => setSort((current) => cycleColumnSort(current, key, rememberedOrder)),
-      togglePin: () => setSort((current) => toggleSortPin(current, key, rememberedOrder)),
       reorder: (index: number) => setSort((current) => moveSortPriority(current, key, index)),
     } as const;
   }
 
-  return { sortForColumn, pinnedCount: pinned.length };
+  return { sortForColumn, pinnedCount: columns.length };
 }

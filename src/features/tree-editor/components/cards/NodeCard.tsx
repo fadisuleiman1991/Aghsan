@@ -1,10 +1,12 @@
 "use client";
+import { isPropertyTree } from "../../../../domain/properties/property-tree";
 import { TaskCollaborationFields } from "../tasks/TaskCollaboration";
 import {
   propertyApplies,
   visibleProperties,
 } from "../../../../domain/properties/property-applicability";
 import { nodeLevelName } from "../../../../domain/trees/node-levels";
+import { isInterfaceConditionColumn } from "../../../app-management/interface-condition-keys";
 import { useSystemNodeContext } from "../../../app-management/SystemNodeContext";
 import { messages } from "../../../../shared/i18n/translations";
 import { isMetaTree } from "../../../../domain/meta/meta-tree";
@@ -13,13 +15,18 @@ import { usePreferences } from "../../../preferences/preferences";
 import {
   defaultCardFaces,
   cardFacesPreferenceKey,
+  cardFacesForView,
   cardFields,
   isCardMetadataField,
   cardValue,
   cardExpression,
+  cardTemplateParts,
+  hasDefaultCardSide,
+  hasPreviousQuizPreset,
+  studioFace,
 } from "../../../../domain/trees/card-faces";
-import { shortcutOriginalColumn } from "../../../../domain/trees/node-shortcuts";
-import type { CardFaces } from "../../../../domain/trees/card-faces";
+import { shortcutOriginalColumn, shortcutsTo } from "../../../../domain/trees/node-shortcuts";
+import type { CardFaces, CardFacesSettings } from "../../../../domain/trees/card-faces";
 import NodeDragHandle from "../outline/NodeDragHandle";
 import NodeSelection from "../NodeSelection";
 import CardActionFooter from "./CardActionFooter";
@@ -38,8 +45,12 @@ import { useNodeTypeState } from "../fields/NodeTypeProvider";
 import NodeActions from "../node-actions/NodeActions";
 import MediaPreview from "./MediaPreview";
 import PropertyList from "../fields/PropertyList";
+import ReadOnlyPropertyTree, { type PropertyOutlineNode } from "../fields/ReadOnlyPropertyTree";
+import { quizOptionValues } from "../../../../domain/trees/quiz-columns";
 import { translatedTreeText } from "../../../../domain/trees/translated-tree-text";
-import { definitionColumns } from "../../../../domain/properties/tree-properties";
+import { groupedPropertyFields, type PropertyFieldNode } from "../../property-field-tree";
+import { localizedPropertyValue } from "../../../../domain/properties/localized-tree-properties";
+import { definitionEntries, type PropertyDefinition } from "../../../../domain/properties/tree-properties";
 
 export default function NodeCard({
   node: n,
@@ -49,6 +60,7 @@ export default function NodeCard({
   onOpenFullDetails,
   staticDetails = false,
   taskBoard = false,
+  pinchPreview = false,
   taskBoardTarget,
 }: {
   node: Node;
@@ -57,6 +69,7 @@ export default function NodeCard({
   onOpenFullDetails?: (node: Node) => void;
   staticDetails?: boolean;
   taskBoard?: boolean;
+  pinchPreview?:boolean;
   taskBoardTarget?: {
     zone?: "before" | "inside" | "after";
     horizontal?: boolean;
@@ -81,28 +94,41 @@ export default function NodeCard({
     setNodeDropTarget,
     finishNodeDrag,
     view,
+    gridFlipOnClick,
+    slideFlipOnClick,
     setSelected,
     $tr,
     types,
     tree,
     openNodeShortcut,
+    depth,
     shortcutTarget,
     showProps,
     setShowProps,
     cell,
+    cardColumnKeys: keys,
+    label: columnLabel,
     builtInCardFields,
+    outlineFormat,
   } = useWorkspace();
   const { activeLanguage, dataDictionary } = usePreferences();
   const nodeTypeState = useNodeTypeState();
   const system = useSystemNodeContext();
-  const [faces] = useSavedState<CardFaces>(cardFacesPreferenceKey(tree?.id), defaultCardFaces);
+  const [faceSettings] = useSavedState<CardFacesSettings>(
+    cardFacesPreferenceKey(tree?.id),
+    defaultCardFaces,
+  );
+  const faces = cardFacesForView(faceSettings, view === "slides" ? "slides" : "grid");
   const [touchPointer, setTouchPointer] = useState(false);
   const pickupSurface = useRef<HTMLElement>(null);
   const pickupSuppress = useRef(false);
+  const cardPress = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const lastTap = useRef<{ key: string; time: number; x: number; y: number } | null>(null);
   const slidePreview = !inspector && view === "slides";
   const preview = slidePreview || (!inspector && view === "grid");
-  useCardTouchScroll(pickupSurface, preview);
+  const flipOnBody = preview && !staticDetails &&
+    (slidePreview ? slideFlipOnClick === true : gridFlipOnClick === true);
+  useCardTouchScroll(pickupSurface, preview && !pinchPreview);
   const isCardBodyTarget = (target: EventTarget | null) =>
     !(target as Element | null)?.closest?.(
       "button,a,input,select,textarea,label,summary,[contenteditable],[role=button],video,audio,iframe",
@@ -114,14 +140,26 @@ export default function NodeCard({
     flip,
     complete,
   } = useCardFlip(cardFace === "description", (tree?.id || "") + ":" + n.id, view === "slides");
-  const fields = faces[descriptionFace ? "back" : "front"];
+  const side = descriptionFace ? "back" : "front";
+  const studio = studioFace(faces.studio?.[side]);
+  const studioActive = preview && !staticDetails && studio.enabled;
+  const quizTree = !!nodeTypeState?.quiz;
+  const isQuizQuestion = quizTree && n.kind === "item" && !!n.quiz?.prompt.trim();
+  const previousQuizPreset = quizTree && hasPreviousQuizPreset(faces);
+  const fields = (previousQuizPreset ? defaultCardFaces[side] : faces[side])
+    .filter((field) => !field.hidden && !(isQuizQuestion && field.key === "description" &&
+      (previousQuizPreset || hasDefaultCardSide(faces, side))));
   const schema = tree?.propertyDefinitions || [];
-  const columnDefinitions = definitionColumns(schema);
+  const columnDefinitions = definitionEntries(schema);
   const definitions = cardFields(schema, activeLanguage);
   const fieldDefinitions = new Map(
     columnDefinitions.map(({ definition }) => [definition.id, definition]),
   );
-  const visibleProps = visibleProperties(n.props, fieldDefinitions, n);
+  const occurrenceField = (key: string) => isInterfaceConditionColumn(tree?.id,key);
+  const visibleProps = [
+    ...visibleProperties(n.props, fieldDefinitions, n),
+    ...n.shortcutTo ? n.props.filter(p=>occurrenceField("p:"+p.id)) : [],
+  ];
   const propertyTypes = new Map(
     columnDefinitions.map(({ definition }) => [definition.id, definition.type]),
   );
@@ -130,7 +168,7 @@ export default function NodeCard({
   const layoutMovable = !inspector && !!system?.movable?.(n.id);
   const selection = !inspector && (canEdit || layoutMovable) && (
     <label className="card-selection" onClick={(e) => e.stopPropagation()}>
-      <NodeSelection id={n.id} name={name} includeBranch={!layoutMovable} />
+      <NodeSelection id={n.id} name={name} includeBranch={!layoutMovable && !flatShortcutView} />
     </label>
   );
   const metadata = isMetaTree(tree) && n.kind === "item" && (
@@ -192,27 +230,28 @@ export default function NodeCard({
         <span>{nodeLevelName(n, tree?.nodeLevels, $tr, activeLanguage)}</span>
       </div>
     ));
-  const metadataValue = (key: string) =>
-    builtInCardFields?.some((field) => field.key === key) ? cell(n, key) : "";
+  const available = new Set([...(keys ?? []), ...definitions.map(({ key }) => key),
+    ...(builtInCardFields ?? []).map(({ key }) => key)]);
+  const metadataValue = (key: string) => available.has(key) ? cell(n, key) : "";
+  const additionalValue = (key: string) =>
+    !available.has(key) ? "" : keys?.includes(key) ? cell(n, key) : undefined;
   const contentFor = (list: CardFaces["front"]) => {
     const rows = list.map((field) => {
-      if (field.key === "image") return null;
+      if (!available.has(field.key)) return null;
+      if (field.key === "image") return <React.Fragment key={field.key}>{imageFor([field])}</React.Fragment>;
       const isBuiltIn = isCardMetadataField(field.key);
-      if (n.shortcutTo && !isBuiltIn) return null;
-      if (isBuiltIn && !builtInCardFields?.some((f) => f.key === field.key)) return null;
-      if (
-        field.key.startsWith("p:") &&
-        !propertyApplies(fieldDefinitions.get(field.key.slice(2)), n)
-      )
-        return null;
-      const value = isBuiltIn
-        ? metadataValue(field.key)
-        : cardValue(n, field.key, activeLanguage, propertyTypes, dataDictionary, fieldDefinitions);
+      if (n.shortcutTo && !isBuiltIn && !occurrenceField(field.key)) return null;
+      if (field.key.startsWith("p:") && !occurrenceField(field.key) && !propertyApplies(fieldDefinitions.get(field.key.slice(2)), n)) return null;
+      const supplemental = additionalValue(field.key);
+      const value = isBuiltIn ? metadataValue(field.key) : supplemental ??
+        cardValue(n, field.key, activeLanguage, propertyTypes, dataDictionary, fieldDefinitions);
       // Do not fill the card with inapplicable or private metadata, even if a template was saved.
-      if (isBuiltIn && !value) return null;
-      const label =
-        (isBuiltIn ? builtInCardFields : definitions)?.find((f) => f.key === field.key)?.name ||
-        field.key;
+      if ((isBuiltIn || !definitions.some(({ key }) => key === field.key)) && !value) return null;
+      const fieldLabel = (isBuiltIn ? builtInCardFields : definitions)
+        ?.find((f) => f.key === field.key)?.name;
+      const label = fieldLabel
+        ? (field.key.startsWith("p:") ? fieldLabel : $tr(fieldLabel))
+        : (keys?.includes(field.key) ? columnLabel(field.key) : field.key);
       const original = field.key === shortcutOriginalColumn && !!n.shortcutTo;
       const text =
         field.expression && !original
@@ -224,11 +263,12 @@ export default function NodeCard({
               dataDictionary,
               fieldDefinitions,
               metadataValue,
+              additionalValue,
             )
           : value || (field.key === "description" ? $tr(messages.noDescription) : "—");
       return (
         <p key={field.key}>
-          {field.showName && <strong>{field.key.startsWith("p:") ? label : $tr(label)}: </strong>}
+          {field.showName && <strong>{label}: </strong>}
           {original && linkedNode ? (
             <button
               type="button"
@@ -254,18 +294,139 @@ export default function NodeCard({
       </>
     );
   };
+  function fullPropertyDetails() {
+    const appManaged = (tree?.id?.startsWith("system-") || isPropertyTree(tree)) ?? false;
+    const entries = new Map<string, { label: string; value: React.ReactNode }>();
+    const legacyByParent = new Map<string | null, PropertyDefinition[]>();
+    const allowed = new Set([...(keys ?? []), ...(builtInCardFields ?? []).map(({ key }) => key)]);
+    for (const {definition, key, label} of columnDefinitions) {
+      if (definition.type === "heading" && propertyApplies(definition, n)) entries.set(key, {label, value:""});
+    }
+    for (const { key, name: fieldName } of [...definitions, ...(builtInCardFields ?? [])]) {
+      if (key.startsWith("p:") && !occurrenceField(key) && !propertyApplies(fieldDefinitions.get(key.slice(2)), n)) continue;
+      if (isCardMetadataField(key) && !allowed.has(key)) continue;
+      const value = key === "image"
+        ? (n.image && !n.shortcutTo ? imageFor([{ key, showName: false, expression: "" }]) : null)
+        : key === shortcutOriginalColumn && n.shortcutTo
+          ? shortcutButton : key === "name" ? <StyledNodeName node={n} />
+            : key === "kind" ? nodeLevelName(n, tree?.nodeLevels, $tr, activeLanguage)
+              : key === "description" ? description : additionalValue(key) ??
+                cardValue(n, key, activeLanguage, propertyTypes, dataDictionary, fieldDefinitions);
+      entries.set(key, { label: key.startsWith("p:") ? fieldName : $tr(fieldName), value });
+    }
+    for (const key of allowed) {
+      if (entries.has(key) || key.startsWith("p:")) continue;
+      entries.set(key, { label: columnLabel(key), value: cell(n, key) });
+    }
+    function addLegacy(props: Node["props"], parent: string | null = null) {
+      for (const property of props) {
+        const key = "p:" + property.id;
+        if (!fieldDefinitions.has(property.id)) {
+          entries.set(key, {
+            label: property.name,
+            value: localizedPropertyValue(n, property, activeLanguage, undefined, dataDictionary),
+          });
+          const siblings = legacyByParent.get(parent) ?? [];
+          siblings.push({ id: property.id, name: property.name,
+            type: "text", options: [], children: [] });
+          legacyByParent.set(parent, siblings);
+        }
+        addLegacy(property.children, property.id);
+      }
+    }
+    // Legacy values may predate their schema. Include their real hierarchy in
+    // this read-only projection without adding definitions to stored trees.
+    function withLegacy(defs: PropertyDefinition[], parent: string | null = null): PropertyDefinition[] {
+      return [...defs, ...(legacyByParent.get(parent) ?? [])].map(def => ({
+        ...def, children: withLegacy(def.children, def.id),
+      }));
+    }
+    addLegacy(visibleProps);
+    if (n.shortcutTo && !entries.has(shortcutOriginalColumn)) {
+      entries.set(shortcutOriginalColumn, { label: $tr(messages.nodeShortcutTarget), value: shortcutButton });
+    }
+    if (tree && !n.shortcutTo && shortcutsTo(tree.nodes, n.id).length) {
+      entries.set("shortcutBacklinks", {
+        label: $tr(messages.nodeShortcutsToOriginal),
+        value: <ShortcutBacklinks key={n.id} node={n} onNavigate={onOpenFullDetails} />,
+      });
+    }
+    const values = [...entries].map(([key, entry]) => {
+      // Retain the column's applicability check; use original option boundaries
+      // rather than splitting the flattened table text (which may contain dots).
+      const options = key === "quizOptions" && typeof entry.value === "string" && entry.value.trim()
+        ? quizOptionValues(n, (source) => translatedTreeText(n, source, activeLanguage, dataDictionary))
+        : [];
+      const value = key === "quizOptions"
+        ? options.length ? (
+          <ul className="property-outline-options" role="list">
+            {options.map((option, index) => <li key={index}><bdi>{option}</bdi></li>)}
+          </ul>
+        ) : ""
+        : entry.value;
+      return {
+        key, ...entry, value,
+        // A populated long-text field is stacked even if its text is short.
+        // Empty values use the common inline placeholder in the outline.
+        multiline: key === "description" || key === "quizPrompt" || key === "quizOptions" ||
+          key === "quizCorrectExplanation" || key === "quizWrongExplanation" ||
+          (key.startsWith("p:") && propertyTypes.get(key.slice(2)) === "multiline"),
+      };
+    });
+    // Use the same ID-based property hierarchy as other property surfaces.
+    // Value-bearing parents remain items rather than being reduced to headings.
+    function toOutline(node: PropertyFieldNode<typeof values[number]>): PropertyOutlineNode {
+      return { id: node.key, kind: node.heading ? "heading" : node.field ? "item" : "category", label: node.name,
+        value: node.field?.value, multiline: node.field?.multiline, children: node.children.map(toOutline) };
+    }
+    const groups = groupedPropertyFields(values, withLegacy(schema), $tr, appManaged, activeLanguage)
+      .filter(group => group.fields.length)
+      .map(group => ({ id: group.id, kind: "category" as const, label: group.label,
+        children: group.fields.map(toOutline) }));
+    return <ReadOnlyPropertyTree roots={groups} spacing={outlineFormat?.spacing} />;
+  }
+
+  const template = faces.templates?.[descriptionFace ? "back" : "front"];
+  function templateContent(text: string) {
+    const parts = cardTemplateParts(text);
+    const originalInTemplate = parts.some((part) => "field" in part && part.field === shortcutOriginalColumn);
+    const imageInTemplate = parts.some((part) => "field" in part && part.field === "image");
+    return (
+      <>
+        {!originalInTemplate && shortcutButton}
+        {!imageInTemplate && imageFor(fields)}
+        <div className="card-face-template" dir="auto">
+          {parts.map((part, index) => {
+            if ("text" in part) return <React.Fragment key={index}>{part.text}</React.Fragment>;
+            const key = part.field;
+            if (!available.has(key)) return null;
+            if (key === "image") return <React.Fragment key={index}>{imageFor([{ key, showName: false, expression: "" }])}</React.Fragment>;
+            if (key === shortcutOriginalColumn) return <React.Fragment key={index}>{shortcutButton}</React.Fragment>;
+            const value = isCardMetadataField(key) ? metadataValue(key) : additionalValue(key) ??
+              cardValue(n, key, activeLanguage, propertyTypes, dataDictionary, fieldDefinitions);
+            return value ? <bdi key={index}>{value}</bdi> : null;
+          })}
+        </div>
+      </>
+    );
+  }
   const branchCount = children(tree!.nodes, n.id).length;
-  const showTitle = !descriptionFace || (faces.showBackTitle ?? true);
+  const canZoomBranch = (view === "grid" || view === "slides") && !inspector && !staticDetails &&
+    !favoritesOnly && !flatShortcutView && !n.shortcutTo && branchCount > 0;
+  const showTitle = previousQuizPreset || (descriptionFace ? faces.showBackTitle : faces.showFrontTitle) !== false;
   const cardHeading = showTitle && title;
+  const templatedFace = !!template?.trim();
+  const legacyMedia = isQuizQuestion && !templatedFace && (previousQuizPreset ||
+    hasDefaultCardSide(faces, side));
   const faceContent = (
     <>
-      {imageFor(fields)}
+      {legacyMedia && imageFor(fields)}
       <div className="card-body">
         <div className="card-face-content">
-          {contentFor(fields)}
+          {templatedFace ? templateContent(template!) : contentFor(legacyMedia ? fields.filter(({ key }) => key !== "image") : fields)}
           {!descriptionFace && <TaskCollaborationFields node={n} />}
         </div>
-        <QuizFace node={n} back={descriptionFace} />
+        <QuizFace node={n} back={descriptionFace} allowUngraded={isQuizQuestion} />
       </div>
     </>
   );
@@ -286,6 +447,7 @@ export default function NodeCard({
         (n.id === selected ? "selected" : "") +
         (multiIds.has(n.id) ? " multi-selected" : "")
       }
+      data-card-studio-active={studioActive || undefined}
       data-card-face={preview ? (descriptionFace ? "back" : "front") : undefined}
       style={{ "--node-color": n.color } as React.CSSProperties}
       data-node-id={inspector ? undefined : n.id}
@@ -310,12 +472,47 @@ export default function NodeCard({
       }
       data-motion-content={n.name + ":" + n.color + ":" + (n.status ?? !!n.done)}
       draggable={
-        !taskBoard && canEdit && !favoritesOnly && !flatShortcutView && !inspector && !touchPointer
+        !pinchPreview && !studioActive && !taskBoard && canEdit && !favoritesOnly && !flatShortcutView && !inspector && !touchPointer
       }
-      onPointerDownCapture={(e) => setTouchPointer(e.pointerType !== "mouse")}
-      onTouchStartCapture={() => setTouchPointer(true)}
+      onPointerDownCapture={(e) => {
+        setTouchPointer(e.pointerType !== "mouse");
+        if (flipOnBody && e.button === 0 && e.isPrimary) {
+          cardPress.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        }
+      }}
+      onPointerMoveCapture={(e) => {
+        const press = cardPress.current;
+        if (press?.id === e.pointerId &&
+          Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 8) {
+          press.moved = true;
+          lastTap.current = null;
+        }
+      }}
+      onPointerCancelCapture={(e) => {
+        if (cardPress.current?.id === e.pointerId) {
+          cardPress.current.moved = true;
+          lastTap.current = null;
+        }
+      }}
+      onKeyDown={flipOnBody ? (event) => {
+        // Enter remains the workspace's selection shortcut.
+        if (event.key !== " " || event.repeat || event.target !== event.currentTarget ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (selected !== n.id) setSelected(n.id, false);
+        flip();
+      } : undefined}
+      onTouchStartCapture={(event) => {
+        setTouchPointer(true);
+        if (event.touches.length > 1) {
+          if (cardPress.current) cardPress.current.moved = true;
+          lastTap.current = null;
+        }
+      }}
       onDragStart={(e) => {
         if (
+          studioActive ||
           taskBoard ||
           inspector ||
           !canEdit ||
@@ -330,6 +527,8 @@ export default function NodeCard({
         e.stopPropagation();
         e.dataTransfer.setData("application/x-aghsan-node", n.id);
         e.dataTransfer.effectAllowed = "move";
+        if (cardPress.current) cardPress.current.moved = true;
+        lastTap.current = null;
         startNodeDrag(n.id, e);
       }}
       onDragOver={inspector || taskBoard ? undefined : (e) => nodeDragOver(e, n)}
@@ -340,13 +539,14 @@ export default function NodeCard({
       data-drop-zone={!inspector && nodeDropTarget?.id === n.id ? nodeDropTarget.zone : undefined}
       onDrop={inspector || taskBoard ? undefined : (e) => drop(e, n)}
       onDoubleClick={
-        !preview || staticDetails || !onOpenFullDetails
+        !preview || staticDetails || studioActive || (!onOpenFullDetails && !canZoomBranch)
           ? undefined
           : (event) => {
               if (touchPointer || !isCardBodyTarget(event.target)) return;
               event.preventDefault();
               event.stopPropagation();
-              if (!n.shortcutTo || !openNodeShortcut(n)) onOpenFullDetails(n);
+              if (canZoomBranch) depth(n, false);
+              else if (!n.shortcutTo || !openNodeShortcut(n)) onOpenFullDetails?.(n);
             }
       }
       onClick={
@@ -354,11 +554,16 @@ export default function NodeCard({
           ? undefined
           : (event) => {
               if (preview) {
+                if (studioActive) return;
+                const body = isCardBodyTarget(event?.target ?? null);
+                const moved = flipOnBody && cardPress.current?.moved;
+                cardPress.current = null;
                 if (
+                  !moved &&
                   onOpenFullDetails &&
                   touchPointer &&
                   event?.detail > 0 &&
-                  isCardBodyTarget(event.target)
+                  body
                 ) {
                   const previous = lastTap.current;
                   const elapsed = event.timeStamp - (previous?.time ?? 0);
@@ -382,6 +587,8 @@ export default function NodeCard({
                   };
                 }
                 if (selected !== n.id) setSelected(n.id, false);
+                if (flipOnBody && body && !moved && (touchPointer || (event?.detail ?? 1) <= 1))
+                  flip();
               } else setSelected(n.id);
             }
       }
@@ -394,73 +601,80 @@ export default function NodeCard({
           }}
         >
           <div className="card-live-face">
-            <NodeDragHandle
-              id={n.id}
-              activation="hold"
-              touchPickup={view === "grid"}
-              enabled={!taskBoard && !layoutMovable}
-              pickupSurface={pickupSurface}
-              pickupSuppress={pickupSuppress}
-              className="card-preview-header"
-            >
-              <div className="card-preview-controls">
-                {layoutMovable && system?.branchActions?.(n.id)}
-                {selection}
-                {slidePreview && cardHeading}
-                {scoreBadge(descriptionFace)}
-                <button
-                  type="button"
-                  className="card-face-indicator"
-                  aria-label={$tr(messages.flipCard) + name}
-                  aria-pressed={descriptionFace}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    flip();
-                  }}
-                >
-                  <RotateCw size={14} />
-                  <span>{$tr(descriptionFace ? messages.backFace : messages.frontFace)}</span>
-                </button>
+            {studioActive ? (
+              <MediaPreview key={tapIdentity + ":" + side} src={n.shortcutTo ? "" : n.image || ""} label={name}
+                studio={{ settings: studio, flip, activate: () => { if (selected !== n.id) setSelected(n.id, false); } }} priority={slidePreview} />
+            ) : <>
+              <NodeDragHandle
+                id={n.id}
+                activation="hold"
+                touchPickup={view === "grid"}
+                enabled={!pinchPreview && !taskBoard && !layoutMovable}
+                pickupSurface={pickupSurface}
+                pickupSuppress={pickupSuppress}
+                className="card-preview-header"
+              >
+                <div className="card-preview-controls">
+                  {layoutMovable && system?.branchActions?.(n.id)}
+                  {selection}
+                  <span className="card-representation-icon" role="img" title={nodeLevelName(n, tree?.nodeLevels, $tr, activeLanguage)}
+                    aria-label={nodeLevelName(n, tree?.nodeLevels, $tr, activeLanguage)}>
+                    {n.kind === "category" ? <Folder size={17} /> : <Box size={17} />}
+                  </span>
+                  {slidePreview && cardHeading}
+                  {scoreBadge(descriptionFace)}
+                  <button
+                    type="button"
+                    className="card-face-indicator"
+                    aria-label={$tr(messages.flipCard) + name}
+                    aria-pressed={descriptionFace}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      flip();
+                    }}
+                  >
+                    <RotateCw size={14} />
+                    <span>{$tr(descriptionFace ? messages.backFace : messages.frontFace)}</span>
+                  </button>
+                </div>
+                {!slidePreview && cardHeading}
+              </NodeDragHandle>
+              <div
+                key={`${tree?.id}:${n.id}:${descriptionFace}`}
+                className={
+                  (slidePreview ? "slide-card-scroll" : "grid-card-scroll") + " ui-scroll-region"
+                }
+                role="region"
+                aria-label={name}
+                tabIndex={0}
+              >
+                {metadata}
+                {faceContent}
               </div>
-              {!slidePreview && cardHeading}
-            </NodeDragHandle>
-            <div
-              key={`${tree?.id}:${n.id}:${descriptionFace}`}
-              className={
-                (slidePreview ? "slide-card-scroll" : "grid-card-scroll") + " ui-scroll-region"
-              }
-              role="region"
-              aria-label={name}
-              tabIndex={0}
-            >
-              {metadata}
-              {faceContent}
-            </div>
-            <CardActionFooter
-              node={n}
-              name={name}
-              branchCount={branchCount}
-              onShowDetails={onShowDetails}
-            />
+              <CardActionFooter
+                node={n}
+                name={name}
+                branchCount={branchCount}
+                onShowDetails={onShowDetails}
+              />
+            </>}
           </div>
         </div>
       ) : (
         <>
           {selection}
-          {imageFor([{ key: "image", showName: false, expression: "" }])}
+          {!staticDetails && imageFor([{ key: "image", showName: false, expression: "" }])}
           <div className="card-body">
-            {title}
-            {metadata}
-            {shortcutButton}
-            {staticDetails && (
-              <ShortcutBacklinks key={n.id} node={n} onNavigate={onOpenFullDetails} />
-            )}
-            {description && (
+            {!staticDetails && title}
+            {!staticDetails && metadata}
+            {!staticDetails && shortcutButton}
+            {staticDetails && fullPropertyDetails()}
+            {!staticDetails && description && (
               <p className="description">
                 <bdi>{description}</bdi>
               </p>
             )}
-            {visibleProps.length > 0 && (
+            {!staticDetails && visibleProps.length > 0 && (
               <details
                 onClick={(e) => e.stopPropagation()}
                 open={inspector && !staticDetails ? showProps : true}
@@ -471,7 +685,7 @@ export default function NodeCard({
                 }
               >
                 <summary>
-                  {$tr(messages.customProperties)}
+                  {$tr(isPropertyTree(tree) || tree?.id.startsWith("system-") ? messages.treeTypeProperties : messages.customProperties)}
                   <span>{visibleProps.length}</span>
                 </summary>
                 <PropertyList

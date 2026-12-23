@@ -29,6 +29,7 @@ const semanticRoles = {
   "node-label-text": "var(--muted)",
   "subtle-border": "color-mix(in srgb,var(--border) 60%,transparent)",
   "property-border": "var(--border)",
+  "property-label-text": "color-mix(in srgb,var(--text) 45%,var(--muted))",
   "text-secondary": "var(--text)",
   "text-tertiary": "var(--muted)",
   icon: "var(--muted)",

@@ -130,6 +130,7 @@ export function useTreePresentation(
 
   const {
     keys,
+    cardColumnKeys,
     label,
     fieldInfo,
     cell,
@@ -314,6 +315,14 @@ export function useTreePresentation(
             ? children(tree.nodes, scope).filter(matching)
             : []
   ).filter(shortcutVisible);
+  function previewGridLevel(targetScope:string|null, entering:boolean) {
+    const targetNodes = !tree ? [] : (
+      !entering && flatMatches ? flatten(tree.nodes,null).map(({node})=>node).filter(matching)
+        : children(tree.nodes,targetScope).filter(node=>entering||matching(node))
+    ).filter(node=>nodeShortcutIsVisible(node,shortcutMode,undefined,shortcutOriginals));
+    const target=targetScope?tree?.nodes.find(node=>node.id===targetScope):undefined;
+    return {nodes:targetNodes,taskBoard:!!hasTaskStatus&&(targetNodes.some(n=>n.kind==="item")||(!targetNodes.length&&target?.kind==="item"))};
+  }
   const taskGrid = hasTaskStatus && view === "grid";
   const scopeNode = scope ? tree?.nodes.find((node) => node.id === scope) : undefined;
   const taskBoard =
@@ -484,13 +493,13 @@ export function useTreePresentation(
     const target = shortcutTarget(n);
     return !!target && revealLinkedNode(target);
   }
-  function depth(n: Node) {
+  function depth(n: Node, revealInspector = true) {
     if (n.shortcutTo) {
       openNodeShortcut(n);
       return;
     }
     setScope(n.id);
-    setSelected(n.id);
+    setSelected(n.id, revealInspector);
     if (!favoritesOnly) clearFilters();
   }
   useEffect(() => {
@@ -528,6 +537,7 @@ export function useTreePresentation(
     inspectorCollapsed,
     setInspectorCollapsed,
     scope,
+    displayScope,
     setScope,
     view,
     setView,
@@ -548,9 +558,11 @@ export function useTreePresentation(
     allFlat,
     matching,
     levelNodes,
+    previewGridLevel,
     taskBoard,
     customKeys,
     keys,
+    cardColumnKeys,
     label,
     propEntries,
     appliesTo,

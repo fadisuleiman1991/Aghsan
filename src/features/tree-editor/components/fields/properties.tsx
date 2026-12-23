@@ -20,7 +20,7 @@ export function PropertyValueFields({
   const locked = (d: PropertyDefinition) =>
     !!d.readOnly || (d.defaultMode === "childrenSum" && hasChildren);
   function update(d: PropertyDefinition, patch: Partial<Property>) {
-    if (locked(d)) return;
+    if (locked(d) && patch.value !== undefined) return;
     const existing = value.find((p) => p.id === d.id) || {
       id: d.id,
       name: d.name,
@@ -36,27 +36,30 @@ export function PropertyValueFields({
       {definitions.map((d) => {
         const p = value.find((p) => p.id === d.id);
         return (
-          <fieldset key={d.id} className="typed-property" disabled={locked(d)}>
+          <fieldset key={d.id} className="typed-property" disabled={locked(d) && !d.children.length}>
             <label>
-              {d.name}
-              {d.required && <RequiredMark />}
+              <span>
+                {d.name}
+                {d.required && <RequiredMark />}
+              </span>
               <span className="muted property-type">
                 {$tr(
                   d.type === "number"
                     ? messages.number
                     : d.type === "select"
                       ? messages.allowedValues
-                      : d.type === "tree"
-                        ? messages.nestedProperty
+                      : d.type === "heading"
+                        ? messages.propertyHeadingOnly
                         : d.type === "multiline"
                           ? messages.multilineTextField
                           : messages.text,
                 )}
               </span>
-              {d.type === "select" ? (
+              {d.type === "heading" ? null : d.type === "select" ? (
                 <FieldMenu
                   aria-label={d.name}
                   aria-required={!!d.required}
+                  disabled={locked(d)}
                   value={p?.value || ""}
                   onValueChange={(fieldValue) => update(d, { value: fieldValue })}
                 >
@@ -71,6 +74,7 @@ export function PropertyValueFields({
                 <textarea
                   aria-label={d.name}
                   aria-required={!!d.required}
+                  disabled={locked(d)}
                   rows={4}
                   maxLength={10000}
                   value={p?.value || ""}
@@ -80,6 +84,7 @@ export function PropertyValueFields({
                 <input
                   aria-label={d.name}
                   aria-required={!!d.required}
+                  disabled={locked(d)}
                   type={d.type === "number" ? "number" : "text"}
                   step={d.type === "number" ? "any" : undefined}
                   maxLength={d.type === "number" ? undefined : 10000}
@@ -88,7 +93,7 @@ export function PropertyValueFields({
                 />
               )}
             </label>
-            {d.type === "tree" && (
+            {d.children.length > 0 && (
               <PropertyValueFields
                 definitions={d.children}
                 value={p?.children || []}

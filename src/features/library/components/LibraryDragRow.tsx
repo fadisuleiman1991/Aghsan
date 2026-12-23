@@ -4,7 +4,8 @@ import { relocate } from "../../../domain/trees/node-movement";
 import { validateLibraryMovement } from "../../../domain/library/library-movement";
 import { inspectLibraryRowPlacement } from "../library-drop-placement";
 import type { ComponentPropsWithoutRef } from "react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { createDragCarry, dragHitAt, dragLayoutRect } from "../../../shared/ui/drag-visual";
 import type { LibraryDrag } from "../library-drag";
 import { useWorkspace } from "../../../workspace/context";
 import { useRowPickup } from "../../../shared/ui/hooks/useRowPickup";
@@ -27,6 +28,13 @@ export default function LibraryDragRow({
     libraryNodeList,
   } = useWorkspace();
   const origin = useRef<Point | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const carry = useRef<ReturnType<typeof createDragCarry>>(null);
+  function cleanCarry() {
+    carry.current?.remove();
+    carry.current = null;
+  }
+  useEffect(() => cleanCarry, []);
   const source = item.kind + ":" + item.id;
 
   function findDrop(point: Point) {
@@ -36,13 +44,15 @@ export default function LibraryDragRow({
         activationDistance
     )
       return null;
-    const element = document
-      .elementFromPoint(point.clientX, point.clientY)
-      ?.closest("[data-library-item], [data-library-folder]");
+    const physical = document.elementFromPoint(point.clientX, point.clientY);
+    const library = surface.current?.closest<HTMLElement>(".library");
+    const element = library?.querySelectorAll && physical?.closest(".library") === library
+      ? dragHitAt(library.querySelectorAll<HTMLElement>("[data-library-item]"), point)
+      : physical?.closest<HTMLElement>("[data-library-item], [data-library-folder]");
     if (!element) return null;
     const id = element.getAttribute("data-library-item");
     if (id) {
-      const rect = element.getBoundingClientRect();
+      const rect = dragLayoutRect(element);
       return inspectLibraryRowPlacement(
         libraryNodeList,
         source,
@@ -71,9 +81,12 @@ export default function LibraryDragRow({
   const pickup = useRowPickup(!disabled, source, {
     start: (_, point) => {
       origin.current = point;
-      setLibraryDrag(item);
+      const row = surface.current;
+      setLibraryDrag(item, row ?? undefined);
+      if (row?.getBoundingClientRect) carry.current = createDragCarry(row, point, { className: "library-row-carry" });
     },
     move: (point) => {
+      carry.current?.move(point);
       const drop = findDrop(point);
       setLibraryZone(
         drop?.marker
@@ -87,18 +100,21 @@ export default function LibraryDragRow({
       // The release point can differ from the last move (or leave the target).
       const drop = findDrop(point);
       origin.current = null;
+      cleanCarry();
       finishLibraryDrag();
       if (drop && "parent" in drop)
         void performLibraryMove(source, undefined, drop.parent, drop.before);
     },
     cancel: () => {
       origin.current = null;
+      cleanCarry();
       finishLibraryDrag();
     },
   });
 
   return (
     <div
+      ref={surface}
       {...props}
       {...pickup}
       title={disabled ? props.title : $tr(messages.dragToMoveInTheLibrary)}

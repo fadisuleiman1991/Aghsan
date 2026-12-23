@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { messages as m } from "../../../../shared/i18n/translations";
 import { defaultNodeLevels, levelIdFor, type NodeLevel } from "../../../../domain/trees/node-levels";
-import { definitionColumns } from "../../../../domain/properties/tree-properties";
+import { definitionEntries } from "../../../../domain/properties/tree-properties";
 import ActionButton from "../../../../shared/ui/ActionButton";
 import LabelTranslations from "../../../../shared/ui/LabelTranslations";
 import RequiredMark from "../../../../shared/ui/RequiredMark";
@@ -21,7 +21,7 @@ export default function NodeLevelsDialog() {
   );
   const used = new Set(tree?.nodes.map(levelIdFor));
   const propertyLevels = new Set(
-    definitionColumns(tree?.propertyDefinitions ?? []).flatMap(
+    definitionEntries(tree?.propertyDefinitions ?? []).flatMap(
       ({ definition }) => definition.levelIds ?? [],
     ),
   );

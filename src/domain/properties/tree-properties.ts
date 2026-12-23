@@ -7,7 +7,7 @@ import { findTranslation } from "../trees/manual-data-translations";
 import { messages } from "../../shared/i18n/translations";
 import { createDefaultResolver, validatePropertyDefaults } from "./property-defaults";
 import type { Node, Property } from "../trees/model";
-import { propertyTypes, type PropertyType } from "./property-types";
+import { canonicalPropertyType, propertyTypes, type PropertyType } from "./property-types";
 export type { PropertyType } from "./property-types";
 export type PropertyDefinition = {
   id: string;
@@ -23,13 +23,14 @@ export type PropertyDefinition = {
   translatable?: boolean;
   dataTranslations?: TreeTextTranslation[];
 };
-export function validateDefinitions(input: unknown): PropertyDefinition[] {
+export function validateDefinitions(input: unknown, legacy?: true | PropertyDefinition[]): PropertyDefinition[] {
   const ids = new Set<string>();
   function level(value: unknown, depth = 0): PropertyDefinition[] {
     if (!Array.isArray(value) || value.length > 100 || depth > 12)
       throw Error(messages.invalidPropertyDefinitions);
     const names = new Set<string>();
     return value.map((v: any) => {
+      const type = canonicalPropertyType(v?.type) as PropertyType;
       if (
         !v ||
         typeof v.id !== "string" ||
@@ -40,13 +41,13 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
         !v.name.trim() ||
         v.name.trim().length > 200 ||
         names.has(v.name.trim()) ||
-        !propertyTypes.includes(v.type)
+        !(propertyTypes as readonly string[]).includes(type)
       )
         throw Error(messages.propertyNamesAndIdsMustBeUnique);
       ids.add(v.id);
       names.add(v.name.trim());
       let options: string[] = [];
-      if (v.type === "select") {
+      if (type === "select") {
         if (
           !Array.isArray(v.options) ||
           !v.options.length ||
@@ -81,8 +82,10 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
       if (configured && (typeof v.defaultValue !== "string" || v.defaultValue.length > 10000))
         throw Error(messages.invalidDefaultValueExpression);
       const sum = v.defaultMode === "childrenSum";
-      if (sum && v.type !== "number") throw Error(messages.invalidNumericPropertyValue);
+      if (sum && type !== "number") throw Error(messages.invalidNumericPropertyValue);
       if (v.readOnly && !configured && !sum) throw Error(messages.setADefaultForTheReadOnly);
+      if (type === "heading" && (configured || sum || v.required || v.readOnly || v.translatable || v.options?.length))
+        throw Error(messages.propertyCategoryCannotHaveValue);
       return {
         ...(configured
           ? {
@@ -101,14 +104,14 @@ export function validateDefinitions(input: unknown): PropertyDefinition[] {
           : {}),
         id: v.id,
         name: v.name.trim(),
-        type: v.type,
+        type,
         options,
-        children: v.type === "tree" ? level(v.children || [], depth + 1) : [],
+        children: level(v.children || [], depth + 1),
       };
     });
   }
   const result = level(input);
-  validatePropertyDefaults(result);
+  validatePropertyDefaults(result, legacy);
   if (new TextEncoder().encode(JSON.stringify(result)).byteLength > 350000)
     throw Error(messages.thePropertySchemaExceedsTheSizeLimit);
   return result;
@@ -142,14 +145,10 @@ export function inferDefinitions(nodes: Node[]): PropertyDefinition[] {
         names.set(name, list);
       }
     return [...names].map(
-      ([name, props]) =>
-        ({
-          id: "legacy-" + sequence++,
-          name,
-          type: props.some((p) => p.children.length) ? "tree" : "text",
-          options: [],
-          children: level(props.map((p) => p.children)),
-        }) as PropertyDefinition,
+      ([name, props]) => {
+        const type = props.some(p => p.children.length) && props.every(p => !p.value && p.manualValue === undefined && !Object.keys(p.translations ?? {}).length) ? "heading" : "text";
+        return {id: "legacy-" + sequence++, name, type, options: [], children: level(props.map(p => p.children))} as PropertyDefinition;
+      },
     );
   }
   return validateDefinitions(level(nodes.map((n) => n.props)));
@@ -171,8 +170,8 @@ export function normalizeProperties(
         throw Error(messages.invalidNumericPropertyValue);
       if (d.type === "select" && value !== "" && !d.options.includes(value))
         throw Error(messages.thisValueIsNotOneOfThe);
-      if (d.type !== "tree" && p.children.length)
-        throw Error(messages.subpropertiesRequireTheNestedPropertyType);
+      if (d.type === "heading" && (value !== "" || p.manualValue !== undefined || Object.keys(p.translations ?? {}).length))
+        throw Error(messages.propertyCategoryCannotHaveValue);
       return {
         id: d.id,
         name: d.name,
@@ -181,7 +180,7 @@ export function normalizeProperties(
           ? { manualValue: p.manualValue }
           : {}),
         ...(d.translatable && p.translations ? { translations: p.translations } : {}),
-        children: d.type === "tree" ? level(p.children, d.children) : [],
+        children: level(p.children, d.children),
       };
     });
   }
@@ -232,6 +231,7 @@ export function resolveProperties(record: any, nodes: Node[]) {
           typeof record.property_schema === "string"
             ? JSON.parse(record.property_schema)
             : record.property_schema,
+          true, // Stored definitions predate the numeric expression type restriction.
         );
   return {
     nodes: normalizeProperties(nodes, definitions),
@@ -243,6 +243,7 @@ export function definitionColumns(
   prefix = "",
   language?: string,
   parentLevels?: string[],
+  includeCategories = false,
 ): { definition: PropertyDefinition; label: string; key: string }[] {
   return definitions.flatMap((d) => {
     const name = language
@@ -250,14 +251,18 @@ export function definitionColumns(
       : d.name;
     const label = prefix ? prefix + " / " + name : name;
     return [
-      {
+      ...(d.type === "heading" && !includeCategories ? [] : [{
         definition: !d.levelIds && parentLevels ? { ...d, levelIds: parentLevels } : d,
         label,
         key: "p:" + d.id,
-      },
-      ...definitionColumns(d.children, label, language, d.levelIds ?? parentLevels),
+      }]),
+      ...definitionColumns(d.children, label, language, d.levelIds ?? parentLevels, includeCategories),
     ];
   });
+}
+/** Structural definitions participate in validation and value ancestry, but never in value columns. */
+export function definitionEntries(definitions: PropertyDefinition[], language?: string) {
+  return definitionColumns(definitions, "", language, undefined, true);
 }
 export function propertyValue(props: Property[], id: string): string {
   for (const p of props) {
@@ -271,7 +276,7 @@ export function propertyValue(props: Property[], id: string): string {
 // Dropped fields are removed only by an explicit, undoable schema edit in the client.
 export function projectProperties(nodes: Node[], definitions: PropertyDefinition[]): Node[] {
   const ids = new Map<string, PropertyDefinition>();
-  for (const { definition } of definitionColumns(definitions)) ids.set(definition.id, definition);
+  for (const { definition } of definitionEntries(definitions)) ids.set(definition.id, definition);
   const project = (props: Property[]): Property[] =>
     props.flatMap((p) => {
       const d = ids.get(p.id);
@@ -283,7 +288,7 @@ export function projectProperties(nodes: Node[], definitions: PropertyDefinition
               ...(d.defaultMode !== "childrenSum" && p.manualValue !== undefined
                 ? { value: p.manualValue, manualValue: undefined }
                 : {}),
-              children: d.type === "tree" ? project(p.children) : [],
+              children: project(p.children),
             },
           ]
         : [];
@@ -350,7 +355,7 @@ export function mergePropertySchemas(
       children: remap(p.children),
     }));
   return {
-    propertyDefinitions: validateDefinitions(merged),
+    propertyDefinitions: validateDefinitions(merged, destination),
     nodes: normalizeProperties(
       nodes.map((n) => ({ ...n, props: remap(n.props) })),
       merged,

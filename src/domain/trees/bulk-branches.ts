@@ -17,6 +17,24 @@ export function selectedBranchRoots(nodes: Node[], selected: ReadonlySet<string>
   return result;
 }
 
+/** A projected shortcut row represents just its own ID, not its stored branch. */
+export function toggleNodeSelection(
+  nodes: Node[],
+  previous: ReadonlySet<string>,
+  id: string,
+  includeBranch: boolean,
+) {
+  const next = new Set(previous);
+  const branch = includeBranch ? descendants(nodes, id) : new Set([id]);
+  const all = [...branch].every((key) => previous.has(key));
+  if (!previous.has(id)) branch.forEach((key) => next.add(key));
+  else if (branch.size > 1 && all) {
+    branch.forEach((key) => next.delete(key));
+    next.add(id);
+  } else branch.forEach((key) => next.delete(key));
+  return next;
+}
+
 /** Only a checked origin acts on the checked set; focus alone never expands an action. */
 export function nodeActionTargets(nodes: Node[], selected: ReadonlySet<string>, origin: string) {
   return new Set(
@@ -67,6 +85,7 @@ export function relocateSelectedBranches(
   selected: ReadonlySet<string>,
   parent: string | null,
   before?: string,
+  validate: (nodes: Node[]) => Node[] = validateNodes,
 ) {
   const roots = selectedBranchRoots(nodes, selected);
   const moved = new Set(roots.map((node) => node.id));
@@ -86,17 +105,18 @@ export function relocateSelectedBranches(
   const position =
     before === undefined ? dest.length : dest.findIndex((node) => node.id === before);
   if (position < 0) throw Error(messages.invalidDropPosition);
-  if (roots.every((node) => node.parentId === parent)) {
-    const current = children(nodes, parent);
-    const proposed = [...dest.slice(0, position), ...roots, ...dest.slice(position)].sort(
-      (a, b) => Number(a.kind === "item") - Number(b.kind === "item"),
-    );
-    if (current.every((node, i) => node.id === proposed[i].id)) return nodes;
-  }
-  dest.splice(position, 0, ...roots);
-  return validateNodes(
+  const current = children(nodes, parent);
+  const manual = current.some((node) => node.preserveSiblingOrder);
+  const proposed = [...dest.slice(0, position), ...roots, ...dest.slice(position)];
+  if (!manual) proposed.sort((a, b) => Number(a.kind === "item") - Number(b.kind === "item"));
+  if (roots.every((node) => node.parentId === parent) &&
+    current.every((node, i) => node.id === proposed[i].id)) return nodes;
+  groups.set(parent, proposed);
+  return validate(
     resetSiblingOrders(
-      nodes.map((node) => (moved.has(node.id) ? { ...node, parentId: parent } : node)),
+      nodes.map((node) => (moved.has(node.id)
+        ? { ...node, parentId: parent, preserveSiblingOrder: manual ? true : undefined }
+        : node)),
       groups,
     ),
   );

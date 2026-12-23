@@ -72,11 +72,14 @@ export function validateNodes(input: unknown): Node[] {
       ...(v.levelId == null ? {} : { levelId: validNodeLevelId(v.levelId) }),
       ...(typeof v.shortcutTo === "string" ? { shortcutTo: v.shortcutTo } : {}),
       name: v.name.trim(),
+      ...(Number.isSafeInteger(v.temporaryLevel) && v.temporaryLevel > 0
+        ? { temporaryLevel: v.temporaryLevel as number } : {}),
       description: v.description,
       color: /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : dataColors.node,
       image,
       props: v.props.map((p: any) => prop(p)),
       order: Number.isFinite(v.order) ? v.order : i,
+      ...(v.preserveSiblingOrder === true ? { preserveSiblingOrder: true as const } : {}),
       ...(typeof v.metaSource === "string" && v.metaSource.length <= 100
         ? { metaSource: v.metaSource }
         : {}),

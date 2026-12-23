@@ -27,7 +27,11 @@ import { useWorkspace } from "../../../../workspace/context";
 import { levelIdFor, nodeLevelRules } from "../../../../domain/trees/node-levels";
 import { nodeIndex } from "../../../../domain/trees/model";
 import { dropZone } from "../../drop-zone";
-import { useTaskBoardOrientation, visibleTaskBoardSlots } from "../../hooks/useTaskBoardOrientation";
+import {
+  useTaskBoardOrientation,
+  visibleTaskBoardSlots,
+} from "../../hooks/useTaskBoardOrientation";
+import { createDragCarry, dragLayoutRect } from "../../../../shared/ui/drag-visual";
 import DropFeedback from "../../../../shared/ui/DropFeedback";
 import NodeCard from "../cards/NodeCard";
 
@@ -44,7 +48,7 @@ type Pickup = {
   active: boolean;
 };
 type Target = TaskBoardDrop & { invalid?: boolean; reason?: string; horizontal?: boolean };
-type Preview = { x: number; y: number; names: string[]; target: Target | null };
+type Preview = { target: Target | null };
 
 const canGrab = (target: EventTarget | null) => {
   const el = target as Element | null;
@@ -63,10 +67,12 @@ export default function TaskBoard({
   nodes,
   onShowDetails,
   onOpenFullDetails,
+  pinchPreview=false,
 }: {
   nodes?: Node[];
   onShowDetails?: (node: Node) => void;
   onOpenFullDetails?: (node: Node) => void;
+  pinchPreview?:boolean;
 }) {
   const {
     $tr,
@@ -89,21 +95,23 @@ export default function TaskBoard({
   const pickup = useRef<Pickup | null>(null);
   const suppressClick = useRef(false);
   const repaint = useRef(0);
+  const carry = useRef<ReturnType<typeof createDragCarry>>(null);
+  const carriedSource = useRef<HTMLElement | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const stages = useMemo(() => orderedTaskStages(tree?.taskStages), [tree?.taskStages]);
   const columns = useMemo(
-    () => groupTaskStages(nodes ?? levelNodes, stages, displayLimit),
-    [nodes, levelNodes, displayLimit, stages],
+    () => groupTaskStages(nodes ?? levelNodes, stages, pinchPreview?80:displayLimit),
+    [nodes, levelNodes, displayLimit, stages,pinchPreview],
   );
   const number = new Intl.NumberFormat(language);
   const orientation = useTaskBoardOrientation(taskBoardLayout);
-  const movable = !!tree && canEdit && !busy;
+  const movable = !pinchPreview && !!tree && canEdit && !busy;
   const configuredCount =
     Number.isInteger(gridColumns) && gridColumns >= 1 && gridColumns <= 8 ? gridColumns : 0;
   const visibleCount = configuredCount || autoGridColumns || 1;
   useEffect(() => {
     const container = board.current;
-    if (configuredCount || !container || !setAutoGridColumns) return;
+    if (pinchPreview || configuredCount || !container || !setAutoGridColumns) return;
     const track =
       orientation === "rows"
         ? (container.querySelector<HTMLElement>(".task-board-cards") ?? container)
@@ -127,7 +135,7 @@ export default function TaskBoard({
     const observer = new ResizeObserver(measure);
     observer.observe(track);
     return () => observer.disconnect();
-  }, [configuredCount, columns, orientation, setAutoGridColumns]);
+  }, [configuredCount, columns, orientation, setAutoGridColumns,pinchPreview]);
 
   function targetAt(point: Point, held: Pickup): Target | null {
     const el = document.elementFromPoint(point.clientX, point.clientY);
@@ -135,23 +143,41 @@ export default function TaskBoard({
     const stageId = section?.dataset.taskStage;
     if (!stageId || !board.current?.contains(section!)) return null;
     const horizontal = orientation === "rows";
-    const grid = el?.closest<HTMLElement>(".task-board-cards");
+    const grid = section?.querySelector<HTMLElement>(".task-board-cards");
     const rtl = grid ? getComputedStyle(grid).direction === "rtl" : false;
-    let card = el?.closest<HTMLElement>(".task-board-cards > [data-node-id]");
-    let zone: "before" | "inside" | "after";
-    if (card) {
-      zone = dropZone(point, card.getBoundingClientRect(), horizontal, rtl);
-    } else if (grid) {
-      // The visible gap is a reorder target too, not the stage-only drop area.
-      const coordinate = horizontal ? point.clientX : point.clientY;
+    const lane = grid?.getBoundingClientRect();
+    if (
+      !grid ||
+      !lane ||
+      point.clientX < lane.left ||
+      point.clientX > lane.right ||
+      point.clientY < lane.top ||
+      point.clientY > lane.bottom
+    )
+      return { stageId };
+    const peers = Array.from(grid.querySelectorAll<HTMLElement>(":scope > [data-node-id]"));
+    // The projected cards translate, but hit testing stays on their original slots.
+    const slots = peers.map((card) => ({ card, rect: dragLayoutRect(card) }));
+    const coordinate = horizontal ? point.clientX : point.clientY;
+    let card: HTMLElement | undefined;
+    let zone: "before" | "inside" | "after" = "after";
+    const underPointer = slots.find(
+      ({ rect }) =>
+        point.clientX >= rect.left &&
+        point.clientX < rect.right &&
+        point.clientY >= rect.top &&
+        point.clientY < rect.bottom,
+    );
+    if (underPointer) {
+      card = underPointer.card;
+      zone = dropZone(point, underPointer.rect, horizontal, rtl);
+    } else {
       let nearest = Infinity;
-      zone = "after";
-      for (const candidate of grid.querySelectorAll<HTMLElement>(":scope > [data-node-id]")) {
+      for (const { card: candidate, rect } of slots) {
         const cardId = candidate.dataset.nodeId;
         if (!cardId || held.blocked.has(cardId)) continue;
-        const rect = candidate.getBoundingClientRect();
-        const start = horizontal ? rect.left : rect.top,
-          end = horizontal ? rect.right : rect.bottom;
+        const start = horizontal ? rect.left : rect.top;
+        const end = horizontal ? rect.right : rect.bottom;
         if (coordinate < start && start - coordinate < nearest) {
           nearest = start - coordinate;
           card = candidate;
@@ -163,7 +189,7 @@ export default function TaskBoard({
         }
       }
       if (!card || nearest > 24) return { stageId };
-    } else return { stageId };
+    }
     const cardId = card.dataset.nodeId;
     if (!cardId) return { stageId };
     const byId = tree ? nodeIndex(tree.nodes).byId : undefined;
@@ -202,12 +228,53 @@ export default function TaskBoard({
                   : undefined;
     return { stageId, cardId, horizontal, zone, invalid: !!reason, reason };
   }
+  function clearVisuals() {
+    carry.current?.remove();
+    carry.current = null;
+    carriedSource.current?.removeAttribute("data-task-carry-origin");
+    carriedSource.current = null;
+  }
+
+  function paintVisuals(held: Pickup) {
+    const source = held.surface;
+    if (!source) return;
+    if (!carry.current) {
+      let content: HTMLElement | undefined;
+      if (held.names.length > 1) {
+        content = source.ownerDocument.createElement("div");
+        content.className = "task-board-carry-labels";
+        for (const name of held.names.slice(0, 5)) {
+          const label = source.ownerDocument.createElement("bdi");
+          label.textContent = name;
+          content.appendChild(label);
+        }
+        if (held.names.length > 5) {
+          const count = source.ownerDocument.createElement("bdi");
+          count.textContent = "+" + number.format(held.names.length - 5);
+          content.appendChild(count);
+        }
+      }
+      carry.current = createDragCarry(source, held.start, {
+        content,
+        className: "task-board-carry",
+      });
+      if (carry.current) {
+        carriedSource.current = source;
+        source.setAttribute("data-task-carry-origin", "");
+      }
+    }
+    carry.current?.move(held.point);
+
+
+  }
+
   function stop() {
     const held = pickup.current;
     pickup.current = null;
     if (held?.pointer != null && held.surface?.hasPointerCapture(held.pointer))
       held.surface.releasePointerCapture(held.pointer);
     cancelAnimationFrame(repaint.current);
+    clearVisuals();
     setPreview(null);
   }
   useEffect(() => {
@@ -222,6 +289,7 @@ export default function TaskBoard({
     return () => {
       window.removeEventListener("keydown", escape, true);
       cancelAnimationFrame(repaint.current);
+      clearVisuals();
     };
   }, []);
   function paint() {
@@ -267,10 +335,9 @@ export default function TaskBoard({
       if (dy) scrollParent?.scrollBy({ top: dy });
     }
     const target = targetAt(held.point, held);
+    paintVisuals(held);
     setPreview((current) =>
-      current?.x === x && current.y === y && targetKey(current.target) === targetKey(target)
-        ? current
-        : { x, y, names: held.names, target },
+      current && targetKey(current.target) === targetKey(target) ? current : { target },
     );
     repaint.current = requestAnimationFrame(paint);
   }
@@ -434,6 +501,7 @@ export default function TaskBoard({
                     key={node.id}
                     node={node}
                     taskBoard
+                    pinchPreview={pinchPreview}
                     onShowDetails={onShowDetails}
                     onOpenFullDetails={onOpenFullDetails}
                     taskBoardTarget={target ?? undefined}
@@ -446,18 +514,6 @@ export default function TaskBoard({
           )}
         </section>
       ))}
-      {preview && (
-        <div
-          className="task-board-drag-preview"
-          aria-hidden="true"
-          style={{ left: preview.x, top: preview.y }}
-        >
-          {preview.names.slice(0, 5).map((name, i) => (
-            <bdi key={i}>{name}</bdi>
-          ))}
-          {preview.names.length > 5 && <bdi>+{number.format(preview.names.length - 5)}</bdi>}
-        </div>
-      )}
     </div>
   );
 }

@@ -224,7 +224,7 @@ export default function BulkEditForm({
             ),
             singleNode?.color ?? "#4f8e71",
           )}
-          {(!meta || onlyNewMetaNodes) &&
+          {(!meta || onlyNewMetaNodes) && !tree?.id?.startsWith("property_tree_") &&
             field(
               "kind",
               messages.representation,

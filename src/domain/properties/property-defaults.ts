@@ -3,6 +3,7 @@ import { messages } from "../../shared/i18n/translations";
 import type { Node, Property } from "../trees/model";
 import type { PropertyDefinition } from "./tree-properties";
 import { parsePropertyExpression } from "./property-expressions";
+import { supportsPropertyExpression } from "./property-types";
 const general = new Set(["name", "description", "color", "image", "kind"]);
 function indexDefinitions(definitions: PropertyDefinition[]) {
   const byId = new Map<string, PropertyDefinition>(),
@@ -26,18 +27,34 @@ function indexDefinitions(definitions: PropertyDefinition[]) {
   };
   return { byId, resolve };
 }
-export function validatePropertyDefaults(definitions: PropertyDefinition[]) {
+// Stored legacy formulas remain readable; on editing, only the unchanged
+// existing formula and unchanged referenced field types may retain old behavior.
+export function validatePropertyDefaults(definitions: PropertyDefinition[], legacy?: true | PropertyDefinition[]) {
+  const prior = Array.isArray(legacy) ? indexDefinitions(legacy) : undefined;
   const { byId, resolve } = indexDefinitions(definitions),
     edges = new Map<string, string[]>();
   for (const d of byId.values()) {
     if (d.defaultMode === "constant") validateValue(d, d.defaultValue || "");
-    if (d.defaultMode === "expression")
-      edges.set(
-        d.id,
-        parsePropertyExpression(d.defaultValue || "")
-          .references.map((k) => resolve(k)?.id)
-          .filter((k): k is string => !!k),
+    if (d.defaultMode === "expression") {
+      const parsed = parsePropertyExpression(d.defaultValue || "");
+      const refs = parsed.references.map((key) => ({ key, definition: resolve(key) }));
+      if (refs.some(({definition}) => definition?.type === "heading")) throw Error(messages.propertyCategoryCannotHaveValue);
+      const previous = prior?.byId.get(d.id);
+      const grandfathered = legacy === true || (
+        previous?.type === d.type && previous.defaultMode === "expression" &&
+        previous.defaultValue === d.defaultValue && refs.every(({key, definition}) => {
+          try {
+            const old = prior!.resolve(key);
+            return old?.id === definition?.id && old?.type === definition?.type;
+          } catch { return false; }
+        })
       );
+      if (!grandfathered) {
+        if (!supportsPropertyExpression(d.type)) throw Error(messages.unsupportedPropertyExpressionType);
+        if (d.type === "number") parsed.assertNumeric(key => resolve(key)?.type === "number");
+      }
+      edges.set(d.id, refs.map(({definition}) => definition?.id).filter((k): k is string => !!k));
+    }
   }
   const active = new Set<string>(),
     done = new Set<string>();
@@ -116,6 +133,8 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       if (active.has(d.id)) throw Error(messages.propertyExpressionsContainADependencyCycle);
       active.add(d.id);
       const stored = existing.get(d.id);
+      if (d.type === "heading" && (stored?.value || stored?.manualValue !== undefined || Object.keys(stored?.translations ?? {}).length))
+        throw Error(messages.propertyCategoryCannotHaveValue);
       let result = stored?.value || "";
       if (d.defaultMode === "childrenSum")
         result = childNodes.length

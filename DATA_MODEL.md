@@ -14,6 +14,7 @@
 | tree_types | id, owner, name, icon, color, semantics | أنواع المستخدم؛ الأنواع الأربعة الافتراضية معرفة في التطبيق |
 | trees | id, owner, folder, name, type, visibility, pending, data, property_schema, version, last_op, media_refs, updated | بيانات الشجرة، صلاحياتها، إصدارها، ومؤشر محتواها |
 | tree_chunks | id, tree_id, revision, position, content, created | أجزاء UTF-8 لمحتوى الشجرة، مرتبة وفق الإصدار والموضع |
+| tree_activity | id, tree_id, at, kind, actor, summary | سجل مختصر لمالك الشجرة؛ يحتفظ بأسماء العقد المحذوفة، دون أوصافها أو مرفقاتها |
 | maintenance_locks | id, token, expires | قفل مؤقت قابل للتجديد لعمليات النسخ والاستعادة والصيانة |
 | media | id, owner, mime | بيانات صور المستخدم؛ الملف الفعلي محفوظ في R2 بمفتاح id |
 

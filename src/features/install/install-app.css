@@ -1,0 +1,24 @@
+.install-app-reminder {
+  position: fixed;
+  z-index: 45;
+  inset-inline: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  inset-block-end: max(0.75rem, env(safe-area-inset-bottom));
+  max-inline-size: 30rem;
+  margin-inline: auto;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border, #668576);
+  background: var(--bg, #17382e);
+  color: var(--text, #e5f7e9);
+  border-radius: 0.75rem;
+  box-shadow: 0 0.3rem 1rem #0005;
+  max-block-size: min(65dvh, 24rem);
+  overflow: auto;
+}
+.install-app-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.install-app-reminder p,
+.install-app-settings-help { margin-block: 0.35rem 0.55rem; }
+.install-app-reminder .inline-preference-check { margin-block-start: 0.5rem; }

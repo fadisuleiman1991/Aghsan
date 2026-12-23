@@ -8,6 +8,7 @@ export function relocate(
   parentId: string | null,
   before?: string,
   alone = false,
+  validate: (nodes: Node[]) => Node[] = validateNodes,
 ): Node[] {
   const node = nodes.find((n) => n.id === id);
   if (!node) throw Error(messages.nodeNotFound);
@@ -33,9 +34,11 @@ export function relocate(
     ...target.map((n, i) => [n.id, i] as const),
   ]);
   next = next.map((n) => (orders.has(n.id) ? { ...n, order: orders.get(n.id)! } : n));
-  return validateNodes(next);
+  return validate(next);
 }
-export function branchMove(nodes: Node[], id: string, mode: BranchMove): Node[] {
+export function branchMove(
+  nodes: Node[], id: string, mode: BranchMove, validate: (nodes: Node[]) => Node[] = validateNodes,
+): Node[] {
   const node = nodes.find((n) => n.id === id);
   if (!node) throw Error(messages.nodeNotFound);
   const siblings = children(nodes, node.parentId),
@@ -43,12 +46,13 @@ export function branchMove(nodes: Node[], id: string, mode: BranchMove): Node[] 
   if (mode === "indent" || mode === "indentOnly") {
     const previous = siblings[index - 1];
     if (!previous) throw Error(messages.thereIsNoPrecedingSiblingToIndent);
-    const next = relocate(nodes, id, previous.id);
+    const next = relocate(nodes, id, previous.id, undefined, false,
+      mode === "indentOnly" ? (draft) => draft : validate);
     if (mode === "indentOnly") {
       const direct = children(nodes, id),
         start = children(next, previous.id).length;
       const orders = new Map(direct.map((n, i) => [n.id, start + i]));
-      return validateNodes(
+      return validate(
         next.map((n) =>
           orders.has(n.id) ? { ...n, parentId: previous.id, order: orders.get(n.id)! } : n,
         ),
@@ -74,5 +78,5 @@ export function branchMove(nodes: Node[], id: string, mode: BranchMove): Node[] 
   }
   const outer = children(nodes, parent.parentId),
     after = outer[outer.findIndex((n) => n.id === parent.id) + 1];
-  return relocate(next, id, parent.parentId, after?.id, mode === "outdentOnly");
+  return relocate(next, id, parent.parentId, after?.id, mode === "outdentOnly", validate);
 }

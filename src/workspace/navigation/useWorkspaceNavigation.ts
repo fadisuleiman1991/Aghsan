@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
 import type { User } from "../../shared/accounts/user";
@@ -15,6 +15,7 @@ type Dialogs = ReturnType<typeof useDialogNavigation>;
 type Editor = ReturnType<typeof useTreeEditor>;
 
 export function useWorkspaceNavigation({
+  directEntryLeaveGuard,
   tree,
   owned,
   dirty,
@@ -34,9 +35,12 @@ export function useWorkspaceNavigation({
   setSidebar,
   setMultiIds,
   clearFilters,
+  onDiscardInPlace,
   onHome,
+  readProjectedTree,
 }: Pick<Dialogs, "setModal"> &
   Pick<Editor, "tree" | "owned" | "dirty" | "setTree" | "setDirty" | "setPast" | "setFuture"> & {
+    directEntryLeaveGuard?: RefObject<null | ((destination?: "view" | "check") => boolean)>;
     user: User | null;
     busy: boolean;
     run: Run;
@@ -51,14 +55,17 @@ export function useWorkspaceNavigation({
     setSidebar: Setter<boolean>;
     setMultiIds: Setter<Set<string>>;
     clearFilters: () => void;
+    onDiscardInPlace?: () => void;
     onHome?: () => void;
+    readProjectedTree?: (id: string) => Promise<NonNullable<Editor["tree"]> | undefined>;
   }) {
   const updateReload = useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [discardRevision, setDiscardRevision] = useState(0);
   const leaveAction = useRef<null | (() => void | Promise<void>)>(null);
   async function updateApplication() {
-    if (busy || leaving) return;
+    if (busy || leaving || directEntryLeaveGuard?.current?.() === false) return;
     setLeaving(true);
     setError("");
     try {
@@ -77,7 +84,7 @@ export function useWorkspaceNavigation({
     }
   }
   function requestLeave(action: () => void | Promise<void>) {
-    if (busy || leaving) return;
+    if (busy || leaving || directEntryLeaveGuard?.current?.() === false) return;
     if (!dirty) {
       void action();
       return;
@@ -85,24 +92,61 @@ export function useWorkspaceNavigation({
     leaveAction.current = action;
     setLeaveOpen(true);
   }
+  function openSaveOptions() {
+    if (
+      !dirty ||
+      !tree ||
+      !user ||
+      busy ||
+      leaving ||
+      leaveOpen ||
+      directEntryLeaveGuard?.current?.() === false
+    )
+      return;
+    leaveAction.current = null;
+    setLeaveOpen(true);
+  }
   function cancelLeave() {
     if (leaving) return;
     leaveAction.current = null;
     setLeaveOpen(false);
   }
+  async function readSavedTree(id: string, linked = false) {
+    const projected = await readProjectedTree?.(id);
+    if (projected) return projected;
+    return api(
+      !linked && user && id === metaTreeId(user.id)
+        ? "/api/meta"
+        : "/api/trees?id=" + encodeURIComponent(id),
+    );
+  }
   async function resolveLeave(choice: "save" | "draft" | "discard") {
-    if (leaving || busy || !tree || !user) return;
+    if (!leaveOpen || leaving || busy || !tree || !user) return;
+    const action = leaveAction.current;
     setLeaving(true);
     setError("");
     try {
       if (choice === "save") {
         if (!(await save())) return;
+      } else if (choice === "draft") {
+        if (!owned) return;
+        await drafts.persistSnapshot(user.id, structuredClone(tree));
+      } else if (action) {
+        await drafts.discardSnapshot(user.id, tree.id);
       } else {
-        if (choice === "draft" && !owned) return;
-        if (choice === "draft") await drafts.persistSnapshot(user.id, structuredClone(tree));
-        else await drafts.discardSnapshot(user.id, tree.id);
+        // Fetch first so a failed read leaves the current edits and recovery draft intact.
+        const saved = await readSavedTree(tree.id);
+        if (saved?.id !== tree.id || !Array.isArray(saved.nodes))
+          throw new Error(messages.treeUnavailable);
+        if (owned) await drafts.discardSnapshot(user.id, tree.id);
+        setTree(saved);
+        setPast([]);
+        setFuture([]);
+        setDirty(false);
+        setMultiIds(new Set());
+        setDiscardRevision((revision) => revision + 1);
+        onDiscardInPlace?.();
       }
-      const action = leaveAction.current;
       leaveAction.current = null;
       setLeaveOpen(false);
       await action?.();
@@ -134,15 +178,12 @@ export function useWorkspaceNavigation({
     setSidebar(false);
   }
   async function loadTree(id: string, linked = false, promptForDraft = true) {
+    if (directEntryLeaveGuard?.current?.() === false) return "error" as const;
     let unavailable = false;
     const ok = await run(async () => {
       let t;
       try {
-        t = await api(
-          !linked && id === (user && metaTreeId(user.id))
-            ? "/api/meta"
-            : "/api/trees?id=" + encodeURIComponent(id),
-        );
+        t = await readSavedTree(id, linked);
       } catch (error) {
         if (linked && error instanceof Error && error.message === messages.treeUnavailable) {
           unavailable = true;
@@ -179,17 +220,20 @@ export function useWorkspaceNavigation({
   }
   useEffect(() => {
     const handle = (e: BeforeUnloadEvent) => {
-      if (dirty && !updateReload.current) {
+      if ((dirty || directEntryLeaveGuard?.current?.("check") === false) && !updateReload.current) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", handle);
     return () => window.removeEventListener("beforeunload", handle);
-  }, [dirty]);
+  }, [dirty, directEntryLeaveGuard]);
 
   return {
     requestLeave,
+    openSaveOptions,
+    discardRevision,
+    savingInPlace: leaveOpen && !leaveAction.current,
     updateApplication,
     leaveOpen,
     leaving,

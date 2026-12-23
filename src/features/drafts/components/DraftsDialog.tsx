@@ -34,7 +34,7 @@ export default function DraftsDialog() {
             </ActionButton>
             <ActionButton
               className="button"
-              disabled={busy || isMetaTree(d.tree)}
+              disabled={busy || isMetaTree(d.tree) || d.treeId.startsWith("property_tree_")}
               onClick={() => restoreDraft(d, true)}
             >
               {$tr(messages.restoreAsAPrivateCopy)}

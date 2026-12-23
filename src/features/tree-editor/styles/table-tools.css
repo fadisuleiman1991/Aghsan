@@ -83,8 +83,9 @@ tr[data-touch-row-pickup] > td {
   text-overflow: ellipsis;
   vertical-align: middle;
 }
-.column-header {
-  margin-block-end: var(--ui-space-4);
+.table-cell-text[data-interface-condition] {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .column-filter {
   display: flex;
@@ -127,8 +128,9 @@ tr[data-touch-row-pickup] > td {
   background: var(--selected-bg);
 }
 .column-header > .column-filter-join {
+  grid-column: -2;
   block-size: 24px;
-  inline-size: 33px;
+  inline-size: 100%;
   font-size: 0.6875rem;
   font-weight: 600;
   padding: 0;
@@ -177,12 +179,23 @@ tr[data-touch-row-pickup] > td {
   margin-top: var(--ui-space-12);
 }
 .column-header {
-  display: flex;
+  /* Fit the name to its text; reserve the controls even when the name truncates. */
+  display: grid;
+  grid-template-columns: minmax(0, max-content) 24px 30px minmax(0, 1fr) 33px;
   align-items: center;
-  gap: var(--ui-space-3);
+  min-inline-size: 0;
+  column-gap: var(--ui-space-3);
+  margin-block-end: var(--ui-space-4);
 }
-.column-header > button:first-child {
-  flex: 1;
+.column-header > .column-title {
+  display: block;
+  min-inline-size: 0;
+  padding-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: start;
 }
 .column-header .icon-button {
@@ -223,6 +236,42 @@ tr[data-touch-row-pickup] > td {
 .data-table tr.selected td.table-actions {
   border-inline-start-color: var(--accent);
 }
+.column-settings-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-4);
+  margin-block-start: var(--ui-space-8);
+}
+.column-settings-modes > .button {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.column-settings-modes > .button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.table-settings-panel :is(.column-category-header, .column-order-row[data-column-category-key]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ui-space-40);
+  align-items: center;
+  gap: var(--ui-space-4);
+}
+.table-settings-panel .column-category-header > h3 {
+  min-inline-size: 0;
+  margin-block: 0;
+}
+.table-settings-panel .column-category-visibility,
+.table-settings-panel [data-column-category-key] > .column-visibility-option {
+  border-block-end: 0;
+}
+.table-settings-panel :is(.column-category-header, [data-column-category-key]) > .column-settings-pin {
+  inline-size: 100%;
+  block-size: var(--ui-space-40);
+  padding: 0;
+}
+.column-category-empty {
+  color: var(--muted);
+  font-size: 0.875em;
+}
 .column-order-region {
   margin-block: var(--ui-space-14);
 }
@@ -234,8 +283,32 @@ tr[data-touch-row-pickup] > td {
   display: flex;
   align-items: center;
   gap: var(--ui-space-4);
-  border-bottom: 1px solid var(--border);
   padding-block: var(--ui-space-6);
+}
+.column-order-row[data-column-settings-target] {
+  position: relative;
+}
+.column-order-row[data-column-settings-target]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  block-size: 3px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.column-order-row[data-column-settings-target="before"]::after { inset-block-start: 0; }
+.column-order-row[data-column-settings-target="after"]::after { inset-block-end: 0; }
+.column-order-row[data-column-settings-held] {
+  opacity: 0.25;
+}
+.column-settings-drag {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  min-block-size: 32px;
+  flex: none;
+  touch-action: none;
+  user-select: none;
 }
 .column-order-row > .column-visibility-option {
   flex: 1;
@@ -557,15 +630,36 @@ tr[data-touch-row-pickup] > td {
 .data-table[data-fixed-widths] {
   table-layout: fixed;
 }
-.data-table .column-header > button:first-child {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .data-table th[data-column-key] {
+  /* Full header needs room for its controls; compact columns show only the name. */
+  min-inline-size: 144px;
   padding-inline-end: 14px;
 }
+.data-table th[data-compact-column] {
+  min-inline-size: 48px;
+}
+.column-header.column-header-simple {
+  display: flex;
+  margin-block-end: 0;
+}
+.column-header-simple > .column-title-simple {
+  flex: 1 1 0;
+  inline-size: 100%;
+  min-block-size: 28px;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+.data-table[data-fit-content] .table-cell-text {
+  max-inline-size: 100%;
+}
+.data-table[data-fit-content] .table-node .node-name {
+  max-inline-size: none;
+  min-inline-size: 0;
+}
+.table-settings-options { display: grid; gap: var(--ui-space-2); }
 .column-resize-handle {
   position: absolute;
   inset-block: 0;
@@ -615,18 +709,142 @@ tr[data-touch-row-pickup] > td {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.column-header > .column-sort-rank {
-  flex: none;
-  min-inline-size: 24px;
+.column-header > :is(.column-sort-rank, .column-sort-rank-space) {
+  box-sizing: border-box;
+  inline-size: 100%;
   min-block-size: 24px;
   padding-inline: var(--ui-space-3);
   border: 1px solid var(--accent);
   border-radius: 6px;
   color: var(--accent);
   background: var(--selected-bg);
-  font-size: .75rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
-.column-sort-dialog .column-sort-unpin {
-  margin-block-start: var(--ui-space-12);
+.column-sort-rank-space {
+  visibility: hidden;
+}
+
+.direct-entry-remove.icon-button {
+  flex: 0 0 32px;
+  inline-size: 32px;
+  min-block-size: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+.direct-entry-remove.icon-button:hover:not(:disabled) {
+  color: var(--error-text);
+}
+.direct-entry-name {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.direct-entry-name > :is(.direct-entry-cell, .direct-entry-input) {
+  display: block;
+  box-sizing: border-box;
+  min-block-size: 36px;
+  padding-inline-end: 38px;
+}
+.direct-entry-name > .direct-entry-remove.icon-button {
+  position: absolute;
+  inset-inline-end: 2px;
+  inset-block-start: 2px;
+  block-size: 32px;
+}
+/* Inline entry reuses the active theme and stays within the scrolled workspace. */
+.direct-entry-toggle[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--surface-button);
+}
+.direct-entry-cell,
+.direct-entry-input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  text-align: start;
+  border-radius: 0.25rem;
+  padding: 0.22rem 0.45rem;
+  font: inherit;
+  color: inherit;
+}
+.direct-entry-cell {
+  background: transparent;
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.direct-entry-cell:focus-visible,
+.direct-entry-cell:hover {
+  border-color: var(--accent);
+}
+.direct-entry-input {
+  background: var(--surface-button);
+  border: 1px solid var(--accent);
+}
+.outline-row:has(> .direct-entry-name) {
+  padding-inline-start: min(var(--ui-node-indent), 58%);
+}
+.outline-row > .direct-entry-name {
+  flex: 1 1 0%;
+}
+@media (max-width: 760px) {
+  input.direct-entry-input,
+  select.direct-entry-input,
+  textarea.direct-entry-input {
+    font-size: 16px;
+  }
+}
+
+.column-header .column-title-draggable {
+  min-inline-size: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  text-align: start;
+  background: transparent;
+  color: inherit;
+  border: 0;
+}
+.column-header .column-title-draggable:active {
+  cursor: grabbing;
+}
+.column-header .column-title-draggable:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.column-header .column-sort-trigger {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding-inline: 0;
+  border: 0;
+  inline-size: 100%;
+  min-block-size: 28px;
+}
+.data-table th[data-column-drop="before"],
+.data-table th:dir(rtl)[data-column-drop="after"] {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.data-table th[data-column-drop="after"],
+.data-table th:dir(rtl)[data-column-drop="before"] {
+  box-shadow: inset -3px 0 var(--accent);
+}
+.data-table :is(th, td)[data-column-held] {
+  opacity: 0.25;
+}
+
+.direct-entry-input[data-entry-wrapped-name] {
+  display: block;
+  overflow-wrap: break-word;
+  field-sizing: content;
+  resize: none;
+  min-block-size: 1.8rem;
+}
+
+/* Let the name fill its column so the remove buttons share its trailing edge. */
+.table-node > .direct-entry-name {
+  flex: 1 1 0%;
+}
+.table-node > .direct-entry-name > .direct-entry-cell {
+  overflow-wrap: anywhere;
 }

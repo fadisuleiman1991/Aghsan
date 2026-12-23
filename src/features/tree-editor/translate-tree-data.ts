@@ -35,7 +35,7 @@ function textualSources(node: Node, definitions: PropertyDefinition[]): string[]
         field.defaultMode !== "expression"
       )
         sources.push(property.value);
-      if (field?.type === "tree") visit(property.children, field.children);
+      if (field?.children?.length) visit(property.children, field.children);
     }
   }
   visit(node.props, definitions);

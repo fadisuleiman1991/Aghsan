@@ -2,6 +2,10 @@
   if (window.__aghsanAndroidHooks) return;
   window.__aghsanAndroidHooks = true;
   // The token is scoped to this closure, never a DOM attribute or iframe message.
+  if (typeof NativeFiles.supportsDirectGuideDownload === 'function' &&
+      typeof NativeFiles.downloadGuide === 'function' && NativeFiles.supportsDirectGuideDownload(token)) {
+    window.aghsanDownloadGuide = function(language) { return NativeFiles.downloadGuide(token, language); };
+  }
   if (typeof NativeFiles.shareTree === 'function') {
     window.aghsanShareTree = function(url) { return NativeFiles.shareTree(token, url); };
   }

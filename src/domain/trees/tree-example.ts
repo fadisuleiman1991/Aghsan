@@ -6,11 +6,14 @@ import { dayTripImage } from "./example-media";
 import { exampleTranslations, type ExampleTranslate } from "./example-translations";
 import { initialQuizNodes } from "./quiz-example";
 import type { TaskStatus } from "./tasks";
+import { configurableTreeExample, type TreeExampleOptions } from "./configurable-tree-example";
+import type { RelationType } from "./node-relations";
 
 type ExampleType = { id: string; semantics?: string };
 type Example = {
   nodes: Node[];
   propertyDefinitions: PropertyDefinition[];
+  relationTypes?: RelationType[];
 };
 type SampleNode = {
   label: string;
@@ -332,4 +335,16 @@ export function initialTreeExample(
 
   add(samples, null);
   return { nodes: rows, propertyDefinitions: kind === "properties" ? [quantity, storage] : [] };
+}
+
+export function treeCreationExample(
+  enabled: boolean,
+  type: string,
+  types: readonly ExampleType[],
+  t: ExampleTranslate,
+  options?: TreeExampleOptions,
+): Example {
+  const example = initialTreeExample(enabled, type, types, t);
+  const kind = enabled && exampleKind(type, types);
+  return kind && options ? configurableTreeExample(example.nodes, options, kind, t) : example;
 }

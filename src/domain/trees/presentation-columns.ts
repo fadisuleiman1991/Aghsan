@@ -9,6 +9,11 @@ import {
 } from "./node-relations";
 import { shortcutOriginalColumn } from "./node-shortcuts";
 
+import { nodeCountColumnLabels, nodeCountColumns } from "./node-count-columns";
+import type { NodeCountColumn } from "./node-count-columns";
+
+export const temporaryLevelColumn = "temporaryLevel";
+
 export type PresentationField = {
   type: FilterType;
   options: string[];
@@ -33,6 +38,7 @@ type ColumnContext = {
   typeNames: ReadonlyMap<string, string>;
   translate(message: string): string;
   originalName(node: Node): string;
+  countValue?(node: Node, key: NodeCountColumn): string;
 };
 
 function select(options: string[], optionLabels: Record<string, string>): PresentationField {
@@ -81,6 +87,16 @@ export function presentationMetadataColumns(ctx: ColumnContext) {
       text: (node) => relationCellText(node, childRelationsColumn, relationLabels, t),
     },
   ];
+  const levelState = {
+    temporary: t(messages.directEntryTemporaryStatus),
+    permanent: t(messages.directEntryPermanentStatus),
+  };
+  const levelStateValue = (node: Node) => node.temporaryLevel ? "temporary" : "permanent";
+  const temporary: Column = {
+    key: temporaryLevelColumn, label: t(messages.directEntryTemporaryColumn),
+    text: (node) => levelState[levelStateValue(node)],
+    filterValue: levelStateValue, field: select(Object.keys(levelState), levelState),
+  };
   const roles = {
     read: t(messages.collaborationRead),
     propose: t(messages.collaborationPropose),
@@ -130,12 +146,23 @@ export function presentationMetadataColumns(ctx: ColumnContext) {
       text: (node) => permissionText(node.metaPermissionReceived),
     },
   ];
+  const counts: Column[] = ctx.countValue
+    ? nodeCountColumns.map((key) => ({
+        key,
+        label: t(nodeCountColumnLabels[key]),
+        text: (node) => ctx.countValue!(node, key),
+        field: { type: "number", options: [] },
+      }))
+    : [];
   return {
-    byKey: new Map([original, ...relations, ...meta].map((column) => [column.key, column])),
+    byKey: new Map([original, ...relations, ...meta, temporary, ...counts].map((column) => [column.key, column])),
     leadingKeys: [
       ...(ctx.showShortcutOriginal ? [original.key] : []),
       ...(relationLabels.size ? relations.map(({ key }) => key) : []),
     ],
-    afterKindKeys: ctx.meta ? meta.map(({ key }) => key) : ["description"],
+    afterKindKeys: [
+      ...(ctx.meta ? meta.map(({ key }) => key) : ["description", temporary.key]),
+      ...counts.map(({ key }) => key),
+    ],
   };
 }

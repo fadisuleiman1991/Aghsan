@@ -30,6 +30,7 @@ export function useCanvasKeyboardNavigation() {
     toggle,
     favoritesOnly,
     flatShortcutView,
+    shortcutMode,
     sortActive,
     searchActive,
     gridColumns,
@@ -55,7 +56,9 @@ export function useCanvasKeyboardNavigation() {
       '[data-node-id="' + CSS.escape(id) + '"]:not([inert]):not([data-motion-ghost])',
     );
     if (!row) return false;
-    const label = row.querySelector<HTMLElement>("button.node-name");
+    const label = row.querySelector<HTMLElement>(
+      'button.node-name, button[data-entry-column="name"]',
+    );
     (label || row).focus({ preventScroll: true });
     if (scroll) row.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     return true;
@@ -92,7 +95,12 @@ export function useCanvasKeyboardNavigation() {
       !event.ctrlKey &&
       !event.shiftKey &&
       (key === "ArrowLeft" || key === "ArrowRight");
-    if (arrow && !event.shiftKey && !singleBranchKey && !slideKey) return;
+    const verticalRowKey =
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      (view === "tree" || view === "table") &&
+      (key === "ArrowDown" || key === "ArrowUp");
+    if (arrow && !event.shiftKey && !singleBranchKey && !slideKey && !verticalRowKey) return;
     if (
       !arrow &&
       (event.repeat || event.shiftKey || !["Enter", "Delete", "F2", "Escape"].includes(key))
@@ -122,7 +130,12 @@ export function useCanvasKeyboardNavigation() {
       return;
     }
     const control = target.closest("button,a,summary,[role=button]");
-    if (control && !control.matches("button.node-name")) return;
+    if (
+      control &&
+      !control.matches("button.node-name") &&
+      !(verticalRowKey && control.matches("[data-entry-column]"))
+    )
+      return;
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
     const id = target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
     const all = arrow ? bulkExpansionCommand(view, key, event.shiftKey, rtl) : null;
@@ -173,7 +186,7 @@ export function useCanvasKeyboardNavigation() {
     }
     if (!arrow) return;
     event.preventDefault();
-    const area = tree.id + ":" + view + ":" + (scope ?? "");
+    const area = tree.id + ":" + view + ":" + (scope ?? "") + ":" + shortcutMode;
     const columns = view === "grid" ? Math.max(1, gridColumns || autoGridColumns || 1) : 1;
     const step = visibleKeyboardStep(key, rtl, columns);
     const horizontal = key === "ArrowLeft" || key === "ArrowRight";
@@ -183,7 +196,7 @@ export function useCanvasKeyboardNavigation() {
       pending.current = { id, treeId: tree!.id };
     }
 
-    let nextIndex = index + step;
+    let nextIndex = verticalRowKey && anchorIndex < 0 && step > 0 ? 0 : index + step;
     if (
       !event.shiftKey &&
       horizontal &&
@@ -209,7 +222,8 @@ export function useCanvasKeyboardNavigation() {
       }
     }
     const next = rows[nextIndex];
-    if (!next || next.id === anchor.id) return;
+    if (!next || (next.id === anchor.id && anchorIndex >= 0)) return;
+    if (verticalRowKey) setSelected(next.id, false);
     if (event.shiftKey && canEdit) {
       const start =
         range.current?.area === area && range.current.last === anchor.id

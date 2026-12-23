@@ -8,6 +8,8 @@ import {create,act} from 'react-test-renderer';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const mockMatchMedia = () => ({ matches:false, addEventListener(){}, removeEventListener(){} });
+globalThis.window = { matchMedia: mockMatchMedia, addEventListener(){}, removeEventListener(){} };
 const listeners=new Map();
 globalThis.document={addEventListener:(name,fn)=>{const set=listeners.get(name)||new Set();set.add(fn);listeners.set(name,set)},removeEventListener:(name,fn)=>listeners.get(name)?.delete(fn)};
 const frames=new Map();let sequence=0;
@@ -140,7 +142,14 @@ await act(async()=>fullscreenToggle(instance).props.onClick());
 assert.equal(nativeFullScreenRequests,0);
 assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport');
 assert.notEqual(fullscreenToggle(instance).props['aria-label'],enterLabel);
-assert.ok(instance.root.findByProps({className:'toast workspace-fullscreen-toast'}));
+assert.equal(instance.root.findAllByProps({className:'toast workspace-fullscreen-toast'}).length,0,'Entering fullscreen shows no exit hint');
+let dismissed=[];
+await act(async()=>instance.update(slideDeck({...slideContext,notice:'Saved notice',setError:v=>dismissed.push(['error',v]),setNotice:v=>dismissed.push(['notice',v])})));
+const noticeToast=instance.root.findByProps({className:'toast workspace-fullscreen-toast'});
+assert.equal(noticeToast.props['data-motion-content'],'Saved notice','Real notices still appear in fullscreen');
+await act(async()=>noticeToast.findByType('button').props.onClick());
+assert.deepEqual(dismissed,[['error',''],['notice','']]);
+await act(async()=>instance.update(slideDeck(slideContext)));
 const exitKey = (selectorMatch = null) => ({key:'Escape',currentTarget:{ownerDocument:{querySelector:()=>selectorMatch}},preventDefault(){},stopPropagation(){}});
 await act(async()=>slidesHost(instance).props.onKeyDown(exitKey({})));
 assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport','modal/menu owns Escape first');
@@ -148,7 +157,7 @@ await act(async()=>slidesHost(instance).props.onKeyDown(exitKey()));
 assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],undefined);
 await act(async()=>instance.unmount());
 assert.equal(listeners.get('fullscreenchange').size,0);
-console.log('PASS app fullscreen: shared toast, browser ownership avoided, modal-first Escape and cleanup');
+console.log('PASS app fullscreen: no exit hint, real notices retained, browser ownership avoided, modal-first Escape and cleanup');
 
 // Opening a leaf does not replace the Slides controls with a generic empty view.
 const {messages}=await import('../src/shared/i18n/translations.ts');
@@ -204,7 +213,7 @@ function historyProbe() {
   return host;
 }
 const historyHost=historyProbe();
-globalThis.window=historyHost;
+globalThis.window=Object.assign(historyHost,{matchMedia:mockMatchMedia});
 document.fullscreenEnabled=false;
 const onSlide=()=>instance.root.findAllByType('article').find(node=>node.props['data-node-id'])?.props['data-node-id'];
 const twoUp={...slideContext,slide:1,setSlide(){throw Error('fullscreen back must not change slide')}};
@@ -262,14 +271,15 @@ assert.equal(fullscreenBar.findByProps({className:'icon-button fullscreen-more-a
 const levelControls = fullscreenBar.findByProps({className:'workspace-fullscreen-context'});
 assert.equal(levelControls.findByProps({'aria-label':messages.previousLevel}).props.disabled,true);
 const contextControls = levelControls.findByProps({className:'canvas-selection-actions'}).children;
-assert.equal(contextControls.length, 3, 'formatting occupies the third contextual slot');
-assert.equal(levelControls.findAllByType('button').at(-1).props['aria-label'],messages.formatSlideView);
+assert.equal(contextControls.length, 4, 'edit stays in its own slot after formatting');
+assert.equal(levelControls.findAllByType('button').at(-2).props['aria-label'],messages.formatSlideView);
+assert.equal(levelControls.findByProps({'data-direct-entry-toggle':''}).props.disabled,true);
 
 assert.deepEqual(fullscreenTabs.map(button => button.props['aria-pressed']), [false, false, false, true]);
 let switchedTo = null;
 await act(async()=>instance.update(slideDeck({...twoUp,setView:view=>{switchedTo=view;}})));
 await act(async()=>instance.root.findByProps({ className: 'workspace-fullscreen-toolbar' })
-  .findByProps({ className: 'view-tabs' }).findAllByType('button')[1].props.onClick());
+  .findByProps({ className: 'view-tabs' }).findAllByType('button')[2].props.onClick());
 assert.equal(switchedTo,'grid','fullscreen grid tab uses the normal workspace view switch');
 await act(async()=>instance.update(slideDeck({...twoUp,view:'grid'})));
 assert.equal(slidesHost(instance).props['data-workspace-fullscreen'],'viewport','switching views keeps the workspace fullscreen');
@@ -320,13 +330,13 @@ enabled=false;await act(async()=>{instance=create(React.createElement(SwipeProbe
 const {default:NodeDragHandle}=await import('../src/features/tree-editor/components/outline/NodeDragHandle.tsx');
 let moves=0,drops=0;document.dispatchEvent=()=>true;
 function fireDocument(type,event){for(const fn of [...(listeners.get(type)||[])])fn(event);}
-const targetNode={getAttribute:()=>'closed',getBoundingClientRect:()=>({top:100,height:100}),closest(){return this}};
+const targetNode={dataset:{nodeId:'closed'},getAttribute:()=>'closed',getBoundingClientRect:()=>({top:100,bottom:200,left:0,right:200,width:200,height:100}),closest(){return this}};
 let hit=null;document.elementFromPoint=()=>hit;
 const downSurface={pointerType:'touch',pointerId:1,clientX:100,clientY:100,target:bodyTarget};
 function nativeTouch(dx=0,dy=0){const e=touch(dx,dy);e.currentTarget=document;e.stopped=false;e.stopPropagation=()=>{e.stopped=true};return e;}
 for(const view of ['grid','slides','table']){
  const holdSurface=new TouchSurface();drag.current=null;
- const holdContext={...slideContext,owned:true,view,trackNodeDrag(){moves++},finishNodeDrag(){drag.current=null},canvasRef:{current:{contains:el=>el===targetNode||el===holdSurface}},drop(e,n,zone){assert.equal(e.currentTarget,holdSurface,'native document events must pass a canvas surface to the drop guard');assert.equal(n.id,'closed');assert.equal(zone,'inside');drops++;drag.current=null;}};
+ const holdContext={...slideContext,owned:true,view,trackNodeDrag(){moves++},finishNodeDrag(){drag.current=null},canvasRef:{current:{contains:el=>el===targetNode||el===holdSurface,querySelectorAll:()=>hit?[hit]:[]}},drop(e,n,zone){assert.equal(e.currentTarget,holdSurface,'native document events must pass a canvas surface to the drop guard');assert.equal(n.id,'closed');assert.equal(zone,'inside');drops++;drag.current=null;}};
  await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:holdContext},React.createElement(NodeDragHandle,{id:'root',activation:'hold'},'Title')),{createNodeMock:()=>holdSurface})});
  const handle=instance.root.findByType('div');const down={...downSurface,currentTarget:holdSurface};
  await act(async()=>{handle.props.onPointerDown(down);holdSurface.fire('touchstart',nativeTouch());fireDocument('touchmove',nativeTouch(2,25));});
@@ -346,6 +356,7 @@ console.log('PASS pickup lifecycle: scroll vs hold, pointercancel during continu
 // A table swipe must remain native in both axes; a stationary hold still drags the row.
 const {default:TableDragRow}=await import("../src/features/tree-editor/components/table/TableDragRow.tsx");
 const rowSurface=new TouchSurface();
+rowSurface.closest=()=>null;
 function previewElement(tag) {
   return {tag,children:[],style:{},attributes:{},removed:false,appendChild(child){this.children.push(child);},
     setAttribute(key,value){this.attributes[key]=value;},removeAttribute(key){delete this.attributes[key];},
@@ -360,7 +371,7 @@ const lastPreview=()=>previewBody.children.at(-1);
 
 let tableDrop=null;drag.current=null;
 const rowContext={...slideContext,owned:true,view:'table',trackNodeDrag(){},finishNodeDrag(){drag.current=null},
-  canvasRef:{current:{contains:el=>el===hit||el===rowSurface}},
+  canvasRef:{current:{contains:el=>el===hit||el===rowSurface,querySelectorAll:()=>hit?[hit]:[]}},
   drop(e,n,zone){assert.equal(e.currentTarget,rowSurface);tableDrop=[drag.current,n.id,zone];drag.current=null;}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:rowContext},React.createElement(TableDragRow,{nodeId:'root',enabled:true},React.createElement('td',null,'ordinary cell'))),{createNodeMock:()=>rowSurface});});
 const liveRow=()=>instance.root.findByType('tr').props;
@@ -391,7 +402,7 @@ assert.deepEqual(previewRow.cells.map(cell=>cell.style.width),['44px','126px','1
 hit={...targetNode,dataset:{nodeId:'closed'}};
 prevented=0;
 await act(async()=>fireDocument('touchmove',nativeTouch(0,45)));
-assert.equal(heldPreview.style.transform,'translate3d(35px, 127px, 0)','the full row follows the grip');
+assert.equal(heldPreview.style.transform.replace(/\s/g,''),'translate3d(35px,127px,0)','the full row follows the grip');
 await act(async()=>fireDocument('touchend',nativeTouch(0,45)));
 assert(heldPreview.removed,'the preview is cleaned up when released');
 assert(prevented>0,'only the held gesture suppresses native scrolling');
@@ -583,9 +594,9 @@ console.log('PASS vertical drop destinations: both edges share the lower row, fi
 const {useBranchMovement}=await import('../src/features/tree-editor/movement/useBranchMovement.ts');
 const visible=complex.map(entry=>({node:entry,depth:deepChain.indexOf(entry)}));
 let movement, committed, opened = new Set();
-function MovementProbe({view, activeRows=visible, testNodes=complex}) {
+function MovementProbe({view, activeRows=visible, testNodes=complex, flatShortcutView=false}) {
   movement=useBranchMovement({tree:{id:'qa-deep',type:'content',nodes:testNodes},owned:true,
-    favoritesOnly:false,view,visibleRows:activeRows,outlineRows:activeRows,displayLimit:200,expanded:new Set(),
+    favoritesOnly:false,flatShortcutView,view,visibleRows:activeRows,outlineRows:activeRows,displayLimit:200,expanded:new Set(),
     commit:next=>{committed=next;return true},setExpanded(fn){opened=fn(opened)},setScope(){},setSelected(){},
     setError:error=>{throw new Error(error)}});
   return null;
@@ -605,6 +616,56 @@ for(const view of ['tree','table']) {
   await act(async()=>instance.unmount());
 }
 console.log('PASS tree and table: native hover marker and committed move use the same gap resolution');
+// The real movement hook must respect row-only selection in every display.
+for(const view of ["tree","table","grid","slides"]) {
+  const original={...node("original"),kind:"category"};
+  const hidden=node("hidden","original");
+  const alias={...node("alias"),shortcutTo:"original"};
+  await act(async()=>{instance=create(React.createElement(MovementProbe,{view,testNodes:[original,hidden,alias],flatShortcutView:true}))});
+  await act(async()=>movement.toggleMulti("original"));
+  assert.deepEqual([...movement.multiIds],["original"]);
+  await act(async()=>movement.toggleMulti("alias"));
+  assert.deepEqual([...movement.multiIds],["original","alias"]);
+  await act(async()=>movement.toggleMulti("original"));
+  assert.deepEqual([...movement.multiIds],["alias"]);
+  await act(async()=>instance.unmount());
+}
+console.log("PASS shortcut projections select visible original and alias IDs individually in all four views");
+
+// A pre-drop insertion line leaves neighboring rows in their original slots.
+const priorRect=globalThis.DOMRect;
+const makeRect=({x,y,width,height})=>({x,y,left:x,top:y,width,height,right:x+width,bottom:y+height});
+globalThis.DOMRect={fromRect:makeRect};
+const gapNodes=[node('source'), {...node('left'),order:1}, {...node('right'),order:2}];
+const gapRows=gapNodes.map((entry,i)=>{
+  const attrs=new Map(), properties=new Map();
+  const element={attrs,dataset:{nodeId:entry.id}, ownerDocument:{
+    documentElement:{dir:'ltr'},
+  },
+  style:{setProperty:(name,v)=>properties.set(name,v),removeProperty:(name)=>properties.delete(name)},
+  setAttribute:(name,v)=>attrs.set(name,v),removeAttribute:(name)=>attrs.delete(name),
+  getBoundingClientRect:()=>makeRect({x:0,y:i*40,width:400,height:40})};
+  return element;
+});
+await act(async()=>{instance=create(React.createElement(MovementProbe,{view:'table',testNodes:gapNodes,
+  activeRows:gapNodes.map(node=>({node,depth:0}))}));});
+movement.canvasRef.current={contains:el=>gapRows.includes(el),querySelectorAll:()=>gapRows,
+  getBoundingClientRect:()=>makeRect({x:0,y:0,width:400,height:300})};
+const gapPoint={clientX:200,clientY:82,currentTarget:gapRows[2],preventDefault(){},stopPropagation(){}};
+await act(async()=>movement.startNodeDrag('source'));
+await act(async()=>movement.nodeDragOver(gapPoint,gapNodes[2]));
+assert.equal(movement.nodeDropTarget.id,'right');
+assert.equal(movement.nodeDropTarget.zone,'before');
+assert.equal(gapRows[2].getBoundingClientRect().top,80);
+await act(async()=>movement.nodeDragOver(gapPoint,gapNodes[1]));
+assert.equal(movement.nodeDropTarget.id,'right','target row retains its original intended slot');
+await act(async()=>movement.drop(gapPoint,gapNodes[1]));
+assert.deepEqual(children(committed,null).map(node=>node.id),['left','source','right']);
+assert.equal(movement.nodeDropTarget,null);
+await act(async()=>instance.unmount());
+if(priorRect) globalThis.DOMRect=priorRect; else delete globalThis.DOMRect;
+console.log('PASS hierarchy drop: line marks the original slot without displacement; drop updates order');
+
 
 const depths = orderedRows.map(id => id.startsWith('level-') ? Number(id.split('-')[1])-1 : 0);
 const upperOutdent=resolveVerticalDrop({id:'level-10',zone:'after'},orderedRows,depths);

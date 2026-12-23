@@ -1,0 +1,79 @@
+/* Property trees share the ordinary tree's disclosure glyph and logical
+   indentation; row-specific actions keep their own layout and semantics. */
+.property-field-branch, .property-field-row { min-inline-size: 0; }
+.property-field-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-4);
+  min-inline-size: 0;
+}
+.property-field-line > .property-field-row {
+  flex: 1 1 auto;
+}
+.property-field-line > .property-field-disclosure,
+.property-field-line > .property-field-leaf {
+  flex: none;
+  inline-size: 20px;
+  min-inline-size: 20px;
+  block-size: 28px;
+  min-block-size: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+[dir="rtl"] .property-field-closed-chevron { transform: scaleX(-1); }
+.property-field-descendants {
+  padding-inline-start: clamp(0.5rem, 2vw, 0.875rem);
+  min-inline-size: 0;
+}
+.property-field-descendants[hidden] { display: none; }
+.property-field-row > bdi, .property-field-row > strong { overflow-wrap: anywhere; }
+.property-field-selection .check-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.property-field-selection .property-field-row > label { margin: 0; }
+.property-field-selection .property-field-line { margin-block: var(--ui-space-3); }
+.property-field-selection .property-field-mapping-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--ui-space-8);
+  margin-block: var(--ui-space-4);
+}
+.property-field-mapping-row > bdi { overflow-wrap: anywhere; }
+.property-field-mapping-row > .field-menu-trigger { min-inline-size: 0; inline-size: 100%; }
+html[dir="ltr"] .property-field-disclosure > svg { transform: none; }
+
+/* The table and both card views use the same compact property selector.
+   Remove stacked margins/padding, not the controls' usable hit areas. */
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.view-format-fields, .grid-format-fields, .slide-format-fields, .card-setting-sections, .card-template-editor) {
+  gap: var(--ui-space-4);
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-order-region {
+  margin-block: var(--ui-space-4);
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-order-region h3 {
+  margin-block: 0;
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-order-row {
+  padding-block: 0;
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-visibility-option {
+  padding-block: var(--ui-space-2);
+  margin-block: 0;
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-settings-modes {
+  margin-block-start: var(--ui-space-4);
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor {
+  margin-block-start: var(--ui-space-4);
+  padding-block: var(--ui-space-4);
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor :is(.check-label, .dialog-advanced-toggle, .card-reset-trigger) {
+  margin-block: var(--ui-space-2);
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-studio-gestures {
+  margin-block: var(--ui-space-4);
+  gap: var(--ui-space-4);
+}
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-studio-gestures label { margin-block: 0; }
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-settings-actions { padding-block-start: var(--ui-space-4); }
+.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-side-settings { margin-block: 0; padding-block: var(--ui-space-4); }

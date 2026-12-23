@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { dragLayoutRect } from "../../../shared/ui/drag-visual";
+import { hitBranchDrag } from "./branch-drag-hit";
 import { messages } from "../../../shared/i18n/translations";
 import type { Node } from "../../../domain/trees/model";
 
 import { isMetaTree, validateMetaNodes } from "../../../domain/meta/meta-tree";
-import { children, descendants, nodeIndex } from "../../../domain/trees/model";
+import { children, nodeIndex, validateNodes } from "../../../domain/trees/model";
 import { validateNodeRelations } from "../../../domain/trees/node-relations";
-import { validateRankedTree } from "../../../domain/trees/node-levels";
+import { fitMovedNodeLevels, validateRankedTree } from "../../../domain/trees/node-levels";
 import {
   dropSelectedBranches,
   nodeActionTargets,
   selectedBranchRoots,
+  toggleNodeSelection,
 } from "../../../domain/trees/bulk-branches";
 import { moveSelectedBranchesOneLevel } from "../../../domain/trees/selected-branch-movement";
 import { relocate, branchMove } from "../../../domain/trees/node-movement";
@@ -23,7 +26,7 @@ import {
 } from "./branch-drag-preview";
 import { usePreferences } from "../../preferences/preferences";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
-import { describeBranchMove } from "./describe-branch-move";
+import { describeBranchMove, representationChangeQuestion } from "./describe-branch-move";
 import { dropZone, type RowDropHit } from "../drop-zone";
 import { useBranchDropPlacement, type DropMarker } from "./useBranchDropPlacement";
 import { useDragBranchHover } from "./useDragBranchHover";
@@ -40,6 +43,7 @@ export function useBranchMovement({
   owned,
   commit,
   favoritesOnly,
+  flatShortcutView = false,
   view,
   outlineRows,
   visibleRows,
@@ -49,6 +53,7 @@ export function useBranchMovement({
   setScope,
   setSelected,
   setError,
+  confirmRepresentation,
 }: Pick<Editor, "tree" | "owned" | "commit"> &
   Pick<
     Presentation,
@@ -62,22 +67,17 @@ export function useBranchMovement({
     | "setScope"
     | "setSelected"
   > & {
+    flatShortcutView?: boolean;
     setError: (message: string) => void;
+    confirmRepresentation?: (question: string, submitLabel: string) => Promise<boolean>;
   }) {
   const { activeLanguage, dataDictionary, t } = usePreferences();
+  const latestTree = useRef(tree);
+  latestTree.current = tree;
+  const confirmingMove = useRef(false);
   const [multiIds, setMultiIds] = useState<Set<string>>(new Set());
   function toggleMulti(id: string) {
-    setMultiIds((previous) => {
-      const next = new Set(previous);
-      const branch = tree ? descendants(tree.nodes, id) : new Set([id]);
-      const all = [...branch].every((key) => previous.has(key));
-      if (!previous.has(id)) branch.forEach((key) => next.add(key));
-      else if (branch.size > 1 && all) {
-        branch.forEach((key) => next.delete(key));
-        next.add(id);
-      } else branch.forEach((key) => next.delete(key));
-      return next;
-    });
+    setMultiIds((previous) => toggleNodeSelection(tree?.nodes ?? [], previous, id, !flatShortcutView));
   }
   useEffect(() => {
     setMultiIds(new Set());
@@ -242,21 +242,20 @@ export function useBranchMovement({
   function planBranchMove(id: string, mode: BranchMove) {
     if (!tree || !owned || favoritesOnly) return null;
     const ids = nodeActionTargets(tree.nodes, multiIds, id);
-    const validate = isMetaTree(tree)
-      ? validateMetaNodes
-      : tree.relationTypes?.length
-        ? (nodes: Node[]) => {
-            validateNodeRelations(nodes, tree.relationTypes);
-            return nodes;
-          }
-        : undefined;
+    const validate = (raw: Node[]) => {
+      if (isMetaTree(tree)) return validateMetaNodes(validateNodes(raw));
+      const fitted = confirmRepresentation ? fitMovedNodeLevels(raw, tree.nodeLevels) : raw;
+      const clean = validateNodes(fitted);
+      validateRankedTree(clean, tree.nodeLevels);
+      validateNodeRelations(clean, tree.relationTypes);
+      return clean;
+    };
     if (ids.size > 1) {
       const result = moveSelectedBranchesOneLevel(tree.nodes, ids, mode, validate);
       if (!result.movedIds.length) return null;
       return { ...result, focus: result.movedIds.includes(id) ? id : result.movedIds[0] };
     }
-    const next = branchMove(tree.nodes, id, mode);
-    validate?.(next);
+    const next = branchMove(tree.nodes, id, mode, validate);
     return { next, focus: id, movedIds: [id] };
   }
 
@@ -274,11 +273,23 @@ export function useBranchMovement({
   function performBranchMove(id: string, mode: BranchMove, dryRun = false) {
     try {
       const plan = planBranchMove(id, mode);
-      if (!plan) return false;
+      if (!plan || !tree) return false;
       if (dryRun) return true;
-      if (!commit(plan.next)) return false;
-      revealBranchMove(plan.next, plan.focus, plan.movedIds);
-      setMovementNode(null);
+      if (confirmingMove.current) return false;
+      const apply = () => {
+        if (!commit(plan.next)) return false;
+        revealBranchMove(plan.next, plan.focus, plan.movedIds);
+        setMovementNode(null);
+        return true;
+      };
+      const question = representationChangeQuestion(tree, tree.nodes, plan.next, t, activeLanguage);
+      if (!question || !confirmRepresentation) return apply();
+      confirmingMove.current = true;
+      void confirmRepresentation(question, t(messages.moveChangeRepresentation)).then((accepted) => {
+        if (!accepted) return;
+        if (latestTree.current !== tree) return setError(messages.moveRepresentationStale);
+        apply();
+      }).catch(() => setError(messages.anErrorOccurred)).finally(() => { confirmingMove.current = false; });
       return true;
     } catch (e) {
       if (!dryRun) setError(e instanceof Error ? e.message : messages.anErrorOccurred);
@@ -308,13 +319,12 @@ export function useBranchMovement({
     trackNodeDrag(e);
     e.preventDefault();
     e.stopPropagation();
-    const zone = dropZone(
-      e,
-      e.currentTarget.getBoundingClientRect(),
-      view === "grid",
+    const hit = hitBranchDrag(canvasRef.current, e, view);
+    const zone = hit?.zone ?? dropZone(
+      e, dragLayoutRect(e.currentTarget as HTMLElement), view === "grid",
       document.documentElement.dir === "rtl",
     );
-    setNodeDropTarget({ id: n.id, zone });
+    setNodeDropTarget({ id: hit?.id ?? n.id, zone });
   }
   function moveNode(id: string, parentId: string | null, order?: number) {
     if (!tree || !owned) return;
@@ -340,19 +350,13 @@ export function useBranchMovement({
       const source = drag.current;
       const selection = dragIds.current;
       try {
-        const hit = n
-          ? {
-              id: n.id,
-              zone:
-                zone ??
-                dropZone(
-                  e,
-                  e.currentTarget.getBoundingClientRect(),
-                  view === "grid",
-                  document.documentElement.dir === "rtl",
-                ),
-            }
-          : null;
+        const stable = !zone && n
+          ? hitBranchDrag(canvasRef.current, e, view) : null;
+        const hit = stable ?? (n ? {
+          id: n.id,
+          zone: zone ?? dropZone(e, dragLayoutRect(e.currentTarget as HTMLElement),
+            view === "grid", document.documentElement.dir === "rtl"),
+        } : null);
         const plan = planDrop(hit);
         const roots = selectedBranchRoots(tree.nodes, selection);
         if (plan?.next && plan.next !== tree.nodes && commit(plan.next) && roots.length)

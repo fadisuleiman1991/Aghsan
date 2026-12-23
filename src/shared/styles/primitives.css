@@ -73,7 +73,7 @@
         )
     )
   )
-  .dialog-advanced-toggle {
+  [data-dialog-advanced-toggle] {
   display: none;
 }
 .dialog-advanced-toggle:hover:not(:disabled) {
@@ -338,4 +338,10 @@ input[type="radio"] {
 }
 .dialog-body:has(> .action-hint:first-child) {
   padding-block-start: min(var(--ui-dialog-padding), var(--ui-space-8));
+}
+
+.dialog-footer {
+  flex: none;
+  padding: var(--ui-space-8) var(--ui-dialog-padding);
+  border-block-start: 1px solid var(--border);
 }

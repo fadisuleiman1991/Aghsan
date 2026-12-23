@@ -42,6 +42,7 @@ function ImportPreviewContent() {
     importNodes,
     importDefinitions,
     importName,
+    importNameVariants,
     setImportName,
     confirmImport,
   } = importFlow;
@@ -64,21 +65,25 @@ function ImportPreviewContent() {
     [importNodes, definitions, importTarget, importName, $tr],
   );
   function save() {
-    return confirmImport(
-      importNodes && Object.keys(entries).length
-        ? applyImportTranslations(nodesById, definitions, fields, entries)
-        : undefined,
-    );
+    if (!importNodes || !Object.keys(entries).length) return confirmImport();
+    const translated = applyImportTranslations(nodesById, definitions, fields, entries);
+    return confirmImport({
+      ...translated,
+      nameVariants: importNameVariants
+        ? { ...importNameVariants, ...translated.nameVariants }
+        : translated.nameVariants,
+    });
   }
   return (
     <>
       <DataTranslationEditor
         fields={fields}
         disabled={busy || importNeedsPreview || !importNodes?.length}
-        initiallyOpen={importFlow.importTranslationsOpen}
         read={(field, language) =>
           entries[importTranslationKey(field)]?.[language] ??
-          readImportTranslation(field, language, nodesById, definitions)
+          (field.kind === "name"
+            ? (importNameVariants?.[language] ?? "")
+            : readImportTranslation(field, language, nodesById, definitions))
         }
         apply={(edits) =>
           setEntries((prior) => {

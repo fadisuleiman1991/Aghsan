@@ -52,6 +52,7 @@ const tree = {
       parentId: null,
       kind: "category",
       name: "المعرفة",
+      temporaryLevel: 3,
       color: "#73dcc5",
       image: "",
       description: "توصيف عربي",
@@ -82,6 +83,7 @@ const imported = await importTree(
   "excel",
 );
 assert.equal(imported.length, 2);
+assert.equal(imported[0].temporaryLevel, 3);
 assert.equal(imported[1].parentId, "folder");
 assert.equal(imported[1].props[0].name, property.name);
 assert.equal(imported[1].props[0].value, property.value);

@@ -271,12 +271,21 @@ export function previewImport(
     // that field's real type when importing into a tree; structured input
     // still owns its schema and plain text to a new tree still infers types.
     const destination = parsedTextTemplate ? destinationDefinitions || [] : [];
-    const scalars = destination.filter((d) => d.type !== "tree");
-    const byId = new Map(scalars.map((d) => [d.id, d]));
-    const byName = new Map(scalars.map((d) => [d.name, d]));
+    // Explicit stable IDs address fields at any depth. Name tokens retain the
+    // original root-field grammar; nested names alone can be ambiguous.
+    const byId = new Map<string, PropertyDefinition[]>();
+    const index = (fields: PropertyDefinition[], parents: PropertyDefinition[] = []) => {
+      for (const field of fields) {
+        const path = [...parents, field];
+        byId.set(field.id, path);
+        index(field.children, path);
+      }
+    };
+    index(destination);
+    const byName = new Map(destination.map((d) => [d.name, [d]]));
     const existing = (name: string) => byId.get(name) || byName.get(name);
     const matchDestination =
-      !!scalars.length && nodes.some((n) => n.props.some((p) => existing(p.name)));
+      !!destination.length && nodes.some((n) => n.props.some((p) => existing(p.name)));
     const inferred = inferDefinitions(
       matchDestination
         ? nodes.map((n) => ({ ...n, props: n.props.filter((p) => !existing(p.name)) }))
@@ -284,13 +293,29 @@ export function previewImport(
     );
     if (matchDestination) {
       for (const d of inferred) d.id = crypto.randomUUID();
-      nodes = nodes.map((n) => ({
-        ...n,
-        props: n.props.map((p) => {
-          const d = existing(p.name);
-          return d ? { ...p, id: d.id, name: d.name } : p;
-        }),
-      }));
+      nodes = nodes.map((n) => {
+        const props: Node["props"] = [];
+        const assigned = new Set<string>();
+        for (const p of n.props) {
+          const path = existing(p.name);
+          if (!path) { props.push(p); continue; }
+          let siblings = props;
+          for (const [i, d] of path.entries()) {
+            let item = siblings.find((field) => field.id === d.id);
+            if (!item) {
+              item = { id: d.id, name: d.name, value: "", children: [] };
+              siblings.push(item);
+            }
+            if (i === path.length - 1) {
+              if (assigned.has(d.id)) throw Error(messages.propertyNamesAndIdsMustBeUnique);
+              assigned.add(d.id);
+              item.value = p.value;
+            }
+            siblings = item.children;
+          }
+        }
+        return { ...n, props };
+      });
     }
     definitions = matchDestination ? [...destination, ...inferred] : inferred;
     nodes = normalizeProperties(nodes, definitions);

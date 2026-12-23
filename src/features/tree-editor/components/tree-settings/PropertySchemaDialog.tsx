@@ -12,27 +12,21 @@ import { messages } from "../../../../shared/i18n/translations";
 import RequiredMark from "../../../../shared/ui/RequiredMark";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { supportsPropertyExpression } from "../../../../domain/properties/property-types";
 import type { PropertyDefinition, PropertyType } from "../../../../domain/properties/tree-properties";
 import {
   normalizeProperties,
   projectProperties,
   validateDefinitions,
-  definitionColumns,
+  definitionEntries,
 } from "../../../../domain/properties/tree-properties";
 import { usePreferences } from "../../../preferences/preferences";
 import { useWorkspace } from "../../../../workspace/context";
 import { defaultNodeLevels, type NodeLevel } from "../../../../domain/trees/node-levels";
 import { nodeLevelLabel } from "../../../../domain/trees/node-levels";
 import { validatePropertyLevels } from "../../../../domain/properties/property-applicability";
-import ExpressionInput from "../../../../shared/ui/ExpressionInput";
+import PropertyDefaultExpressionInput from "./PropertyDefaultExpressionInput";
 
-const standardReferences = {
-  name: messages.name,
-  description: messages.description,
-  color: messages.color,
-  image: messages.image,
-  kind: messages.representation,
-};
 function SchemaFields({
   value,
   onChange,
@@ -82,9 +76,10 @@ function SchemaFields({
                     onValueChange={(fieldValue) =>
                       update(i, {
                         type: fieldValue as PropertyType,
-                        ...(d.defaultMode === "childrenSum" && fieldValue !== "number"
-                          ? { defaultMode: undefined }
-                          : {}),
+                        ...(fieldValue === "heading" ? {options:[],defaultMode:undefined,defaultValue:undefined,readOnly:false,required:false,translatable:false} :
+                        ((d.defaultMode === "childrenSum" && fieldValue !== "number") || (d.defaultMode === "expression" && !supportsPropertyExpression(fieldValue))
+                          ? { defaultMode: undefined, defaultValue: "", readOnly: false }
+                          : {})),
                       })
                     }
                   >
@@ -92,7 +87,7 @@ function SchemaFields({
                     <option value="multiline">{$tr(messages.multilineTextField)}</option>
                     <option value="number">{$tr(messages.number)}</option>
                     <option value="select">{$tr(messages.allowedValues)}</option>
-                    <option value="tree">{$tr(messages.nestedProperty)}</option>
+                    <option value="heading">{$tr(messages.propertyHeadingOnly)}</option>
                   </FieldMenu>
                 </label>
                 <button
@@ -120,14 +115,14 @@ function SchemaFields({
                     <option value="selected">{$tr(messages.propertySelectedLevels)}</option>
                   </FieldMenu>
                 </label>
-                <label className="check-label inline-preference-check">
+                {d.type !== "heading" && <label className="check-label inline-preference-check">
                   <input
                     type="checkbox"
                     checked={!!d.required}
                     onChange={(event) => update(i, { required: event.target.checked })}
                   />
                   <span>{$tr(messages.propertyRequiredValue)}</span>
-                </label>
+                </label>}
               </div>
               {d.levelIds && (
                 <fieldset className="inline">
@@ -172,7 +167,7 @@ function SchemaFields({
               )}
             </>
           )}
-          {advanced && (
+          {advanced && d.type !== "heading" && (
             <>
               <div className="form-grid">
                 <label>
@@ -193,9 +188,11 @@ function SchemaFields({
                   >
                     <option value="none">{$tr(messages.noDefaultFill)}</option>
                     <option value="constant">{$tr(messages.constantValue)}</option>
-                    <option value="expression">
-                      {$tr(messages.expressionFromOtherProperties)}
-                    </option>
+                    {(supportsPropertyExpression(d.type) || d.defaultMode === "expression") && (
+                      <option value="expression" disabled={!supportsPropertyExpression(d.type)}>
+                        {$tr(messages.expressionFromOtherProperties)}
+                      </option>
+                    )}
                     {d.type === "number" && (
                       <option value="childrenSum">{$tr(messages.sumOfChildValues)}</option>
                     )}
@@ -237,22 +234,10 @@ function SchemaFields({
               </div>
               {d.defaultMode === "expression" && (
                 <>
-                  <ExpressionInput
-                    label={$tr(messages.defaultValueExpression)}
-                    required
-                    value={d.defaultValue || ""}
-                    onChange={(defaultValue) => update(i, { defaultValue })}
-                    maxLength={2000}
-                    references={[
-                      ...Object.entries(standardReferences).map(([key, token]) => ({
-                        key,
-                        label: $tr(token),
-                      })),
-                      ...definitionColumns(allDefinitions).filter((c) => c.definition.id !== d.id),
-                    ]}
-                  />
+                  <PropertyDefaultExpressionInput definitionId={d.id} definitionType={d.type} definitions={allDefinitions}
+                    value={d.defaultValue || ""} onChange={(defaultValue) => update(i, { defaultValue })} />
                   <p className="action-hint">
-                    {$tr(messages.useAndParenthesesForCalculationsAndWith)}
+                    {$tr(d.type === "number" ? messages.numericPropertyExpressionOnly : supportsPropertyExpression(d.type) ? messages.useAndParenthesesForCalculationsAndWith : messages.unsupportedPropertyExpressionType)}
                   </p>
                 </>
               )}
@@ -276,7 +261,7 @@ function SchemaFields({
               )}
             </>
           )}
-          {d.type === "tree" && level < 12 && (
+          {level < 12 && (
             <SchemaFields
               value={d.children}
               advanced={advanced}
@@ -327,7 +312,7 @@ export default function PropertySchemaDialog() {
         e.preventDefault();
         if (busy) return;
         try {
-          const schema = validateDefinitions(draft);
+          const schema = validateDefinitions(draft, definitions);
           validatePropertyLevels(schema, tree.nodeLevels);
           const projected = projectProperties(tree.nodes, schema);
           normalizeProperties(projected, schema);
@@ -354,7 +339,7 @@ export default function PropertySchemaDialog() {
         disabled={!canEdit || busy}
         fields={definitionTranslationFields(draft)}
         read={(field, code) => {
-          const definition = definitionColumns(draft).find(
+          const definition = definitionEntries(draft).find(
             (entry) => entry.definition.id === field.definitionId,
           )?.definition;
           return definition

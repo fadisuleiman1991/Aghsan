@@ -9,7 +9,7 @@ const codeLabels: Record<string, string> = {
   "app/api": m.systemCodeApi,
   src: m.manageCode,
   "src/workspace": m.workspace,
-  "src/features": m.systemTreesLabel,
+  "src/features": m.advancedManagementTrees,
   "src/features/tree-editor": m.systemDescriptionDisplay,
   "src/features/library": m.mainLibrary,
   "src/features/training": m.trainingTour,

@@ -9,7 +9,234 @@
 //              Library / Editing / Schema / Views / Search
 //              Languages / Files / Transfer / Storage
 //              Account / Collaboration / Admin / System trees / Assistant
+const availableCopy = { ar: "متاح", en: "Available", de: "Verfügbar" };
+const automaticCopy = { ar: "تلقائي", en: "Automatic", de: "Automatisch" };
+
 export const catalog = {
+  // Schema > Property tree
+  propertyViewTableVisible: {"ar": "الجدول: ظهور", "en": "Table: visible", "de": "Tabelle: sichtbar"},
+  propertyViewTablePinned: {"ar": "الجدول: تثبيت", "en": "Table: pinned", "de": "Tabelle: fixiert"},
+  propertyViewTableOrder: {"ar": "الجدول: ترتيب", "en": "Table: order", "de": "Tabelle: Reihenfolge"},
+  propertyViewGridFront: {"ar": "الشبكي: الوجه الأمامي", "en": "Grid: front face", "de": "Raster: Vorderseite"},
+  propertyViewGridFrontName: {"ar": "الشبكي الأمامي: اسم الخاصية", "en": "Grid front: property name", "de": "Raster vorne: Eigenschaftsname"},
+  propertyViewGridFrontOrder: {"ar": "الشبكي الأمامي: ترتيب", "en": "Grid front: order", "de": "Raster vorne: Reihenfolge"},
+  propertyViewGridBack: {"ar": "الشبكي: الوجه الخلفي", "en": "Grid: back face", "de": "Raster: Rückseite"},
+  propertyViewGridBackName: {"ar": "الشبكي الخلفي: اسم الخاصية", "en": "Grid back: property name", "de": "Raster hinten: Eigenschaftsname"},
+  propertyViewGridBackOrder: {"ar": "الشبكي الخلفي: ترتيب", "en": "Grid back: order", "de": "Raster hinten: Reihenfolge"},
+  propertyViewSlidesFront: {"ar": "الشرائح: الوجه الأمامي", "en": "Slides: front face", "de": "Folien: Vorderseite"},
+  propertyViewSlidesFrontName: {"ar": "الشرائح الأمامي: اسم الخاصية", "en": "Slides front: property name", "de": "Folien vorne: Eigenschaftsname"},
+  propertyViewSlidesFrontOrder: {"ar": "الشرائح الأمامي: ترتيب", "en": "Slides front: order", "de": "Folien vorne: Reihenfolge"},
+  propertyViewSlidesBack: {"ar": "الشرائح: الوجه الخلفي", "en": "Slides: back face", "de": "Folien: Rückseite"},
+  propertyViewSlidesBackName: {"ar": "الشرائح الخلفي: اسم الخاصية", "en": "Slides back: property name", "de": "Folien hinten: Eigenschaftsname"},
+  propertyViewSlidesBackOrder: {"ar": "الشرائح الخلفي: ترتيب", "en": "Slides back: order", "de": "Folien hinten: Reihenfolge"},
+  propertyViewSettings: { ar: "إعدادات عرض الخاصية", en: "Property view settings", de: "Anzeigeeinstellungen der Eigenschaft" },
+  propertyViewLocked: { ar: "إعدادات الوجه مرتبطة بعرض آخر أو وضع الاستديو مفعّل.", en: "The face uses another view's settings or Studio is enabled.", de: "Die Seite verwendet die Einstellungen einer anderen Ansicht oder Studio ist aktiv." },
+  treeTypeProperties: { ar: "خصائص مرتبطة بالنوع", en: "Tree-type properties", de: "Eigenschaften des Baumtyps" },
+  systemPropertiesOfProperties: { ar: "خصائص الخصائص", en: "Properties of properties", de: "Eigenschaften der Eigenschaften" },
+  propertyTreeFixedRows: { ar: "العناوين والخصائص الأساسية ثابتة ولا يمكن تعديل تعريفها.", en: "Core headings and properties have fixed definitions.", de: "Überschriften und allgemeine Eigenschaften sind fest definiert." },
+  propertyTreeOnlyDefinitions: { ar: "أضف الخصائص المخصصة ضمن صنف الخصائص المضافة أو ضمن خاصية أخرى.", en: "Add custom properties inside the custom group or another property.", de: "Füge eigene Eigenschaften in der Gruppe eigener Eigenschaften oder einer anderen Eigenschaft hinzu." },
+  propertyTreeReturn: { ar: "العودة إلى الشجرة الأصلية", en: "Return to the original tree", de: "Zum ursprünglichen Baum zurück" },
+  propertyTreeBack: { ar: "رجوع", en: "Back", de: "Zurück" },
+  propertyTreeYes: { ar: "نعم", en: "Yes", de: "Ja" },
+  propertyTreeNo: { ar: "لا", en: "No", de: "Nein" },
+  propertyTreeTranslatable: { ar: "قابلة للترجمة", en: "Translatable", de: "Übersetzbar" },
+  propertyTreeShowcase: { ar: "نظم خصائص شجرتك", en: "Organize your tree's properties", de: "Organisiere die Eigenschaften deines Baums" },
+  stemTreeType: { ar: "الأصول", en: "Origins", de: "Stamm" },
+  stemTreeShowcase: { ar: "نظم البيانات الأساسية", en: "Organize core data", de: "Organisiere Stammdaten" },
+  // Library > Tree activity
+  treeActivity: { ar: "سجل النشاط", en: "Activity log", de: "Aktivitätsverlauf" },
+  treeActivityToday: { ar: "اليوم", en: "Today", de: "Heute" },
+  treeActivityWeek: { ar: "آخر ٧ أيام", en: "Last 7 days", de: "Letzte 7 Tage" },
+  treeActivityMonth: { ar: "آخر ٣٠ يومًا", en: "Last 30 days", de: "Letzte 30 Tage" },
+  treeActivityEmpty: { ar: "لا نشاط في هذه الفترة.", en: "No activity in this period.", de: "Keine Aktivität in diesem Zeitraum." },
+  treeActivitySaved: { ar: "حفظ تغييرات", en: "Saved changes", de: "Änderungen gespeichert" },
+  treeActivitySharing: { ar: "تغيير المشاركة", en: "Changed sharing", de: "Freigabe geändert" },
+  treeActivityPermission: { ar: "تغيير الصلاحيات", en: "Changed permissions", de: "Berechtigungen geändert" },
+  treeActivityAdded: { ar: "إضافة: {0}", en: "Added: {0}", de: "Hinzugefügt: {0}" },
+  treeActivityEdited: { ar: "تعديل: {0}", en: "Edited: {0}", de: "Bearbeitet: {0}" },
+  treeActivityMoved: { ar: "نقل: {0}", en: "Moved: {0}", de: "Verschoben: {0}" },
+  treeActivityRemoved: { ar: "حذف: {0}", en: "Removed: {0}", de: "Entfernt: {0}" },
+  treeActivityMoreNodes: { ar: "و{0} غيرها", en: "and {0} more", de: "und {0} weitere" },
+  treeActivityRetry: { ar: "إعادة المحاولة", en: "Try again", de: "Erneut versuchen" },
+  treeActivityDelete: { ar: "حذف النشاط", en: "Delete activity entry", de: "Aktivität löschen" },
+  treeActivityDeleteConfirm: {
+    ar: "حذف هذا النشاط من السجل؟ لن تتغيّر الشجرة.",
+    en: "Delete this activity entry? The tree will not change.",
+    de: "Diesen Eintrag löschen? Der Baum bleibt unverändert.",
+  },
+  treeActivityClear: { ar: "تفريغ السجل", en: "Clear activity log", de: "Aktivitätsverlauf leeren" },
+  treeActivityClearConfirm: {
+    ar: "حذف كل نشاطات هذه الشجرة، بما فيها المخفية بالفلتر؟ لا يمكن التراجع عن ذلك، ولن تتغيّر الشجرة.",
+    en: "Delete every activity entry for this tree, including entries hidden by the filter? This cannot be undone. The tree will not change.",
+    de: "Alle Aktivitäten dieses Baums löschen, auch die vom Filter ausgeblendeten? Das lässt sich nicht rückgängig machen. Der Baum bleibt unverändert.",
+  },
+  treeActivityPeriod: { ar: "الفترة", en: "Time range", de: "Zeitraum" },
+  dragColumnHeader: {
+    ar: "رتّب عمود {0} بالسحب أو بأسهم اليمين واليسار",
+    en: "Reorder {0}: drag or use the left and right arrow keys",
+    de: "{0} verschieben: ziehen oder Pfeiltasten links und rechts verwenden",
+  },
+  // Editing > Direct entry
+  directEntry: { ar: "التعديل المباشر", en: "Inline editing", de: "Direkt bearbeiten" },
+  directEntryNodeName: { ar: "اسم العقدة", en: "Node name", de: "Knotenname" },
+  sortColumnBy: {
+    ar: "فرز حسب {0}",
+    en: "Sort by {0}",
+    de: "Nach {0} sortieren",
+  },
+  directEntryNameRequired: {
+    ar: "أدخل اسمًا للعقدة قبل حفظها.",
+    en: "Enter a node name before saving.",
+    de: "Gib vor dem Speichern einen Knotennamen ein.",
+  },
+  directEntryCannotAdd: {
+    ar: "لا يمكن إضافة عقدة في هذا المستوى.",
+    en: "A node cannot be added at this level.",
+    de: "Auf dieser Ebene kann kein Knoten hinzugefügt werden.",
+  },
+  directEntryRemoveOnly: {
+    ar: "حذف العقدة مع الاحتفاظ بأبنائها",
+    en: "Remove node and keep its children",
+    de: "Knoten entfernen und Unterknoten behalten",
+  },
+  directEntryRemoveOnlyQuestion: {
+    ar: "هل تريد حذف «{0}» فقط؟ ستبقى عقدها الفرعية بنفس الترتيب.",
+    en: "Remove only “{0}”? Its descendants keep their order.",
+    de: "Nur „{0}“ entfernen? Die Unterknoten behalten ihre Reihenfolge.",
+  },
+  directEntryRemoveOnlyQuestionWithShortcuts: {
+    ar: "هل تريد حذف «{0}» فقط؟ تبقى عقدها الفرعية بنفس الترتيب، وتصبح اختصاراتها عقدًا مستقلة.",
+    en: "Remove only “{0}”? Its descendants keep their order and its shortcuts become standalone nodes.",
+    de: "Nur „{0}“ entfernen? Die Unterknoten behalten ihre Reihenfolge. Verknüpfungen werden eigenständige Knoten.",
+  },
+  directEntryRemoveStale: {
+    ar: "تغيّرت الشجرة أثناء التأكيد. أعد محاولة الحذف.",
+    en: "The tree changed while you were confirming. Try removing the node again.",
+    de: "Der Baum wurde während der Bestätigung geändert. Versuche erneut, den Knoten zu entfernen.",
+  },
+  directEntryRemoveLevelConflict: {
+    ar: "إغلاق الفراغ بهذه الإزاحة سينشئ ترتيب مستويات غير مسموح، مثل وضع صنف تحت عنصر.",
+    en: "Closing the gap would create an invalid hierarchy, such as a category under an item.",
+    de: "Das Schließen der Lücke würde eine unzulässige Hierarchie erzeugen, etwa eine Kategorie unter einem Element.",
+  },
+  directEntryRemoveLinkConflict: {
+    ar: "الأب الجديد لا يقبل رابط أحد الأبناء، أو أن الابن سيصل إلى الجذر بلا أب.",
+    en: "The new parent rejects a child’s relationship, or a child with a relationship would reach the root.",
+    de: "Der neue Elternknoten lässt eine Beziehung nicht zu oder ein Unterknoten mit Beziehung würde auf die oberste Ebene rücken.",
+  },
+  directEntryRemoveKeepRowOrder: {
+    ar: "احذف مع إبقاء ترتيب السطور",
+    en: "Remove and keep row order",
+    de: "Entfernen und Zeilenreihenfolge behalten",
+  },
+  directEntryRemoveMixedOrderNotice: {
+    ar: "بعد الإزاحة سيبقى عنصر قبل صنف في نفس المستوى. يمكنك إبقاء ترتيب السطور كما هو، أو الإبقاء على مستوى مؤقت.",
+    en: "An item will remain before a category at the same level. Keep the existing row order or use a temporary parent.",
+    de: "Ein Element bleibt auf derselben Ebene vor einer Kategorie. Behalte die Zeilenreihenfolge bei oder verwende einen temporären Elternknoten.",
+  },
+  directEntryRemoveGroupingConflict: {
+    ar: "إغلاق الفراغ سيغيّر ترتيب السطور بسبب قاعدة عرض الأصناف قبل العناصر.",
+    en: "Closing the gap would reorder rows because categories appear before items.",
+    de: "Das Schließen der Lücke würde Zeilen neu sortieren, weil Kategorien vor Elementen angezeigt werden.",
+  },
+  directEntryRemoveBridgeNotice: {
+    ar: "يمكنك حذف العقدة مع إبقاء مستوى مؤقت يحافظ على الشكل والروابط، أو إلغاء العملية.",
+    en: "You can delete the row with a temporary parent to preserve the outline and relationships, or cancel.",
+    de: "Du kannst die Zeile mit einem temporären Elternknoten entfernen oder den Vorgang abbrechen.",
+  },
+  directEntryRemoveWithBridge: {
+    ar: "احذف مع مستوى مؤقت",
+    en: "Remove with a temporary parent",
+    de: "Mit temporärem Elternknoten entfernen",
+  },
+  directEntryWouldMoveRows: {
+    ar: "لم تُنفّذ العملية لأنها ستغيّر ترتيب السطور.",
+    en: "This action was blocked because it would change the row order.",
+    de: "Die Aktion wurde blockiert, weil sie die Zeilenreihenfolge ändern würde.",
+  },
+  directEntryCannotIndent: {
+    ar: "لا توجد عقدة سابقة يمكن وضع هذا السطر ضمنها.",
+    en: "There is no preceding node that can contain this row.",
+    de: "Es gibt keinen vorherigen Knoten, der diese Zeile aufnehmen kann.",
+  },
+  directEntryCannotOutdentInPlace: {
+    ar: "لا يمكن رفع السطر مستوى مع إبقائه في موضعه وفق ترتيب العقد الحالي.",
+    en: "This row cannot move up a level and stay in place with the current node order.",
+    de: "Bei der aktuellen Knotenreihenfolge kann diese Zeile nicht an derselben Stelle ausgerückt werden.",
+  },
+  directEntryFinishRow: {
+    ar: "احفظ السطر الجديد بـ Enter أو ألغِه بـ Esc.",
+    en: "Press Enter to add the new row or Esc to cancel it.",
+    de: "Füge die neue Zeile mit Enter hinzu oder brich mit Esc ab.",
+  },
+  directEntryGapName: {
+    ar: "اسم العقدة لهذا المستوى",
+    en: "Name the node at this level",
+    de: "Knoten dieser Ebene benennen",
+  },
+  directEntryTemporaryNode: {
+    ar: "عقدة مؤقتة {0}", en: "Temporary node {0}", de: "Temporärer Knoten {0}",
+  },
+  directEntryPermanentNode: {
+    ar: "عقدة دائمة {0}", en: "Permanent node {0}", de: "Permanenter Knoten {0}",
+  },
+  directEntryTemporaryTitle: {
+    ar: "العقد المؤقتة", en: "Temporary nodes", de: "Temporäre Knoten",
+  },
+  directEntryTemporaryQuestion: {
+    ar: "كيف تريد التعامل مع العقد المؤقتة؟ إذا أزلتها، ترتفع العقد المرتبطة إلى أقرب مستوى صالح.",
+    en: "What should happen to the temporary nodes? If you remove them, their children move up to the nearest valid level.",
+    de: "Was soll mit den temporären Knoten geschehen? Beim Entfernen rücken ihre Unterknoten auf die nächste zulässige Ebene.",
+  },
+  directEntryKeepTemporary: {
+    ar: "الاحتفاظ وتحويلها", en: "Keep as permanent", de: "Dauerhaft behalten",
+  },
+  directEntryKeepUnchanged: {
+    ar: "الاحتفاظ دون تغييرها", en: "Keep unchanged", de: "Unverändert behalten",
+  },
+  nodeDirectChildCount: {
+    ar: "عدد الأبناء المباشرين", en: "Direct children", de: "Direkte Unterknoten",
+  },
+  nodeDescendantCount: {
+    ar: "إجمالي العقد التابعة", en: "Total descendants", de: "Alle Nachfahren",
+  },
+  directEntryTemporaryColumn: {
+    ar: "حالة العقدة", en: "Node permanence", de: "Knotenbeständigkeit",
+  },
+  directEntryTemporaryStatus: {
+    ar: "مؤقتة", en: "Temporary", de: "Temporär",
+  },
+  directEntryPermanentStatus: {
+    ar: "دائمة", en: "Permanent", de: "Dauerhaft",
+  },
+  directEntryTemporaryHasContent: {
+    ar: "إحدى العقد المؤقتة فيها بيانات. احتفظ بها أو حوّلها إلى دائمة حتى لا تفقدها.",
+    en: "A temporary node contains data. Keep it unchanged or convert it to permanent to preserve it.",
+    de: "Ein temporärer Knoten enthält Daten. Behalte ihn unverändert oder wandle ihn in einen dauerhaften Knoten um.",
+  },
+  directEntryTemporaryLinked: {
+    ar: "لا يمكن إزالة عقدة مؤقتة لها اختصارات. يمكنك الاحتفاظ بها أو تحويلها إلى دائمة.",
+    en: "A temporary node with shortcuts cannot be removed here. Keep it or convert it to permanent.",
+    de: "Ein temporärer Knoten mit Verknüpfungen kann hier nicht entfernt werden. Behalte ihn oder wandle ihn in einen dauerhaften Knoten um.",
+  },
+  directEntryDropTemporary: {
+    ar: "إزالة ورفع الأبناء", en: "Remove and move children up", de: "Entfernen und Unterknoten hochrücken",
+  },
+  directEntryFillGaps: {
+    ar: "يمكنك تسمية العقدة المؤقتة أو تحديد مصيرها عند إنهاء التعديل.",
+    en: "You can name the temporary row or decide what to do with it when you finish editing.",
+    de: "Benenne die vorläufige Zeile oder entscheide beim Beenden der Bearbeitung, was damit geschieht.",
+  },
+  directEntryClearGap: {
+    ar: "أفرغ العقدة المؤقتة أولاً حتى لا تضيع بياناتها عند تغيير المستوى.",
+    en: "Clear this temporary row first so its contents aren’t lost when changing the level.",
+    de: "Leere zuerst diese vorläufige Zeile, damit beim Ebenenwechsel nichts verloren geht.",
+  },
+  directEntryCompleteBeforeLeaving: {
+    ar: "أنه التعديل المباشر من زر القلم قبل مغادرة الشجرة أو حفظها.",
+    en: "Use the pencil to finish direct editing before leaving or saving the tree.",
+    de: "Beende die Direktbearbeitung über das Stiftsymbol, bevor du den Baum verlässt oder speicherst.",
+  },
   // Search > Logical filter > Editor and validation
   logicFilterTitle: {
     ar: "فلتر التعبيرات المنطقية",
@@ -893,6 +1120,45 @@ export const catalog = {
     en: "View tools (compact screens)",
     de: "Ansichtswerkzeuge (schmale Bildschirme)",
   },
+  // Semantic representations of the virtual, read-only interface tree.
+  interfaceConditionVisibility: { ar: "الظهور", en: "Visibility", de: "Sichtbarkeit" },
+  interfaceVisibilityKind: { ar: "نوع شرط الظهور", en: "Visibility condition type", de: "Typ der Sichtbarkeitsbedingung" },
+  interfaceVisibilityDescription: { ar: "وصف شرط الظهور", en: "Visibility condition description", de: "Beschreibung der Sichtbarkeitsbedingung" },
+  interfaceActivationKind: { ar: "نوع شرط التفعيل", en: "Activation condition type", de: "Typ der Aktivierungsbedingung" },
+  interfaceActivationDescription: { ar: "وصف شرط التفعيل", en: "Activation condition description", de: "Beschreibung der Aktivierungsbedingung" },
+  conditionVisibilityVisible: { ar: "ظاهر", en: "Visible", de: "Sichtbar" },
+  conditionVisibilityHidden: { ar: "مخفي", en: "Hidden", de: "Ausgeblendet" },
+  interfaceConditionVisibilityHint: {
+    ar: "تصنيف موثّق وليس حالة العرض اللحظية: ظاهر عند تحقق الشرط، ومخفي في تخطيط الواجهة المحدد عند إخفائه بإعداداتها. الفراغ يعني أن شرط الظهور غير مدقّق أو لا ينطبق.",
+    en: "Documented classification, not live visibility: visible when the condition holds; hidden when explicitly hidden in the selected interface layout. Blank means not audited or not applicable.",
+    de: "Dokumentierte Einordnung, kein Live-Zustand: sichtbar bei erfüllter Bedingung, ausgeblendet bei expliziter Ausblendung im gewählten Layout. Leer bedeutet ungeprüft oder nicht zutreffend.",
+  },
+  conditionKindPermission: { ar: "الصلاحيات", en: "Permissions", de: "Berechtigungen" },
+  conditionKindAccount: { ar: "الحساب والمصادقة", en: "Account and authentication", de: "Konto und Anmeldung" },
+  conditionKindTreeState: { ar: "حالة الشجرة", en: "Tree state", de: "Baumzustand" },
+  conditionKindViewLayout: { ar: "العرض والتنسيق", en: "View and layout", de: "Ansicht und Layout" },
+  conditionKindSelection: { ar: "التحديد", en: "Selection", de: "Auswahl" },
+  conditionKindEditingBusy: { ar: "التحرير والانشغال", en: "Editing and busy state", de: "Bearbeitung und Auslastung" },
+  conditionKindProfileSetting: { ar: "الإعدادات ونمط الواجهة", en: "Settings and interface profile", de: "Einstellungen und Oberflächenprofil" },
+  conditionKindContext: { ar: "سياق العملية", en: "Operation context", de: "Aktionskontext" },
+  conditionKindDataReady: { ar: "جاهزية البيانات", en: "Data readiness", de: "Datenbereitschaft" },
+  conditionKindValidation: { ar: "التحقق", en: "Validation", de: "Validierung" },
+  conditionKindHistory: { ar: "السجل", en: "History", de: "Verlauf" },
+  conditionKindUnverified: { ar: "غير مدقّق", en: "Not audited", de: "Nicht geprüft" },
+  conditionKindNoRule: { ar: "لا شرط مستقل", en: "No separate condition", de: "Keine eigene Bedingung" },
+  conditionKindNotApplicable: { ar: "لا ينطبق", en: "Not applicable", de: "Nicht zutreffend" },
+  interfaceVisibilityCondition: { ar: "شرط الظهور", en: "Visibility condition", de: "Sichtbarkeitsbedingung" },
+  interfaceActivationCondition: { ar: "شرط التفعيل", en: "Activation condition", de: "Aktivierungsbedingung" },
+  interfacePartLevel: { ar: "جزء من الواجهة", en: "Interface part", de: "Oberflächenteil" },
+  interfaceOperationLevel: { ar: "عملية", en: "Operation", de: "Aktion" },
+  interfaceOperationDialogLevel: { ar: "مربع حوار للعمليات", en: "Operation dialog", de: "Aktionsdialog" },
+  interfaceConfirmationDialogLevel: { ar: "مربع حوار للتأكيد", en: "Confirmation dialog", de: "Bestätigungsdialog" },
+  interfaceInformationDialogLevel: { ar: "مربع حوار للمعلومات", en: "Information dialog", de: "Informationsdialog" },
+  interfaceSelectionDialogLevel: { ar: "مربع حوار للاختيار", en: "Selection dialog", de: "Auswahldialog" },
+  interfaceSuccessMessageLevel: { ar: "رسالة نجاح", en: "Success message", de: "Erfolgsmeldung" },
+  interfaceErrorMessageLevel: { ar: "رسالة خطأ", en: "Error message", de: "Fehlermeldung" },
+  interfaceWarningMessageLevel: { ar: "رسالة تنبيه", en: "Warning message", de: "Warnmeldung" },
+  interfaceInfoMessageLevel: { ar: "رسالة معلومة", en: "Information message", de: "Informationsmeldung" },
   // System trees > Interface > Dialogs
   systemDialogs: { ar: "مربعات الحوار", en: "Dialogs", de: "Dialoge" },
   systemDialogsDescription: {
@@ -1046,9 +1312,9 @@ export const catalog = {
   systemAccessGroup: { ar: "الحساب والوصول", en: "Accounts and access", de: "Konten und Zugriff" },
   // System trees > Workspace > Tree chooser and navigation
   advancedManagementTrees: {
-    ar: "أشجار الإدارة المتقدمة",
-    en: "Advanced management trees",
-    de: "Bäume der erweiterten Verwaltung",
+    ar: "أشجار الأصول",
+    en: "Origin trees",
+    de: "Stammbäume",
   },
   systemDataTransfer: { ar: "نقل البيانات", en: "Data transfer", de: "Datenübertragung" },
   systemLibraryTree: {
@@ -1377,6 +1643,15 @@ export const catalog = {
   manageOperations: { ar: "شجرة العمليات", en: "Operations tree", de: "Aktionsbaum" },
   manageSettings: { ar: "شجرة الإعدادات", en: "Settings tree", de: "Einstellungsbaum" },
   manageCode: { ar: "شجرة الكود", en: "Code tree", de: "Codebaum" },
+  manageTests: { ar: "شجرة الاختبارات", en: "Test tree", de: "Testbaum" },
+  systemTestCatalog: {
+    ar: "الاختبارات المعرّفة في إصدار التطبيق الحالي، للقراءة فقط. لا يعرض هذا السجل نتائج تشغيل الاختبارات.",
+    en: "Read-only catalog of tests defined in the current release. This catalog does not report test results.",
+    de: "Schreibgeschützter Katalog der im aktuellen Release definierten Tests. Dieser Katalog zeigt keine Testergebnisse.",
+  },
+  systemTestSuite: { ar: "ملف الاختبارات: {0}", en: "Test file: {0}", de: "Testdatei: {0}" },
+  systemTestLegacy: { ar: "مجموعة اختبارات الملف", en: "File-level test suite", de: "Testsuite auf Dateiebene" },
+  systemTestCase: { ar: "حالة اختبار: {0}", en: "Test case: {0}", de: "Testfall: {0}" },
   manageAccountScope: {
     ar: "التغييرات تخص واجهتك؛ لا تغيّر بيانات الأشجار أو إعدادات المستخدمين الآخرين.",
     en: "Changes affect your interface, not tree data or other users’ settings.",
@@ -1435,7 +1710,7 @@ export const catalog = {
   },
   // Admin > App setup > Capability filters
   systemCapabilities: { ar: "إمكانات العنصر", en: "Element capabilities", de: "Elementfunktionen" },
-  systemCapabilityAvailable: { ar: "متاح", en: "Available", de: "Verfügbar" },
+  systemCapabilityAvailable: availableCopy,
   systemCapabilityUnavailable: { ar: "غير متاح", en: "Unavailable", de: "Nicht verfügbar" },
   systemCapabilityHide: { ar: "يمكن إخفاؤه", en: "Can be hidden", de: "Kann ausgeblendet werden" },
   systemCapabilityShortcut: {
@@ -1864,9 +2139,9 @@ export const catalog = {
     de: "Erweiterte Verwaltung",
   },
   trainingAdvancedHint: {
-    ar: "من الإعدادات افتح «أشجار الإدارة المتقدمة»، ثم اختر «شجرة المكتبة الرئيسية» لترى الأشجار والمجلدات معًا. في التطبيق الفعلي، راجع ما حددته قبل تنفيذ أي عملية.",
-    en: "In Settings, open Advanced management trees and choose Main library tree to see folders and trees together. In the actual app, check the selection before making changes.",
-    de: "Öffne in den Einstellungen die Bäume der erweiterten Verwaltung und wähle den Baum der Hauptbibliothek. Überprüfe in der echten App vor Änderungen deine Auswahl.",
+    ar: "من الإعدادات افتح «أشجار الأصول»، ثم اختر «شجرة المكتبة الرئيسية» لترى الأشجار والمجلدات معًا. في التطبيق الفعلي، راجع ما حددته قبل تنفيذ أي عملية.",
+    en: "In Settings, open Origin trees and choose Main library tree to see folders and trees together. In the actual app, check the selection before making changes.",
+    de: "Öffne in den Einstellungen die Stammbäume und wähle den Baum der Hauptbibliothek. Überprüfe in der echten App vor Änderungen deine Auswahl.",
   },
   trainingSystemTitle: {
     ar: "أشجار إدارة التطبيق",
@@ -1874,9 +2149,9 @@ export const catalog = {
     de: "Bäume der App-Verwaltung",
   },
   trainingSystemHint: {
-    ar: "تضم «أشجار الإدارة المتقدمة» شجرة الواجهات، وشجرة الإعدادات والعمليات، وشجرة الكود. تستطيع تعديل الإعدادات المدعومة، أما شجرة الكود فتعرض البنية للقراءة فقط.",
-    en: "Advanced management trees includes interface, settings and operations, and code trees. Supported settings can be edited. The code tree is read-only.",
-    de: "Die Bäume der erweiterten Verwaltung zeigen Oberfläche, Einstellungen und Aktionen sowie den Code. Unterstützte Einstellungen lassen sich ändern. Der Codebaum ist schreibgeschützt.",
+    ar: "تضم «أشجار الأصول» المكتبة الرئيسية والواجهات والإعدادات والعمليات والكود والاختبارات وخصائص الخصائص. تستطيع تعديل الإعدادات المدعومة، أما شجرة الكود فتعرض البنية للقراءة فقط.",
+    en: "Origin trees include the main library, interface, settings and operations, code, tests, and properties of properties. Supported settings can be edited. The code tree is read-only.",
+    de: "Die Stammbäume umfassen Hauptbibliothek, Oberfläche, Einstellungen und Aktionen, Code, Tests und Eigenschaften der Eigenschaften. Unterstützte Einstellungen lassen sich ändern. Der Codebaum ist schreibgeschützt.",
   },
   trainingPrivacyTitle: {
     ar: "الخصوصية والنسخ الاحتياطي",
@@ -1956,47 +2231,79 @@ export const catalog = {
 
   // Help > Product overview > Introduction and card faces
   aboutAghsanIntro: {
-    ar: "أغصان تطبيق ينظّم أفكارك ومشاريعك وموادّك الدراسية على شكل أشجار. ابدأ بموضوع رئيسي، وفرّعه إلى أقسام وتفاصيل. مثلاً، حوّل خطة سفر إلى أيام، وكل يوم إلى أماكن ومهام وملاحظات.",
-    en: "Aghsan organizes your ideas, projects and study materials as trees. Start with one topic and branch it into sections and details. A trip plan, for example, can branch into days, each with its own places, tasks and notes.",
-    de: "Mit Aghsan organisierst du Ideen, Projekte und Lernmaterialien in Bäumen. Beginne mit einem Thema und gliedere es in Abschnitte und Details. Einen Reiseplan kannst du zum Beispiel in Tage aufteilen und jedem Tag Orte, Aufgaben und Notizen zuordnen.",
+    ar: "أغصان ينظّم أفكارك ومشاريعك في أشجار. قسّم كل موضوع إلى فروع، واعرض البيانات نفسها كشجرة أو جدول أو بطاقات أو شرائح.",
+    en: "Aghsan organizes your ideas and projects in trees. Break each topic into branches and see the same data as a tree, table, cards or slides.",
+    de: "Mit Aghsan organisierst du Ideen und Projekte in Bäumen. Gliedere Themen in Zweige und zeige dieselben Daten als Baum, Tabelle, Karten oder Folien an.",
   },
-  aboutAghsanTitle: {
-    ar: "أغصان | من الأفكار المتفرّقة إلى صورة واضحة",
-    en: "Aghsan | Turn scattered ideas into a clear picture",
-    de: "Aghsan | Von verstreuten Ideen zum klaren Überblick",
+  aboutAghsanTitle: { ar: "عن أغصان", en: "About Aghsan", de: "Über Aghsan" },
+  downloadUserGuide: {
+    ar: "تنزيل دليل الاستخدام (PDF)",
+    en: "Download the user guide (PDF)",
+    de: "Benutzerhandbuch herunterladen (PDF)",
+  },
+  userGuideDownloadFailed: {
+    ar: "تعذّر تنزيل الدليل. حاول مرة أخرى.",
+    en: "Could not download the guide. Try again.",
+    de: "Das Handbuch konnte nicht heruntergeladen werden. Versuch es erneut.",
   },
   aboutCardFaces: {
     ar: "خصّص وجهَي البطاقة، واعرض الشرائح بملء الشاشة.",
     en: "Customize both sides of a card and show slides in full screen.",
     de: "Gestalte beide Kartenseiten und zeige Folien im Vollbild an.",
   },
-  // Help > Product overview > Workspace and keyboard navigation
+  // Help > Product overview > Workspace
   resizeLibrary: {
     ar: "تغيير عرض الشريط الجانبي",
     en: "Resize the sidebar",
     de: "Breite der Seitenleiste ändern",
   },
-  aboutKeyboardNavigation: {
-    ar: "التنقّل بلوحة المفاتيح",
-    en: "Keyboard navigation",
-    de: "Tastaturnavigation",
-  },
-  aboutKeyboardGroups: {
-    ar: "Tab ينتقل بين المجموعات، وShift + Tab يرجع للخلف. الأسهم تنتقل حسب موقع العناصر، حتى بين المجموعات. في حقول البحث والاختيار، الأسهم تبقى لوظائفها المعتادة وEsc يرجع لأزرار المجموعة.",
-    en: "Tab moves between groups and Shift + Tab goes back. Arrow keys move according to on-screen position, including across groups. Search and choice fields keep their regular arrow keys; press Esc to return to the group controls.",
-    de: "Tab wechselt zwischen Gruppen, Umschalt + Tab geht zurück. Die Pfeiltasten folgen der Position auf dem Bildschirm, auch über Gruppengrenzen hinweg. Such- und Auswahlfelder behalten ihre Pfeiltasten; Esc führt zu den Steuerelementen der Gruppe zurück.",
-  },
-  aboutKeyboardBranches: {
-    ar: "في الشجرة والجدول، Ctrl مع السهم الأفقي يفتح أو يغلق الفرع الحالي، وShift مع السهم الأفقي يفتح أو يغلق كل الفروع. Esc يرجع خطوة واحدة في مربعات الحوار.",
-    en: "In the tree and table, Ctrl plus a horizontal arrow expands or collapses the current branch; Shift plus a horizontal arrow acts on all branches. Esc goes back one dialog at a time.",
-    de: "In Baum und Tabelle öffnet oder schließt Strg plus waagerechte Pfeiltaste den aktuellen Zweig; Umschalt plus Pfeiltaste steuert alle Zweige. Esc geht einen Dialog zurück.",
-  },
   // Help > Product overview > Card settings and modal confirmations
+  cardLinkViewSettings: {
+    ar: "استخدام إعدادات البطاقات من عرض {0}",
+    en: "Use card settings from {0}",
+    de: "Karteneinstellungen aus {0} verwenden",
+  },
+  viewTabSettingsGesture: {
+    ar: "الإعدادات: ضغط مطوّل أو نقرتان، أو Alt+Enter",
+    en: "Settings: long press, double-click, or Alt+Enter",
+    de: "Einstellungen: lange drücken, doppelklicken oder Alt+Enter",
+  },
+  cardFrontTemplate: {
+    ar: "نص الوجه الأمامي", en: "Front text", de: "Text der Vorderseite",
+  },
+  cardBackTemplate: {
+    ar: "نص الوجه الخلفي", en: "Back text", de: "Text der Rückseite",
+  },
+  cardRestoreDefaults: {
+    ar: "استعادة إعدادات البطاقات الافتراضية",
+    en: "Restore default card settings",
+    de: "Standard-Karteneinstellungen wiederherstellen",
+  },
+  cardDefaultsRestored: {
+    ar: "تمت استعادة إعدادات البطاقات الافتراضية.",
+    en: "Default card settings restored.",
+    de: "Standard-Karteneinstellungen wiederhergestellt.",
+  },
+  cardStudio: { ar: "الاستديو", en: "Studio", de: "Studio" },
+  cardStudioTap: { ar: "نقرة", en: "Single tap", de: "Einmal tippen" },
+  cardStudioHold: { ar: "ضغط مطوّل", en: "Long press", de: "Gedrückt halten" },
+  cardStudioDouble: { ar: "نقرتان", en: "Double tap", de: "Doppelt tippen" },
+  cardStudioFlip: { ar: "قلب البطاقة", en: "Flip card", de: "Karte umdrehen" },
+  cardStudioOpen: { ar: "فتح الملف كاملاً", en: "Open full file", de: "Datei vollständig öffnen" },
+  cardStudioNoFile: { ar: "لا يوجد ملف", en: "No file", de: "Keine Datei" },
+  cardShowTitle: { ar: "إظهار عنوان البطاقة", en: "Show card title", de: "Kartentitel anzeigen" },
+  cardCopySideFrom: { ar: "نسخ من {0}", en: "Copy from {0}", de: "Kopieren von: {0}" },
+  cardSideSettingsCopied: {
+    ar: "تم نسخ إعدادات الوجه.", en: "Face settings copied.", de: "Seiteneinstellungen kopiert.",
+  },
+  cardNoSelectedFields: {
+    ar: "لم يتم اختيار حقول.", en: "No fields selected.", de: "Keine Felder ausgewählt.",
+  },
   cardFacesHelp: { ar: "إعداد وجهي البطاقة", en: "Card face setup", de: "Kartenseiten einrichten" },
   cardFacesHelpSeparate: {
-    ar: "اضبط الوجه الأمامي والخلفي بشكل مستقل. خيار إظهار العنوان على الخلف يخص الوجه الخلفي فقط.",
-    en: "Configure the front and back independently. The title toggle applies only to the back.",
-    de: "Vorder- und Rückseite lassen sich getrennt einstellen. Die Titeloption gilt nur für die Rückseite.",
+    ar: "اضبط حقول كل وجه ورتّبها، أو انسخ إعدادات وجه إلى الآخر ثم عدّلها.",
+    en: "Choose and order each face’s fields, or copy one face to the other and customize it.",
+    de: "Wähle die Felder jeder Seite und ihre Reihenfolge oder kopiere die Einstellungen und passe sie an.",
   },
   confirmCloseAghsan: { ar: "بدّك تسكّر أغصان؟", en: "Close Aghsan?", de: "Aghsan schließen?" },
   appConfirmTitle: { ar: "تأكيد", en: "Confirm", de: "Bestätigen" },
@@ -2223,9 +2530,9 @@ export const catalog = {
   },
   theThreeButtons: { ar: "الأزرار الثلاثة", en: "The three buttons", de: "Die drei Schaltflächen" },
   treeCreationExampleInfo: {
-    ar: "يمكنك البدء بشجرة فارغة أو إضافة مثال جاهز يناسب النوع المختار.",
-    en: "Start with an empty tree or add a ready-made example for the selected type.",
-    de: "Beginne mit einem leeren Baum oder füge ein passendes Beispiel für den gewählten Typ hinzu.",
+    ar: "يمكنك البدء بشجرة فارغة، أو إضافة مثال جاهز وتخصيصه، أو استيراد شجرة من ملف.",
+    en: "Start with an empty tree, add and customize a sample, or import a tree from a file.",
+    de: "Beginne mit einem leeren Baum, passe ein Beispiel an oder importiere einen Baum aus einer Datei.",
   },
   treeCreationInfo: {
     ar: "معلومات إنشاء الشجرة",
@@ -2547,6 +2854,64 @@ export const catalog = {
     de: "Beispiel mit 20 Knoten hinzufügen",
   },
 
+  // Examples > Configurable tree
+  sampleInclude: {
+    ar: "أضف مثالًا تجريبيًا",
+    en: "Add sample data",
+    de: "Beispieldaten hinzufügen",
+  },
+  sampleCustomize: { ar: "تخصيص المثال", en: "Customize sample", de: "Beispiel anpassen" },
+  sampleNodeCount: {
+    ar: "عدد العقد (يشمل الاختصارات)",
+    en: "Node count (includes shortcuts)",
+    de: "Knotenanzahl (inkl. Verknüpfungen)",
+  },
+  sampleDepth: { ar: "عدد المستويات", en: "Number of levels", de: "Anzahl der Ebenen" },
+  samplePropertyCount: {
+    ar: "عدد الواصفات لكل عقدة أصلية",
+    en: "Properties per original node",
+    de: "Eigenschaften pro Originalknoten",
+  },
+  sampleRelationCount: {
+    ar: "عدد روابط الأب والابن",
+    en: "Number of parent–child links",
+    de: "Anzahl der Eltern-Kind-Beziehungen",
+  },
+  sampleShortcutCount: {
+    ar: "عدد الاختصارات",
+    en: "Number of shortcuts",
+    de: "Anzahl der Verknüpfungen",
+  },
+  sampleValueType: {
+    ar: "نوع بيانات الواصفات",
+    en: "Property data type",
+    de: "Datentyp der Eigenschaften",
+  },
+  sampleValueMixed: {
+    ar: "مختلط (نص، رقم، قائمة)",
+    en: "Mixed (text, number, list)",
+    de: "Gemischt (Text, Zahl, Liste)",
+  },
+  sampleValueText: { ar: "نصوص", en: "Text", de: "Text" },
+  sampleValueNumber: { ar: "أرقام", en: "Numbers", de: "Zahlen" },
+  samplePropertyName: { ar: "واصفة {0}", en: "Property {0}", de: "Eigenschaft {0}" },
+  sampleTextValue: { ar: "قيمة تجريبية {0}", en: "Sample value {0}", de: "Beispielwert {0}" },
+  sampleValueAvailable: availableCopy,
+  sampleValuePlanned: { ar: "مخطّط", en: "Planned", de: "Geplant" },
+  sampleValueReview: { ar: "قيد المراجعة", en: "In review", de: "In Prüfung" },
+  sampleRelationContains: { ar: "يتضمّن", en: "Contains", de: "Enthält" },
+  sampleRelationStage: { ar: "مرحلة من", en: "Stage of", de: "Phase von" },
+  sampleRelationTopic: { ar: "يتبع الموضوع", en: "Belongs to topic", de: "Gehört zum Thema" },
+  sampleBranchName: { ar: "فرع {0}", en: "Branch {0}", de: "Zweig {0}" },
+  sampleShortcutName: { ar: "اختصار {0}", en: "Shortcut {0}", de: "Verknüpfung {0}" },
+  sampleItemName: { ar: "عنصر {0}", en: "Item {0}", de: "Element {0}" },
+  sampleTaskName: { ar: "مهمة {0}", en: "Task {0}", de: "Aufgabe {0}" },
+  systemTreeExampleImport: {
+    ar: "يفتح استيراد ملف لإنشاء شجرة جديدة بدل توليد مثال.",
+    en: "Opens file import to create a new tree instead of generating an example.",
+    de: "Öffnet den Dateiimport, um einen neuen Baum statt eines Beispiels zu erstellen.",
+  },
+
   // Workspace > Navigation > Branches and current node
   branches: { ar: "فرع", en: "branches", de: "Zweige" },
   clearSelection: { ar: "إلغاء التحديد", en: "Clear selection", de: "Auswahl aufheben" },
@@ -2660,7 +3025,7 @@ export const catalog = {
   },
 
   // Workspace > Settings > Themes and motion
-  automatic: { ar: "تلقائي", en: "Automatic", de: "Automatisch" },
+  automatic: automaticCopy,
   automaticFollowingDeviceSettings: {
     ar: "تلقائية حسب إعدادات الجهاز",
     en: "Automatic, following device settings",
@@ -2876,6 +3241,29 @@ export const catalog = {
     ar: "استخدم القيم الأصلية لهذه اللغة",
     en: "Use source values for this language",
     de: "Originalwerte für diese Sprache verwenden",
+  },
+  importFileLanguages: { ar: "لغات الاستيراد", en: "Import languages", de: "Importsprachen" },
+  importFileLanguagesHint: {
+    ar: "يجب أن تتطابق بنية العقد وترتيبها في كل المصادر.",
+    en: "The node structure and order must match across sources.",
+    de: "Knotenstruktur und Reihenfolge müssen in allen Quellen übereinstimmen.",
+  },
+  importManualTextLanguage: {
+    ar: "لغة النص المدخل يدويًا",
+    en: "Language of the typed text",
+    de: "Sprache des eingegebenen Textes",
+  },
+  importSourceForLanguage: {
+    ar: "المصدر المستخدم لهذه اللغة",
+    en: "Source used for this language",
+    de: "Verwendete Quelle für diese Sprache",
+  },
+  importChosenFile: { ar: "الملف المختار", en: "Selected file", de: "Ausgewählte Datei" },
+  importBaseLanguage: { ar: "اللغة الأساسية", en: "Base language", de: "Hauptsprache" },
+  importLanguageStructureMismatch: {
+    ar: "بنية العقد أو ترتيبها لا يطابق المصدر الأساسي.",
+    en: "The node structure or order does not match the base source.",
+    de: "Die Knotenstruktur oder Reihenfolge stimmt nicht mit der Hauptquelle überein.",
   },
   dataTranslationEdit: { ar: "ترجمة البيانات", en: "Translate data", de: "Daten übersetzen" },
   dataTranslationInterfaceLanguage: { ar: "لغة التطبيق", en: "App language", de: "App-Sprache" },
@@ -3622,6 +4010,11 @@ export const catalog = {
     en: "Enable fields to apply to all selected items.",
     de: "Felder aktivieren, die für alle ausgewählten Elemente gelten sollen.",
   },
+  directEntryFoldBlankLevels: {
+    ar: "طيّ أو إظهار المستويات الفارغة",
+    en: "Show or hide blank levels",
+    de: "Leere Ebenen ein- oder ausklappen",
+  },
   expandOrCollapse: { ar: "فتح أو إغلاق ", en: "Expand or collapse ", de: "Auf- oder zuklappen: " },
   favoriteNodes: {
     ar: "عرض المفضّلة فقط",
@@ -3799,6 +4192,7 @@ export const catalog = {
     en: "Branch cut. Choose a destination.",
     de: "Zweig ausgeschnitten. Wähle ein Ziel.",
   },
+  cancelBranchCut: { ar: "إلغاء القص", en: "Cancel cut", de: "Ausschneiden abbrechen" },
   branchMoveAdjustedNodes: {
     ar: "عدد العقد الإضافية التي تغيّر موقعها: {0}.",
     en: "Other nodes reparented: {0}.",
@@ -3952,6 +4346,31 @@ export const catalog = {
     de: "Zum Verschieben und Sortieren ziehen",
   },
   indent: { ar: "إدخال", en: "Indent", de: "Einrücken" },
+  moveRepresentationQuestion: {
+    ar: "هذا الموضع لا يقبل نوع التمثيل الحالي. هل تريد المتابعة بالتغييرات التالية؟",
+    en: "This position does not accept the current node type. Apply these changes and move?",
+    de: "An dieser Position ist der aktuelle Knotentyp nicht zulässig. Änderungen übernehmen und verschieben?",
+  },
+  moveRepresentationDetail: {
+    ar: "«{0}»: من {1} إلى {2}.",
+    en: "“{0}”: from {1} to {2}.",
+    de: "„{0}“: von {1} zu {2}.",
+  },
+  moveRepresentationMore: {
+    ar: "و{0} عقد أخرى.",
+    en: "And {0} more nodes.",
+    de: "Und {0} weitere Knoten.",
+  },
+  moveChangeRepresentation: {
+    ar: "غيّر النوع وانقل",
+    en: "Change type and move",
+    de: "Typ ändern und verschieben",
+  },
+  moveRepresentationStale: {
+    ar: "تغيّرت الشجرة أثناء التأكيد. أعد محاولة الإزاحة.",
+    en: "The tree changed while you were confirming. Try the move again.",
+    de: "Der Baum wurde während der Bestätigung geändert. Versuche die Verschiebung erneut.",
+  },
   indentAndOutdent: { ar: "إدخال وإخراج", en: "Indent and outdent", de: "Einrücken und ausrücken" },
   indentIntoThePreviousSiblingAsIts: {
     ar: "الإدخال إلى الشقيق السابق كآخر ابن. الإخراج لوحدها يُبقي أبناءها تحت الأب الحالي.",
@@ -4158,41 +4577,48 @@ export const catalog = {
   pinColumn: { ar: "تثبيت العمود", en: "Pin column", de: "Spalte fixieren" },
   pinnedColumns: { ar: "الأعمدة المثبتة", en: "Pinned columns", de: "Fixierte Spalten" },
   requiredTableColumn: { ar: "عمود أساسي", en: "Required column", de: "Pflichtspalte" },
+  fitTableColumnContents: { ar: "ضبط عرض الأعمدة حسب المحتوى", en: "Fit columns to content", de: "Spaltenbreite an Inhalt anpassen" },
+  simpleTableHeader: { ar: "رأس أعمدة بسيط", en: "Simple column headers", de: "Einfache Spaltenköpfe" },
   resetTableColumnWidths: {
     ar: "إعادة عرض الأعمدة إلى الافتراضي",
     en: "Reset column widths",
     de: "Spaltenbreiten zurücksetzen",
   },
-  sortPinHint: {
-    ar: "{0}: اضغط مطولًا أو استخدم Shift+Enter لتثبيت الفرز",
-    en: "{0}: Long press or use Shift+Enter to pin sorting",
-    de: "{0}: Gedrückt halten oder Umschalt+Enter zum Fixieren der Sortierung",
-  },
-  sortUnpinHint: {
-    ar: "{0}: اضغط مطولًا أو استخدم Shift+Enter لإلغاء تثبيت الفرز",
-    en: "{0}: Long press or use Shift+Enter to unpin sorting",
-    de: "{0}: Gedrückt halten oder Umschalt+Enter zum Lösen der Sortierung",
-  },
   sortPriorities: {
-    ar: "أولويات فرز الأعمدة", en: "Column sort priorities", de: "Sortierprioritäten der Spalten",
+    ar: "أولويات فرز الأعمدة",
+    en: "Column sort priorities",
+    de: "Sortierprioritäten der Spalten",
   },
   systemDescriptionSortPriorities: {
-    ar: "اضغط مطولًا على عنوان العمود لتثبيت الفرز أو إلغائه. اختر رقمًا لتغيير الأولوية.",
-    en: "Long-press a column heading to pin or unpin sorting. Choose a number to change its priority.",
-    de: "Spaltenüberschrift gedrückt halten, um die Sortierung zu fixieren oder zu lösen. Die Zahl ändert die Priorität.",
+    ar: "أول ضغطة على أيقونة الفرز ترتّب تصاعديًا، والثانية تنازليًا، والثالثة تلغي الفرز. اضغط رقم العمود لتغيير أولويته.",
+    en: "Click the sort icon once for ascending, again for descending, and a third time to clear. Click a number to change its priority.",
+    de: "Das Sortiersymbol wechselt zwischen aufsteigend, absteigend und aus. Ein Klick auf die Zahl ändert die Priorität.",
   },
   sortPriorityForColumn: {
-    ar: "أولوية الفرز: {0}", en: "Sort priority: {0}", de: "Sortierpriorität: {0}",
+    ar: "أولوية الفرز: {0}",
+    en: "Sort priority: {0}",
+    de: "Sortierpriorität: {0}",
   },
   sortPriorityHint: {
     ar: "اختر الترتيب. يُفرز الجدول بالعمود رقم ١ أولًا، وعند تساوي القيم ينتقل إلى العمود التالي.",
     en: "Choose the priority. Column 1 sorts first. The next column breaks ties.",
     de: "Wählen Sie die Priorität. Spalte 1 sortiert zuerst. Bei Gleichstand entscheidet die nächste Spalte.",
   },
-  sortUnpin: {
-    ar: "إلغاء تثبيت الفرز", en: "Unpin sorting", de: "Sortierung lösen",
-  },
   resizeTableColumn: { ar: "عرض العمود: {0}", en: "Column width: {0}", de: "Spaltenbreite: {0}" },
+  hideAllColumns: { ar: "إخفاء جميع الأعمدة الاختيارية", en: "Hide all optional columns", de: "Alle optionalen Spalten ausblenden" },
+  columnGroupBulkShow: { ar: "إظهار جميع أعمدة الصنف: {0}", en: "Show all columns in: {0}", de: "Alle Spalten einblenden: {0}" },
+  columnGroupBulkHide: { ar: "إخفاء الأعمدة الاختيارية في الصنف: {0}", en: "Hide optional columns in: {0}", de: "Optionale Spalten ausblenden: {0}" },
+  columnGroupBulkPin: { ar: "تثبيت جميع أعمدة الصنف: {0}", en: "Pin all columns in: {0}", de: "Alle Spalten fixieren: {0}" },
+  columnGroupBulkUnpin: { ar: "إلغاء تثبيت جميع أعمدة الصنف: {0}", en: "Unpin all columns in: {0}", de: "Fixierung aller Spalten lösen: {0}" },
+  tableColumnsCategories: { ar: "حسب الصنف", en: "By category", de: "Nach Kategorie" },
+  tableColumnsDisplayOrder: { ar: "ترتيب العرض", en: "Display order", de: "Anzeigereihenfolge" },
+  tableColumnsGeneral: { ar: "الأعمدة العامة", en: "General columns", de: "Allgemeine Spalten" },
+  tableColumnsMetadata: { ar: "أعمدة البيانات العامة", en: "General information", de: "Allgemeine Zusatzinformationen" },
+  tableColumnsTreeType: { ar: "أعمدة خاصة بنوع الشجرة", en: "Tree-type columns", de: "Spalten des Baumtyps" },
+  tableColumnsCustom: { ar: "أعمدة أضافها المستخدم", en: "User-added columns", de: "Benutzerdefinierte Spalten" },
+  tableColumnsEmptyCategory: { ar: "لا توجد أعمدة في هذا الصنف.", en: "No columns in this category.", de: "Keine Spalten in dieser Kategorie." },
+  pinAllColumns: { ar: "تثبيت جميع الأعمدة", en: "Pin all columns", de: "Alle Spalten fixieren" },
+  unpinAllColumns: { ar: "إلغاء تثبيت جميع الأعمدة", en: "Unpin all columns", de: "Alle Spalten lösen" },
   showAllColumns: { ar: "إظهار جميع الأعمدة", en: "Show all columns", de: "Alle Spalten anzeigen" },
   showOrHideColumns: {
     ar: "إظهار وإخفاء الأعمدة",
@@ -4216,6 +4642,13 @@ export const catalog = {
   },
   backFace: { ar: "الوجه الخلفي", en: "Back face", de: "Rückseite" },
   // Views > Outline and slides > Formatting and spacing
+  formatGridView: { ar: "إعدادات العرض الشبكي", en: "Grid view settings", de: "Einstellungen der Rasteransicht" },
+  cardActionsDialogOnly: {
+    ar: "خيارات البطاقة في مربع حوار فقط",
+    en: "Show card actions only in the dialog",
+    de: "Kartenaktionen nur im Dialog anzeigen",
+  },
+  gridFlipCardOnClick: { ar: "قلب البطاقة بالضغط عليها", en: "Flip a card when clicked", de: "Karte beim Anklicken umdrehen" },
   formatOutlineView: { ar: "تنسيق الشجرة", en: "Format tree view", de: "Baumansicht formatieren" },
   formatSlideView: { ar: "تنسيق الشرائح", en: "Format slides", de: "Folien formatieren" },
   outlineRowDensity: { ar: "كثافة السطور", en: "Row density", de: "Zeilendichte" },
@@ -4282,11 +4715,6 @@ export const catalog = {
     ar: "عرض بملء الشاشة",
     en: "Show in full screen",
     de: "Im Vollbild anzeigen",
-  },
-  fullscreenExitHint: {
-    ar: "للخروج من ملء الشاشة، اضغط Esc أو زر التصغير.",
-    en: "Press Esc or use the minimize button to exit full screen.",
-    de: "Mit Esc oder der Schaltfläche zum Verkleinern den Vollbildmodus verlassen.",
   },
   fullscreenMoreActions: {
     ar: "خيارات ملء الشاشة",
@@ -4546,6 +4974,16 @@ export const catalog = {
     en: "Invalid default value expression.",
     de: "Ungültiger Ausdruck für den Standardwert.",
   },
+  numericPropertyExpressionOnly: {
+    ar: "تعبير الخاصية الرقمية يقبل الأعداد والخصائص الرقمية والعمليات الحسابية فقط (+، -، *، /، % والأقواس).",
+    en: "A numeric property expression accepts only numbers, numeric properties and arithmetic (+, -, *, /, %, parentheses).",
+    de: "Ein numerischer Eigenschaftsausdruck erlaubt nur Zahlen, numerische Eigenschaften und Rechenoperationen (+, -, *, /, %, Klammern).",
+  },
+  unsupportedPropertyExpressionType: {
+    ar: "التعبير متاح فقط للخصائص النصية والنصوص متعددة الأسطر والخصائص الرقمية.",
+    en: "Expressions are available only for text, multiline text and numeric properties.",
+    de: "Ausdrücke sind nur für Text, mehrzeiligen Text und numerische Eigenschaften verfügbar.",
+  },
   invalidNumericPropertyValue: {
     ar: "قيمة الخاصية الرقمية غير صالحة.",
     en: "Invalid numeric property value.",
@@ -4609,6 +5047,12 @@ export const catalog = {
     ar: "حدّد القيم المسموحة للخاصية.",
     en: "Specify the property’s allowed values.",
     de: "Die erlaubten Werte der Eigenschaft festlegen.",
+  },
+  propertyHeadingOnly: { ar: "مجرد عنوان", en: "Heading only", de: "Nur Überschrift" },
+  propertyCategoryCannotHaveValue: {
+    ar: "العنوان للتجميع فقط ولا يمكن أن يحتوي قيمة خاصة به. اختر نمط قيمة للاحتفاظ بقيمة الخاصية.",
+    en: "A heading only groups properties and cannot have its own value. Choose a value type to retain the property value.",
+    de: "Eine Überschrift dient nur der Gruppierung und darf keinen eigenen Wert haben. Wähle einen Werttyp, um den Eigenschaftswert zu erhalten.",
   },
   subpropertiesRequireTheNestedPropertyType: {
     ar: "الخصائص الفرعية تتطلب النوع الشجري.",
@@ -4784,6 +5228,63 @@ export const catalog = {
     de: "Ein Dreieck hat drei Seiten.",
   },
   // Tasks & quiz > Quiz > Grades, types and setup
+  quizExam: { ar: "اختبار", en: "Exam", de: "Prüfung" },
+  quizExamCount: {
+    ar: "عدد الأسئلة", en: "Number of questions", de: "Anzahl der Fragen",
+  },
+  quizExamMinimum: {
+    ar: "علامة النجاح (%)", en: "Passing score (%)", de: "Bestehensgrenze (%)",
+  },
+  quizExamTotalPoints: { ar: "عدد العلامات الكلي", en: "Total points", de: "Gesamtpunktzahl" },
+  quizExamAutoTotal: automaticCopy,
+  quizExamPlanInvalid: {
+    ar: "راجع عدد الأسئلة وعدد العلامات الكلي وعلامة النجاح. لا يمكن إعداد اختبار بهذه القيم.",
+    en: "Check the question count, total points and passing score. These values cannot form an exam.",
+    de: "Prüfe Fragenanzahl, Gesamtpunktzahl und Bestehensgrenze. Aus diesen Werten lässt sich keine Prüfung erstellen.",
+  },
+  quizExamApplyPlan: { ar: "اعتماد إعدادات الاختبار", en: "Apply exam settings", de: "Prüfungseinstellungen übernehmen" },
+  quizExamPlanStaged: { ar: "تم الاعتماد", en: "Applied", de: "Übernommen" },
+  quizExamPassMode: { ar: "طريقة تحديد النجاح", en: "Passing criterion", de: "Bestehenskriterium" },
+  quizExamPercentMode: { ar: "نسبة مئوية", en: "Percentage", de: "Prozent" },
+  quizExamPointsMode: { ar: "حد أدنى بالنقاط", en: "Minimum points", de: "Mindestpunktzahl" },
+  quizExamMinimumPoints: { ar: "النقاط اللازمة للنجاح", en: "Points required to pass", de: "Punkte zum Bestehen" },
+  quizExamMaximumPoints: { ar: "أعلى مجموع ممكن لهذا العدد من الأسئلة", en: "Maximum possible points for this question count", de: "Höchstmögliche Punktzahl für diese Fragenanzahl" },
+  quizExamPaused: { ar: "لديك اختبار غير مكتمل. يمكنك استكماله أو بدء اختبار جديد.", en: "You have an unfinished exam. Continue it or start a new one.", de: "Du hast eine unvollständige Prüfung. Setze sie fort oder starte eine neue." },
+  quizExamChanged: { ar: "تغيّرت أسئلة الاختبار ولم يعد من الممكن استكماله.", en: "The questions have changed, so this exam can no longer be resumed.", de: "Die Fragen haben sich geändert. Diese Prüfung kann nicht fortgesetzt werden." },
+  quizExamResume: { ar: "استكمال الاختبار", en: "Resume exam", de: "Prüfung fortsetzen" },
+  quizExamFirstUnanswered: { ar: "أول سؤال بلا إجابة", en: "First unanswered", de: "Erste offene Frage" },
+  quizCorrectCount: { ar: "الإجابات الصحيحة", en: "Correct answers", de: "Richtige Antworten" },
+  quizIncorrectCount: { ar: "الإجابات الخاطئة", en: "Incorrect answers", de: "Falsche Antworten" },
+  quizExamPast: { ar: "سجل الاختبارات", en: "Exam history", de: "Prüfungsverlauf" },
+  quizExamLegacy: { ar: "يتضمن الإجمالي {0} من المحاولات القديمة التي لم تُحفظ تفاصيلها.", en: "The total includes {0} older attempts whose details were not saved.", de: "Die Gesamtzahl enthält {0} ältere Versuche, deren Details nicht gespeichert wurden." },
+  quizExamNoHistory: { ar: "لا توجد اختبارات مكتملة بعد.", en: "No completed exams yet.", de: "Noch keine abgeschlossenen Prüfungen." },
+  quizExamDelete: { ar: "حذف الاختبار", en: "Delete exam", de: "Prüfung löschen" },
+  quizExamDeleteConfirm: { ar: "هل تريد حذف هذه المحاولة وإزالتها من الإحصاءات؟", en: "Delete this attempt and remove it from the statistics?", de: "Diesen Versuch löschen und aus der Statistik entfernen?" },
+  quizExamAvailable: {
+    ar: "الأسئلة القابلة للتصحيح", en: "Gradable questions", de: "Bewertbare Fragen",
+  },
+  quizExamHistory: {
+    ar: "الاختبارات الناجحة / المكتملة",
+    en: "Passed / completed exams",
+    de: "Bestandene / abgeschlossene Prüfungen",
+  },
+  quizExamStart: { ar: "بدء الاختبار", en: "Start exam", de: "Prüfung starten" },
+  quizExamFinish: { ar: "تسليم الاختبار", en: "Finish exam", de: "Prüfung abgeben" },
+  quizExamNotCounted: {
+    ar: "المحاولات غير المكتملة لا تُحتسب.",
+    en: "Incomplete attempts are not counted.",
+    de: "Unvollständige Versuche werden nicht gezählt.",
+  },
+  quizExamAllAnswers: {
+    ar: "أجب عن جميع الأسئلة لتسليم الاختبار.",
+    en: "Answer every question to finish the exam.",
+    de: "Beantworte alle Fragen, um die Prüfung abzugeben.",
+  },
+  quizExamPrevious: { ar: "السؤال السابق", en: "Previous question", de: "Vorherige Frage" },
+  quizExamNext: { ar: "السؤال التالي", en: "Next question", de: "Nächste Frage" },
+  quizExamAnother: {
+    ar: "اختبار جديد", en: "New exam", de: "Neue Prüfung",
+  },
   quizFailed: { ar: "راسب", en: "Failed", de: "Nicht bestanden" },
   quizGrade: { ar: "العلامة", en: "Score", de: "Ergebnis" },
   quizInvalidMinimum: {
@@ -4834,7 +5335,7 @@ export const catalog = {
     en: "Clear all of your answers in this tree? The questions and answer key will stay unchanged.",
     de: "Möchtest du alle deine Antworten in diesem Baum löschen? Fragen und Lösungsschlüssel bleiben unverändert.",
   },
-  quizResult: { ar: "عرض النتيجة", en: "Show result", de: "Ergebnis anzeigen" },
+  quizResult: { ar: "إحصائيات", en: "Statistics", de: "Statistik" },
   quizShowcase: {
     ar: "أنشئ أسئلة وتابع نتائج الإجابات",
     en: "Create questions and track results",
@@ -4981,6 +5482,7 @@ export const catalog = {
     de: "Wähle ein Bild mit höchstens 2 MB.",
   },
   downloadAttachment: { ar: "تنزيل الملف", en: "Download file", de: "Datei herunterladen" },
+  attachmentDownloadFailed: { ar: "تعذّر تنزيل الملف", en: "Could not download file", de: "Datei konnte nicht heruntergeladen werden" },
   downloadPreparedWord: {
     ar: "تنزيل ملف Word (.docx)",
     en: "Download Word file (.docx)",
@@ -5543,6 +6045,41 @@ export const catalog = {
   },
 
   // Storage > Drafts & updates > Notices
+  checkForAppUpdates: {
+    ar: "التحقق من تحديث",
+    en: "Check for updates",
+    de: "Nach Updates suchen",
+  },
+  checkingForAppUpdates: {
+    ar: "جارٍ التحقق من التحديث…",
+    en: "Checking for updates…",
+    de: "Updates werden gesucht…",
+  },
+  appVersionLabel: {
+    ar: "إصدار التطبيق: {0}",
+    en: "App version: {0}",
+    de: "App-Version: {0}",
+  },
+  appUpdateVersionAvailable: {
+    ar: "التحديث {0} متاح.",
+    en: "Update {0} is available.",
+    de: "Update {0} ist verfügbar.",
+  },
+  appIsUpToDate: {
+    ar: "معك أحدث إصدار.",
+    en: "You’re on the latest version.",
+    de: "Du nutzt die neueste Version.",
+  },
+  appUpdateCheckFailed: {
+    ar: "تعذّر التحقق من التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    en: "Couldn’t check for updates. Check your connection and try again.",
+    de: "Die Updatesuche ist fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.",
+  },
+  saveBeforeAppUpdate: {
+    ar: "احفظ تعديلاتك قبل تحديث التطبيق.",
+    en: "Save your edits before updating the app.",
+    de: "Speichere deine Änderungen, bevor du die App aktualisierst.",
+  },
   anUpdateIsAvailable: {
     ar: "تحديث جديد متاح",
     en: "An update is available",
@@ -5596,6 +6133,11 @@ export const catalog = {
     ar: "تغييرات غير محفوظة",
     en: "Unsaved changes",
     de: "Ungespeicherte Änderungen",
+  },
+  unsavedChangesSaveOptions: {
+    ar: "احفظ التغييرات أو تجاهلها للعودة إلى آخر نسخة محفوظة. ستبقى الشجرة مفتوحة.",
+    en: "Save your changes or discard them to restore the last saved version. The current tree will stay open.",
+    de: "Speichere oder verwirf deine Änderungen. Beim Verwerfen wird die zuletzt gespeicherte Version geladen. Der Baum bleibt geöffnet.",
   },
   // Storage > Drafts & updates > Reload and unsaved changes
   updateReadySaveYourWorkAndClose: {

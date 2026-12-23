@@ -8,7 +8,7 @@ import { Languages } from "lucide-react";
 import Dialog from "../../shared/ui/Dialog";
 import { useDataLanguages } from "../../shared/ui/DataLanguagePicker";
 import { supportedLanguages } from "../../shared/i18n/locales";
-import { definitionColumns } from "../../domain/properties/tree-properties";
+import { definitionEntries } from "../../domain/properties/tree-properties";
 import { messages } from "../../shared/i18n/translations";
 import { isMetaTree } from "../../domain/meta/meta-tree";
 import type { LibraryNameItem } from "../../domain/library/localized-library-name";
@@ -54,7 +54,7 @@ export function WorkspaceTranslationAuditProvider({ children }: { children: Reac
     const meta = isMetaTree(tree);
     const nodeFields = new WeakMap<Node, Fields>();
     const defMap = code
-      ? new Map(definitionColumns(definitions).map(({ definition }) => [definition.id, definition]))
+      ? new Map(definitionEntries(definitions).map(({ definition }) => [definition.id, definition]))
       : undefined;
     const missing = (node: Node) => {
       let fields = nodeFields.get(node);

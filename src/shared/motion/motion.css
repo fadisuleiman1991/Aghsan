@@ -49,10 +49,10 @@ html[data-motion="on"] input[type="checkbox"]:checked,
 html[data-motion="on"] input[type="checkbox"]:indeterminate {
   animation: motion-check var(--ui-motion-normal) ease-out;
 }
-html[data-motion="on"] .view-tabs button {
+html[data-motion="on"] .view-tabs > button {
   position: relative;
 }
-html[data-motion="on"] .view-tabs button::after {
+html[data-motion="on"] .view-tabs > button::after {
   content: "";
   position: absolute;
   inset-inline: var(--ui-space-8);
@@ -62,7 +62,7 @@ html[data-motion="on"] .view-tabs button::after {
   transform: scaleX(0);
   transition: transform var(--ui-motion-normal);
 }
-html[data-motion="on"] .view-tabs button.active::after {
+html[data-motion="on"] .view-tabs > button.active::after {
   transform: scaleX(1);
 }
 html[data-motion="on"]

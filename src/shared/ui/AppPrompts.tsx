@@ -19,6 +19,7 @@ type ConfirmDetails = {
   recipient?: string;
   submitLabel?: string;
   tone?: ConfirmationTone;
+  alternativeLabel?: string;
 };
 type Request = {
   details?: ConfirmDetails;
@@ -35,6 +36,9 @@ type Prompts = {
     destructive?: boolean,
     details?: ConfirmDetails,
   ) => Promise<boolean>;
+  chooseConfirmation: (
+    text: string, details: ConfirmDetails,
+  ) => Promise<"confirm" | "alternative" | null>;
   requestText: (title: string, initial: string, fieldLabel: string) => Promise<string | null>;
 };
 export const AppPromptContext = createContext<Prompts | null>(null);
@@ -81,6 +85,13 @@ export function AppPrompts({ children }: { children: ReactNode }) {
       (await requestResult(text, undefined, destructive, undefined, details)) !== null,
     [requestResult],
   );
+  const chooseConfirmation = useCallback(
+    async (text: string, details: ConfirmDetails) => {
+      const result = await requestResult(text, undefined, true, undefined, details);
+      return result === null ? null : result === "alternative" ? "alternative" : "confirm";
+    },
+    [requestResult],
+  );
   const requestText = useCallback(
     (title: string, initial: string, fieldLabel: string) =>
       requestResult(title, initial, false, fieldLabel),
@@ -103,7 +114,7 @@ export function AppPrompts({ children }: { children: ReactNode }) {
   }
   const editing = request?.initial !== undefined;
   return (
-    <AppPromptContext.Provider value={{ confirmAction, requestText }}>
+    <AppPromptContext.Provider value={{ confirmAction, chooseConfirmation, requestText }}>
       {children}
       {request && (
         <Dialog
@@ -143,6 +154,11 @@ export function AppPrompts({ children }: { children: ReactNode }) {
               confirmLabel={request.details?.submitLabel ?? t(messages.appConfirmTitle)}
               cancelLabel={t(messages.cancel)}
               tone={request.details?.tone ?? (request.destructive ? "danger" : "primary")}
+              alternatives={request.details?.alternativeLabel && (
+                <button type="button" className="button" onClick={() => finish("alternative")}>
+                  {request.details.alternativeLabel}
+                </button>
+              )}
               onConfirm={() => finish("")}
               onCancel={() => finish(null)}
             />

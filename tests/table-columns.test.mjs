@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {normalizeColumns,columnRegions,toggleColumn,moveColumn} from '../src/features/tree-editor/table-columns.ts';
+import {test} from 'node:test';
+import {normalizeColumns,columnRegions,toggleColumn,moveColumn,bulkColumnVisibility,bulkColumnPinning} from '../src/features/tree-editor/table-columns.ts';
 const keys=['name','kind','description','color','image'];
 let state=normalizeColumns(null,keys);
 assert.deepEqual(columnRegions(state,keys,false),{pinned:['name'],free:keys.slice(1)});
@@ -40,10 +41,12 @@ assert.deepEqual(columnRegions({...hidden,hidden:[]},keys,false),columnRegions(s
 assert(columnRegions(normalizeColumns(hidden,[...keys,'p:new']),[...keys,'p:new'],false).free.includes('p:new'));
 console.log('PASS column visibility: hides pinned/free columns, restores remembered order and pinning, new properties remain visible');
 
-const {columnResizeWidth, normalizeColumnWidths} = await import('../src/features/tree-editor/table-columns.ts');
+const {columnResizeWidth, normalizeColumnWidths, contentColumnWidths, fullColumnHeaderMinWidth} = await import('../src/features/tree-editor/table-columns.ts');
 assert.equal(columnResizeWidth(180, 34, 'ltr'), 214);
 assert.equal(columnResizeWidth(180, -34, 'rtl'), 214);
-assert.equal(columnResizeWidth(180, 90, 'rtl'), 120);
+assert.equal(columnResizeWidth(180, 90, 'rtl'), 90);
+assert.equal(columnResizeWidth(180, 500, 'rtl'), 48);
+assert.equal(fullColumnHeaderMinWidth,144);
 assert.equal(columnResizeWidth(180, 5000, 'ltr'), 1000);
 assert.deepEqual(normalizeColumnWidths({name: 240.8, status: -5, image: Infinity, description: "100"}), {name: 241, status: 48});
 const sized = normalizeColumns({ widths: {name: 180, description: 260} }, keys);
@@ -57,3 +60,67 @@ assert.deepEqual(auditDefaults.hidden, ['image', ...auditKeys]);
 const shownAuditDate = normalizeColumns({ ...auditDefaults, hidden: auditDefaults.hidden.filter(k => k !== 'nodeCreatedAt') }, auditTableKeys, auditKeys);
 assert(columnRegions(shownAuditDate, auditTableKeys, false).free.includes('nodeCreatedAt'));
 assert(!columnRegions(shownAuditDate, auditTableKeys, false).free.includes('nodeCreatedBy'));
+
+{
+  const columns = ['name', 'kind', 'description'];
+  const original = normalizeColumns({ hidden: ['old', 'kind'], widths: { kind: 200 } }, columns);
+  const hidden = bulkColumnVisibility(original, columns, ['name'], false);
+  assert.deepEqual(hidden.hidden, ['old', 'kind', 'description']);
+  const pinned = bulkColumnPinning(hidden, columns, true, true);
+  assert.deepEqual(columnRegions(pinned, columns, true), { pinned: ['name'], free: [] });
+  const visible = bulkColumnVisibility(pinned, columns, ['name'], true);
+  assert.deepEqual(visible.hidden, ['old']);
+  assert.deepEqual(columnRegions(visible, columns, true), { pinned: columns, free: [] });
+  const reordered = moveColumn(visible, 'description', 'name', columns, true);
+  assert.deepEqual(columnRegions(reordered, columns, true).pinned, ['description', 'name', 'kind']);
+  const unpinned = bulkColumnPinning(reordered, columns, false, false);
+  assert.deepEqual(columnRegions(unpinned, columns, false), { pinned: [], free: columns });
+  assert.equal(unpinned.widths.kind, 200);
+}
+
+const fitted = contentColumnWidths(['name','count','description','image'], [
+  { name:'A', count:'1', description:'short', image:'' },
+  { name:'Long name', count:'300', description:'a much longer line\nsmall', image:'' },
+], (row,key)=>({text:row[key],extra:key==='name'?80:key==='image'?50:14}), text=>text.length*8);
+assert.deepEqual(fitted, {name:152,count:48,description:158,image:50});
+assert.equal(normalizeColumns({fitContent:true,simpleHeader:true},keys).fitContent,true);
+assert.equal(normalizeColumns({fitContent:true,simpleHeader:true},keys).simpleHeader,true);
+assert.equal(normalizeColumns({fitContent:'yes',simpleHeader:'yes'},keys).simpleHeader,undefined);
+assert.equal(moveColumn(normalizeColumns({fitContent:true,simpleHeader:true},keys),'description','image',keys,false).fitContent,true);
+
+
+// Layout updates are not data changes: sizing must scan only when its input changes.
+test("column fitting scans once per content change and reuses measured text",async()=>{
+  const {default: React}=await import('react');
+  const {act,create}=await import('react-test-renderer');
+  const {useTableColumnLayout}=await import('../src/features/tree-editor/hooks/useTableColumnLayout.ts');
+  globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+  const previousObserver=globalThis.ResizeObserver, previousStyle=globalThis.getComputedStyle;
+  let canvases=0, measured=0, scans=0, layout;
+  globalThis.ResizeObserver=class {observe(){} disconnect(){}};
+  globalThis.getComputedStyle=()=>({font:'14px sans-serif'});
+  const table={ownerDocument:{createElement(){canvases++; return {getContext(){return {measureText(s){measured++;return {width:s.length*8}}}}}}},querySelectorAll(){return []},querySelector(){return null}};
+  const columns={ordered:['name'],pinned:[],widths:{},setWidths(){},fitContent:true};
+  const scan=text=>measure=>{scans++;return {name:measure(text)+measure(text)+40}};
+  function Probe({measure}) {
+    layout=useTableColumnLayout(columns,'table','example',true,measure);
+    return React.createElement('table',{ref:layout.tableRef});
+  }
+  let ui;
+  try {
+    const first=scan('abcdefghij');
+    await act(async()=>{ui=create(React.createElement(Probe,{measure:first}),{createNodeMock:()=>table})});
+    assert.equal(layout.renderedWidth('name'),200);
+    assert.equal(scans,1); assert.equal(measured,1); assert.equal(canvases,1);
+    await act(async()=>layout.previewWidth('name',150));
+    assert.equal(scans,1,'resize preview does not rescan all content');
+    await act(async()=>layout.previewWidth('name',undefined));
+    await act(async()=>ui.update(React.createElement(Probe,{measure:scan('longer example')})));
+    assert.equal(scans,2); assert.equal(measured,2); assert.equal(canvases,1);
+    assert.equal(layout.renderedWidth('name'),264);
+  } finally {
+    if(ui) await act(async()=>ui.unmount());
+    globalThis.ResizeObserver=previousObserver;
+    globalThis.getComputedStyle=previousStyle;
+  }
+});

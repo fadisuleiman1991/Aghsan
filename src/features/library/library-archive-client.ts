@@ -22,7 +22,7 @@ export async function readLibraryExport(selection: ArchiveSelection | null) {
 }
 export async function readLibraryFields(selection: ArchiveSelection | null) {
   return (await request("fields", JSON.stringify(selection), "application/json")).json() as Promise<
-    [string, string][]
+    [string, string, (string | null)?, boolean?][]
   >;
 }
 export async function uploadLibraryArchive(

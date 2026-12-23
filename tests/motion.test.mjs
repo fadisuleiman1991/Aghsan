@@ -28,6 +28,7 @@ class Element {
  closest(selector){return selector.includes('[data-motion-ghost]')&&this.ghost?this:null}
  querySelectorAll(){return this.children}
  querySelector(){return null}
+ getAttribute(key){return this.attributes.get(key)??null;}
  setAttribute(key,value){this.attributes.set(key,value);if(key==='data-motion-ghost')this.ghost=true}
  removeAttribute(key){this.attributes.delete(key);if(key==='data-motion-key')delete this.dataset.motionKey}
  cloneNode(){return new Element(this.dataset.motionKey,this.rect.left,this.rect.top,this.item)}
@@ -136,13 +137,25 @@ for (const el of [branch, kid]) {
 navStage.appendChild(branch);
 navRoot.querySelectorAll = () => [navStage,...navStage.children];
 const stopBranchMotion = installMotion(navRoot);
+navStage.setAttribute("data-card-pinch-commit","branch");
+navStage.children=[];navStage.appendChild(kid);
+Object.assign(navRoot.dataset,{motionScope:"branch",motionDepth:"1"});
+const beforePinch=animations.length;refresh();
+assert.equal(animations.length,beforePinch,"the gesture owns the transition, no duplicate automatic animation");
+assert.equal(navStage.getAttribute("data-card-pinch-commit"),null);
+navStage.setAttribute("data-card-pinch-commit","");
+navStage.children=[];navStage.appendChild(branch);
+Object.assign(navRoot.dataset,{motionScope:"",motionDepth:"0"});
+refresh();
+assert.equal(animations.length,beforePinch);
+
 navStage.children = [];
 navStage.appendChild(kid);
 Object.assign(navRoot.dataset,{motionScope:"branch",motionDepth:"1"});
 refresh();
 assert(animations.some(x=>x.element===kid && x.keyframes[0].transform==="translate(-220px, -180px) scale(0.58)"));
 for (const entry of animations) entry.animation.finish();
-await Promise.resolve();
+await new Promise(setImmediate);
 navStage.children = [];
 navStage.appendChild(branch);
 Object.assign(navRoot.dataset,{motionScope:"",motionDepth:"0"});

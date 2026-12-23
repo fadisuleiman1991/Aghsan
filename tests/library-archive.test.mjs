@@ -232,7 +232,7 @@ test("ordered node levels survive storage and ZIP import, and invalid ancestry i
   const headers = { Origin: origin, Cookie: cookie, "Content-Type":"application/json" };
   const make = (method, body, path = "") => new Request(origin+"/api/trees"+path, {method, headers, ...(body ? {body:JSON.stringify(body)} : {})});
   const nodeLevels = [{id:"category",label:"System"},{id:"project",label:"Project"},{id:"item",label:"Task"},{id:"subtask",label:"Subtask"}];
-  const nodes = [n("system",null,"category"),{...n("project","system","category"),levelId:"project"},{...n("subtask","project","item"),levelId:"subtask"},n("task","project","item")];
+  const nodes = [n("system",null,"category"),{...n("project","system","category"),levelId:"project",temporaryLevel:2},{...n("subtask","project","item"),levelId:"subtask"},n("task","project","item")];
   const relationTypes = [{id:"part",label:"Part of"},{id:"reference",label:"Reference"}];
   nodes.find(row=>row.id === "task").relationTypeId = "part";
   nodes.find(row=>row.id === "task").allowedParentRelationTypeIds = ["part"];
@@ -246,6 +246,7 @@ test("ordered node levels survive storage and ZIP import, and invalid ancestry i
   assert.deepEqual((await read()).nodeLevels,nodeLevels);
   assert.deepEqual((await read()).relationTypes,relationTypes);
   assert.equal((await read()).nodes.find(row=>row.id === "task").relationTypeId,"part");
+  assert.equal((await read()).nodes.find(row=>row.id === "project").temporaryLevel,2);
   const alias = (await read()).nodes.find(row=>row.id === "alias");
   assert.equal(alias.parentId,"project");
   assert.equal(alias.shortcutTo,"subtask");
@@ -273,6 +274,7 @@ test("ordered node levels survive storage and ZIP import, and invalid ancestry i
   const exported = decodeLibraryArchive(new Uint8Array(contents)).archive.trees.find(row=>row.name === createBody.name);
   assert.deepEqual(exported.nodeLevels,nodeLevels);
   assert.deepEqual(exported.relationTypes,relationTypes);
+  assert.equal(exported.nodes.find(row=>row.id === "project").temporaryLevel,2);
   assert.equal(exported.nodes.find(row=>row.id === "task").relationTypeId,"part");
   assert.deepEqual(exported.nodes.find(row=>row.id === "task").allowedParentRelationTypeIds,["part"]);
   assert.equal(exported.nodes.find(row=>row.id === "alias").relationTypeId,"part");

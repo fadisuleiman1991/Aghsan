@@ -24,7 +24,7 @@ test("metadata field IDs, visibility and order stay compatible with saved views"
   const meta = presentationMetadataColumns({...context, meta:true});
   assert.deepEqual(ordinary.leadingKeys, ["shortcutOriginal", "relationTypeId", "allowedParentRelationTypeIds", "allowedChildRelationTypeIds"]);
   assert.deepEqual(hidden.leadingKeys, []);
-  assert.deepEqual(ordinary.afterKindKeys, ["description"]);
+  assert.deepEqual(ordinary.afterKindKeys, ["description", "temporaryLevel"]);
   assert.deepEqual(meta.afterKindKeys, ["metaVisibility", "metaType", "metaArchived", "metaPermissionGiven", "metaPermissionReceived"]);
 });
 

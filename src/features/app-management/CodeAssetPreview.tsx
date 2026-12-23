@@ -14,11 +14,13 @@ function OfficePreview({
   name,
   kind,
   t,
+  thumbnail,
 }: {
   file: Blob;
   name: string;
   kind: "word" | "sheet";
   t: Translate;
+  thumbnail: boolean;
 }) {
   const [data, setData] = useState<string | Worksheet[]>();
   const [failed, setFailed] = useState(false);
@@ -84,21 +86,21 @@ function OfficePreview({
       cancelled = true;
     };
   }, [file, kind]);
-  if (failed) return unavailable(t);
-  if (data === undefined) return <p role="status">{t(m.manageSourceLoading)}</p>;
+  if (failed) return thumbnail ? null : unavailable(t);
+  if (data === undefined) return thumbnail ? null : <p role="status">{t(m.manageSourceLoading)}</p>;
   if (typeof data === "string")
     return (
       <div className="code-document-preview">
-        <p className="muted">{t(m.systemFileWordPreview)}</p>
-        {data ? <WordAttachmentView html={data} name={name} /> : <p>{t(m.manageSourceEmpty)}</p>}
+        {!thumbnail && <p className="muted">{t(m.systemFileWordPreview)}</p>}
+        {data ? <WordAttachmentView html={data} name={name} /> : thumbnail ? null : <p>{t(m.manageSourceEmpty)}</p>}
       </div>
     );
-  if (!data.length) return unavailable(t);
+  if (!data.length) return thumbnail ? null : unavailable(t);
   const current = data[sheet] ?? data[0];
   return (
     <div className="code-document-preview">
-      <p className="muted">{t(m.systemFileSheetPreview)}</p>
-      {data.length > 1 && (
+      {!thumbnail && <p className="muted">{t(m.systemFileSheetPreview)}</p>}
+      {!thumbnail && data.length > 1 && (
         <div className="inline code-sheet-tabs">
           {data.map((entry, i) => (
             <button
@@ -139,15 +141,17 @@ export default function CodeAssetPreview({
   kind,
   name,
   t,
+  thumbnail = false,
 }: {
   file: Blob;
   url: string;
   kind: ReturnType<typeof codeFilePreview>["kind"];
   name: string;
   t: Translate;
+  thumbnail?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return unavailable(t);
+  if (failed) return thumbnail ? null : unavailable(t);
   if (kind === "image")
     return (
       <img src={url} alt={name} className="code-image-preview" onError={() => setFailed(true)} />
@@ -157,16 +161,17 @@ export default function CodeAssetPreview({
       <video
         src={url}
         aria-label={name}
-        controls
+        controls={!thumbnail}
+        muted={thumbnail || undefined}
         playsInline
         onError={() => setFailed(true)}
         className="code-image-preview"
       />
     );
   if (kind === "audio")
-    return <audio src={url} aria-label={name} controls onError={() => setFailed(true)} />;
-  if (kind === "pdf") return <PdfAttachmentView file={file} name={name} t={t} />;
+    return thumbnail ? null : <audio src={url} aria-label={name} controls onError={() => setFailed(true)} />;
+  if (kind === "pdf") return <PdfAttachmentView file={file} name={name} t={t} thumbnail={thumbnail} />;
   if (kind === "word" || kind === "sheet")
-    return <OfficePreview file={file} name={name} kind={kind} t={t} />;
-  return unavailable(t);
+    return <OfficePreview file={file} name={name} kind={kind} t={t} thumbnail={thumbnail} />;
+  return thumbnail ? null : unavailable(t);
 }

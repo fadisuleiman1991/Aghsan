@@ -1,0 +1,1114 @@
+{
+  "action hints use an opt-in shared style with compact margins and no effect on alerts": [
+    "نمط مشترك لتلميحات العمليات بهوامش صغيرة دون التأثير على التنبيهات",
+    "Gemeinsamer optionaler Hinweisstil mit kompakten Abständen ohne Einfluss auf Warnmeldungen"
+  ],
+  "action hints meet normal-text contrast on the standard modal and raised surfaces": [
+    "تباين تلميحات العمليات على الحوارات والأسطح المرتفعة",
+    "Lesbarer Hinweiskontrast auf Dialogen und erhöhten Flächen"
+  ],
+  "card overflow recalculates when a shortcut appears without the card changing size": [
+    "إعادة حساب تجاوز محتوى البطاقة عند ظهور اختصار دون تغير الحجم",
+    "Überlauf bei neuem Kartenkürzel ohne Größenänderung neu berechnen"
+  ],
+  "legacy card layouts initialize both views and then diverge on either first edit": [
+    "تهيئة العرضين بالإعدادات القديمة واستقلالهما عند أول تعديل",
+    "Alte Kartenlayouts initialisieren beide Ansichten; erste Bearbeitung trennt sie"
+  ],
+  "link adopts the other view and source changes are visible from either dialog": [
+    "ربط إعدادات العرضين وإظهار تغييرات المصدر في الحوارين",
+    "Verknüpfte Ansicht übernimmt Einstellungen und zeigt Änderungen in beiden Dialogen"
+  ],
+  "copying either side includes ordering, title and templates but does not bind the sides": [
+    "نسخ ترتيب الوجه وعنوانه وقوالبه دون ربط الوجهين",
+    "Kartenseite samt Reihenfolge, Titel und Vorlagen ohne Verknüpfung kopieren"
+  ],
+  "two free-text templates persist with linking, copying and saved views": [
+    "حفظ تعبيري الوجهين مع الربط والنسخ والعروض المحفوظة",
+    "Zwei Freitextvorlagen bei Verknüpfung, Kopie und gespeicherten Ansichten erhalten"
+  ],
+  "one touch movement crosses both card edges without losing its remainder": [
+    "استمرار التمرير باللمس عند تجاوز حافتي البطاقة",
+    "Durchgängige Touchbewegung über beide Kartenränder"
+  ],
+  "vertical handoff occurs on the same held touch; horizontal and pinch stay native": [
+    "تسليم التمرير العمودي دون رفع الإصبع مع الحفاظ على الإيماءات الأصلية",
+    "Vertikale Scrollübergabe ohne Loslassen; horizontale und Zoomgesten bleiben nativ"
+  ],
+  "manual update detection distinguishes newer, current and unavailable hosted versions": [
+    "تمييز وجود تحديث أو أحدث إصدار أو تعذر الوصول إلى الإصدار",
+    "Manuelle Prüfung unterscheidet neue, aktuelle und nicht verfügbare Version"
+  ],
+  "dismissing one release does not hide a different release": [
+    "إغلاق إشعار إصدار لا يخفي إشعار إصدار آخر",
+    "Ausblenden einer Version verbirgt keine andere"
+  ],
+  "release endpoint exposes semantic version and keeps the legacy build ID": [
+    "إتاحة رقم الإصدار الدلالي مع الاحتفاظ بمعرف البناء القديم",
+    "Release-Endpunkt liefert semantische Version sowie bisherige Build-ID"
+  ],
+  "only safe authored text enters the exact source path allowlist": [
+    "حصر قائمة مسارات المصدر بالنصوص المؤلفة الآمنة",
+    "Nur sichere verfasste Texte in der exakten Quellpfad-Freigabeliste"
+  ],
+  "source endpoint denies anonymous, non-admin and restricted accounts, and returns exact allowlisted plaintext to admin": [
+    "حصر قراءة النص المصدري المسموح بالمدير دون الحسابات المجهولة أو المقيدة",
+    "Quelltextzugriff nur für Administratoren und freigegebene Pfade"
+  ],
+  "the insertion line matches forward and backward destinations": [
+    "مطابقة خط الإدراج لوجهة النقل أمامًا وخلفًا",
+    "Einfügelinie entspricht Vorwärts- und Rückwärtsziel"
+  ],
+  "press and drag previews the held title and a line without shifting neighbors; cancel restores": [
+    "معاينة عنوان العمود المحمول وخط الإدراج دون إزاحة الأعمدة؛ الإلغاء يستعيد الحالة",
+    "Beim Ziehen Titel und Einfügelinie ohne Verschiebung der Nachbarn anzeigen; Abbruch stellt Zustand wieder her"
+  ],
+  "custom labels fall back to source, isolate renamed text, and allow clearing a translation": [
+    "عرض الاسم الأصلي عند غياب الترجمة وعزل إعادة التسمية وإزالة الترجمة",
+    "Benutzerbezeichnungen nutzen Original als Fallback, isolieren Umbenennungen und erlauben Löschen der Übersetzung"
+  ],
+  "relation names and level names round trip without altering structural IDs": [
+    "حفظ واستعادة أسماء العلاقات والمستويات دون تغيير المعرفات البنيوية",
+    "Beziehungs- und Ebenennamen ohne Änderung struktureller IDs speichern und wiederherstellen"
+  ],
+  "translated stage names survive reordering and validation": [
+    "بقاء أسماء المراحل المترجمة بعد إعادة الترتيب والتحقق",
+    "Übersetzte Phasennamen bleiben bei Sortierung und Validierung erhalten"
+  ],
+  "existing task types survive the additive migration; translations persist separately from original names": [
+    "بقاء أنواع المهام القديمة بعد الترحيل وحفظ الترجمة منفصلة عن الاسم الأصلي",
+    "Bestehende Aufgabentypen bei Migration erhalten; Übersetzungen getrennt speichern"
+  ],
+  "promotes immediate children in place while preserving descendants and independent aliases": [
+    "رفع الأبناء المباشرين في مكانهم مع الحفاظ على الأحفاد والاختصارات المستقلة",
+    "Direkte Kinder vor Ort hochstufen, Nachkommen und unabhängige Verweise behalten"
+  ],
+  "clears root edge type but rejects a non-root parent that disallows it": [
+    "مسح نوع علاقة الجذر ورفض الأب غير الجذري غير المتوافق",
+    "Beziehungstyp an Wurzel löschen, unzulässigen Nicht-Wurzel-Elternknoten ablehnen"
+  ],
+  "outline order and depths determine the new parent, keeping compatible links": [
+    "تحديد الأب الجديد وفق ترتيب وعمق المخطط مع الحفاظ على الروابط المتوافقة",
+    "Gliederungsreihenfolge und Tiefe bestimmen neuen Elternknoten bei kompatiblen Verknüpfungen"
+  ],
+  "incompatible receiving parents keep the original layout and all incoming links via a bridge": [
+    "حفظ ترتيب وروابط العقد عند عدم توافق الأب المستقبل باستخدام عقدة وسيطة",
+    "Bei inkompatiblen Eltern ursprüngliches Layout und eingehende Verknüpfungen durch Brücke erhalten"
+  ],
+  "deleting an empty bridge closes the gap without shuffling its subtree or other drafts": [
+    "حذف العقدة الوسيطة الفارغة يسد الفراغ دون بعثرة الفرع أو المسودات الأخرى",
+    "Leere Brücke löschen und Lücke ohne Umordnung des Teilbaums oder anderer Entwürfe schließen"
+  ],
+  "category grouping cannot reposition rows, even when deleting the first root": [
+    "منع تجميع الأصناف من تغيير ترتيب الصفوف حتى عند حذف أول جذر",
+    "Kategoriegruppierung verschiebt keine Zeilen, auch beim Löschen der ersten Wurzel"
+  ],
+  "an incompatible level keeps the exact order and calls for a choice": [
+    "الحفاظ على الترتيب وطلب اختيار عند عدم توافق المستوى",
+    "Bei inkompatibler Ebene Reihenfolge erhalten und Entscheidung anfordern"
+  ],
+  "deleting a saved branch while another new row is being edited preserves both outlines": [
+    "حذف فرع محفوظ أثناء تحرير سطر جديد يحافظ على المخططين",
+    "Löschen eines gespeicherten Zweigs während neuer Zeilenbearbeitung erhält beide Gliederungen"
+  ],
+  "deleting a plain leaf introduces no placeholder, even when it is first": [
+    "حذف عقدة نهائية دون إنشاء بديل حتى في الموضع الأول",
+    "Blattknoten löschen ohne Platzhalter, auch an erster Stelle"
+  ],
+  "deleting the first root closes a one-level gap across all descendants and keeps later roots in place": [
+    "حذف أول جذر يسد فجوة مستوى للأحفاد مع إبقاء الجذور اللاحقة في مكانها",
+    "Erste Wurzel löschen schließt Ebenenlücke bei Nachkommen und belässt spätere Wurzeln"
+  ],
+  "choosing row order over category grouping outdents in place and survives storage validation": [
+    "اختيار ترتيب الصفوف بدل تجميع الأصناف يرفع المستوى في مكانه ويتجاوز تحقق التخزين",
+    "Zeilenreihenfolge statt Kategoriegruppierung rückt vor Ort aus und besteht Speichervalidierung"
+  ],
+  "choosing row order does not bypass invalid parent levels or relation types": [
+    "اختيار ترتيب الصفوف لا يتجاوز قيود مستويات الآباء وأنواع العلاقات",
+    "Wahl der Zeilenreihenfolge umgeht keine ungültigen Elternebenen oder Beziehungstypen"
+  ],
+  "writable properties preserve unrelated fields; computed and inapplicable fields stay read-only": [
+    "تعديل الخصائص دون تغيير الحقول الأخرى مع إبقاء الحقول المحسوبة وغير المناسبة للقراءة فقط",
+    "Schreibbare Eigenschaften erhalten fremde Felder; berechnete und unzutreffende Felder bleiben schreibgeschützt"
+  ],
+  "Enter inserts the first child of a populated branch or a sibling of a childless row": [
+    "زر Enter يضيف أول ابن للفرع أو أخًا للعقدة بلا أبناء",
+    "Enter fügt erstes Kind eines Zweigs oder Geschwister einer kinderlosen Zeile ein"
+  ],
+  "column title moves only within its region and uses RTL-aware keys": [
+    "نقل عنوان العمود ضمن منطقته فقط مع مراعاة اتجاه الكتابة",
+    "Spaltentitel nur innerhalb seines Bereichs verschieben, mit RTL-gerechter Tastatursteuerung"
+  ],
+  "outdenting a blank line keeps preorder and only changes following parent links on commit": [
+    "رفع مستوى سطر فارغ يحفظ ترتيب العرض ولا يعدل روابط الآباء اللاحقة إلا عند اعتماد التعديل",
+    "Ausrücken einer Leerzeile erhält Vorordnung und ändert nachfolgende Elternbezüge erst beim Bestätigen"
+  ],
+  "first child goes before existing categories rather than defaulting to an item": [
+    "إدراج أول ابن قبل الأصناف الموجودة بدل اعتباره عنصرًا افتراضيًا",
+    "Erstes Kind vor bestehenden Kategorien einfügen statt standardmäßig ein Element anzulegen"
+  ],
+  "an empty draft reaches depth zero even if a repeated outdent crosses mixed node kinds": [
+    "وصول السطر الفارغ إلى المستوى صفر عبر الإخراج المتكرر بين أنواع عقد مختلفة",
+    "Leerer Entwurf erreicht Tiefe null auch beim wiederholten Ausrücken über verschiedene Knotentypen"
+  ],
+  "single-node removal is reversible through the editor history": [
+    "التراجع عن حذف عقدة منفردة عبر سجل التحرير",
+    "Löschen eines einzelnen Knotens über Bearbeitungsverlauf rückgängig machen"
+  ],
+  "repeated outdent inserts only missing levels, preserving stored descendants and their slot": [
+    "الإخراج المتكرر يضيف المستويات الناقصة فقط ويحافظ على الأحفاد المحفوظين ومواضعهم",
+    "Wiederholtes Ausrücken ergänzt nur fehlende Ebenen und erhält gespeicherte Nachkommen samt Position"
+  ],
+  "temporary rows stay editable until committing with Enter or closing the editor": [
+    "بقاء الصفوف المؤقتة قابلة للتعديل حتى الاعتماد بـ Enter أو إغلاق المحرر",
+    "Temporäre Zeilen bleiben bis Enter-Bestätigung oder Schließen des Editors bearbeitbar"
+  ],
+  "dropping empty temporary levels selects the nearest ancestor compatible with each relationship": [
+    "حذف المستويات المؤقتة الفارغة يختار أقرب سلف متوافق مع كل علاقة",
+    "Beim Entfernen leerer temporärer Ebenen nächsten kompatiblen Vorfahren je Beziehung wählen"
+  ],
+  "folding empty draft levels keeps named descendants, order and stored rows": [
+    "طي المستويات الفارغة يحافظ على الأحفاد المسماة والترتيب والصفوف المحفوظة",
+    "Zusammenfassen leerer Entwurfsebenen erhält benannte Nachkommen, Reihenfolge und gespeicherte Zeilen"
+  ],
+  "flat outdent preserves hidden descendants, neighboring branches, and a later text edit": [
+    "الإخراج في المخطط المسطح يحافظ على الأحفاد المخفيين والفروع المجاورة وتعديل النص اللاحق",
+    "Flaches Ausrücken erhält verborgene Nachkommen, Nachbarzweige und spätere Textbearbeitung"
+  ],
+  "flat structural draft does not let a neighboring branch adopt hidden rows": [
+    "منع الفرع المجاور من ضم الصفوف المخفية في المسودة المسطحة",
+    "Flacher Strukturentwurf verhindert Übernahme verborgener Zeilen durch Nachbarzweig"
+  ],
+  "indent an independent second blank while keeping the first blank and other branches": [
+    "إدخال مستوى للسطر الفارغ الثاني مع الحفاظ على الأول والفروع الأخرى",
+    "Zweite unabhängige Leerzeile einrücken und erste sowie andere Zweige beibehalten"
+  ],
+  "level shortcuts require a collapsed caret at the start; named branches keep their children": [
+    "اختصارات المستوى تتطلب مؤشرًا ببداية السطر دون تحديد وتحافظ على أبناء الفروع المسماة",
+    "Ebenenkürzel erfordern Cursor ohne Auswahl am Anfang; benannte Zweige behalten Kinder"
+  ],
+  "discard unused helper chains immediately but leave independent blank rows alone": [
+    "إزالة سلاسل العقد المساعدة غير اللازمة فورًا وإبقاء الصفوف الفارغة المستقلة",
+    "Ungenutzte Hilfsketten sofort entfernen, unabhängige Leerzeilen beibehalten"
+  ],
+  "indent takes over its helper after other draft rows have been added": [
+    "الإدخال يستعمل العقدة المساعدة بعد إضافة صفوف مسودة أخرى",
+    "Einrücken übernimmt Hilfsknoten nach dem Hinzufügen weiterer Entwurfszeilen"
+  ],
+  "keeping helpers names only unnamed generated levels and preserves their real children": [
+    "الاحتفاظ بالعقد المساعدة يسمي المستويات المولدة غير المسماة فقط ويحفظ أبناءها الحقيقيين",
+    "Beibehalten von Hilfsknoten benennt nur namenlose erzeugte Ebenen und erhält echte Kinder"
+  ],
+  "saved helper marker round-trips independently of the name and stays hidden until requested": [
+    "حفظ واستعادة علامة العقدة المساعدة مستقلة عن الاسم وإخفاؤها افتراضيًا",
+    "Hilfsmarkierung unabhängig vom Namen speichern und laden; standardmäßig verborgen"
+  ],
+  "inline indent can propose a level change without jumping or mutating rows": [
+    "اقتراح تغيير المستوى بالتعديل المباشر دون قفز الصفوف أو تعديلها",
+    "Direktes Einrücken schlägt Ebenenänderung ohne Sprünge oder Zeilenmutation vor"
+  ],
+  "outdent adopts only the following siblings and checks any new relationship": [
+    "رفع المستوى يضم الإخوة اللاحقين فقط ويتحقق من العلاقات الجديدة",
+    "Ausrücken übernimmt nur nachfolgende Geschwister und prüft neue Beziehungen"
+  ],
+  "fullscreen keeps edit and selection controls visible when disabled": [
+    "إبقاء أزرار التحرير والتحديد ظاهرة في ملء الشاشة عند تعطيلها",
+    "Vollbild zeigt deaktivierte Bearbeitungs- und Auswahlsteuerungen weiterhin an"
+  ],
+  "Enter splits the name at the caret in tree and table, preserving siblings, data and focus": [
+    "تقسيم اسم العقدة عند المؤشر بـ Enter في الشجرة والجدول مع الحفاظ على الإخوة والبيانات والتركيز",
+    "Enter teilt Namen am Cursor in Baum und Tabelle und erhält Geschwister, Daten und Fokus"
+  ],
+  "enum order respects existing options and reconciles renamed or newly added values": [
+    "ترتيب القيم الثابتة يحافظ على الخيارات ويوافق القيم المعاد تسميتها والمضافة",
+    "Wertelistenreihenfolge erhält Optionen und gleicht umbenannte oder neue Werte ab"
+  ],
+  "table and export use raw option IDs, reverse known ranks and keep blank values last": [
+    "الجدول والتصدير يستخدمان معرفات الخيارات ويعكسان الرتب ويتركان القيم الفارغة أخيرًا",
+    "Tabelle und Export nutzen Options-IDs, kehren bekannte Ränge um und setzen Leerwerte zuletzt"
+  ],
+  "click cycles ascending, descending, off and new columns keep prior priorities": [
+    "النقر يتناوب بين التصاعدي والتنازلي والإلغاء مع الحفاظ على أولويات الأعمدة السابقة",
+    "Klick wechselt aufsteigend, absteigend und aus; neue Spalten erhalten alte Prioritäten"
+  ],
+  "legacy temporary sorts now have a rank without changing existing order": [
+    "إعطاء الفرز المؤقت القديم رتبة دون تغيير الترتيب الحالي",
+    "Frühere temporäre Sortierungen erhalten Rang ohne Änderung der Reihenfolge"
+  ],
+  "saved multicriteria sort breaks ties using the next prioritized column and keeps custom ranks": [
+    "الفرز متعدد المعايير المحفوظ يفصل التعادل بالعمود التالي ويحفظ الرتب المخصصة",
+    "Gespeicherte Mehrkriteriensortierung löst Gleichstand per nächster Priorität und erhält benutzerdefinierte Ränge"
+  ],
+  "web app starts at the same origin and opens standalone": [
+    "تشغيل تطبيق الويب مستقلًا من النطاق نفسه",
+    "Web-App startet am selben Ursprung im eigenständigen Modus"
+  ],
+  "iOS has an opaque 180 px touch icon and a non-overlay status bar": [
+    "أيقونة iOS معتمة بحجم ١٨٠ بكسل وشريط حالة غير متراكب",
+    "iOS mit deckendem 180-Pixel-Touchsymbol und nicht überlagernder Statusleiste"
+  ],
+  "language variants retain existing app identity": [
+    "حفظ هوية التطبيق عبر نسخ اللغات",
+    "Sprachvarianten behalten App-Identität"
+  ],
+  "install controls are visible only in supported mobile browser contexts": [
+    "إظهار أدوات التثبيت فقط في متصفحات المحمول المدعومة",
+    "Installationssteuerungen nur in unterstützten mobilen Browsern sichtbar"
+  ],
+  "insert tokens with valid delimiters before, after or inside a previously saved template": [
+    "إدراج الرموز بالفواصل الصحيحة قبل القالب المحفوظ أو بعده أو داخله",
+    "Platzhalter mit gültigen Trennzeichen vor, nach oder in gespeicherter Vorlage einfügen"
+  ],
+  "shared editor restores the caret without focusing, preserves existing focus for pointer only": [
+    "استعادة المؤشر دون فرض التركيز مع حفظ التركيز الحالي عند استخدام المؤشر فقط",
+    "Gemeinsamer Editor stellt Cursor ohne Fokuszwang wieder her; Zeigeraktion erhält bestehenden Fokus"
+  ],
+  "text import buttons offer parser-backed fields and use existing property names rather than internal IDs": [
+    "أزرار استيراد النص تعرض الحقول المدعومة بأسماء الخصائص بدل المعرفات الداخلية",
+    "Textimport-Schaltflächen bieten Parser-Felder mit Eigenschaftsnamen statt interner IDs"
+  ],
+  "template previews preserve existing typed fields by name or export ID, and still infer new fields": [
+    "معاينة القالب تحفظ الحقول المكتوبة حسب الاسم أو معرف التصدير وتستنتج الحقول الجديدة",
+    "Vorlagenvorschau erhält typisierte Felder per Name oder Export-ID und erkennt neue Felder"
+  ],
+  "the import language shortcut opens the same dialog with and without text": [
+    "اختصار لغة الاستيراد يفتح الحوار نفسه بوجود النص أو غيابه",
+    "Importsprachenkürzel öffnet denselben Dialog mit und ohne Text"
+  ],
+  "typed text and files remain selectable without one overwriting the other": [
+    "إتاحة اختيار النص المدخل والملفات دون استبدال أحدهما الآخر",
+    "Eingegebener Text und Dateien bleiben auswählbar, ohne einander zu überschreiben"
+  ],
+  "the import translation editor stages multiple languages, copies the app language, and preserves the source": [
+    "محرر ترجمة الاستيراد يجهز عدة لغات وينسخ لغة التطبيق ويحفظ المصدر",
+    "Import-Übersetzungseditor bereitet mehrere Sprachen vor, kopiert App-Sprache und erhält Quelle"
+  ],
+  "manual translation stays with imported nodes after remapping and does not change existing nodes": [
+    "بقاء الترجمة اليدوية مع العقد المستوردة بعد إعادة الربط دون تغيير العقد القديمة",
+    "Manuelle Übersetzung bleibt nach Neuzuordnung bei importierten Knoten und ändert keine bestehenden"
+  ],
+  "an extra-language translation updates only the private dictionary and omits cached, non-text and machine-valued inputs": [
+    "ترجمة اللغة الإضافية تعدل القاموس الخاص فقط وتستثني القيم المخزنة وغير النصية والآلية",
+    "Zusatzsprachübersetzung aktualisiert nur privates Wörterbuch und überspringt zwischengespeicherte, nichttextuelle und maschinelle Werte"
+  ],
+  "import preparation leaves preview untouched, retries only missing images, and guards the destination after upload": [
+    "تحضير الاستيراد يبقي المعاينة ويعيد محاولة الصور الناقصة فقط ويحمي الوجهة بعد الرفع",
+    "Importvorbereitung lässt Vorschau unverändert, wiederholt nur fehlende Bilder und schützt Ziel nach Upload"
+  ],
+  "downloadable template covers the catalog and imports without editing": [
+    "قالب التنزيل يغطي القاموس ويُستورد دون تعديل",
+    "Downloadvorlage deckt den Katalog ab und lässt sich unverändert importieren"
+  ],
+  "supports UTF-8 BOM, normalized locale tags, and optional translations for original data": [
+    "دعم UTF-8 BOM ورموز اللغات الموحدة وترجمات اختيارية للبيانات الأصلية",
+    "Unterstützung für UTF-8-BOM, normalisierte Sprachcodes und optionale Übersetzungen der Originaldaten"
+  ],
+  "rejects malformed, oversized, unrecognized or built-in pack files": [
+    "رفض ملفات اللغة التالفة والكبيرة والمجهولة والمدمجة",
+    "Fehlerhafte, zu große, unbekannte und integrierte Sprachdateien ablehnen"
+  ],
+  "screen and server layers depend on shared rules rather than each other": [
+    "اعتماد واجهة العرض والخادم على القواعد المشتركة بدل الاعتماد المتبادل",
+    "Oberflächen- und Serverschicht nutzen gemeinsame Regeln statt gegenseitiger Abhängigkeiten"
+  ],
+  "switching uses the same command everywhere; repeating a card view flips it": [
+    "أمر موحد لتبديل العرض وتكرار عرض البطاقة يقلبها",
+    "Einheitlicher Umschaltbefehl; erneute Wahl der Kartenansicht wendet die Karte"
+  ],
+  "whole toolbar groups include actual label widths, spacing and padding": [
+    "احتساب عرض النصوص والمسافات والحواف لمجموعات شريط الأدوات",
+    "Beschriftungsbreiten, Abstände und Innenränder der Werkzeugleistengruppen berücksichtigen"
+  ],
+  "toolbar shell has one rule owner and keeps menus out of a clipping container": [
+    "توحيد قواعد شريط الأدوات ومنع اقتصاص القوائم",
+    "Einheitliche Werkzeugleistenregeln und Schutz vor abgeschnittenen Menüs"
+  ],
+  "dialog has separate title, action group and scroll body": [
+    "فصل عنوان الحوار ومجموعة الأزرار والمحتوى القابل للتمرير",
+    "Dialogtitel, Aktionsgruppe und Scrollbereich trennen"
+  ],
+  "the shared dialog does not expose a disclosure when it contains no advanced controls": [
+    "عدم إظهار مفتاح التوسيع في الحوار دون إعدادات متقدمة",
+    "Keinen Aufklappschalter ohne erweiterte Einstellungen anzeigen"
+  ],
+  "the table wrapper leaves both axes to the canvas and pinned cells share its scrollport": [
+    "تمرير الجدول في الحاوية الرئيسية مع تثبيت الخلايا",
+    "Tabellenscrollen im Hauptcontainer mit angehefteten Zellen"
+  ],
+  "card content scrolls vertically without trapping scroll from the surrounding view": [
+    "تمرير البطاقة عموديًا دون حجز تمرير العرض المحيط",
+    "Vertikales Scrollen der Karte ohne Blockierung der umgebenden Ansicht"
+  ],
+  "the sidebar and current-item panel keep fixed controls outside their scrollers": [
+    "ثبات أدوات الشريط الجانبي ولوحة العنصر خارج التمرير",
+    "Feste Bedienelemente außerhalb der Scrollbereiche von Seitenleiste und Elementbereich"
+  ],
+  "desktop workspace and sidebar use the same width-only boundary": [
+    "حد عرض موحد لمساحة العمل والشريط الجانبي",
+    "Einheitliche, rein breitenabhängige Grenze für Arbeitsbereich und Seitenleiste"
+  ],
+  "desktop compact library rules are already expanded in the compiled CSS": [
+    "وجود قواعد المكتبة المدمجة في CSS المترجم",
+    "Kompakte Desktop-Bibliotheksregeln im kompilierten CSS"
+  ],
+  "the guided tour can scroll instead of collapsing the practice editor on short screens": [
+    "تمرير الجولة الإرشادية بدل ضغط محرر التدريب على الشاشات القصيرة",
+    "Geführte Tour kann auf niedrigen Bildschirmen scrollen, ohne den Übungseditor zu stauchen"
+  ],
+  "the fullscreen toolbar preserves touch height on one line and scrolls only when necessary": [
+    "ثبات ارتفاع اللمس لشريط ملء الشاشة في سطر واحد وتمريره عند الضرورة",
+    "Vollbildleiste behält Touch-Höhe in einer Zeile und scrollt nur bei Bedarf"
+  ],
+  "long column names truncate without moving or hiding the sort controls": [
+    "اختصار أسماء الأعمدة الطويلة دون نقل أو إخفاء أدوات الفرز",
+    "Lange Spaltennamen kürzen, ohne Sortierfunktionen zu verschieben oder auszublenden"
+  ],
+  "direct entry hides other row controls, not the active disclosure": [
+    "إخفاء أدوات الصف الأخرى في التحرير المباشر مع إبقاء مفتاح الفتح",
+    "Direktbearbeitung blendet andere Zeilensteuerungen aus, nicht den Aufklappschalter"
+  ],
+  "library ZIP: authentication, selective import/export, empty folders, translations, order and owned data only": [
+    "أرشيف المكتبة: المصادقة والاستيراد والتصدير الانتقائي والمجلدات والترجمات والترتيب والملكية",
+    "Bibliotheks-ZIP: Anmeldung, selektiver Import/Export, leere Ordner, Übersetzungen, Reihenfolge und eigene Daten"
+  ],
+  "library ZIP: malformed archives, outside paths and rescued failed import": [
+    "أرشيف المكتبة: رفض المسارات الخارجية والأرشيف التالف واسترداد الاستيراد الفاشل",
+    "Bibliotheks-ZIP: ungültige Archive, externe Pfade und Wiederherstellung fehlgeschlagener Importe"
+  ],
+  "advanced management selects only persisted checked rows and distinguishes all five scopes": [
+    "الإدارة المتقدمة تختار الصفوف المحفوظة المحددة وتميز نطاقات العمل الخمسة",
+    "Erweiterte Verwaltung wählt nur gespeicherte markierte Zeilen und unterscheidet fünf Bereiche"
+  ],
+  "real ZIP folders, independent document names, safe paths and no duplicate Word/PDF import for a paired export": [
+    "مجلدات ZIP حقيقية وأسماء مستقلة ومسارات آمنة دون تكرار Word وPDF",
+    "Echte ZIP-Ordner, unabhängige Dateinamen, sichere Pfade und kein doppelter Word/PDF-Import"
+  ],
+  "normal document formats in ZIP pass the ordinary parser; matching folders are reused on repeat import": [
+    "استيراد المستندات العادية من ZIP وإعادة استخدام المجلدات الموجودة",
+    "Übliche Dokumentformate aus ZIP einlesen und vorhandene Ordner wiederverwenden"
+  ],
+  "batch PDF serializes an individual valid document with an importable UTF-8 attachment": [
+    "تصدير PDF جماعي بمستند مستقل ومرفق UTF-8 قابل للاستيراد",
+    "PDF-Stapelexport erzeugt einzelne gültige Dokumente mit importierbarem UTF-8-Anhang"
+  ],
+  "ordered node levels survive storage and ZIP import, and invalid ancestry is rejected before save": [
+    "حفظ المستويات المرتبة عبر التخزين والاستيراد ورفض النسب الشجري غير الصالح",
+    "Geordnete Knotenebenen bleiben bei Speicherung und ZIP-Import erhalten; ungültige Abstammung ablehnen"
+  ],
+  "export language uses saved variants and source fallback without changing canonical data": [
+    "التصدير يستخدم الترجمات المحفوظة أو النص الأصلي دون تغيير البيانات الأساسية",
+    "Exportsprache nutzt gespeicherte Varianten oder Originaltext ohne Änderung der Grunddaten"
+  ],
+  "a private pack can provide display text and keeps an absent translation unchanged": [
+    "حزمة خاصة توفر نص العرض وتحافظ على النص عند غياب الترجمة",
+    "Private Sprachpakete liefern Anzeigetext und belassen fehlende Übersetzungen unverändert"
+  ],
+  "interface locale switches localized cards, quiz text, breadcrumbs and searchable table values without altering saved data": [
+    "لغة الواجهة تبدل ترجمة البطاقات والاختبار والمسارات وقيم الجدول دون تعديل البيانات المحفوظة",
+    "Oberflächensprache wechselt lokalisierte Karten, Quiztexte, Pfade und durchsuchbare Tabellenwerte ohne Datenänderung"
+  ],
+  "private data dictionaries drive display, live filters and quiz scores without entering a shared tree or another account": [
+    "القواميس الخاصة تضبط العرض والفلترة والدرجات دون الانتقال لشجرة مشتركة أو حساب آخر",
+    "Private Datenwörterbücher steuern Anzeige, Filter und Quizpunkte ohne Weitergabe in geteilte Bäume oder andere Konten"
+  ],
+  "format detection preserves images and safely treats unknown active content as downloads": [
+    "اكتشاف الصيغة يحافظ على الصور وينزل المحتوى النشط المجهول بأمان",
+    "Formaterkennung erhält Bilder und lädt unbekannte aktive Inhalte sicher herunter"
+  ],
+  "sanitizes filename and preserves its localized form in download headers": [
+    "تنقية اسم الملف والحفاظ على شكله المحلي في ترويسة التنزيل",
+    "Dateinamen bereinigen und lokalisierte Form im Downloadheader erhalten"
+  ],
+  "handles single media byte ranges without exposing out-of-range data": [
+    "دعم نطاق بايتات الوسائط دون كشف البيانات خارج النطاق",
+    "Einzelne Bytebereiche von Medien ohne Offenlegung außerhalb des Bereichs"
+  ],
+  "owner can attach a video and seek; anonymous read requires a public reference": [
+    "إرفاق الفيديو والتنقل فيه للمالك والقراءة المجهولة مشروطة بمرجع عام",
+    "Eigentümer kann Video anhängen und spulen; anonymer Zugriff benötigt öffentliche Referenz"
+  ],
+  "node attachment uploads handle empty upstream responses, login, and size errors without a JSON exception": [
+    "معالجة الردود الفارغة وأخطاء الدخول والحجم عند رفع المرفقات دون استثناء JSON",
+    "Leere Antworten, Anmeldung und Größenfehler beim Upload ohne JSON-Ausnahme behandeln"
+  ],
+  "node attachment storage failure returns a localized JSON error without writing metadata": [
+    "خطأ تخزين المرفق يعيد رسالة JSON مترجمة دون كتابة البيانات الوصفية",
+    "Speicherfehler eines Knotenanhangs liefert lokalisierten JSON-Fehler ohne Metadatenschreibzugriff"
+  ],
+  "missing bucket and failed media metadata writes are distinguished": [
+    "تمييز حاوية التخزين المفقودة عن خطأ كتابة البيانات الوصفية",
+    "Fehlenden Speicherbucket von fehlgeschlagenem Metadatenschreiben unterscheiden"
+  ],
+  "counts the whole underlying tree, excludes self, and does not traverse shortcut targets": [
+    "عد كامل الشجرة دون العقدة نفسها أو اجتياز أهداف الاختصارات",
+    "Gesamten Baum zählen, eigenen Knoten ausschließen und Verweisziele nicht durchlaufen"
+  ],
+  "supports deeply nested trees without recursion or per-row traversal": [
+    "دعم الشجر العميق دون استدعاء تكراري أو اجتياز لكل صف",
+    "Tiefe Bäume ohne Rekursion oder zeilenweisen Durchlauf unterstützen"
+  ],
+  "table, numeric filters and sort, and configurable card output use the same count values": [
+    "توحيد العد في الجدول والفلترة الرقمية والفرز والبطاقات",
+    "Einheitliche Zählwerte für Tabelle, Zahlenfilter, Sortierung und Karten"
+  ],
+  "Excel scope does not change totals and the exported cells are numbers": [
+    "نطاق Excel لا يغير الإجماليات والخلايا المصدرة رقمية",
+    "Excel-Bereich verändert Summen nicht; exportierte Zellen bleiben numerisch"
+  ],
+  "the actual workspace presentation hooks expose counts for both ordinary and management trees": [
+    "إظهار الأعداد في عرض الأشجار العادية وأشجار الإدارة",
+    "Zählwerte in den Ansichten normaler Bäume und Verwaltungsbäume"
+  ],
+  "default legacy nodes preserve IDs and roles": [
+    "المستويات القديمة الافتراضية تحفظ المعرفات والأدوار",
+    "Standardebenen älterer Knoten erhalten IDs und Rollen"
+  ],
+  "renaming does not change order or role; tasks use item as the boundary": [
+    "إعادة التسمية تحفظ الترتيب والدور والعناصر تحدد حدود المهام",
+    "Umbenennung erhält Reihenfolge und Rolle; Aufgaben nutzen Elemente als Grenze"
+  ],
+  "no move or reorder may place a higher level below a lower level": [
+    "منع النقل والفرز الذي يضع مستوى أعلى تحت مستوى أدنى",
+    "Verschieben oder Umordnen darf höhere Ebenen nicht unter niedrigere setzen"
+  ],
+  "the rule permits same-level branches and skipping intermediate levels": [
+    "السماح بالفروع على المستوى نفسه وتجاوز المستويات الوسطى",
+    "Zweige gleicher Ebene und Überspringen von Zwischenebenen erlauben"
+  ],
+  "unknown level, duplicate level, deleted used level and changed role are rejected": [
+    "رفض المستوى المجهول والمكرر والمحذوف المستخدم وتغيير الدور",
+    "Unbekannte, doppelte, gelöschte verwendete Ebenen und Rollenänderungen ablehnen"
+  ],
+  "mixed scopes keep containers in grid and item rows in the task board": [
+    "النطاقات المختلطة تبقي الحاويات في الشبكة والعناصر في لوحة المهام",
+    "Gemischte Bereiche behalten Container im Raster und Elemente im Aufgabenboard"
+  ],
+  "Office previews rebuild bounded packages of the requested type": [
+    "معاينة Office تعيد بناء الحزم المحدودة من النوع المطلوب",
+    "Office-Vorschau rekonstruiert begrenzte Pakete des gewünschten Typs"
+  ],
+  "metadata field IDs, visibility and order stay compatible with saved views": [
+    "حفظ توافق معرفات البيانات الوصفية والرؤية والترتيب مع العروض المحفوظة",
+    "Metadaten-IDs, Sichtbarkeit und Reihenfolge bleiben mit gespeicherten Ansichten kompatibel"
+  ],
+  "metadata columns keep stable filter values independent of display text": [
+    "ثبات قيم فلترة البيانات الوصفية بغض النظر عن نص العرض",
+    "Stabile Filterwerte für Metadaten unabhängig vom Anzeigetext"
+  ],
+  "shortcut and relationship rendering respects the existing empty and inherited cases": [
+    "عرض الاختصارات والروابط يحترم الحالات الفارغة والموروثة",
+    "Verweise und Beziehungen berücksichtigen leere und geerbte Fälle"
+  ],
+  "leaf values, including negative numbers, aggregate bottom-up regardless of input order": [
+    "تجميع قيم الأوراق بما فيها السالبة من الأسفل للأعلى دون اعتبار ترتيب الإدخال",
+    "Blattwerte einschließlich negativer Zahlen unabhängig von Eingabereihenfolge von unten summieren"
+  ],
+  "read-only totals recalculate on edit and moving the last child restores the manual leaf value": [
+    "إعادة حساب المجاميع عند التعديل واستعادة قيمة الورقة اليدوية بنقل آخر ابن",
+    "Schreibgeschützte Summen neu berechnen; letztes Kind verschieben stellt manuellen Blattwert wieder her"
+  ],
+  "sum property field is editable on a leaf, disabled on a parent": [
+    "حقل المجموع قابل للتعديل في الورقة ومعطل لدى الأب",
+    "Summenfeld am Blatt bearbeitbar, am Elternknoten deaktiviert"
+  ],
+  "expression editor renders input above property buttons and inserts at the caret": [
+    "محرر التعبير يعرض المدخل فوق أزرار الخصائص ويدرج عند المؤشر",
+    "Ausdruckseditor zeigt Eingabe über Eigenschaftstasten und fügt an Cursorposition ein"
+  ],
+  "definitions round trip; level IDs are validated including nested scope": [
+    "حفظ تعريفات الخصائص والتحقق من معرفات المستويات بما فيها المتداخلة",
+    "Eigenschaftsdefinitionen speichern und Ebenen-IDs auch im verschachtelten Bereich prüfen"
+  ],
+  "level changes do not discard stored data; only applicable properties appear": [
+    "تغيير المستوى يحفظ البيانات ويظهر الخصائص المنطبقة فقط",
+    "Ebenenwechsel bewahrt Daten und zeigt nur zutreffende Eigenschaften"
+  ],
+  "required values accept zero/defaults but reject whitespace and new gaps": [
+    "الحقول المطلوبة تقبل الصفر والقيم الافتراضية وترفض الفراغ والفجوات الجديدة",
+    "Pflichtwerte akzeptieren Null und Vorgaben, lehnen Leerraum und neue Lücken ab"
+  ],
+  "temporary structural parents need required values only when made permanent": [
+    "العقدة المؤقتة تحتاج القيم المطلوبة فقط عند تحويلها إلى دائمة",
+    "Temporäre Strukturknoten benötigen Pflichtwerte erst bei dauerhafter Übernahme"
+  ],
+  "a shortcut stores no node data, accepts no children, and stays after the original is removed": [
+    "الاختصار لا يخزن بيانات ولا يقبل أبناء ويبقى بعد حذف الأصل",
+    "Verweis speichert keine Knotendaten, akzeptiert keine Kinder und bleibt nach Löschen des Originals"
+  ],
+  "copy remaps same-branch originals and never creates a cross-tree link": [
+    "النسخ يربط الأصول داخل الفرع نفسه ولا ينشئ رابطًا بين شجرتين",
+    "Kopieren ordnet Originale desselben Zweigs neu zu, ohne baumübergreifenden Link"
+  ],
+  "searches 10,000 candidates by full or localized names and pages without rendering them all": [
+    "البحث في ١٠ آلاف مرشح بالأسماء الأصلية والمترجمة مع التقسيم إلى صفحات",
+    "Suche unter 10.000 Kandidaten nach vollständigen oder lokalisierten Namen mit Seitennavigation"
+  ],
+  "shortcut display migrates old preferences and supports both kinds of temporary reveal": [
+    "عرض الاختصار يرحل الإعدادات القديمة ويدعم نوعي الإظهار المؤقت",
+    "Verweisanzeige migriert alte Einstellungen und unterstützt beide temporären Einblendungen"
+  ],
+  "view tools use the new default order while retaining a different custom order": [
+    "أدوات العرض تتبع الترتيب الافتراضي الجديد وتحافظ على الترتيب المخصص",
+    "Ansichtswerkzeuge verwenden neue Standardreihenfolge und bewahren benutzerdefinierte Reihenfolge"
+  ],
+  "linked mode excludes unrelated nodes and includes each existing original once": [
+    "نمط الروابط يستبعد العقد غير المرتبطة ويضم كل أصل مرة واحدة",
+    "Verknüpfter Modus schließt unverbundene Knoten aus und enthält jedes Original einmal"
+  ],
+  "detachment warns for working links crossing either way, not internal or already broken links": [
+    "التحذير عند فصل روابط فعالة عابرة للفرع دون الروابط الداخلية والمعطلة",
+    "Abtrennen warnt vor wirksamen Verbindungen über Zweiggrenzen, nicht internen oder defekten Links"
+  ],
+  "linked projection groups aliases under exactly one original without changing stored parents": [
+    "العرض المرتبط يجمع الاختصارات تحت أصل واحد دون تعديل الآباء المخزنين",
+    "Verknüpfte Ansicht gruppiert Alias-Knoten unter genau einem Original ohne Änderung gespeicherter Eltern"
+  ],
+  "shortcut target picker keeps the real tree order and search retains ancestor rows": [
+    "اختيار هدف الاختصار يحفظ ترتيب الشجرة والبحث يبقي الأسلاف",
+    "Verweiszielauswahl behält Baumreihenfolge; Suche bewahrt Vorfahrenzeilen"
+  ],
+  "grid and slides show just the max or earned/max in the controls, with an accessible label and no duplicate": [
+    "الشبكة والشرائح تعرض الدرجة القصوى أو المحصلة من القصوى دون تكرار",
+    "Raster und Folien zeigen nur Höchstpunktzahl oder erreicht/maximal mit barrierefreier Beschriftung"
+  ],
+  "item cards, the inspector and generic tree badges preserve their distinct displays": [
+    "البطاقات ولوحة التفاصيل وشارات الشجرة تحافظ على طرق عرضها المختلفة",
+    "Elementkarten, Inspektor und allgemeine Baummarkierungen behalten ihre unterschiedlichen Anzeigen"
+  ],
+  "classic quiz reset and prior reset both preserve the old cards, including imported questions": [
+    "إعادة الضبط الكلاسيكية والسابقة تحفظ البطاقات القديمة والأسئلة المستوردة",
+    "Klassisches und früheres Zurücksetzen bewahren alte Karten inklusive importierter Fragen"
+  ],
+  "full details expose grouped, empty, hidden and legacy properties independently of face settings": [
+    "التفاصيل الكاملة تعرض الخصائص المصنفة والفارغة والمخفية والقديمة دون الاعتماد على إعدادات الوجه",
+    "Vollständige Details zeigen gruppierte, leere, verborgene und alte Eigenschaften unabhängig von Kartenflächeneinstellungen"
+  ],
+  "completed records round-trip without exposing answers; individual deletion preserves legacy counts": [
+    "حفظ واسترجاع سجلات الامتحانات المكتملة دون كشف الإجابات والحذف الفردي يحفظ الإحصاء القديم",
+    "Abgeschlossene Prüfungsdaten ohne Offenlegung der Antworten speichern; Einzellöschung bewahrt frühere Zählerstände"
+  ],
+  "inconsistent attempt records are rejected": [
+    "رفض سجلات محاولات الامتحان غير المتناسقة",
+    "Inkonsistente Prüfungsversuche ablehnen"
+  ],
+  "sample excludes ungradable nodes and shortcuts and never repeats an exam question": [
+    "عينة الاختبار تستبعد العقد غير القابلة للتقييم والاختصارات ولا تكرر الأسئلة",
+    "Prüfungsstichprobe schließt nicht bewertbare Knoten und Verweise aus und wiederholt keine Frage"
+  ],
+  "grade requires valid answers to every question and compares unrounded weighted percentage": [
+    "التقييم يتطلب إجابات صالحة لكل سؤال ويقارن النسبة المرجحة دون تقريب",
+    "Bewertung verlangt gültige Antworten auf alle Fragen und vergleicht ungerundete gewichtete Prozente"
+  ],
+  "the tree preference accepts only consistent history and discards unneeded payload": [
+    "إعدادات الشجرة تقبل سجلًا متناسقًا فقط وتتجاهل البيانات الزائدة",
+    "Baumeinstellungen akzeptieren nur konsistenten Prüfungsverlauf und verwerfen unnötige Daten"
+  ],
+  "point limits use absolute score and choose a passable draw": [
+    "حد النقاط يستند للمجموع المطلق ويختار عينة قابلة للنجاح",
+    "Punktgrenzen nutzen absolute Punktzahl und wählen eine bestehbare Stichprobe"
+  ],
+  "workspace Results and fullscreen exam: incomplete attempts are ignored; pass/fail each counted once": [
+    "نتائج مساحة العمل واختبار ملء الشاشة: تجاهل المحاولات الناقصة وعد النجاح والفشل مرة واحدة",
+    "Arbeitsbereichsergebnisse und Vollbildprüfung ignorieren unvollständige Versuche und zählen Bestehen oder Durchfallen je einmal"
+  ],
+  "new attempts apportion questions proportionally at every category level": [
+    "المحاولات الجديدة توزع الأسئلة تناسبيًا على كل مستوى من التصنيفات",
+    "Neue Versuche verteilen Fragen proportional auf alle Kategorienebenen"
+  ],
+  "configured total rescales question weights and survives resume and history cleanup": [
+    "مجموع النقاط المخصص يعيد وزن الأسئلة ويبقى عند الاستكمال وتنظيف السجل",
+    "Konfigurierter Gesamtwert skaliert Fragegewichte und übersteht Fortsetzung und Verlaufsbereinigung"
+  ],
+  "scores aggregate exactly once through items and categories, independent of order": [
+    "تجميع الدرجات مرة واحدة عبر العناصر والتصنيفات دون اعتبار الترتيب",
+    "Punkte genau einmal über Elemente und Kategorien unabhängig von Reihenfolge summieren"
+  ],
+  "incomplete questions, invalid choice, text and zero are handled predictably": [
+    "معالجة الأسئلة الناقصة والخيار غير الصالح والنص والصفر بشكل متوقع",
+    "Unvollständige Fragen, ungültige Auswahl, Text und Null vorhersehbar behandeln"
+  ],
+  "legacy done and new task states round-trip without losing question authoring data": [
+    "حفظ حالات المهام القديمة والجديدة دون فقدان بيانات تأليف الأسئلة",
+    "Alte und neue Aufgabenstatus speichern, ohne Daten zur Fragenerstellung zu verlieren"
+  ],
+  "multiple correct answers grade the exact set and old single indices remain valid": [
+    "تقييم مجموعة الإجابات الصحيحة بدقة مع المحافظة على المؤشرات الفردية القديمة",
+    "Mehrere richtige Antworten als exakte Menge bewerten und alte Einzelindizes erhalten"
+  ],
+  "question editor uses one aligned checkbox per option, and deletion remaps chosen indices": [
+    "محرر السؤال يستخدم مربع اختيار محاذيًا لكل خيار ويعيد ترقيم المحدد عند الحذف",
+    "Frageneditor nutzt ausgerichtete Kontrollkästchen je Option und ordnet Indizes beim Löschen neu zu"
+  ],
+  "quiz cards persist toggled choices, mark all correct/wrong options on read-only back, and clear the last choice": [
+    "بطاقات الاختبار تحفظ الخيارات وتعلم الصواب والخطأ في الخلفية المقروءة فقط وتمسح الخيار الأخير",
+    "Quizkarten speichern Auswahl, markieren richtige und falsche Optionen auf schreibgeschützter Rückseite und löschen letzte Auswahl"
+  ],
+  "category minimums roll up without double-counting a branch covered by its own minimum": [
+    "تجميع الحدود الدنيا للتصنيفات دون تكرار احتساب فرع له حد خاص",
+    "Kategorien-Mindestpunkte ohne Doppelzählung eines Zweigs mit eigener Grenze summieren"
+  ],
+  "the category editor saves or clears the minimum; results show pass/fail with color at the boundary": [
+    "محرر التصنيف يحفظ أو يمسح الحد الأدنى والنتائج تلون النجاح والفشل عند الحد",
+    "Kategorieneditor speichert oder löscht Mindestwert; Ergebnisse zeigen Bestehen und Durchfallen farbig an der Grenze"
+  ],
+  "the optional example seeds eighteen localized, gradeable questions in two editable categories": [
+    "المثال الاختياري يضيف ١٨ سؤالًا مترجمًا قابلًا للتقييم في تصنيفين قابلين للتعديل",
+    "Optionales Beispiel enthält 18 lokalisierte bewertbare Fragen in zwei bearbeitbaren Kategorien"
+  ],
+  "all tree types offer optional examples and preserve opt-in while switching types": [
+    "جميع أنواع الأشجار تقدم أمثلة اختيارية وتحافظ على الاختيار عند تبديل النوع",
+    "Alle Baumtypen bieten optionale Beispiele und behalten Auswahl beim Typwechsel"
+  ],
+  "each example has valid localized, independent nodes and useful per-type data": [
+    "كل مثال يحتوي عقدًا مستقلة مترجمة وصالحة وبيانات مناسبة لنوعه",
+    "Jedes Beispiel besitzt gültige lokalisierte unabhängige Knoten und typspezifische Daten"
+  ],
+  "single choice rejects a multi-answer key or selection without changing older multiple-choice data": [
+    "الاختيار الواحد يرفض مفتاحًا أو تحديدًا متعددًا دون تغيير البيانات القديمة",
+    "Einzelauswahl lehnt Mehrfachlösung oder Mehrfachauswahl ab, ohne alte Mehrfachauswahldaten zu ändern"
+  ],
+  "the single-answer editor and cards use exclusive radio groups and replace the saved choice": [
+    "محرر الإجابة الواحدة والبطاقات يستخدمان مجموعات حصرية ويستبدلان الخيار المحفوظ",
+    "Einzelantworteditor und Karten nutzen exklusive Radiogruppen und ersetzen die gespeicherte Auswahl"
+  ],
+  "answer controls and text follow the live interface direction, not the language of their content": [
+    "أدوات الإجابة والنص تتبع اتجاه الواجهة الحالي لا لغة المحتوى",
+    "Antwortsteuerung und Text folgen aktueller Oberflächenrichtung statt Inhaltssprache"
+  ],
+  "task board groups nested tasks by progress in outline order, not file or title order": [
+    "لوحة المهام تصنف المهام المتداخلة حسب التقدم بترتيب الشجرة",
+    "Aufgabenboard gruppiert verschachtelte Aufgaben nach Fortschritt in Gliederungsreihenfolge"
+  ],
+  "extra stages are positioned only beside in progress and keep semantic status and tree order": [
+    "المراحل الإضافية توضع بجوار قيد التنفيذ وتحافظ على الحالة والترتيب الشجري",
+    "Zusätzliche Phasen stehen nur neben In Bearbeitung und bewahren semantischen Status und Baumreihenfolge"
+  ],
+  "basic stages stay fixed; custom stages can move around In progress between To do and Done": [
+    "المراحل الأساسية ثابتة والمخصصة تتحرك حول قيد التنفيذ بين المفتوحة والمنجزة",
+    "Grundphasen bleiben fest; benutzerdefinierte Phasen lassen sich um In Bearbeitung zwischen Offen und Erledigt verschieben"
+  ],
+  "deleting a custom stage restores its tasks to In progress without deleting or moving nodes": [
+    "حذف مرحلة مخصصة يعيد مهامها لقيد التنفيذ دون حذف أو نقل العقد",
+    "Löschen einer benutzerdefinierten Phase setzt Aufgaben auf In Bearbeitung zurück, ohne Knoten zu löschen oder zu verschieben"
+  ],
+  "one multi-card stage change leaves tree parents, order and other cards intact": [
+    "تغيير مرحلة عدة بطاقات يحافظ على الآباء والترتيب والبطاقات الأخرى",
+    "Phasenwechsel mehrerer Karten erhält Eltern, Reihenfolge und übrige Karten"
+  ],
+  "deleting a stage and returning its tasks is one editor undo/redo operation": [
+    "حذف مرحلة وإرجاع مهامها عملية تراجع وإعادة واحدة",
+    "Phasenlöschung und Rückführung ihrer Aufgaben bilden einen einzigen Rückgängig-/Wiederholen-Schritt"
+  ],
+  "task status is an icon inside editable card footers and stays a labeled field in the table": [
+    "حالة المهمة تظهر كأيقونة في تذييل البطاقة القابلة للتعديل وكحقل مسمى في الجدول",
+    "Aufgabenstatus erscheint als Symbol im bearbeitbaren Kartenfuß und als beschriftetes Tabellenfeld"
+  ],
+  "saved examples translate the same nodes, quiz content and select schema between all built-in languages": [
+    "الأمثلة المحفوظة تترجم العقد ومحتوى الاختبار ومخطط الاختيارات باللغات المدمجة",
+    "Gespeicherte Beispiele übersetzen dieselben Knoten, Quizinhalte und Auswahlschemata in alle integrierten Sprachen"
+  ],
+  "configurable examples honor counts, depth, and the selected tree type": [
+    "الأمثلة القابلة للتخصيص تحترم الأعداد والعمق ونوع الشجرة",
+    "Konfigurierbare Beispiele beachten Anzahl, Tiefe und gewählten Baumtyp"
+  ],
+  "default quiz cards use the original title, question controls and marked answer choices": [
+    "بطاقات الاختبار الافتراضية تستخدم العنوان الأصلي وأدوات السؤال والخيارات المعلمة",
+    "Standard-Quizkarten nutzen Originaltitel, Fragesteuerung und markierte Antwortoptionen"
+  ],
+  "recent trees are newest first, unique and capped at ten": [
+    "عرض أحدث عشر أشجار دون تكرار",
+    "Höchstens zehn zuletzt geöffnete Bäume, neueste zuerst und ohne Duplikate"
+  ],
+  "recent names come from the current authorized catalog, never from browser history": [
+    "أسماء الأشجار الأخيرة من القائمة المصرح بها لا من سجل المتصفح",
+    "Namen zuletzt geöffneter Bäume aus dem berechtigten Katalog statt dem Browserverlauf"
+  ],
+  "every interface and operation node corresponds to a real allowlisted file": [
+    "ارتباط كل عقدة واجهة وعملية بملف حقيقي مصرح به",
+    "Jeder Oberflächen- und Aktionsknoten verweist auf eine tatsächlich freigegebene Datei"
+  ],
+  "dialogs describe nested visible content; operations classify actions independently": [
+    "وصف المحتوى المرئي المتداخل في الحوارات وتصنيف العمليات مستقلاً",
+    "Dialoge beschreiben verschachtelte sichtbare Inhalte; Aktionen werden unabhängig eingeordnet"
+  ],
+  "system trees reuse the regular workspace controls without exposing content mutations": [
+    "إعادة استخدام أدوات مساحة العمل في أشجار النظام دون السماح بتغيير المحتوى",
+    "Systembäume nutzen reguläre Arbeitsbereichssteuerungen ohne Inhaltsänderungen"
+  ],
+  "the Interface Tree uses the real desktop menu labels and icons": [
+    "مطابقة أسماء وأيقونات شجرة الواجهات لقائمة الحاسوب",
+    "Oberflächenbaum verwendet die tatsächlichen Desktop-Menütexte und -Symbole"
+  ],
+  "card faces use separate preferences and expose each advanced tree's own fields": [
+    "استقلال إعدادات وجهي البطاقة وإظهار حقول كل شجرة متقدمة",
+    "Kartenseiten nutzen getrennte Einstellungen und zeigen die eigenen Felder jedes Systembaums"
+  ],
+  "interface positions are complete, distinct, and reflected in the system tree": [
+    "اكتمال مواضع الواجهات وتميزها وانعكاسها في شجرة النظام",
+    "Oberflächenpositionen sind vollständig, eindeutig und im Systembaum abgebildet"
+  ],
+  "selected interface nodes move together only to supported positions": [
+    "نقل عقد الواجهة المحددة معاً إلى المواضع المسموحة فقط",
+    "Ausgewählte Oberflächenknoten gemeinsam nur an zulässige Positionen verschieben"
+  ],
+  "layout visibility cannot hide recovery controls, restores positions and keeps shortcuts": [
+    "حماية أدوات الاستعادة واسترجاع المواضع والاحتفاظ بالاختصارات عند ضبط الظهور",
+    "Sichtbarkeit schützt Wiederherstellungssteuerungen, stellt Positionen wieder her und bewahrt Kürzel"
+  ],
+  "code file extensions are read-only node properties and never assigned to folders": [
+    "امتدادات ملفات الكود خصائص للقراءة فقط وليست للمجلدات",
+    "Dateiendungen im Codebaum sind schreibgeschützte Eigenschaften und gelten nicht für Ordner"
+  ],
+  "code file roles are separate from extensions; only file nodes receive a role": [
+    "استقلال أدوار ملفات الكود عن الامتدادات وإسنادها للملفات فقط",
+    "Dateifunktionen sind unabhängig von Endungen und nur Dateiknoten zugeordnet"
+  ],
+  "code tree keeps private source access separate from its structural catalog": [
+    "فصل الوصول الخاص للمصدر عن هيكل شجرة الكود",
+    "Codebaum trennt privaten Quellzugriff vom Strukturkatalog"
+  ],
+  "desktop, fullscreen and tree-dialog occurrences are genuine same-tree shortcuts": [
+    "اختصارات فعلية ضمن الشجرة نفسها لمواضع الحاسوب وملء الشاشة والحوارات",
+    "Desktop-, Vollbild- und Dialogvorkommen sind echte Verknüpfungen innerhalb desselben Baums"
+  ],
+  "current advanced trees include updated features and real sources in every language": [
+    "تضمين الميزات الحالية ومصادرها الفعلية بكل اللغات في الأشجار المتقدمة",
+    "Aktuelle Systembäume enthalten neue Funktionen und echte Quellen in allen Sprachen"
+  ],
+  "system-tree navigation keeps unsaved changes until the latest pending action is confirmed": [
+    "الاحتفاظ بالتغييرات غير المحفوظة حتى تأكيد آخر إجراء تنقل معلق",
+    "Navigation in Systembäumen bewahrt ungespeicherte Änderungen bis zur Bestätigung der letzten ausstehenden Aktion"
+  ],
+  "desktop menu operations match interface tree locations in both directions": [
+    "مطابقة عمليات قائمة الحاسوب لمواضع شجرة الواجهات في الاتجاهين",
+    "Desktop-Menüaktionen und Positionen im Oberflächenbaum stimmen beidseitig überein"
+  ],
+  "parity rejects omitted, invented and misplaced menu operations": [
+    "رفض عمليات القائمة الناقصة أو المخترعة أو الموضوعة في غير موضعها",
+    "Abgleich erkennt fehlende, erfundene und falsch platzierte Menüaktionen"
+  ],
+  "registered tree keyboard commands all have a documented operations node": [
+    "وجود عقدة موثقة لكل أمر لوحة مفاتيح مسجل للشجرة",
+    "Alle registrierten Baum-Tastaturbefehle haben einen dokumentierten Aktionsknoten"
+  ],
+  "code tree files exactly match generated allowlisted source inventory": [
+    "مطابقة ملفات شجرة الكود لقائمة المصادر المصرح بها تماماً",
+    "Dateien des Codebaums entsprechen genau der erzeugten Liste freigegebener Quellen"
+  ],
+  "fullscreen action popover matches the corresponding shortcut branch": [
+    "مطابقة قائمة عمليات ملء الشاشة لفرع الاختصارات المقابل",
+    "Vollbild-Aktionsmenü entspricht dem zugehörigen Verknüpfungszweig"
+  ],
+  "tree actions dialog matches actual action buttons including conditional permissions": [
+    "مطابقة حوار عمليات الشجرة للأزرار الفعلية مع مراعاة الصلاحيات المشروطة",
+    "Baumaktionsdialog entspricht den tatsächlichen Schaltflächen einschließlich bedingter Berechtigungen"
+  ],
+  "library metadata columns use projected model fields and their tree-type group": [
+    "استخدام أعمدة مكتبة الأشجار لحقول النموذج ومجموعة نوع الشجرة الصحيحة",
+    "Metadatenspalten der Bibliothek nutzen Modellfelder und ihre Baumtypgruppe"
+  ],
+  "a stage-background drop changes stage without moving the task or its subtree": [
+    "إفلات المهمة في خلفية المرحلة يغير مرحلتها دون نقلها أو فرعها",
+    "Ablegen auf dem Stufenhintergrund ändert die Stufe ohne Verschieben der Aufgabe oder ihres Teilbaums"
+  ],
+  "card edges reorder within a stage and permit reordering while changing stage": [
+    "ترتيب البطاقات من حوافها داخل المرحلة أو أثناء تغيير المرحلة",
+    "Kartenränder erlauben Umordnen innerhalb einer Stufe und beim Stufenwechsel"
+  ],
+  "drop into a card nests one or several branches and changes the selected tasks only": [
+    "الإفلات داخل بطاقة يدرج فرعاً أو أكثر ويغير المهام المحددة فقط",
+    "Ablegen in einer Karte verschachtelt einen oder mehrere Zweige und ändert nur ausgewählte Aufgaben"
+  ],
+  "self/descendant and stale destinations are rejected without relocating elsewhere": [
+    "رفض الإفلات على الذات أو الأبناء أو موضع قديم دون النقل لمكان آخر",
+    "Eigene, untergeordnete und veraltete Ziele werden ohne alternative Verschiebung abgelehnt"
+  ],
+  "automatic count respects usable width and never falls below one or above eight": [
+    "العدد التلقائي من واحد إلى ثمانية حسب العرض المتاح",
+    "Automatische Anzahl berücksichtigt nutzbare Breite und bleibt zwischen eins und acht"
+  ],
+  "each tour lesson has copy and a unique position within its topic group": [
+    "وجود نص وموضع فريد لكل درس ضمن مجموعته",
+    "Jede Tour-Lektion besitzt einen Text und eine eindeutige Position in ihrer Themengruppe"
+  ],
+  "step navigation and group navigation independently include intro and finish": [
+    "التنقل بين الخطوات والمجموعات يشمل البداية والنهاية مستقلاً",
+    "Schritt- und Gruppennavigation enthalten unabhängig Einführung und Abschluss"
+  ],
+  "the rendered tour advances from an actual selection, and previous navigation holds the revisited step": [
+    "التقدم في الجولة من تحديد فعلي والرجوع يحتفظ بالخطوة التي أعيدت زيارتها",
+    "Gerenderte Tour geht bei tatsächlicher Auswahl weiter; Rücknavigation hält den erneut besuchten Schritt"
+  ],
+  "one compact summary, without capturing content or counting a shifted index as a move": [
+    "ملخص نشاط موجز دون تسجيل المحتوى أو اعتبار انزياح الفهرس نقلاً",
+    "Kompakte Zusammenfassung ohne Inhaltserfassung oder Zählen einer Indexverschiebung als Verschieben"
+  ],
+  "day starts at local midnight and 7/30-day windows respect their boundaries": [
+    "احتساب اليوم من منتصف الليل المحلي وضبط فترتي ٧ و٣٠ يوماً",
+    "Tag beginnt um lokale Mitternacht; Zeiträume von 7 und 30 Tagen wahren ihre Grenzen"
+  ],
+  "global search includes raw and translated text, nested properties and quiz prompts, not answer keys": [
+    "بحث عام في النص الأصلي والمترجم والخصائص المتداخلة والأسئلة دون مفاتيح الإجابات",
+    "Globale Suche erfasst Original- und Übersetzungstexte, verschachtelte Eigenschaften und Quizfragen, keine Lösungsschlüssel"
+  ],
+  "empty search checks every field; exclusion is applied once": [
+    "البحث الفارغ يفحص جميع الحقول والاستبعاد يطبق مرة واحدة",
+    "Leere Suche prüft alle Felder; Ausschluss wird einmal angewendet"
+  ],
+  "saved code filters accept former localized text rules and current enum rules": [
+    "قبول فلاتر الكود المحفوظة للقواعد النصية المحلية القديمة والقيم المعدودة الحالية",
+    "Gespeicherte Codefilter akzeptieren frühere übersetzte Textregeln und aktuelle Enum-Regeln"
+  ],
+  "outline and export preserve ancestor paths through and above the current scope": [
+    "العرض الشجري والتصدير يحافظان على مسارات الآباء داخل النطاق وفوقه",
+    "Gliederung und Export bewahren Vorfahrenpfade innerhalb und oberhalb des aktuellen Bereichs"
+  ],
+  "favorite rows skip nonmatches without mutating branch structure": [
+    "تجاوز صفوف المفضلة غير المطابقة دون تغيير هيكل الفرع",
+    "Favoritenzeilen überspringen Nichttreffer ohne Änderung der Zweigstruktur"
+  ],
+  "shortcut-only and grouped rows use display ancestry, not original placement": [
+    "صفوف الاختصارات والمجموعات تعتمد تسلسل العرض لا الموضع الأصلي",
+    "Reine Verknüpfungs- und Gruppenzeilen nutzen die Anzeigehierarchie statt der Originalposition"
+  ],
+  "scoped outline and export share the match while export retains ancestors outside the scope": [
+    "العرض المقيّد والتصدير يشتركان في نتائج البحث مع احتفاظ التصدير بالآباء خارج النطاق",
+    "Bereichsgliederung und Export teilen Treffer; Export behält Vorfahren außerhalb des Bereichs"
+  ],
+  "tree sorting uses raw numbers and dates, with missing values last in both directions": [
+    "فرز الشجرة بالأرقام والتواريخ الأصلية والقيم الناقصة أخيراً في الاتجاهين",
+    "Baumsortierung nutzt Originalzahlen und -daten; fehlende Werte stehen in beiden Richtungen zuletzt"
+  ],
+  "shortcut-group roots sort by their original name and render natural numeric text order": [
+    "فرز جذور مجموعات الاختصارات باسمها الأصلي وبالترتيب الرقمي الطبيعي للنص",
+    "Wurzeln von Verknüpfungsgruppen sortieren nach Originalnamen in natürlicher numerischer Textreihenfolge"
+  ],
+  "tree type can be staged without modifying nodes only for an ordinary tree owner": [
+    "تغيير نوع الشجرة دون تعديل العقد متاح للمالك العادي فقط",
+    "Baumtyp kann nur vom regulären Eigentümer ohne Knotenänderung vorgemerkt werden"
+  ],
+  "new trees omit the retired Properties type, while legacy trees and custom types keep their identity": [
+    "عدم إنشاء أشجار بنوع الخصائص القديم مع الحفاظ على هوية الأشجار السابقة والأنواع المخصصة",
+    "Neue Bäume lassen den ausgemusterten Eigenschaftstyp weg; alte Bäume und benutzerdefinierte Typen behalten ihre Identität"
+  ],
+  "the information dialog opens with an overview and downloads the matching guide in Arabic, English and German": [
+    "فتح حوار المعلومات بلمحة عامة وتنزيل الدليل المناسب بالعربية والإنجليزية والألمانية",
+    "Informationsdialog öffnet mit Übersicht und lädt den passenden Leitfaden auf Arabisch, Englisch und Deutsch herunter"
+  ],
+  "the guide uses Android Downloads when supported and keeps the older file-picker fallback": [
+    "تنزيل الدليل في مجلد تنزيلات أندرويد عند دعمه وإبقاء اختيار الملف بديلاً",
+    "Leitfaden nutzt Android Downloads, sofern unterstützt, und behält die frühere Dateiauswahl als Ersatz"
+  ],
+  "the four view triggers open native settings dialogs and backdrop closes each": [
+    "فتح إعدادات العروض الأربعة بحوارات نظامية وإغلاقها بالضغط خارجها",
+    "Vier Ansichtssteuerungen öffnen native Einstellungsdialoge, die durch Klick außerhalb schließen"
+  ],
+  "grid settings contain both card faces, click-flip and card count, even when opened from slides": [
+    "إعدادات الشبكات تضم الوجهين والقلب بالضغط وعدد البطاقات حتى عند فتحها من الشرائح",
+    "Rastereinstellungen enthalten beide Kartenseiten, Klick-Wenden und Kartenanzahl, auch beim Öffnen aus Folien"
+  ],
+  "slide settings include a slide-scoped card face editor alongside slide controls": [
+    "إعدادات الشرائح تتضمن محرر وجه البطاقة الخاص بالشرائح مع أدواتها",
+    "Folieneinstellungen enthalten einen eigenen Kartenseiteneditor neben den Foliensteuerungen"
+  ],
+  "card dialogs link live settings, classify fields, and copy ordered sides independently": [
+    "ربط إعدادات البطاقات مباشرة وتصنيف الحقول ونسخ ترتيب الوجهين مستقلاً",
+    "Kartendialoge verknüpfen Live-Einstellungen, gruppieren Felder und kopieren geordnete Seiten unabhängig"
+  ],
+  "task stage changes remain staged, cancel discards, and form applies them": [
+    "تغييرات مراحل المهام مؤقتة حتى التطبيق ويمكن إلغاؤها",
+    "Änderungen an Aufgabenstufen bleiben vorgemerkt; Abbrechen verwirft, Übernehmen speichert sie"
+  ],
+  "named snapshot restores active view and settings for all four formats without overwriting legacy records": [
+    "استعادة العرض الحالي وإعدادات العروض الأربعة من نسخة مسماة دون استبدال السجلات السابقة",
+    "Benannter Schnappschuss stellt aktive Ansicht und vier Ansichtseinstellungen ohne Überschreiben alter Einträge wieder her"
+  ],
+  "advanced card settings have two editors and a single palette inserts at the active caret": [
+    "محرران لإعدادات البطاقات المتقدمة ولوحة واحدة للإدراج عند المؤشر النشط",
+    "Erweiterte Karteneinstellungen haben zwei Editoren und eine Palette zum Einfügen an der aktiven Schreibmarke"
+  ],
+  "view tabs open exactly one settings dialog on hold, double-click or Alt+Enter": [
+    "فتح حوار إعدادات واحد بالضغط المطول أو النقر المزدوج أو Alt+Enter",
+    "Ansichtsreiter öffnen genau einen Einstellungsdialog durch Halten, Doppelklick oder Alt+Enter"
+  ],
+  "reset restores only current card defaults, or the source defaults when linked": [
+    "استعادة الإعدادات الافتراضية للبطاقة الحالية أو المصدر عند الربط فقط",
+    "Zurücksetzen stellt nur aktuelle Kartenstandards oder bei Verknüpfung die Quellstandards wieder her"
+  ],
+  "translation audit finds hidden descendant gaps, respects legacy values and keeps UI language unchanged": [
+    "تدقيق الترجمات يكشف نواقص الأبناء المخفيين ويحافظ على القيم السابقة ولغة الواجهة",
+    "Übersetzungsprüfung findet Lücken bei verborgenen Nachkommen, respektiert Altwerte und ändert die UI-Sprache nicht"
+  ],
+  "missing gray treatment is restricted to actual table content": [
+    "حصر التمييز الرمادي للقيم الناقصة بمحتوى الجدول الفعلي",
+    "Graue Kennzeichnung fehlender Inhalte beschränkt sich auf tatsächliche Tabelleninhalte"
+  ],
+  "advanced management checks only the real library names in its own rows": [
+    "تدقيق الإدارة المتقدمة لأسماء المكتبة الحقيقية ضمن صفوفها فقط",
+    "Erweiterte Verwaltung prüft nur tatsächliche Bibliotheksnamen in ihren eigenen Zeilen"
+  ],
+  "action bar registered controls and utility slots match interface tree": [
+    "مطابقة عناصر شريط العمليات ومواضع الأدوات المسجلة لشجرة الواجهات",
+    "Registrierte Steuerungen und Werkzeugplätze der Aktionsleiste entsprechen dem Oberflächenbaum"
+  ],
+  "test catalog matches every actual test file and declared case": [
+    "تطابق سجل الاختبارات مع كل ملفات الاختبار والحالات المعرّفة",
+    "Testkatalog entspricht sämtlichen Testdateien und definierten Testfällen"
+  ],
+  "test tree contains localized functional groups, suites and individual cases": [
+    "شجرة الاختبارات تضم الأصناف والملفات والحالات بجميع اللغات",
+    "Testbaum enthält lokalisierte Funktionsgruppen, Testsuiten und Testfälle"
+  ],
+  "test tree is read-only and reuses the guarded source browser": [
+    "شجرة الاختبارات للقراءة فقط وتستخدم عارض المصادر المحمي",
+    "Testbaum ist schreibgeschützt und verwendet den geschützten Quellcode-Browser"
+  ],
+  "every advanced tree destination closes the mobile drawer before opening or guarding navigation": [
+    "كل وجهات الأشجار المتقدمة تغلق الشريط الجانبي على الشاشة الصغيرة قبل التنقل أو تأكيده",
+    "Jedes erweiterte Baumziel schließt die mobile Seitenleiste vor Navigation oder Rückfrage"
+  ],
+  "grouped shortcut selection preserves distinct IDs and excludes hidden descendants": [
+    "تحديد الاختصارات المجمعة يحافظ على استقلال المعرّفات ويستبعد الأبناء المخفيين",
+    "Gruppierte Verknüpfungsauswahl behält getrennte IDs und schließt ausgeblendete Unterknoten aus"
+  ],
+  "interface selection is limited to movable originals and never grants movement to aliases": [
+    "تحديد الواجهات يقتصر على الأصول القابلة للنقل ولا يمنح الاختصارات صلاحية النقل",
+    "Oberflächenauswahl gilt nur für verschiebbare Originale und erlaubt keine Verknüpfungsverschiebung"
+  ],
+  "interface semantic representations keep dialogs beneath operations and verify audited messages": [
+    "تمثيلات الواجهة الدلالية تضع الحوارات تحت العمليات وتتحقق من الرسائل المدققة",
+    "Semantische Oberflächendarstellungen ordnen Dialoge Aktionen zu und prüfen die erfassten Meldungen"
+  ],
+  "five scoped interface visibility and activation fields preserve audited rules": [
+    "حقول الظهور والتفعيل الخمسة تحافظ على القواعد المدققة من المصدر",
+    "Fünf getrennte Sichtbarkeits- und Aktivierungsfelder erhalten quellgeprüfte Regeln"
+  ],
+  "startup mask is inlined on a neutral canvas before the palette": [
+    "قناع بدء التشغيل مضمّن على خلفية محايدة قبل النمط",
+    "Startmaske erscheint auf neutraler Fläche vor der Palette"
+  ],
+  "startup remains neutral until account language and theme are applied": [
+    "بدء التشغيل محايد حتى تطبيق لغة الحساب والنمط",
+    "Start bleibt neutral bis Kontosprache und Design übernommen sind"
+  ],
+  "startup waits for the selected language pack and falls back on a failed request": [
+    "انتظار حزمة اللغة المختارة والرجوع عند فشل الطلب",
+    "Start wartet auf gewähltes Sprachpaket und nutzt Rückfall bei Fehler"
+  ],
+  "startup falls back to local settings after failures and legal pages need no workspace": [
+    "الرجوع للإعدادات المحلية عند الفشل والصفحات القانونية دون انتظار مساحة العمل",
+    "Lokale Einstellungen bei Fehlern; Rechtsseiten warten nicht auf Arbeitsbereich"
+  ],
+  "startup deadline aborts a stalled network request and cancels immediately on success": [
+    "انتهاء مهلة الطلب المتوقف وإلغاؤها مباشرة عند النجاح",
+    "Startfrist bricht hängende Anfrage ab und endet sofort bei Erfolg"
+  ],
+  "grid pinch enters and leaves one branch without hijacking single touch or controls": [
+    "التكبير والتصغير للتنقل بين مستويات الشبكة مع حفظ اللمس العادي والعمليات",
+    "Auf- und Zuziehen navigiert zwischen Rasterebenen ohne Einzeltouch oder Bedienelemente zu stören"
+  ],
+  "studio settings are independent per face and view, with a unique gesture permutation": [
+    "إعداد الاستديو مستقل لكل وجه وعرض وتوزيع الإيماءات دون تكرار",
+    "Studioeinstellungen je Seite und Ansicht mit eindeutiger Gestenzuordnung"
+  ],
+  "studio gestures distinguish tap, hold, double tap, movement and keyboard": [
+    "تمييز النقر والضغط المطول والنقرتين والحركة ولوحة المفاتيح في الاستديو",
+    "Studiogesten unterscheiden Tippen, Halten, Doppeltippen, Bewegung und Tastatur"
+  ],
+  "studio file download hands original bytes and filename to the installed Android bridge": [
+    "تنزيل ملف الاستديو ينقل البيانات الأصلية واسم الملف إلى جسر أندرويد",
+    "Studio-Dateidownload überträgt Originaldaten und Dateinamen an die Android-Brücke"
+  ],
+  "small cards hide both complete strips and retain their data while studio gesture rows align": [
+    "البطاقات الصغيرة تخفي الشريطين وتبقي البيانات وتتحاذى إعدادات الاستديو",
+    "Kleine Karten blenden beide Leisten aus, behalten Daten und richten Studio-Einstellungen aus"
+  ],
+  "studio faces mount only media or an empty surface and restore regular card controls on flip": [
+    "وجه الاستديو يعرض الوسيطة فقط أو سطحاً فارغاً ويستعيد الأدوات بالوجه العادي",
+    "Studio-Seiten zeigen nur Medien oder eine leere Fläche und stellen normale Kartenaktionen beim Umdrehen wieder her"
+  ],
+  "nested expression palettes collapse independently and insert stable tree-valued import references": [
+    "طي فروع التعبيرات الشجرية بشكل مستقل وإدراج مراجع استيراد ثابتة للخصائص الشجرية",
+    "Verschachtelte Ausdrucksbäume einzeln einklappen und stabile Importreferenzen für Baumfelder einfügen"
+  ],
+  "export and computed defaults use the same nested reference tree and preserve expression grammar": [
+    "التصدير والقيم الافتراضية المحسوبة تستخدم نفس شجرة المراجع وتحافظ على قواعد التعبيرات",
+    "Export und berechnete Standardwerte nutzen denselben Referenzbaum und bewahren die Ausdruckssyntax"
+  ],
+  "property field projections preserve nested value parents and exact transfer keys": [
+    "تحافظ إسقاطات الخصائص على الأب ذي القيمة ومفاتيح النقل الأصلية",
+    "Eigenschaftsprojektionen erhalten übergeordnete Felder mit Werten und exakte Transferschlüssel"
+  ],
+  "table and card property branches fold independently without changing field controls": [
+    "تطوى فروع الخصائص في الجدول والبطاقات بشكل مستقل دون تغيير أدوات الحقول",
+    "Eigenschaftszweige in Tabelle und Karten lassen sich unabhängig einklappen, ohne Feldsteuerungen zu ändern"
+  ],
+  "import and export field trees keep mapping and aggregate property selection semantics": [
+    "تحافظ أشجار حقول الاستيراد والتصدير على ربط الحقول واختيار الخصائص المجمعة",
+    "Import- und Exportfeldbäume erhalten Zuordnungen und die Sammelauswahl von Eigenschaften"
+  ],
+  "property view cell labels are directly indexed and match the complete schema": [
+    "تُقرأ تسميات خلايا عرض الخصائص مباشرة وتطابق جميع التعريفات",
+    "Anzeige-Eigenschaftszellen verwenden direkte Labels und stimmen mit dem vollständigen Schema überein"
+  ],
+  "column fitting scans once per content change and reuses measured text": [
+    "ضبط عرض الأعمدة يفحص المحتوى عند تغيّره فقط ويعيد استخدام قياسات النص",
+    "Spaltenanpassung misst nur bei Inhaltsänderungen und verwendet Textmessungen erneut"
+  ],
+  "property projection uses regular node roles and a separate draft and preference identity": [
+    "شجرة الخصائص تستخدم تمثيل العقد العادي وهوية مسودة وإعدادات مستقلة",
+    "Eigenschaftsbaum nutzt normale Knotentypen sowie eigene Entwurfs- und Einstellungsidentität"
+  ],
+  "property schema moves preserve stable IDs and original nested values while deleting only selected definitions": [
+    "نقل الخصائص يحافظ على المعرفات والقيم الشجرية الأصلية ويحذف المحدد فقط",
+    "Verschieben erhält stabile IDs und verschachtelte Werte und löscht nur ausgewählte Definitionen"
+  ],
+  "property groups protect built-in definitions and permit same-tree custom additions and nesting": [
+    "أصناف الخصائص تحمي التعريفات الأساسية وتسمح بإضافة الخصائص المخصصة وتشجيرها",
+    "Eigenschaftsgruppen schützen feste Definitionen und erlauben eigene verschachtelte Eigenschaften"
+  ],
+  "property view operations stage real table and card preferences without touching unedited linked faces": [
+    "عمليات الخصائص تحفظ إعدادات الجدول والبطاقات دون تغيير الأوجه المرتبطة غير المعدلة",
+    "Eigenschaftsaktionen speichern Tabellen- und Karteneinstellungen ohne unveränderte verknüpfte Seiten zu ändern"
+  ],
+  "small ordinary card faces keep miniature clickable photos and tight content spacing": [
+    "البطاقات العادية الصغيرة تعرض صورًا مصغرة قابلة للفتح ومسافات محتوى ضيقة",
+    "Kleine normale Karten zeigen anklickbare Miniaturbilder mit kompakten Inhaltsabständen"
+  ],
+  "full details have distinct outline grid areas, wrap values on narrow cards and remove extra card margins": [
+    "تفاصيل العقدة الكاملة: مساحات مستقلة للعناوين والقيم والتفاف على الشاشة الضيقة وهوامش مدمجة",
+    "Knotendetails nutzen eigene Rasterbereiche, umbrechende Werte auf schmalen Karten und kompakte Ränder"
+  ],
+  "property node edit stages values and view flags until save and keeps protected definitions fixed": [
+    "تحرير عقدة الخاصية يحفظ القيم وإعدادات العرض مؤقتاً حتى الحفظ مع حماية التعريفات الثابتة",
+    "Bearbeiten eines Eigenschaftsknotens puffert Werte und Anzeigeoptionen bis zum Speichern und schützt feste Definitionen"
+  ],
+  "property tree order edits reorder hidden fields without exposing them": [
+    "تعديل ترتيب الخصائص يعيد ترتيب الحقول المخفية دون إظهارها",
+    "Änderungen der Eigenschaftsreihenfolge sortieren ausgeblendete Felder, ohne sie einzublenden"
+  ],
+  "table and card view settings share compact row spacing without shrinking controls": [
+    "إعدادات الجدول والبطاقات تشترك في مسافات صفوف مضغوطة دون تصغير عناصر التحكم",
+    "Tabellen- und Kartenansichtseinstellungen nutzen kompakte Zeilenabstände ohne kleinere Bedienelemente"
+  ],
+  "home type titles sit below icons with compact short-screen layout": [
+    "عناوين أنواع الأشجار تحت الأيقونات مع تنسيق مضغوط للشاشات القصيرة",
+    "Baumtyptitel stehen unter Symbolen mit kompaktem Layout für niedrige Bildschirme"
+  ],
+  "advanced property projections expose protected schemas and canonical presentation defaults": [
+    "تعرض أشجار الخصائص المتقدمة التعريفات المحمية وإعدادات العرض الافتراضية المشتركة",
+    "Erweiterte Eigenschaftsbäume zeigen geschützte Definitionen und gemeinsame Anzeigevorgaben"
+  ],
+  "expression reference branches have compact separated insertion buttons": [
+    "عناصر إدراج التعبير في الفروع مضغوطة وبينها فواصل",
+    "Kompakte Ausdruckselemente mit Abstand in den Zweigen"
+  ],
+  "generated origin trees use the stem type without changing destination IDs": [
+    "أشجار الأصول المولّدة تستخدم نوع الأصول مع الحفاظ على معرفات الوصول",
+    "Erzeugte Stammbäume nutzen den Stammtyp ohne geänderte Ziel-IDs"
+  ],
+  "direct-entry select options use localized presentation labels and commit canonical values": [
+    "التعديل المباشر يعرض الخيارات المترجمة ويحفظ القيم الأصلية",
+    "Direkteingabe zeigt übersetzte Auswahltexte und speichert kanonische Werte"
+  ]
+}

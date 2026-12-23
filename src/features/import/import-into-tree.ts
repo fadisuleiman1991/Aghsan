@@ -32,9 +32,9 @@ export function importIntoTree(
   const sourceRoots = children(merged.nodes, parentId),
     siblings = children(tree.nodes, parentId).map((n) => ({ ...n }));
   const index = Math.max(0, Math.min(Math.floor(position) || 0, siblings.length));
-  const ordered = [...siblings.slice(0, index), ...sourceRoots, ...siblings.slice(index)].sort(
-    (a, b) => (a.kind === "category" ? 0 : 1) - (b.kind === "category" ? 0 : 1),
-  );
+  const ordered = [...siblings.slice(0, index), ...sourceRoots, ...siblings.slice(index)];
+  if (!ordered.some((node) => node.preserveSiblingOrder))
+    ordered.sort((a, b) => Number(a.kind === "item") - Number(b.kind === "item"));
   const ranks = new Map(ordered.map((n, i) => [n.id, i]));
   const nodes = [
     ...tree.nodes.map((n) => (ranks.has(n.id) ? { ...n, order: ranks.get(n.id)! } : n)),

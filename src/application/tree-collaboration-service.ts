@@ -1,3 +1,5 @@
+import { summarizeTreeActivity } from "../domain/trees/activity";
+import { activityRevisionGuard, activityStatements } from "../infrastructure/cloudflare/tree-activity";
 import {
   validatePropertyLevels,
   validateRequiredPropertyChanges,
@@ -24,6 +26,7 @@ import {
   readAuditedNodes,
   readNodeLevels,
   readRelationTypes,
+  readExamPlan,
   reply,
   type User,
 } from "../infrastructure/cloudflare/server";
@@ -70,7 +73,7 @@ async function validatedEdit(tree: StoredTree, b: TreeInput) {
   const propertyDefinitions =
     b.propertyDefinitions === undefined
       ? baseline.propertyDefinitions
-      : validateDefinitions(b.propertyDefinitions);
+      : validateDefinitions(b.propertyDefinitions, baseline.propertyDefinitions);
   const nodes = normalizeProperties(validateNodes(b.nodes), propertyDefinitions);
   const nodeLevels =
     b.nodeLevels === undefined ? await readNodeLevels(tree) : normalizeNodeLevels(b.nodeLevels);
@@ -211,7 +214,7 @@ async function applyCollaborativeEdit(
   const stored = prepareStoredNodes(tree.id, audited, edit.nodeLevels, edit.relationTypes, {
     sql: "EXISTS (SELECT 1 FROM trees WHERE id=? AND last_op=?)",
     binds: [tree.id, marker],
-  });
+  }, await readExamPlan(tree));
   const authorization = approval
     ? `t.owner=?10 AND ${activeAccountSql("?10")} AND ${activeAccountSql("?9")}
       AND ${effectiveRoleSql("t.id", "?9")} IN ('edit','propose')
@@ -237,9 +240,18 @@ async function applyCollaborativeEdit(
     );
   // Conditional INSERTs avoid unpublished revision chunks on a stale update.
   // Prepared tree chunk writes are already size-checked; writes are one transaction.
+  const summary = summarizeTreeActivity(baseline.nodes, edit.nodes);
+  const [priorLevels, priorRelations] = await Promise.all([readNodeLevels(tree), readRelationTypes(tree)]);
+  const changed = Object.values(summary.counts).some(Boolean) ||
+    JSON.stringify([edit.propertyDefinitions, edit.taskStages, edit.nodeLevels, edit.relationTypes]) !==
+    JSON.stringify([baseline.propertyDefinitions, readTaskStages(tree.task_stages), priorLevels, priorRelations]);
   const result = await db().batch([
     update,
     ...stored.statements,
+    ...(changed ? activityStatements({
+      treeId: tree.id, at: now, kind: "save", actor, summary,
+      guard: activityRevisionGuard(tree.id, marker),
+    }) : []),
     ...(approval
       ? [
           db()

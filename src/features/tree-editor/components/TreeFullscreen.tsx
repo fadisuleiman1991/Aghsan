@@ -1,14 +1,25 @@
 "use client";
-import { Maximize, Minimize } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Maximize, Minimize } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useWorkspace } from "../../../workspace/context";
-import Toast, { toastDuration } from "../../../shared/ui/Toast";
+import Toast from "../../../shared/ui/Toast";
+import { propertyTreeBackLabel } from "../../../domain/properties/property-tree";
 import { messages } from "../../../shared/i18n/translations";
 import { useTreeKeyboardShortcuts } from "../hooks/useTreeKeyboardShortcuts";
 import { useViewFullscreen } from "../hooks/useViewFullscreen";
 import TreeViewTabs from "./toolbar/TreeViewTabs";
 import CanvasActions from "./toolbar/CanvasActions";
 import FullscreenMoreActions from "./toolbar/FullscreenMoreActions";
+import { useDirectEntry } from "./DirectEntry";
+
+const phoneViewport = "(max-width: 760px)";
+const isPhoneViewport = () => window.matchMedia(phoneViewport).matches;
+const isServerPhoneViewport = () => false;
+function subscribePhoneViewport(update: () => void) {
+  const query = window.matchMedia(phoneViewport);
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
 
 const fullscreenOverlaySelector =
   "dialog[open], [data-navigation-region][data-state=open], [role=menu][data-state=open]";
@@ -20,19 +31,25 @@ export default function TreeFullscreen({
   children: (control: ReactNode) => ReactNode;
   shortcuts?: boolean;
 }) {
-  const { $tr, error, notice, setError, setNotice } = useWorkspace();
+  const { $tr, error, notice, setError, setNotice, propertySource, returnToPropertySource, busy } =
+    useWorkspace();
   useTreeKeyboardShortcuts(shortcuts);
   const surface = useRef<HTMLDivElement>(null);
   const { fullscreen, toggleFullscreen, exitFullscreen } = useViewFullscreen(surface, "app");
   const toggleButton = useRef<HTMLButtonElement>(null);
   const wasFullscreen = useRef(false);
-  const [hint, setHint] = useState(false);
   const active = Boolean(fullscreen);
+  const directEntry = useDirectEntry();
+  const phone = useSyncExternalStore(
+    subscribePhoneViewport,
+    isPhoneViewport,
+    isServerPhoneViewport,
+  );
+  const showHistory = active && phone && directEntry?.active === true;
   useEffect(() => {
     if (!active) {
       if (wasFullscreen.current) toggleButton.current?.focus({ preventScroll: true });
       wasFullscreen.current = false;
-      setHint(false);
       return;
     }
     wasFullscreen.current = true;
@@ -41,9 +58,6 @@ export default function TreeFullscreen({
         ".workspace-fullscreen-toolbar .view-tabs button[aria-pressed=true]",
       )
       ?.focus({ preventScroll: true });
-    setHint(true);
-    const timer = setTimeout(() => setHint(false), toastDuration);
-    return () => clearTimeout(timer);
   }, [active]);
 
   const handleBodyEscape = useEffectEvent((event: KeyboardEvent) => {
@@ -107,12 +121,27 @@ export default function TreeFullscreen({
     >
       {fullscreen && (
         <div className="workspace-fullscreen-toolbar" data-focus-group="view-actions">
+          {propertySource && (
+            <button
+              type="button"
+              className="icon-button property-tree-back"
+              title={$tr(propertyTreeBackLabel(propertySource))}
+              aria-label={$tr(propertyTreeBackLabel(propertySource))}
+              disabled={busy}
+              onClick={() => {
+                exitFullscreen();
+                returnToPropertySource();
+              }}
+            >
+              <ArrowLeft size={17} />
+            </button>
+          )}
           <div className="workspace-fullscreen-context">
             <CanvasActions fullscreen />
           </div>
           <span className="workspace-tools-separator view-tools-separator" aria-hidden="true" />
-          <TreeViewTabs compact />
-          <FullscreenMoreActions />
+          <TreeViewTabs compact showHistory={showHistory} />
+          <FullscreenMoreActions hideHistory={showHistory} />
           <span
             className="workspace-tools-separator view-tools-separator workspace-fullscreen-exit-separator"
             aria-hidden="true"
@@ -120,17 +149,15 @@ export default function TreeFullscreen({
           {toggle}
         </div>
       )}
-      {fullscreen && (error || notice || hint) && (
+      {fullscreen && (error || notice) && (
         <Toast
           className="workspace-fullscreen-toast"
           focusGroup="header"
-          text={error || notice || $tr(messages.fullscreenExitHint)}
+          text={error || notice}
           error={!!error}
           onDismiss={() => {
-            if (error || notice) {
-              setError("");
-              setNotice("");
-            } else setHint(false);
+            setError("");
+            setNotice("");
           }}
         />
       )}
