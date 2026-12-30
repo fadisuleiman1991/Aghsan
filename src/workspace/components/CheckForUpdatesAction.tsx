@@ -42,9 +42,9 @@ export default function CheckForUpdatesAction() {
         <RefreshCw aria-hidden="true" />
         {$tr(messages.checkForAppUpdates)}
       </ActionButton>
-      <small>{$tr(messages.appVersionLabel, appVersion)}</small>
+      <small className="update-check-version">{$tr(messages.appVersionLabel, appVersion)}</small>
       {status && (
-        <small role="status">
+        <small className="update-check-status" role="status">
           {status === "available" && !dirty && remoteRelease
             ? $tr(messages.appUpdateVersionAvailable, remoteRelease)
             : $tr(status === "available" && dirty ? messages.saveBeforeAppUpdate : statusMessage[status])}

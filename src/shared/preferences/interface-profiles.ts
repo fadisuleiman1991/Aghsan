@@ -14,27 +14,34 @@ export const interfaceFeatures = {
   shortcuts: m.nodeShortcutDisplay,
   schema: m.interfaceSchema,
   transfer: m.importAndExport,
+  expressions: m.interfaceExpressionManagement,
+  inlineEditing: m.directEntry,
   assistant: m.dataAssistant,
   administration: m.interfaceAdministration,
 } as const;
 export type InterfaceFeature = keyof typeof interfaceFeatures;
 const features = Object.keys(interfaceFeatures) as InterfaceFeature[];
-const simpleFeatures: InterfaceFeature[] = ["favorites", "results", "transfer"];
+// These tools were already available in both modes. Keep them enabled when
+// loading pre-extension profiles, and let users hide them independently.
+const addedFeatures: InterfaceFeature[] = ["expressions", "inlineEditing"];
+const simpleFeatures: InterfaceFeature[] = ["favorites", "results", "transfer", ...addedFeatures];
 export const defaultInterfaceProfiles = {
+  schemaVersion: 1 as const,
   active: "advanced" as InterfaceMode,
   shown: { simple: simpleFeatures, advanced: features },
 };
 
 export function normalizeInterfaceProfiles(value: unknown): typeof defaultInterfaceProfiles {
   if (!value || typeof value !== "object") return defaultInterfaceProfiles;
-  const candidate = value as { active?: string; shown?: Partial<Record<InterfaceMode, unknown>> };
+  const candidate = value as { schemaVersion?: number; active?: string; shown?: Partial<Record<InterfaceMode, unknown>> };
   const clean = (mode: InterfaceMode) => {
     const values = candidate.shown?.[mode];
     return Array.isArray(values)
-      ? features.filter((feature) => values.includes(feature))
+      ? features.filter((feature) => values.includes(feature) || (candidate.schemaVersion !== 1 && addedFeatures.includes(feature)))
       : defaultInterfaceProfiles.shown[mode];
   };
   return {
+    schemaVersion: 1,
     active: candidate.active === "simple" ? "simple" : "advanced",
     shown: { simple: clean("simple"), advanced: clean("advanced") },
   };

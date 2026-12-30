@@ -44,18 +44,21 @@ export function CardOverflowEntries({ node }: { node: Node }) {
     toggleFavoriteForNode,
     setOps,
   } = useWorkspace();
-  if (!cardOperation) return null;
-  const { hidden, onShowDetails } = cardOperation;
+  // A menu opened from the general operations bar has no card measurement.
+  // Its selected-node favorite action must still be reachable without opening
+  // a particular row/card; use the same callback and readiness check.
+  const hidden=cardOperation?.hidden;
+  const onShowDetails=cardOperation?.onShowDetails;
   const grouped = canEdit && multiIds.has(node.id);
   const favorite = favoriteIds?.has(node.id) ?? false;
   const groupAnchor =
-    canEdit && !grouped && multiIds.size
+    !!cardOperation && canEdit && !grouped && multiIds.size
       ? (tree?.nodes.find((item) => item.id === selected && multiIds.has(item.id)) ??
         tree?.nodes.find((item) => multiIds.has(item.id)))
       : undefined;
-  const hasDetails = hidden.has("info") && !!onShowDetails;
-  const hasFavorite = hidden.has("favorite");
-  const hasLevel = grouped && hidden.has("level");
+  const hasDetails = hidden?.has("info") && !!onShowDetails;
+  const hasFavorite = cardOperation?!!hidden?.has("favorite"):!!tree&&!tree.id?.startsWith("system-")&&typeof toggleFavoriteForNode==="function";
+  const hasLevel = grouped && hidden?.has("level");
   if (!hasDetails && !hasFavorite && !hasLevel && !groupAnchor) return null;
 
   const run = (action: () => void) => {
@@ -71,7 +74,7 @@ export function CardOverflowEntries({ node }: { node: Node }) {
         </ActionButton>
       )}
       {hasDetails && (
-        <ActionButton type="button" onClick={() => run(() => onShowDetails(node))}>
+        <ActionButton type="button" onClick={() => run(() => onShowDetails?.(node))}>
           <Info size={16} aria-hidden="true" />
           {$tr(messages.viewItemDetails)}
         </ActionButton>

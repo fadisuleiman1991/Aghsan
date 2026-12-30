@@ -1,6 +1,11 @@
 "use client";
 import { motionDisabled } from "../../../shared/motion/motion";
 import { useEffect, useRef, useState } from "react";
+let rememberedSlides: {key:string;globalBack:boolean;faces:Map<string,boolean>}|undefined;
+export function rememberedSlideFace(treeId:string, nodeId:string, globalBack:boolean) {
+  const key=treeId+":"+nodeId;
+  return rememberedSlides?.globalBack===globalBack&&rememberedSlides.key.startsWith(treeId+":") ? rememberedSlides.faces.get(key)??globalBack : globalBack;
+}
 export function useCardFlip(globalBack: boolean, nodeKey: string, rememberNodes = false) {
   const [back, setBack] = useState(globalBack),
     [phase, setPhase] = useState<"idle" | "out" | "in">("idle");
@@ -22,6 +27,13 @@ export function useCardFlip(globalBack: boolean, nodeKey: string, rememberNodes 
       setPhase(back === nextBack ? "idle" : "out");
     }
   }
+
+  useEffect(()=>{
+    if(!rememberNodes) return;
+    const record={key:nodeKey,globalBack,faces:savedFaces.current};
+    rememberedSlides=record;
+    return ()=>{if(rememberedSlides===record) rememberedSlides=undefined;};
+  },[rememberNodes,nodeKey,globalBack]);
 
   function flip() {
     target.current = !target.current;

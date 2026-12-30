@@ -1,10 +1,14 @@
 import { isMetaTree } from "../meta/meta-tree";
+import { librarySummaryLabels, isLibrarySummaryKey, librarySummaryType } from "../meta/library-tree-metadata";
 import { messages, catalog, dictionary } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
-import { children, type Node, type Property, type Tree } from "../trees/model";
-import { nodeAuditLabels } from "../trees/node-audit-columns";
+import { baseTypes, children, type Node, type Property, type Tree } from "../trees/model";
+import { isNodeAuditDateColumn, nodeAuditLabels } from "../trees/node-audit-columns";
 import { nodeCountColumnLabels } from "../trees/node-count-columns";
-import { quizColumnLabels } from "../trees/quiz-columns";
+import { quizColumnLabels, quizKindLabel } from "../trees/quiz-columns";
+import { quizKinds } from "../trees/quiz";
+import { defaultNodeLevels } from "../trees/node-levels";
+import { orderedTaskStages, taskStageTitle } from "../trees/task-stages";
 import {
   definitionColumns,
   definitionEntries,
@@ -14,18 +18,31 @@ import {
   type PropertyDefinition,
 } from "./tree-properties";
 import { validatePropertyLevels, validateRequiredPropertyChanges } from "./property-applicability";
-import { canonicalPropertyType, propertyTypes } from "./property-types";
+import { canonicalPropertyType, duplicateAllowedValue, hasPropertyOptions, propertyTypeLabels, propertyTypes } from "./property-types";
 
 // A projection has its own local view/draft identity but never becomes a second
 // server tree. The original property IDs are the identities of editable rows.
 export const canonicalPropertySourceId = "system-property-schema";
+export const typePropertySourcePrefix = "type_schema_";
+export const typePropertySourceId = (id: string) => id.startsWith(typePropertySourcePrefix) ? id.slice(typePropertySourcePrefix.length) : null;
+export const isTypePropertySource = (tree: Pick<Tree, "id">) => typePropertySourceId(tree.id) !== null;
+export type PropertySchemaType = { id: string; name: string; semantics: string; owner?: string; propertyDefinitions?: PropertyDefinition[]; schemaVersion?: number };
+/** Type-level definitions are templates. A tree receives its own independent schema at creation. */
+export function makeTypePropertySource(type: PropertySchemaType, name: string): Tree {
+  const base = baseTypes.some(t => t.id === type.id);
+  return {
+    id: typePropertySourcePrefix + type.id, owner: base ? "aghsan-system" : type.owner || "aghsan-system", folder: null,
+    name, type: type.id, visibility: "private", pending: 0, version: type.schemaVersion ?? 0, updated: 0, nodes: [],
+    propertyDefinitions: type.id === "properties" ? propertyTreeDefinitions() : type.propertyDefinitions ?? [],
+  };
+}
 export const propertyTreeBackLabel = (source: Pick<Tree, "id">) =>
-  source.id === canonicalPropertySourceId ? messages.propertyTreeBack : messages.propertyTreeReturn;
-export const generatedPropertySourceIds = new Set([canonicalPropertySourceId, "system-interface", "system-operations", "system-code", "system-tests"]);
-export const isLockedPropertySource = (tree: Pick<Tree, "id">) => isMetaTree(tree) || generatedPropertySourceIds.has(tree.id) || isPropertyTree(tree);
+  isTypePropertySource(source) ? messages.returnToTreeTypes : source.id === canonicalPropertySourceId ? messages.propertyTreeBack : messages.propertyTreeReturn;
+export const generatedPropertySourceIds = new Set([canonicalPropertySourceId, "system-interface", "system-operations", "system-code", "system-tests", "system-permissions", "system-users"]);
+export const isLockedPropertySource = (tree: Pick<Tree, "id">) => generatedPropertySourceIds.has(tree.id) || isPropertyTree(tree) || baseTypes.some(t => t.id === typePropertySourceId(tree.id));
 export const propertyTreePrefix = "property_tree_";
 export function propertyPresentationPreference(values: Record<string, unknown>, key: string) {
-  const match = /^tree:property_tree_[a-zA-Z0-9_-]+:(columns|cardFaces)$/.exec(key);
+  const match = /^tree:property_tree_[a-zA-Z0-9_-]+:(columns|operationsColumns|cardFaces)$/.exec(key);
   return values[key] === undefined && match
     ? values["tree:" + canonicalPropertySourceId + ":" + match[1]]
     : values[key];
@@ -48,10 +65,13 @@ export const propertyMeta = {
   defaultMode: "pt-default-mode",
   defaultValue: "pt-default-value",
   required: "pt-required",
+  multiple: "pt-multiple",
   readonly: "pt-readonly",
   levels: "pt-levels",
   translatable: "pt-translatable",
 } as const;
+/** Schema metadata remains visible to users even while presenting operation groups. */
+export const propertySchemaColumns = ["p:" + propertyMeta.type, "p:" + propertyMeta.options] as const;
 export const propertyViewMeta = {
   tableVisible: "pt-table-visible",
   tablePinned: "pt-table-pinned",
@@ -88,13 +108,7 @@ export function propertyPresentationDefinitions(definitions: readonly PropertyDe
     children: view,
   }];
 }
-const propertyLabels = [
-  messages.text,
-  messages.multilineTextField,
-  messages.number,
-  messages.allowedValues,
-  messages.propertyHeadingOnly,
-];
+const propertyLabels = propertyTypes.map(type=>propertyTypeLabels[type]);
 const modes = ["constant", "expression", "childrenSum"] as const;
 const modeLabels = [
   messages.constantValue,
@@ -138,7 +152,7 @@ export function propertyTreeDefinitions(): PropertyDefinition[] {
       [...propertyTypes],
       propertyLabels,
     ),
-    metaDefinition(propertyMeta.options, messages.allowedValuesOnePerLine, "multiline"),
+    { ...metaDefinition(propertyMeta.options, messages.propertyAllowedValuesShort, "multiline"), translatable: true },
     metaDefinition(
       propertyMeta.defaultMode,
       messages.defaultFill,
@@ -154,9 +168,10 @@ export function propertyTreeDefinitions(): PropertyDefinition[] {
       ["yes", "no"],
       [messages.propertyTreeYes, messages.propertyTreeNo],
     ),
+    metaDefinition(propertyMeta.multiple,messages.propertyMultipleValues,"select",["yes","no"],[messages.propertyTreeYes,messages.propertyTreeNo]),
     metaDefinition(
       propertyMeta.readonly,
-      messages.readOnlyValueUpdatesAutomatically,
+      messages.systemReadOnly,
       "select",
       ["yes", "no"],
       [messages.propertyTreeYes, messages.propertyTreeNo],
@@ -194,6 +209,7 @@ function propsFor(d: PropertyDefinition): Property[] {
     [propertyMeta.defaultMode]: d.defaultMode || "",
     [propertyMeta.defaultValue]: d.defaultValue || "",
     [propertyMeta.required]: d.required ? "yes" : "no",
+    [propertyMeta.multiple]: d.multiple ? "yes" : "no",
     [propertyMeta.readonly]: d.readOnly ? "yes" : "no",
     [propertyMeta.levels]: d.levelIds?.join("\n") || "",
     [propertyMeta.translatable]: d.translatable ? "yes" : "no",
@@ -208,6 +224,8 @@ function propsFor(d: PropertyDefinition): Property[] {
 const general = {
   name: messages.name,
   kind: messages.representation,
+  depth: messages.depth,
+  nodePosition: messages.nodePosition,
   description: messages.description,
   image: messages.nodeAttachment,
   color: messages.color,
@@ -223,16 +241,17 @@ const metadata = {
 function builtInGroups(tree: Tree, semantics: string, audit: boolean) {
   if (isMetaTree(tree)) return [
     general,
-    { ...nodeCountColumnLabels },
+    { ...nodeCountColumnLabels, metaTreeId: librarySummaryLabels.metaTreeId, metaOwnerName: librarySummaryLabels.metaOwnerName, metaUpdated: librarySummaryLabels.metaUpdated, metaVersion: librarySummaryLabels.metaVersion },
     {
-      metaVisibility: messages.visibility, metaType: messages.type,
+      metaNodeCount: messages.libraryContentNodeCount, metaVisibility: messages.visibility, metaType: messages.type,
       metaArchived: messages.libraryArchiveColumn,
       metaPermissionGiven: messages.collaborationOutgoing,
       metaPermissionReceived: messages.collabReceivedColumn,
+      ...Object.fromEntries(Object.entries(librarySummaryLabels).filter(([key])=> !["metaTreeId","metaOwnerName","metaUpdated","metaVersion"].includes(key))),
     },
     {},
   ];
-  const actualMetadata = isLockedPropertySource(tree)
+  const actualMetadata = isLockedPropertySource(tree) && !isTypePropertySource(tree)
     ? Object.fromEntries(Object.entries(metadata).filter(([key]) =>
         key === "shortcutOriginal" ? tree.nodes.some((node) => !!node.shortcutTo)
           : key === "relationTypeId" || key === "allowedParentRelationTypeIds" || key === "allowedChildRelationTypeIds"
@@ -240,7 +259,7 @@ function builtInGroups(tree: Tree, semantics: string, audit: boolean) {
     : metadata;
   return [
     general,
-    { ...actualMetadata, ...(audit || tree.id === canonicalPropertySourceId ? nodeAuditLabels : {}) },
+    { ...actualMetadata, ...(audit || tree.id === canonicalPropertySourceId || isTypePropertySource(tree) ? nodeAuditLabels : {}) },
     semantics === "quiz"
       ? quizColumnLabels
       : semantics === "tasks"
@@ -248,6 +267,39 @@ function builtInGroups(tree: Tree, semantics: string, audit: boolean) {
         : {},
     {},
   ];
+}
+/** Built-in fields are protected, but their schema still has useful read-only
+ * metadata. Enumerate only actual choices from the underlying domain models. */
+function builtinPropertyMetadata(tree: Tree, key: string): Property[] {
+  const numeric = ["depth", "directChildCount", "descendantCount", "quizPoints", "quizGrade", "quizPassMinimum", "metaNodeCount"].includes(key);
+  const multiline = ["description", "quizPrompt", "quizOptions", "quizCorrectExplanation", "quizWrongExplanation"].includes(key);
+  const relationOptions = (tree.relationTypes ?? []).map(type => type.label);
+  const choices: Record<string, string[]> = {
+    kind: (tree.nodeLevels ?? defaultNodeLevels).map(level => level.label || (level.id === "category" ? messages.category : messages.item)),
+    temporaryLevel: [messages.directEntryTemporaryStatus, messages.directEntryPermanentStatus],
+    status: orderedTaskStages(tree.taskStages).map(stage => taskStageTitle(stage, s=>s)),
+    quizKind: quizKinds.map(kind => quizKindLabel(kind, s=>s)),
+    metaVisibility: [messages.private, messages.public, messages.awaitingAdministratorApproval],
+    metaArchived: [messages.libraryArchived, messages.libraryNotArchived],
+    relationTypeId: relationOptions,
+    allowedParentRelationTypeIds: relationOptions,
+    allowedChildRelationTypeIds: relationOptions,
+  };
+  const names = choices[key];
+  const type = isLibrarySummaryKey(key) ? librarySummaryType(key) : isNodeAuditDateColumn(key) ? "date" : numeric ? "number" : multiline ? "multiline" : names || key === "metaType" ? "select" : "text";
+  const props: Property[] = [
+    {id:propertyMeta.type,name:messages.propertyType,value:type,children:[]},
+  ];
+  if (names?.length) {
+    const translations = Object.fromEntries(["ar","en","de"].map(language=>[language,names.map(name=>{
+      const entry = Object.hasOwn(dictionary,name) ? dictionary[name] : undefined;
+      return entry?.[language as "ar"|"en"|"de"] ?? name;
+    }).join("\n")]));
+    props.push({id:propertyMeta.options,name:messages.propertyAllowedValuesShort,value:names.join("\n"),translations,children:[]});
+  }
+  if (isLibrarySummaryKey(key) || [...Object.keys(nodeCountColumnLabels), ...Object.keys(nodeAuditLabels), "depth", "nodePosition", "quizGrade", "metaNodeCount"].includes(key))
+    props.push({id:propertyMeta.readonly,name:messages.systemReadOnly,value:"yes",children:[]});
+  return props;
 }
 const groupTag = "property-group:";
 const builtinTag = "property-builtin:";
@@ -261,6 +313,16 @@ export const propertyRowKey = (n: Node) =>
       ? n.metaSource.slice(builtinTag.length)
       : "p:" + n.id;
 export const isCustomPropertyGroup = (n?: Node) => n?.metaSource === groupTag + "custom";
+/** A new definition cannot belong to a read-only system field. If the user
+ * invokes Add anywhere on a protected row (or on a stale/empty scope), offer
+ * the ordinary custom group, or the bare root of a type template. This is
+ * only for new nodes; validation of existing/moved definitions stays strict. */
+export function propertyCreationParent(nodes: readonly Node[], requested: string | null): string | null {
+  const target = requested ? nodes.find(n=>n.id===requested) : undefined;
+  if (target && (!isProtectedPropertyRow(target) || isCustomPropertyGroup(target))) return target.id;
+  return nodes.find(isCustomPropertyGroup)?.id ?? null;
+}
+
 function fixedPrefix(definitions: PropertyDefinition[]) {
   const ids = definitionEntries(definitions).map(({ definition }) => definition.id);
   let prefix = "@properties:";
@@ -295,48 +357,55 @@ export function makePropertyTree(
     props: [],
     ...extra,
   });
-  const groups = builtInGroups(original, semantics, canReadAudit);
-  propertyGroupIds.forEach((key, i) => {
-    const group = prefix + "group:" + key;
-    nodes.push(
-      node(group, null, "category", groupNames[i], i, {
-        metaSource: groupTag + key,
-        dataTranslations: [variants(groupNames[i])],
-      }),
-    );
-    Object.entries(groups[i]).forEach(([key, label], order) =>
+  const locked = isLockedPropertySource(original);
+  function append(defs: PropertyDefinition[], parent: string | null) {
+    defs.forEach((d, order) => {
       nodes.push(
-        node(prefix + "field:" + key, group, "item", label, order, {
-          metaSource: builtinTag + key,
-          dataTranslations: [variants(label)],
+        node(d.id, parent, "item", d.name, order, {
+          props: propsFor(d),
+          ...(locked ? { metaSource: builtinTag + "p:" + d.id } : {}),
+          dataTranslations: d.dataTranslations,
         }),
-      ),
-    );
-    const locked = isLockedPropertySource(original);
-    if (key === (locked ? "treeType" : "custom") && !isMetaTree(original)) {
-      function append(defs: PropertyDefinition[], parent: string) {
-        defs.forEach((d, order) => {
-          nodes.push(
-            node(d.id, parent, "item", d.name, order, {
-              props: propsFor(d),
-              ...(locked ? { metaSource: builtinTag + "p:" + d.id } : {}),
-              dataTranslations: d.dataTranslations,
-            }),
-          );
-          append(d.children, d.id);
-        });
+      );
+      append(d.children, d.id);
+    });
+  }
+  // An editable type template consists of its definitions alone. It does not
+  // contain inherited fields, artificial headings or a "custom" group.
+  if (isTypePropertySource(original) && !locked) append(definitions,null);
+  else {
+    const groups = builtInGroups(original, semantics, canReadAudit);
+    propertyGroupIds.forEach((key, i) => {
+      if (isTypePropertySource(original) && key !== "treeType") return;
+      const group = prefix + "group:" + key;
+      nodes.push(
+        node(group, null, "category", groupNames[i], i, {
+          metaSource: groupTag + key,
+          dataTranslations: [variants(groupNames[i])],
+        }),
+      );
+      Object.entries(groups[i]).forEach(([key, label], order) =>
+        nodes.push(
+          node(prefix + "field:" + key, group, "item", label, order, {
+            metaSource: builtinTag + key,
+            props: builtinPropertyMetadata(original, key),
+            dataTranslations: [variants(label)],
+          }),
+        ),
+      );
+      if (key === (locked ? "treeType" : "custom")) {
+        if (original.id === canonicalPropertySourceId || typePropertySourceId(original.id) === "properties") {
+          const ordinary = definitions.filter(d => !propertyViewIds.has(d.id));
+          append(ordinary, group);
+          const display = prefix + "group:" + propertyViewGroupId;
+          nodes.push(node(display, group, "category", messages.showProperties, ordinary.length, {
+            metaSource: groupTag + propertyViewGroupId, dataTranslations: [variants(messages.showProperties)],
+          }));
+          append(definitions.filter(d => propertyViewIds.has(d.id)), display);
+        } else append(definitions, group);
       }
-      if (original.id === canonicalPropertySourceId) {
-        const ordinary = definitions.filter(d => !propertyViewIds.has(d.id));
-        append(ordinary, group);
-        const display = prefix + "group:" + propertyViewGroupId;
-        nodes.push(node(display, group, "category", messages.showProperties, ordinary.length, {
-          metaSource: groupTag + propertyViewGroupId, dataTranslations: [variants(messages.showProperties)],
-        }));
-        append(definitions.filter(d => propertyViewIds.has(d.id)), display);
-      } else append(definitions, group);
-    }
-  });
+    });
+  }
   return {
     id: propertyTreePrefix + original.id,
     owner: original.owner,
@@ -372,20 +441,64 @@ function equalFixed(a: Node, b: Node) {
     !b.description
   );
 }
-export function preparePropertyRows(before: readonly Node[], after: Node[]): Node[] {
-  const fixed = before.filter(isProtectedPropertyRow),
-    byId = new Map(after.map((n) => [n.id, n]));
+/** Old type drafts had protected semantic groups around editable definitions.
+ * Keep actual definition IDs, values and nesting when lifting their roots. */
+export function migrateTypeTemplateRows(nodes: Node[]) {
+  const group = nodes.find(isCustomPropertyGroup);
+  if (!group) return nodes;
+  return nodes.filter(n=>!isProtectedPropertyRow(n)).map(n=>n.parentId===group.id?{...n,parentId:null}:n);
+}
+/** Validate newly entered option lists before they become property-tree rows.
+ * An existing invalid recovery draft can still be opened and repaired. */
+export function propertyRowDuplicateAllowedValue(node: Node): string | undefined {
+  if (isProtectedPropertyRow(node)) return;
+  const type = canonicalPropertyType(node.props.find(p=>p.id===propertyMeta.type)?.value);
+  if (!hasPropertyOptions(type)) return;
+  return duplicateAllowedValue(node.props.find(p=>p.id===propertyMeta.options)?.value ?? "");
+}
+export function validatePropertyRowOptionChanges(before: readonly Node[], after: readonly Node[]) {
+  const prior = new Map(before.map(node=>[node.id,node]));
+  const field = (node: Node | undefined,id: string) => node?.props.find(p=>p.id===id)?.value;
+  for (const node of after) {
+    const old = prior.get(node.id);
+    if ((!old || field(old,propertyMeta.type)!==field(node,propertyMeta.type) ||
+      field(old,propertyMeta.options)!==field(node,propertyMeta.options)) &&
+      propertyRowDuplicateAllowedValue(node)!==undefined)
+      throw Error(messages.allowedValuesMustBeUnique);
+  }
+}
+/** Older editable drafts stored explanatory field captions as metadata names.
+ * Migrate only the known built-in IDs with their exact old name, preserving
+ * values, translations, and all protected-row checks. */
+function shortPropertyMetadataCaptions(node: Node): Node {
+  let changed = false;
+  const props = node.props.map(prop => {
+    const name = prop.id === propertyMeta.options && prop.name === messages.allowedValuesOnePerLine
+      ? messages.propertyAllowedValuesShort
+      : prop.id === propertyMeta.readonly && prop.name === messages.readOnlyValueUpdatesAutomatically
+        ? messages.systemReadOnly : prop.name;
+    if (name === prop.name) return prop;
+    changed = true;
+    return { ...prop, name };
+  });
+  return changed ? { ...node, props } : node;
+}
+export function preparePropertyRows(before: readonly Node[], after: Node[], rootTemplate = false): Node[] {
+  const fixed = before.filter(isProtectedPropertyRow).map(shortPropertyMetadataCaptions);
+  after = after.map(shortPropertyMetadataCaptions);
+  const byId = new Map(after.map((n) => [n.id, n]));
   for (const n of fixed) {
     const next = byId.get(n.id);
     if (!next || !equalFixed(n, next)) throw Error(messages.propertyTreeFixedRows);
   }
   const group = fixed.find(isCustomPropertyGroup);
-  if (!group) throw Error(messages.invalidPropertyDefinitions);
+  if (!group && !rootTemplate) throw Error(messages.invalidPropertyDefinitions);
+  const root = group?.id ?? null;
   const protectedIds = new Set(fixed.map((n) => n.id));
   const normalized = after.map((n) =>
     protectedIds.has(n.id)
       ? n
-      : { ...n, kind: "item" as const, levelId: undefined, parentId: n.parentId || group.id },
+      : { ...n, kind: "item" as const, levelId: undefined, parentId: n.parentId || root },
   );
   const lookup = new Map(normalized.map((n) => [n.id, n]));
   for (const n of normalized) {
@@ -393,7 +506,7 @@ export function preparePropertyRows(before: readonly Node[], after: Node[]): Nod
     if (n.shortcutTo || n.metaSource || n.image) throw Error(messages.propertyTreeOnlyDefinitions);
     let p = n.parentId,
       seen = new Set<string>();
-    while (p !== group.id) {
+    while (p !== root) {
       if (!p || seen.has(p) || protectedIds.has(p) || !lookup.has(p))
         throw Error(messages.propertyTreeOnlyDefinitions);
       seen.add(p);
@@ -425,14 +538,15 @@ export function restoreLockedPropertyRows(fresh: Tree, stored: Tree): Node[] {
   // Old canonical drafts predate the structural display heading. It carries
   // no values, so restoring the prior field edits is lossless.
   const comparable = fresh.nodes.filter(node =>
-    node.metaSource !== groupTag + propertyViewGroupId || prior.has(node.id));
+    (node.metaSource !== groupTag + propertyViewGroupId &&
+     propertyRowKey(node)!=="p:"+propertyMeta.multiple) || prior.has(node.id));
   if (fresh.id !== stored.id || comparable.length !== prior.size ||
       comparable.some((node) => !prior.has(node.id))) {
     throw Error(messages.theOriginalTreeHasChangedRestoreThe);
   }
   const normalized = normalizeProperties(fresh.nodes.map((node) => {
     if (!propertyRowKey(node)) return node;
-    const edits = prior.get(node.id)!.props.filter((prop) => propertyViewIds.has(prop.id));
+    const edits = prior.get(node.id)?.props.filter((prop) => propertyViewIds.has(prop.id))??[];
     return {
       ...node,
       props: [...node.props.filter((prop) => !edits.some((edit) => edit.id === prop.id)), ...edits],
@@ -449,9 +563,11 @@ export function propertyDefinitionsFromTree(projected: Tree, original: Tree) {
   const baseline = makePropertyTree(original, "content", false, (s) => s);
   // The generated tree's actual group IDs depend only on original definition IDs.
   const group = projected.nodes.find(isCustomPropertyGroup);
-  if (!group || group.id !== baseline.nodes.find(isCustomPropertyGroup)?.id)
+  const rootTemplate = isTypePropertySource(original) && !isLockedPropertySource(original);
+  if (!rootTemplate && (!group || group.id !== baseline.nodes.find(isCustomPropertyGroup)?.id))
     throw Error(messages.invalidPropertyDefinitions);
-  function read(parent: string): PropertyDefinition[] {
+  if (rootTemplate) preparePropertyRows([],projected.nodes,true);
+  function read(parent: string | null): PropertyDefinition[] {
     return children(projected.nodes, parent).map((n) => {
       if (isProtectedPropertyRow(n) || n.shortcutTo)
         throw Error(messages.propertyTreeOnlyDefinitions);
@@ -471,18 +587,19 @@ export function propertyDefinitionsFromTree(projected: Tree, original: Tree) {
         id: n.id,
         name: n.name,
         type,
-        options: type === "select" ? lines(p(propertyMeta.options)) : [],
+        options: hasPropertyOptions(type) ? lines(p(propertyMeta.options)) : [],
         children: fields,
         ...(mode ? { defaultMode: mode, defaultValue: p(propertyMeta.defaultValue) } : {}),
         readOnly: p(propertyMeta.readonly) === "yes",
         required: p(propertyMeta.required) === "yes",
+        multiple: p(propertyMeta.multiple) === "yes",
         translatable: p(propertyMeta.translatable) === "yes",
         levelIds: lines(p(propertyMeta.levels)).length ? lines(p(propertyMeta.levels)) : undefined,
         dataTranslations: n.dataTranslations ?? prior?.dataTranslations,
       };
     });
   }
-  const definitions = validateDefinitions(read(group.id), original.propertyDefinitions);
+  const definitions = validateDefinitions(read(rootTemplate ? null : group!.id), original.propertyDefinitions);
   validatePropertyLevels(definitions, original.nodeLevels);
   return definitions;
 }
@@ -521,7 +638,10 @@ export function applyPropertyTree(original: Tree, projected: Tree): Tree {
     }
     return { ...n, props: build(definitions) };
   });
-  const nodes = normalizeProperties(rows, definitions);
-  validateRequiredPropertyChanges(nodes, original.nodes, definitions);
+  const own = isMetaTree(original) ? rows.filter(node=>!node.id.startsWith("shared:")) : rows;
+  const normalized = normalizeProperties(own, definitions);
+  validateRequiredPropertyChanges(normalized, original.nodes, definitions);
+  const byId = new Map(normalized.map(node=>[node.id,node]));
+  const nodes = rows.map(node => byId.get(node.id) ?? node);
   return { ...original, nodes, propertyDefinitions: definitions };
 }

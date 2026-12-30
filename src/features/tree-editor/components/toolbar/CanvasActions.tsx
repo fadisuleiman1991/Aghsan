@@ -33,13 +33,19 @@ export default function CanvasActions({
     closedShortcutGroups,
     showAllShortcutGroups,
     searchActive,
-    canEdit,
+    projectedFilteredHierarchy,
+    filterContextIds,
+    filterBranchIds,
+    filterExpanded,
+    setFilteredBranchesOpen,
+    canEdit,selectionOnly,
     multiIds,
     setMultiIds,
     view,
     scope,
     setScope,
     setSelected,
+    markNavigation,
     levelNodes,
     visibleRows,
     outlineRows,
@@ -50,7 +56,8 @@ export default function CanvasActions({
   } = useWorkspace();
   const checkbox = useRef<HTMLInputElement>(null);
   const entry = useDirectEntry();
-  const selectionEnabled = canEdit && !entry?.active && part !== "view";
+  const canSelect=canEdit||selectionOnly;
+  const selectionEnabled = canSelect && !entry?.active && part !== "view";
   const showSelection = part !== "view" && (fullscreen || selectionEnabled);
   const showViewTools = part !== "selection";
   const showParent = !flatShortcutView && showViewTools && (view === "grid" || view === "slides");
@@ -59,24 +66,25 @@ export default function CanvasActions({
     (!flatShortcutView || groupedShortcutView) &&
     showViewTools &&
     (view === "tree" || view === "table");
-  const available = !showSelection || !canEdit
+  const available = (!showSelection || !canSelect
     ? []
     : view === "tree"
       ? outlineRows.map(({ node }) => node)
       : view === "table"
         ? visibleRows.map(({ node }) => node)
-        : levelNodes;
+        : levelNodes).filter(node=>!filterContextIds?.has(node.id));
   const selectedCount = available.filter((n) => multiIds.has(n.id)).length;
   const allSelected = available.length > 0 && selectedCount === available.length;
   const branches = groupedShortcutView
     ? shortcutGroupParents
-    : branchIds(showExpansion ? (tree?.nodes ?? []) : []);
-  const allExpanded =
-    branches.size > 0 &&
-    [...branches].every((id) =>
-      groupedShortcutView ? !closedShortcutGroups?.has(id) : expanded.has(id),
+    : projectedFilteredHierarchy ? (filterBranchIds??new Set<string>()) : branchIds(showExpansion ? (tree?.nodes ?? []) : []);
+  // A mixed hierarchy should collapse first. Only a fully closed hierarchy
+  // should offer Expand all, regardless of which projection owns disclosure.
+  const anyExpanded =
+    [...branches].some((id) =>
+      groupedShortcutView ? !closedShortcutGroups?.has(id) : projectedFilteredHierarchy ? !!filterExpanded?.has(id) : expanded.has(id),
     );
-  const expansionBlock = groupedShortcutView
+  const expansionBlock = groupedShortcutView || projectedFilteredHierarchy
     ? null
     : hierarchyExpansionBlock(view, favoritesOnly, sortActive, searchActive);
   const expansionBlockReason =
@@ -86,18 +94,21 @@ export default function CanvasActions({
         ? messages.columnSortingOrFilteringIsActiveAll
         : null;
   const levelActionLabel = $tr(
-    showParent ? messages.previousLevel : allExpanded ? messages.collapseAll : messages.expandAll,
+    showParent ? messages.previousLevel : anyExpanded ? messages.collapseAll : messages.expandAll,
   );
-  const LevelIcon = showParent ? ChevronUp : allExpanded ? ChevronsDownUp : ChevronsUpDown;
+  const LevelIcon = showParent ? ChevronUp : anyExpanded ? ChevronsDownUp : ChevronsUpDown;
   function changeLevel() {
     if (showParent) {
       if (!parent) return;
+      markNavigation?.();
       setScope(parent.parentId);
       setSelected(parent.id);
     } else if (groupedShortcutView) {
-      showAllShortcutGroups(!allExpanded);
+      showAllShortcutGroups(!anyExpanded);
+    } else if (projectedFilteredHierarchy) {
+      setFilteredBranchesOpen?.(!anyExpanded);
     } else if (!expansionBlockReason) {
-      setExpanded(allExpanded ? new Set() : branches);
+      setExpanded(anyExpanded ? new Set() : branches);
     }
   }
 
@@ -137,7 +148,7 @@ export default function CanvasActions({
           data-level-action={showParent ? "parent" : "expand"}
           disabled={showParent ? !parent : !!expansionBlockReason}
           title={!showParent && expansionBlockReason ? $tr(expansionBlockReason) : levelActionLabel}
-          aria-expanded={showParent ? undefined : allExpanded}
+          aria-expanded={showParent ? undefined : anyExpanded}
           aria-label={levelActionLabel}
           onClick={changeLevel}
         >
@@ -146,7 +157,7 @@ export default function CanvasActions({
         </button>
       )}
       {showViewTools && shows("formatting") && <ViewFormatControl labeled={labeled} />}
-      {showViewTools && <DirectEntryToggle keepVisible={fullscreen} />}
+      {showViewTools && (view !== "grid" && view !== "slides") && <DirectEntryToggle keepVisible={fullscreen} />}
     </div>
   );
 }

@@ -13,7 +13,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mem=new Map();globalThis.localStorage={get length(){return mem.size},key:i=>[...mem.keys()][i],getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
 globalThis.window=new EventTarget();
 const {SettingsStore,useSettings,useSavedState}=await import('../src/features/preferences/settings-store.tsx');
+const {applyPreferenceReset,preferenceResetItems,treePreferenceResetItems}=await import('../src/shared/preferences/reset-preferences.ts');
 const {validPreferenceKey,validatePreferenceValue}=await import('../src/shared/preferences/preference-keys.ts');
+assert.equal(validPreferenceKey('tree:t:logicExpressions'),true);assert.equal(JSON.parse(validatePreferenceValue([{name:'check',expression:'TRUE',localizedName:{source:'check',variants:{ar:'تحقق',de:'Prüfung'}}}],'tree:t:logicExpressions'))[0].localizedName.variants.de,'Prüfung');assert.deepEqual(JSON.parse(validatePreferenceValue([{name:'check',expression:'TRUE'}],'tree:t:logicExpressions')),[{name:'check',expression:'TRUE'}]);assert.throws(()=>validatePreferenceValue([{name:'x',expression:4}],'tree:t:logicExpressions'));
+
 const {useNodeFavorites}=await import('../src/features/tree-editor/hooks/useNodeFavorites.ts');
 const favoritesKey='tree:t:favorites',answersKey='tree:t:quizAnswers',effectsKey='tree:t:taskEffects';
 assert(validPreferenceKey(favoritesKey));assert(validPreferenceKey(answersKey));assert(validPreferenceKey(effectsKey));
@@ -26,7 +29,7 @@ assert.throws(()=>validatePreferenceValue({strikeDone:true,redBlocked:'no'},effe
 const favoritesFixture={id:'t',visibility:'public',owner:'v',nodes:[{id:'a',kind:'category'},{id:'tree:b',kind:'item'}]};
 let owner='u',store,columns,updateColumns,favorites;
 const remote={u:{},v:{'account:library':'type'}};
-globalThis.fetch=async(_url,options)=>{if(!options?.method)return Response.json({owner,values:structuredClone(remote[owner])});const b=JSON.parse(options.body);assert.equal(b.owner,owner);if(b.action==='reset')remote[owner]={};else if(b.action==='resetTree'){for(const k of Object.keys(remote[owner]))if(k.startsWith('tree:'+b.treeId+':'))delete remote[owner][k];}else remote[owner][b.key]=b.value;return Response.json({ok:true});};
+globalThis.fetch=async(_url,options)=>{if(!options?.method)return Response.json({owner,values:structuredClone(remote[owner])});const b=JSON.parse(options.body);assert.equal(b.owner,owner);if(b.action==='reset'||b.action==='resetTree')remote[owner]=applyPreferenceReset(remote[owner],b.selection,b.treeId);else remote[owner][b.key]=b.value;return Response.json({ok:true});};
 function Probe(){store=useSettings();[columns,updateColumns]=useSavedState('tree:t:columns',{pinned:['name']});favorites=useNodeFavorites(favoritesFixture,owner);return null;}
 let instance;await act(async()=>{instance=create(React.createElement(SettingsStore,null,React.createElement(Probe)));});
 await act(async()=>store.load('u'));
@@ -35,10 +38,20 @@ await act(async()=>{await new Promise(r=>setTimeout(r,450));});
 assert.deepEqual(remote.u['tree:t:columns'].pinned,['name','color']);assert.equal(remote.u['account:locale'].language,'de');assert.deepEqual(remote.u[favoritesKey],['tree:b']);
 owner='v';await act(async()=>store.load('v'));assert.deepEqual(columns.pinned,['name']);assert.equal(store.values['account:library'],'type');assert.equal(favorites.ids.size,0,'foreign account cannot see the previous account favorites');
 owner='u';await act(async()=>store.load('u'));assert.deepEqual(columns.pinned,['name','color']);assert(favorites.ids.has('tree:b'),'favorite reloads for its account');
-await act(async()=>{store.set('tree:t:cardFaces',{front:[]});store.set('tree:t2:columns',{pinned:['color']});store.set('account:library','visibility');await store.resetTree('t');});
+await act(async()=>{store.set('tree:t:cardFaces',{front:[]});store.set('tree:t2:columns',{pinned:['color']});store.set('account:library','visibility');await store.resetTree('t',treePreferenceResetItems);});
 await act(async()=>{await new Promise(r=>setTimeout(r,450));});
 assert.deepEqual(columns.pinned,['name']);assert.equal(remote.u['tree:t:columns'],undefined);assert.equal(remote.u['tree:t:cardFaces'],undefined);assert.deepEqual(remote.u['tree:t2:columns'],{pinned:['color']});assert.equal(remote.u['account:locale'].language,'de');assert.equal(remote.u['account:library'],'visibility');
-await act(async()=>{store.set('account:library','visibility');await store.reset();});
+await act(async()=>{
+  store.set('tree:t:favorites',['a']);
+  store.set('tree:t:columns',{pinned:['name','color']});
+  store.set('tree:t:logicExpressions',[{name:'saved',expression:'TRUE'}]);
+  await store.resetTree('t',['columns']);
+});
+assert.deepEqual(store.values['tree:t:favorites'],['a']);
+assert.equal(store.values['tree:t:columns'],undefined);
+assert.deepEqual(remote.u['tree:t:logicExpressions'],[{name:'saved',expression:'TRUE'}]);
+assert.deepEqual(remote.u['tree:t2:columns'],{pinned:['color']});
+await act(async()=>{store.set('account:library','visibility');await store.reset(preferenceResetItems);});
 await act(async()=>{await new Promise(r=>setTimeout(r,450));});
 assert.deepEqual(remote.u,{});assert.equal(remote.v['account:library'],'type');assert.deepEqual(columns.pinned,['name']);
 await act(async()=>instance.unmount());
@@ -53,6 +66,10 @@ const outlineFormat={density:'compact',spacing:'wide',guides:true};
 const slideFormat={counter:false,image:'cover',transition:true};
 assert(validPreferenceKey(outlineKey));assert(validPreferenceKey(slidesKey));
 assert.deepEqual(JSON.parse(validatePreferenceValue(outlineFormat,outlineKey)),outlineFormat);
+assert.deepEqual(JSON.parse(validatePreferenceValue({...outlineFormat,filteredHierarchy:true},outlineKey)),{...outlineFormat,filteredHierarchy:true});
+assert.throws(()=>validatePreferenceValue({...outlineFormat,filteredHierarchy:"true"},outlineKey));
+assert.deepEqual(JSON.parse(validatePreferenceValue({...outlineFormat,sortWithinTree:true},outlineKey)),{...outlineFormat,sortWithinTree:true});
+assert.throws(()=>validatePreferenceValue({...outlineFormat,sortWithinTree:"true"},outlineKey));
 assert.deepEqual(JSON.parse(validatePreferenceValue(slideFormat,slidesKey)),slideFormat);
 assert.throws(()=>validatePreferenceValue({...outlineFormat,spacing:'invalid'},outlineKey));
 assert.throws(()=>validatePreferenceValue({...slideFormat,transition:'off'},slidesKey));
@@ -98,7 +115,15 @@ globalThis.location={hash:''};
 globalThis.document = menuDocument({documentElement:{lang:'ar',dir:'rtl',dataset:{}},title:''});
 let failSave=false,failLoad=false,putCount=0,controller;
 const source={...tree,type:'content',folder:null,color:'#73dcc5',visibility:'private',updated:1,nodes:[],propertyDefinitions:[]};
+let lifecycleStates=null,lifecycleOwner='u',lifecycleHold=null;
 globalThis.fetch=async(url,options)=>{
+ if(url==='/api/workspace'&&options?.body&&JSON.parse(options.body).action==='draftLifecycle'&&lifecycleStates!==null){
+   const request=JSON.parse(options.body), captured=lifecycleOwner;
+   const result={owner:captured,trees:request.treeIds.map(id=>({id,state:lifecycleStates[id]??'unavailable'})),types:request.typeIds.map(id=>({id,state:'unavailable'}))};
+   if(lifecycleHold&&captured==='u'){const wait=lifecycleHold;lifecycleHold=null;return wait.then(()=>Response.json(result));}
+   if(lifecycleStates.fail)return Response.json({error:'offline'},{status:503});
+   return Response.json(result);
+ }
  if(url==='/api/workspace')return Response.json({user:{id:'u',email:'test@example.test',role:'user',must_change:0},trees:[],folders:[],types:[]});
  if(url==='/api/preferences')return Response.json(options?.method?{ok:true}:{owner:'u',values:{}});
  if(url==='/api/trees'&&options?.method==='PUT'){putCount++;return Response.json(failSave?{error:messages.saveConflict}:{version:4},{status:failSave?409:200});}
@@ -189,6 +214,71 @@ await act(async()=>controller.setLanguage('ar'));
 assert.equal(controller.notice, messages.treeSaved);
 console.log('PASS workspace notifications: API and draft errors, successful save, and live retranslation across AR/EN/DE');
 console.log('PASS update: draft committed before reload, no server save or leave prompt, failed draft preserves editing');
+// Actual controller list/purge: archive hides the tree and its property draft,
+// restoration reveals both, only confirmed deletion prunes this account,
+// and an older reply cannot delete after the signed-in account changes.
+for(const id of ['active-life','archived-life','property_tree_archived-life','deleted-life','property_tree_deleted-life','legacy-missing','stale-life','meta_u'])
+  await saveDraft('u',{...source,id,name:id});
+await saveDraft('v',{...source,id:'deleted-life',owner:'v'});
+lifecycleStates={'active-life':'active','archived-life':'archived','deleted-life':'deleted','stale-life':'active'};
+const reopenDrafts=async()=>{await act(async()=>controller.setModal(null));await act(async()=>{controller.setDraftTreeId(null);controller.setModal('drafts');});};
+await reopenDrafts();
+const shown=()=>new Set(controller.draftItems.map(d=>d.treeId));
+assert(shown().has('active-life'));assert(shown().has('meta_u'));assert(shown().has('legacy-missing'));
+assert.equal(controller.draftStatuses.get('legacy-missing'),'unavailable');
+for(const id of ['archived-life','property_tree_archived-life','deleted-life','property_tree_deleted-life'])assert(!shown().has(id));
+assert(rows.has('u:archived-life')&&rows.has('u:property_tree_archived-life'),'archival must never delete either draft');
+assert(!rows.has('u:deleted-life')&&!rows.has('u:property_tree_deleted-life'),'receipt purges normal and projected drafts');
+assert(rows.has('v:deleted-life'),'other account draft is unaffected');
+lifecycleStates.fail=true;await reopenDrafts();
+assert(!shown().has('archived-life'),'a failed check must not unarchive a previously confirmed archived draft');
+assert(rows.has('u:legacy-missing')&&rows.has('u:active-life'),'failed check never deletes unknown drafts');
+lifecycleStates.fail=false;lifecycleStates['archived-life']='active';await reopenDrafts();
+assert(shown().has('archived-life')&&shown().has('property_tree_archived-life'),'unarchive reveals preserved drafts');
+// A direct successful deletion clears the local drafts even without a new
+// network result, including a queued autosave for the same source.
+await saveDraft('u',{...source,id:'direct-deleted',name:'Direct deleted'});
+await saveDraft('u',{...source,id:'property_tree_direct-deleted',name:'Direct deleted projection'});
+await act(async()=>controller.clearDeletedTreeDrafts('u','direct-deleted'));
+assert(!rows.has('u:direct-deleted')&&!rows.has('u:property_tree_direct-deleted'));
+// A Main Library recovery draft must not resurrect foreign collaboration
+// metadata after permission changes. The owner fingerprint can remain equal.
+{
+ const node=(id,name,extra={})=>({id,name,kind:'item',parentId:null,props:[],image:'',description:'',color:'#abcdef',order:0,...extra});
+ const revoked=node('shared:revoked','Revoked title',{metaPermissionReceived:[{name:'Previous owner',role:'read'}]});
+ const authorized=node('shared:current','Current shared title',{metaPermissionReceived:[{name:'Current owner',role:'read'}]});
+ const original=node('tree:own','Owned',{metaPermissionGiven:[{name:'Former collaborator',role:'read'}],metaNodeCount:1});
+ const prior={...source,id:'meta_u',metaSnapshot:'same-own-fingerprint',nodes:[original,revoked]};
+ const local={...prior,nodes:[{...original,description:'Staged annotation'},revoked]};
+ const fresh={...prior,nodes:[{...original,metaPermissionGiven:[{name:'Current collaborator',role:'edit'}],metaNodeCount:1},authorized]};
+ await saveDraft('u',local);
+ const stored=rows.get('u:meta_u');
+ assert(!stored.tree.nodes.some(n=>n.id===revoked.id));
+ assert.equal(stored.tree.nodes[0].metaPermissionGiven,undefined);
+ // Model a legacy IndexedDB draft created before collaboration rows were
+ // excluded. Restore must be secure even with an older saved payload.
+ const legacy={...stored,tree:local};rows.set('u:meta_u',legacy);
+ const before=globalThis.fetch;
+ globalThis.fetch=async(url,options)=>url==='/api/meta'&&!options?.body?Response.json(fresh):before(url,options);
+ try{
+  await act(async()=>{controller.setTree(null);controller.setDirty(false);});
+  const recovery=(await listDrafts('u')).find(d=>d.treeId==='meta_u');
+  await act(async()=>controller.restoreDraft(recovery,false,true));
+  assert.equal(controller.tree.id,'meta_u');assert.equal(controller.dirty,true);
+  assert(!controller.tree.nodes.some(n=>n.id===revoked.id));
+  assert.deepEqual(controller.tree.nodes.find(n=>n.id===authorized.id),authorized);
+  assert.equal(controller.tree.nodes.find(n=>n.id==='tree:own').description,'Staged annotation');
+  assert.equal(controller.tree.nodes.find(n=>n.id==='tree:own').metaPermissionGiven[0].name,'Current collaborator');
+  await act(async()=>{controller.setDirty(false);controller.setTree(null);});
+ } finally {globalThis.fetch=before;}
+}
+lifecycleStates['stale-life']='deleted';let releaseLifecycle;lifecycleHold=new Promise(resolve=>{releaseLifecycle=resolve});
+await reopenDrafts();
+lifecycleOwner='v';await act(async()=>controller.setUser({id:'v',email:'v@test.example',role:'user',must_change:0}));
+await act(async()=>releaseLifecycle());
+assert(rows.has('u:stale-life'),'late response from old account cannot purge its draft');
+assert(controller.draftItems.every(d=>d.owner==='v'),'late response must not expose old account drafts');
+console.log('PASS draft lifecycle controller: archive/restore, durable proof, unknowns retained, projection and account isolation, stale request protection');
 await act(async()=>instance.unmount());
 console.log('PASS leave workflow: cancel preserves edits, draft persists before navigation, discard removes only current draft, failed Save blocks navigation, successful Save continues to requested tree');
 
@@ -279,7 +369,46 @@ assert.deepEqual(simple.shown.advanced,defaultInterfaceProfiles.shown.advanced);
 const advanced=changeInterfaceFeature(simple,'advanced','schema',false);
 assert.ok(!advanced.shown.advanced.includes('schema') && advanced.shown.simple.includes('schema'));
 assert.deepEqual(JSON.parse(validatePreferenceValue(advanced,interfaceProfileKey)),advanced);
-assert.deepEqual(normalizeInterfaceProfiles({active:'unknown',shown:{simple:['transfer','transfer','adminOverride']}}).shown.simple,['transfer']);
+assert.deepEqual(normalizeInterfaceProfiles({active:'unknown',shown:{simple:['transfer','transfer','adminOverride']}}).shown.simple,['transfer','expressions','inlineEditing']);
+const legacyProfile=normalizeInterfaceProfiles({active:"simple",shown:{simple:["favorites"],advanced:["schema"]}});
+assert.deepEqual(legacyProfile.shown.simple,["favorites","expressions","inlineEditing"]);
+assert.deepEqual(legacyProfile.shown.advanced,["schema","expressions","inlineEditing"]);
+const hiddenExpressions=changeInterfaceFeature(legacyProfile,"simple","expressions",false);
+assert.deepEqual(normalizeInterfaceProfiles(hiddenExpressions),hiddenExpressions);
+assert.deepEqual(JSON.parse(validatePreferenceValue(hiddenExpressions,interfaceProfileKey)),hiddenExpressions);
+assert(!hiddenExpressions.shown.simple.includes("expressions"));
+assert(hiddenExpressions.shown.advanced.includes("expressions"));
+const {parsePortableSettings,extractPortableSettings}=await import('../src/shared/preferences/portable-settings.ts');
+const portableProfile=extractPortableSettings({[interfaceProfileKey]:hiddenExpressions});
+assert.deepEqual(parsePortableSettings(portableProfile,"application").values.interfaceProfiles,hiddenExpressions);
+const oldPortableProfile=extractPortableSettings({[interfaceProfileKey]:{active:"simple",shown:{simple:["favorites"],advanced:["schema"]}}});
+assert.deepEqual(normalizeInterfaceProfiles(parsePortableSettings(oldPortableProfile,"application").values.interfaceProfiles),legacyProfile);
+const {default:InterfaceProfileSettings}=await import('../src/features/preferences/components/InterfaceProfileSettings.tsx');
+function ProfileSettingsProbe(){store=useSettings();return React.createElement(WorkspaceContext.Provider,{value:{$tr:x=>x}},React.createElement(InterfaceProfileSettings));}
+const priorFetch=globalThis.fetch;
+globalThis.fetch=ordinaryPreferenceFetch;
+remote.u[interfaceProfileKey]={active:"simple",shown:{simple:["favorites"],advanced:["schema"]}};
+const mountProfile=async()=>{await act(async()=>{instance=create(React.createElement(SettingsStore,null,React.createElement(ProfileSettingsProbe)));});await act(()=>store.load("u"));};
+await mountProfile();
+const profileInput=feature=>instance.root.findByProps({"data-interface-feature":feature});
+assert.equal(profileInput("inlineEditing").props.checked,true);
+await act(()=>profileInput("inlineEditing").props.onChange({currentTarget:{checked:false}}));
+await act(async()=>{await new Promise(r=>setTimeout(r,450));});
+assert.equal(remote.u[interfaceProfileKey].schemaVersion,1);
+assert.deepEqual(remote.u[interfaceProfileKey].shown.simple,["favorites","expressions"]);
+assert.deepEqual(remote.u[interfaceProfileKey].shown.advanced,["schema","expressions","inlineEditing"]);
+await act(()=>instance.unmount());
+await mountProfile();
+assert.equal(profileInput("inlineEditing").props.checked,false,"new explicit off survives provider and server reload");
+const restore=instance.root.findAllByType('button').find(button=>button.children.includes(messages.restoreInterfaceModes));
+await act(()=>restore.props.onClick());
+await act(async()=>{await new Promise(r=>setTimeout(r,450));});
+assert.deepEqual(remote.u[interfaceProfileKey].shown,defaultInterfaceProfiles.shown);
+assert.equal(remote.u[interfaceProfileKey].active,"simple","restore preserves active profile");
+await act(()=>instance.unmount());
+globalThis.fetch=priorFetch;
+
+
 
 assert.equal(validPreferenceKey('account:showArchivedLibrary'),true);
 assert.equal(validatePreferenceValue(true,'account:showArchivedLibrary'),'true');

@@ -17,8 +17,11 @@ export default function SlidesView({
     view,
     $tr,
     levelNodes,
+    levelOccurrences,
+    repeatedSortKey,
     slide,
     setSlide,
+    markNavigation,
     drag,
     setNodeDropTarget,
     finishNodeDrag,
@@ -32,14 +35,16 @@ export default function SlidesView({
   const { language } = usePreferences();
   const frame = useRef<HTMLDivElement>(null);
   const presentationActive = view === "slides";
-  const currentSlide = levelNodes[Math.max(0, Math.min(slide, levelNodes.length - 1))];
+  const displaySlides=repeatedSortKey?levelOccurrences:levelNodes.map(node=>({node,occurrence:undefined}));
+  const currentOccurrence=displaySlides[Math.max(0,Math.min(slide,displaySlides.length-1))];
+  const currentSlide=currentOccurrence?.node;
 
   const suppressSwipeClick = useSlideSwipe(
     frame,
     presentationActive && !!currentSlide,
     getLocale(language).direction === "rtl",
-    levelNodes.length,
-    setSlide,
+    displaySlides.length,
+    (next) => {markNavigation?.();setSlide(next);},
     drag,
   );
   const timer = useRef<ReturnType<typeof setInterval> | null>(null),
@@ -65,7 +70,7 @@ export default function SlidesView({
         stop();
         return;
       }
-      navigate.current((index) => Math.max(0, Math.min(levelNodes.length - 1, index + value)));
+      navigate.current((index) => Math.max(0, Math.min(displaySlides.length - 1, index + value)));
     }, 550);
   }
   useEffect(() => {
@@ -85,7 +90,7 @@ export default function SlidesView({
       document.removeEventListener("pointerup", stop);
       document.removeEventListener("pointercancel", stop);
     };
-  }, [view, levelNodes.length]);
+  }, [view, displaySlides.length]);
   const dragProps = (value: number) => ({
     "data-slide-direction": value,
     onDragOver: (e: React.DragEvent) => {
@@ -113,7 +118,7 @@ export default function SlidesView({
             setSlide((index) =>
               Math.max(
                 0,
-                Math.min(levelNodes.length - 1, index + (e.key === "ArrowLeft" ? 1 : -1)),
+                Math.min(displaySlides.length - 1, index + (e.key === "ArrowLeft" ? 1 : -1)),
               ),
             );
           }
@@ -127,6 +132,7 @@ export default function SlidesView({
           {currentSlide ? (
             <NodeCard
               node={currentSlide}
+              occurrence={currentOccurrence.occurrence}
               onShowDetails={onShowDetails}
               onOpenFullDetails={onShowDetails}
               inspector={false}
@@ -172,14 +178,14 @@ export default function SlidesView({
               title={$tr(messages.whileDraggingHoverOverTheArrowTo)}
               aria-label={$tr(messages.previousItem)}
               disabled={!currentSlide || slide === 0}
-              onClick={() => setSlide((s) => s - 1)}
+              onClick={() => {markNavigation?.();setSlide((s) => s - 1);}}
             >
               <ChevronRight />
             </button>
           </span>
           {slideFormat?.counter !== false && (
             <span className="slide-position-count">
-              {Math.min(slide + 1, levelNodes.length)} / {levelNodes.length}
+              {Math.min(slide + 1, displaySlides.length)} / {displaySlides.length}
             </span>
           )}
           <span {...dragProps(1)}>
@@ -188,8 +194,8 @@ export default function SlidesView({
               className="icon-button"
               title={$tr(messages.whileDraggingHoverOverTheArrowTo)}
               aria-label={$tr(messages.nextItem)}
-              disabled={!currentSlide || slide >= levelNodes.length - 1}
-              onClick={() => setSlide((s) => s + 1)}
+              disabled={!currentSlide || slide >= displaySlides.length - 1}
+              onClick={() => {markNavigation?.();setSlide((s) => s + 1);}}
             >
               <ChevronLeft />
             </button>

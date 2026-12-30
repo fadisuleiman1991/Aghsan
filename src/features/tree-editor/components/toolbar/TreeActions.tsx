@@ -9,15 +9,36 @@ import { managedShortcutProps } from "../../editor-shortcuts";
 import { useTreeCommandActions } from "../../hooks/useTreeCommandActions";
 import { useWorkspace } from "../../../../workspace/context";
 
+/** One ordinary tree-operations action shared by normal and fullscreen toolbars. */
+export function TreeOperationsControl({ iconOnly = false }: { iconOnly?: boolean }) {
+  const { $tr, tree, busy, setModal } = useWorkspace();
+  if (!tree) return null;
+  return (
+    <button
+      type="button"
+      className={iconOnly ? "icon-button tree-operations-action" : "button tree-operations-action"}
+      aria-label={$tr(messages.treeOperations)}
+      title={$tr(messages.treeOperations)}
+      disabled={busy}
+      onClick={() => setModal("treeOps")}
+    >
+      <Ellipsis size={18} />
+      {!iconOnly && <span>{$tr(messages.treeOperations)}</span>}
+    </button>
+  );
+}
+
 export default function TreeActions({
   labeled = false,
   layoutOptions,
   readOnlySystem = false,
-}: { labeled?: boolean; layoutOptions?: ReactNode; readOnlySystem?: boolean } = {}) {
+  operationsOverride,
+  fullscreenControl,
+}: { labeled?: boolean; layoutOptions?: ReactNode; readOnlySystem?: boolean; operationsOverride?: ReactNode; fullscreenControl?: ReactNode } = {}) {
   const {
     config: { shortcuts },
   } = useManagementConfig();
-  const { $tr, tree, setModal, canEdit, proposesEdits, busy, layoutHistory, openPropertyTree, propertySource } = useWorkspace();
+  const { $tr, tree, canEdit, proposesEdits, busy, layoutHistory, openPropertyTree, propertySource } = useWorkspace();
   const commands = useTreeCommandActions();
   if (!tree) return null;
   const showEditing = !readOnlySystem || !!layoutHistory;
@@ -81,20 +102,13 @@ export default function TreeActions({
           </button>
         </>
       )}
-      {layoutHistory ? (
+      {layoutHistory || readOnlySystem && layoutOptions ? (
         layoutOptions
-      ) : !readOnlySystem && (
-        <button
-          className="button tree-operations-action"
-          aria-label={$tr(messages.treeOperations)}
-          title={$tr(messages.treeOperations)}
-          disabled={busy}
-          onClick={() => setModal("treeOps")}
-        >
-          <Ellipsis size={18} />
-          <span>{$tr(messages.treeOperations)}</span>
-        </button>
+      ) : !readOnlySystem && operationsOverride === undefined && (
+        <TreeOperationsControl />
       )}
+      {operationsOverride}
+      {fullscreenControl}
       {advanced && !propertySource && openPropertyTree && (
         <button
           type="button"

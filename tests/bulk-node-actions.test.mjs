@@ -221,6 +221,51 @@ visualPreview.remove();
 assert.equal(movingLayer.removed,true);
 assert.equal(nativeImage.removed,true);
 console.log("PASS visual drag preview: maintains live row appearance, RTL, attached fallback and anchored pointer movement");
+// Studio image stays present in the shared carry used by both native mouse
+// and touch. The detached clone must not wait for lazy loading or lose srcset.
+const studioCard=visualElement("article",{className:"node-card",attributes:{"data-node-id":"second","data-card-studio-active":"true"}});
+const studioImage=visualElement("img",{className:"studio-media-image",currentSrc:"https://example.test/actual.png",attributes:{src:"https://example.test/old.png",srcset:"old.png 1x"}});
+function studioSelector(selector){return this.children.flatMap(child=>[child,...child.querySelectorAll(selector)]).filter(child=>selector==="*"||selector==="[data-node-id]"&&child.getAttribute("data-node-id")||selector==="img"&&child.tagName==="IMG");}
+studioCard.querySelectorAll=studioSelector;
+studioCard.cloneNode=()=>{const copy=visualElement("article",{className:"node-card",attributes:Object.fromEntries(studioCard.attributes)});copy.querySelectorAll=studioSelector;copy.appendChild(studioImage.cloneNode(true));return copy;};
+studioCard.ownerDocument=visualDoc;studioCard.closest=()=>null;studioCard.appendChild(studioImage);
+const studioCanvas=visualElement("div");studioCanvas.appendChild(studioCard);
+for(const dataTransfer of [undefined,{setDragImage(){}}]){
+ const carriedStudio=createBranchDragPreview(visualDoc,snapshot,{clientX:35,clientY:28,dataTransfer},n=>n.name,"4 nodes",{canvas:studioCanvas,anchorId:"second"});
+ const shell=visualBody.children.find(part=>part.className?.includes("shared-drag-carry")&&!part.removed);
+ const ghostCard=shell.children[0].children[0].children[0];
+ assert.equal(ghostCard.style.display,"flex");
+ assert.equal(ghostCard.children[0].loading,"eager");
+ assert.equal(ghostCard.children[0].src,studioImage.currentSrc);
+ assert.equal(ghostCard.children[0].getAttribute("srcset"),null);
+ carriedStudio.remove();
+}
+console.log("PASS Studio carry keeps loaded image for mouse and touch");
+// Ordinary front/back and compact/slide pictures must use the exact same
+// drag carry. Check frozen dimensions and object-fit rather than Studio-only
+// classes; user media can appear inside either face and with multiple images.
+for(const face of ["front","back"]){
+ studioCard.removeAttribute("data-card-studio-active");
+ studioCard.setAttribute("data-card-face",face);
+ studioImage.className="node-image";
+ studioImage.getBoundingClientRect=()=>({width:face==="front"?24:180,height:face==="front"?24:120});
+ visualDoc.defaultView.getComputedStyle=()=>({direction:"rtl",objectFit:face==="front"?"contain":"cover",objectPosition:"center",padding:"0px",margin:"0px"});
+ for(const dataTransfer of [undefined,{setDragImage(){}}]){
+  const preview=createBranchDragPreview(visualDoc,snapshot,{clientX:35,clientY:28,dataTransfer},n=>n.name,"4 nodes",{canvas:studioCanvas,anchorId:"second"});
+  const shell=visualBody.children.find(part=>part.className?.includes("shared-drag-carry")&&!part.removed);
+  const card=shell.children[0].children[0].children[0],image=card.children[0];
+  assert.equal(card.getAttribute("data-card-face"),face);
+  assert.equal(image.loading,"eager");
+  assert.equal(image.src,studioImage.currentSrc);
+  assert.equal(image.style.width,face==="front"?"24px":"180px");
+  assert.equal(image.style.height,face==="front"?"24px":"120px");
+  assert.equal(image.style.objectFit,face==="front"?"contain":"cover");
+  preview.remove();
+ }
+}
+console.log("PASS non-Studio front/back image carry retains tiny thumbnails and slide-cover sizing for mouse and touch");
+
+
 
 const newLeaf = { name: "Generated", kind: "item", color: "#343434", description: "" };
 const added = addToSelectedNodes(nodes, picked("b", "x"), newLeaf, "child", makeId);
@@ -420,6 +465,98 @@ assert.ok(!state.tree.nodes.some(({ id }) => ["b", "x", "c"].includes(id)));
 assert.ok(state.tree.nodes.some(({ id }) => id === "a"));
 await act(async () => state.undo());
 assert.deepEqual(state.tree.nodes, beforeCancel, "one undo restores the confirmed selection and descendants");
+
+// Representation edits from the real group form are one atomic operation.
+const { default: FieldMenu } = await import("../src/shared/ui/FieldMenu.tsx");
+async function changeSelectedRepresentation(ids, level) {
+  await act(async () => state.setMultiIds(picked(...ids)));
+  await start();
+  await click(messages.editSelected);
+  const title = diagram.root.findAllByType("label")
+    .find(label => label.props.className === "bulk-field-title" && label.children.includes(messages.representation));
+  await act(async () => title.findByType("input").props.onChange());
+  const menu = diagram.root.findAllByType(FieldMenu).find(node => node.props["aria-label"] === messages.representation);
+  await act(async () => menu.props.onValueChange(level));
+  await act(async () => diagram.root.findByType("form").props.onSubmit({ preventDefault() {} }));
+}
+const beforeRepresentation = state.tree.nodes;
+await changeSelectedRepresentation(["p", "a"], "item");
+assert.equal(state.tree.nodes, beforeRepresentation, "invalid final edge must reject the entire selection");
+assert.deepEqual(state.multiIds, picked("p", "a"));
+assert.ok(diagram.root.findByProps({role:"alert"}).children.join("").includes(messages.aCategoryCannotBePlacedUnderAn));
+await quit();
+await changeSelectedRepresentation(["p", "a", "b", "c", "d"], "item");
+assert.equal(state.ops, null);
+assert.ok(state.tree.nodes.filter(n=>["p","a","b","c","d","x"].includes(n.id)).every(n=>n.kind==="item"));
+assert.equal(state.tree.nodes.find(n=>n.id==="dest").kind,"category");
+assert.deepEqual(parents(state.tree.nodes, ["a", "b", "x"]), ["p", "p", "b"]);
+await act(async () => state.undo());
+assert.deepEqual(state.tree.nodes, beforeRepresentation, "a valid conversion of nested categories undoes in one step");
+
+const { default: RichTextField } = await import("../src/shared/ui/RichTextField.tsx");
+const oldRich = {text:"Existing",marks:[{start:0,end:8,italic:true}]};
+const otherRich = {text:"Existing",marks:[{start:0,end:8,bold:true}]};
+const replacement = {text:"New description",marks:[{start:0,end:3,bold:true,color:"#123456"}]};
+const richNodes = beforeRepresentation.map(n=>n.id==="a"||n.id==="b"||n.id==="c" ? {
+  ...n, description:oldRich.text, descriptionRichText:n.id==="b"?otherRich:oldRich
+}:n);
+await act(async()=>state.setTree({...state.tree,nodes:richNodes}));
+const descTitle = ()=>diagram.root.findAllByType("label").find(label =>
+  label.props.className==="bulk-field-title" && label.children.some(child=>typeof child==="string" && child.startsWith(messages.description)));
+const richField=()=>diagram.root.findAllByType(RichTextField).find(n=>n.props.label===messages.description);
+async function openDescription(ids) {
+  await act(async()=>state.setMultiIds(picked(...ids)));
+  await start();
+  await click(messages.editSelected);
+  assert.equal(richField(),undefined,"disabled-by-checkbox field must not mount a text editor");
+  await act(async()=>descTitle().findByType("input").props.onChange());
+  assert.ok(diagram.root.findAllByType("button").some(n=>n.props.className?.includes("rich-text-expand")),
+    "the shared description editor supplies its standard rich-text icon");
+}
+const submitBulk=()=>act(async()=>diagram.root.findByType("form").props.onSubmit({preventDefault(){}}));
+await openDescription(["a"]);
+assert.equal(richField().props.value,oldRich.text);
+assert.deepEqual(richField().props.doc,oldRich);
+await submitBulk();
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="a").descriptionRichText,oldRich);
+await openDescription(["a","c"]);
+assert.equal(richField().props.value,oldRich.text);
+assert.deepEqual(richField().props.doc,oldRich);
+await act(async()=>richField().props.onChange(replacement.text,replacement));
+await submitBulk();
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="a").descriptionRichText,replacement);
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="c").descriptionRichText,replacement);
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="b").descriptionRichText,otherRich);
+await act(async()=>state.undo());
+await openDescription(["a","b"]);
+assert.equal(richField().props.value,"","same text with different formatting counts as mixed");
+assert.equal(richField().props.doc,undefined);
+await act(async()=>richField().props.onChange(replacement.text,replacement));
+await act(async()=>descTitle().findByType("input").props.onChange());
+assert.equal(richField(),undefined);
+await submitBulk();
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="a").descriptionRichText,oldRich);
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="b").descriptionRichText,otherRich);
+await openDescription(["a","b"]);
+await act(async()=>richField().props.onChange(replacement.text,replacement));
+await quit();
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="a").descriptionRichText,oldRich);
+assert.deepEqual(state.tree.nodes.find(n=>n.id==="b").descriptionRichText,otherRich);
+await openDescription(["a","b"]);
+await act(async()=>richField().props.onChange("",undefined));
+await submitBulk();
+for(const id of ["a","b"]){
+  const n=state.tree.nodes.find(n=>n.id===id);
+  assert.equal(n.description,"");assert.equal(n.descriptionRichText,undefined);
+}
+await act(async()=>state.undo());
+await openDescription(["a"]);
+const staleTree={...state.tree,version:state.tree.version+1};
+await act(async()=>state.setTree(staleTree));
+assert.equal(richField().props.disabled,true);
+await submitBulk();
+assert.equal(state.tree,staleTree,"stale/disabled form cannot apply formatting");
+await quit();
 
 await act(async () => diagram.unmount());
 console.log("PASS bulk node actions: stable normalized branch groups, preparation safeguards, independent additions/copies, one-step undo, visible/hidden selection, multi-target paste, deduplicated node menu and expansion");

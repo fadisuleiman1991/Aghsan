@@ -1,3 +1,4 @@
+import { canonicalSystemGlyph } from "./system-glyphs";
 import { baseTypes, type Node, type Property } from "../../domain/trees/model";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
 import { catalog, messages as m } from "../../shared/i18n/translations";
@@ -44,12 +45,14 @@ export const interfaceLevelLabels = {
   "message-info": "interfaceInfoMessageLevel",
 } as const;
 export type InterfaceLevel = keyof typeof interfaceLevelLabels;
-export type SystemTreeKind = "interface" | "operations" | "code" | "tests";
+export type SystemTreeKind = "interface" | "operations" | "code" | "tests" | "permissions" | "users";
 export const systemTitles: Record<SystemTreeKind, string> = {
   interface: m.manageInterface,
   operations: m.systemSettingsOperations,
   code: m.manageCode,
   tests: m.manageTests,
+  permissions: m.permissionGroupsTree,
+  users: m.usersTree,
 };
 export type SettingKey = "theme" | "locale" | "motion" | "library";
 export type Binding =
@@ -83,7 +86,7 @@ const utilityDetail: Record<Utility, [string, string]> = {
   favorites: ["Star", m.systemOpFavorite],
   savedViews: ["Bookmark", m.systemOpViews],
   translation: ["Languages", m.systemOpTranslation],
-  results: ["ChartNoAxesColumn", m.systemOpResults],
+  results: ["ChartNoAxesColumnIncreasing", m.systemOpResults],
 };
 export const settings: [SettingKey, string, string, string][] = [
   ["theme", m.interfaceTheme, m.systemDescriptionTheme, "Palette"],
@@ -164,6 +167,7 @@ export function createSystemTreeBuilder(
       shortcutTo?: string;
     } = {},
   ) {
+    if (kind === "interface") glyph = canonicalSystemGlyph(glyph);
     const order = nextOrder.get(parentId) ?? 0;
     nextOrder.set(parentId, order + 1);
     const {
@@ -276,13 +280,13 @@ export function createSystemTreeBuilder(
   }
   // Secondary surfaces are actual tree links; they never acquire layout or setting
   // bindings from the original node. Clicking one reveals the canonical node.
-  function shortcut(id: string, parent: string, targetId: string, path: string, label?: string) {
+  function shortcut(id: string, parent: string, targetId: string, path: string, label?: string, occurrenceGlyph?: string) {
     const target = nodes.find(node => node.id === targetId);
     const entry = entries.get(targetId);
     if (!target || target.shortcutTo || !entry)
       throw new Error("Invalid system shortcut: " + id + " → " + targetId);
     return put(id, parent, false, label === undefined ? target.name : t(label),
-      target.description, entry.glyph, { path, shortcutTo: targetId });
+      target.description, occurrenceGlyph ?? entry.glyph, { path, shortcutTo: targetId });
   }
   function getNode(id: string) {
     const node = nodes.find(node => node.id === id);
@@ -392,6 +396,7 @@ export function createSystemTreeBuilder(
     dialogRoute,
     materializeDialogRoutes,
     shortcut,
+    nodeName: (id: string) => getNode(id).name,
     operation,
     setting,
     utilities,

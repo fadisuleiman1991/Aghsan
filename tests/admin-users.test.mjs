@@ -98,7 +98,14 @@ assert.equal((await find("TARGET@")).result.users[0].id, "target");
 const name = (await find("اسم تجريبي")).result.users[0];
 assert.deepEqual(name, {id:"target",displayName:"Name Example",arabicName:"اسم تجريبي",email:"target@example.test",role:"user",emailVerified:true,created:300,suspended:false,protected:false});
 assert.equal((await find("Name Exam")).result.users.length, 1);
+// Actual SQL endpoint: canonical accents and decomposed marks, not profile mutation.
+sqlite.prepare("UPDATE user_preferences SET value=? WHERE owner=? AND key=?").run(JSON.stringify({primaryName:"Mädchen Ação",arabicName:"أَمَل",followLanguage:true}),"target","account:displayProfile");
+for(const query of ["Madchen","MÄDCHEN","ACAO","أمل","امل","إمل"])assert.equal((await find(query)).result.users[0].id,"target",query);
+assert.equal((await find("Madchen")).result.users[0].displayName,"Mädchen Ação");
+sqlite.prepare("UPDATE user_preferences SET value=? WHERE owner=? AND key=?").run(JSON.stringify({primaryName:"Name Example",arabicName:"اسم تجريبي",followLanguage:true}),"target","account:displayProfile");
+
 assert.equal((await find("%")).result.users.length, 0);
+assert.equal((await find("\u0301")).result.total,0,"a marks-only query is not an empty directory request");
 assert(!JSON.stringify(first.result).includes(hash));
 
 const act = action => call(admins, "POST", admin, { id:"target", action });
@@ -153,7 +160,7 @@ assert.equal((await sendRecovery("user-0")).status,503);
 const loggedInTarget = (await call(auth,"POST","",credentials)).cookie;
 const prefsBefore = await call(prefs,"GET",loggedInTarget);
 assert.equal(prefsBefore.result.values[recoveryRequestKey],undefined);
-assert.equal((await call(prefs,"POST",loggedInTarget,{owner:"target",action:"reset"})).status,200);
+assert.equal((await call(prefs,"POST",loggedInTarget,{owner:"target",action:"reset",selection:(await import("../src/shared/preferences/reset-preferences.ts")).preferenceResetItems})).status,200);
 assert.equal((await adminSummary()).result.recoveryRequests,1);
 assert.equal((await sendRecovery("target",loggedInTarget)).status,403);
 
@@ -272,6 +279,18 @@ try {
   const parallel = await Promise.all([manualRecovery("user-3"), manualRecovery("user-3")]);
   assert.equal(parallel.filter(result => result.status === 200 && result.result.recoveryLink).length,1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM account_tokens WHERE user_id='user-3'").get().n,1);
+  const winner = parallel.find(result => result.status === 200 && result.result.recoveryLink);
+  const winningToken = winner.result.recoveryLink.match(/#reset=([a-f0-9]{64})/)[1];
+  const winningHash = await digest(winningToken);
+  assert.equal(sqlite.prepare("SELECT token FROM account_tokens WHERE user_id='user-3'").get().token,winningHash);
+  // A delayed concurrent request reaches the eligibility read after the winner
+  // committed; it must not rotate the returned link. A normal later request
+  // may deliberately rotate it (covered by user-2 above).
+  const {prepareManualRecoveryLink} = await import('../src/application/accounts/password-recovery.ts');
+  const record=JSON.parse(sqlite.prepare("SELECT value FROM user_preferences WHERE owner='user-3' AND key=?").get(recoveryRequestKey).value);
+  const delayed=await prepareManualRecoveryLink('user-3','https://local.example.test',record.lastAttemptedAt-1);
+  assert.equal(delayed.status,'busy');
+  assert.equal(sqlite.prepare("SELECT token FROM account_tokens WHERE user_id='user-3'").get().token,winningHash);
   assert.equal(manualMailCalls,0,"manual creation never calls the email provider");
 } finally {
   globalThis.fetch = fetchBefore;

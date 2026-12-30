@@ -3,7 +3,12 @@ import { exportRows } from "./export-scope";
 import { getLocale } from "../../shared/i18n/locales";
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
-import { formatNode, imageUrl, toTxt, type ExportSettings } from "./export-data";
+import { formatNodeRich, exportTemplateFor,exportedLinkProperties,imageUrl,toTxt,type ExportSettings } from "./export-data";
+
+import {richTextRuns,normalizeRichText,type RichText,type TextMark} from "../../domain/trees/rich-text";
+import {measureDocumentPlan} from "./document-format-plan";
+import {paginationSeparator} from "./document-pagination";
+import {sliceRichText} from "../../domain/trees/rich-template";
 
 const encoder = new TextEncoder();
 const W = 595,
@@ -201,6 +206,57 @@ export async function createArchivePdf(tree: Tree, options: ExportSettings) {
       y += size * 1.4;
     }
   }
+  async function rich(value:RichText,size:number,bold:boolean,depth:number,bullet:boolean){
+    const indent=Math.min(depth*10,width/3),available=width-indent;
+    const baseColor=bold?options.headingColor||dataColors.wordHeading:options.color;
+    type Style=Omit<TextMark,"start"|"end">;
+    type Piece={value:string;style:Style;width:number;size:number;};
+    function font(style:Style){const px=style.size??size;return (style.italic?"italic ":"")+((style.bold??bold)?"bold ":"")+px+"px "+(style.font??JSON.stringify(options.font))+", sans-serif";}
+    function piece(value:string,style:Style):Piece{ctx.font=font(style);return {value,style,width:ctx.measureText(value).width,size:style.size??size};}
+    const doc=normalizeRichText(value,value.text);
+    let offset=0;
+    for(const [lineIndex,line] of value.text.split("\n").entries()){
+      const start=offset;offset+=line.length+1;
+      const segment=sliceRichText(doc,start,start+line.length)??{text:line,marks:[]};
+      const runs=richTextRuns(segment);
+      const alignment=runs.find(r=>r.style.align)?.style.align??"start";
+      let pieces:Piece[]=[],used=0;
+      async function flush(){
+        const h=Math.max(size,...pieces.map(p=>p.size))*1.4;
+        if(y+h>H-margin)await next();
+        const extra=Math.max(0,available-used);
+        let cursor=x(indent+(alignment==="center"?extra/2:alignment==="end"?extra:0));
+        ctx.textAlign=options.rtl?"right":"left";
+        for(const p of pieces){
+          const left=options.rtl?cursor-p.width:cursor;
+          if(p.style.background){ctx.fillStyle=p.style.background;ctx.fillRect(left,y,p.width,h);}
+          ctx.font=font(p.style);ctx.fillStyle=p.style.color??baseColor;ctx.fillText(p.value,cursor,y);
+          const decorate=(dy:number)=>ctx.fillRect(left,y+dy,p.width,Math.max(1,p.size/15));
+          if(p.style.underline||p.style.href)decorate(p.size*1.1);
+          if(p.style.strike)decorate(p.size*.62);
+          cursor+=options.rtl?-p.width:p.width;
+        }
+        y+=h;pieces=[];used=0;
+      }
+      const source=lineIndex===0&&bullet?[{text:"• ",style:{}},...runs]:runs;
+      for(const run of source){
+        for(const token of run.text.match(/\S+|\s+/g)??[]){
+          let p=piece(token,run.style);
+          if(used+p.width>available&&pieces.length)await flush();
+          if(p.width<=available){pieces.push(p);used+=p.width;continue;}
+          // Very long words are broken only as necessary to stay within the column.
+          let chunk="";
+          for(const char of Array.from(token)){
+            const candidate=piece(chunk+char,run.style);
+            if(chunk&&candidate.width>available){p=piece(chunk,run.style);pieces.push(p);used+=p.width;await flush();chunk=char;}
+            else chunk+=char;
+          }
+          if(chunk){p=piece(chunk,run.style);pieces.push(p);used+=p.width;}
+        }
+      }
+      await flush();
+    }
+  }
   reset();
   await text(tree.name, options.size * 1.67, true, 0, true);
   y += options.size * 0.5;
@@ -217,24 +273,30 @@ export async function createArchivePdf(tree: Tree, options: ExportSettings) {
       if (node.kind === "category") await text(node.name, options.size, false, depth);
     await page();
   }
+  const links=exportedLinkProperties(tree);
+  const plan=measureDocumentPlan(tree,options,"archive",y-margin);
+  const byId=new Map(nodes.map(({node})=>[node.id,node]));
   for (const { node, depth } of nodes) {
+    if(plan?.omitted.has(node.id))continue;
+    const planned=plan?.lines.get(node.id);
+    if(planned?.before==="page")await page();
+    else if(planned?.before==="column")await next();
     const category = node.kind === "category";
     const icon =
-      options.imageMode === "icon" && node.image && /\{\{\s*image\s*\}\}/.test(options.template);
-    const value = formatNode(
-      node,
-      options.template,
-      depth,
-      window.location.origin,
-      icon ? "" : undefined,
-    );
-    if (category) y += Math.max(3, options.size / 3);
-    await text(
-      (category ? "" : "• ") + value,
-      category ? options.size + 2 : options.size,
-      category,
-      depth,
-    );
+      options.imageMode === "icon" && node.image && /\{\{\s*image\s*\}\}/.test(exportTemplateFor(node,options).template);
+    let doc=formatNodeRich(node,options,depth,window.location.origin,icon?"":undefined,undefined,options.savedExpressionContext,links);
+    if(planned&&planned.ids.length>1){
+      for(const id of planned.ids.slice(1)){
+        const sibling=byId.get(id)!;
+        const nextDoc=formatNodeRich(sibling,options,depth,window.location.origin,undefined,undefined,options.savedExpressionContext,links);
+        const offset=doc.text.length+paginationSeparator.length;
+        doc={text:doc.text+paginationSeparator+nextDoc.text,marks:[...doc.marks,...nextDoc.marks.map(m=>({...m,start:m.start+offset,end:m.end+offset}))]};
+      }
+    }
+    if(category)y+=Math.max(3,options.size/3);
+    const size=category?options.size+2:options.size;
+    if(doc.marks.length)await rich(doc,size,category,depth,!category);
+    else await text((category?"":"• ")+doc.text,size,category,depth);
     if (icon) {
       try {
         const url = imageUrl(node.image, window.location.origin);

@@ -2,7 +2,7 @@ import { propertySourceId } from "../../domain/properties/property-tree";
 import { isMetaTree } from "../../domain/meta/meta-tree";
 
 export function validTreeAddressId(id: string | null): id is string {
-  return !!id && /^[a-zA-Z0-9_-]{1,128}$/.test(id) && !isMetaTree({ id }) && !propertySourceId(id);
+  return !!id && /^[a-zA-Z0-9_-]{1,128}$/.test(id) && !id.startsWith("system-") && !isMetaTree({ id }) && !propertySourceId(id);
 }
 
 export function treeShareUrl(id: string, page: string): string {
@@ -19,7 +19,7 @@ export function replaceTreeAddress(host: Pick<Window, "location" | "history">, i
   const state = host.history.state;
   // A mobile sidebar or fullscreen view owns its temporary Back entry.
   // Synchronize after that entry is removed, not while it is active.
-  if (state?.__aghsanMobileSidebar || state?.__aghsanWorkspaceFullscreen) return;
+  if (state?.__aghsanMobileSidebar || state?.__aghsanWorkspaceFullscreen || state?.__aghsanPropertyWorkspace) return;
   const url = new URL(host.location.href);
   if (validTreeAddressId(id)) url.searchParams.set("tree", id);
   else url.searchParams.delete("tree");

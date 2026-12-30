@@ -1,5 +1,8 @@
+import { canonicalListName } from "../../domain/trees/unique-list-name";
+import { ownedTreeNameKeys,reserveTreeCopyName } from "../../infrastructure/cloudflare/owner-tree-name";
+import {treeMediaIds,remapTreeMedia,propertyFileMediaId} from "../../domain/properties/typed-property-values";
 import { normalizeExamPlan } from "../../domain/trees/quiz-exam-plan";
-import { readTaskStages } from "../../domain/trees/task-stages";
+import { readTaskStages, validateTaskStages } from "../../domain/trees/task-stages";
 import { attachNodeAudit, separateNodeAudit, stampNodeAudit } from "../../domain/trees/node-audit";
 import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
 import { resolveProperties } from "../../domain/properties/tree-properties";
@@ -15,12 +18,11 @@ import {
 } from "../../infrastructure/cloudflare/server";
 import { normalizeRelationTypes, validateNodeRelations } from "../../domain/trees/node-relations";
 import { normalizeNodeLevels, validateRankedTree } from "../../domain/trees/node-levels";
-import { validateNodes } from "../../domain/trees/model";
+import { validateNodes, type Property } from "../../domain/trees/model";
 
 const DAY = 86400000;
 const PREFIX = "backups/v1/";
 // Only internal media URLs usable by the restore path are copied.
-const backupMediaId = (url?: string) => url?.match(/^\/api\/media\?id=([a-f0-9-]{36})$/)?.[1];
 const bucket = () => config().BUCKET as R2Bucket;
 const key = (id: string) => {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw Error("Invalid backup ID");
@@ -124,6 +126,65 @@ async function release(token: string) {
     .bind(token)
     .run();
 }
+// Serializes primary erasure against backup creation and restoration. An
+// existing maintenance lease must finish before the account is removed.
+export async function withErasureBackupLock<T>(work:()=>Promise<T>):Promise<T>{
+ const token=await lock();try{return await work();}finally{await release(token);}
+}
+async function erasedMediaIds(ids:readonly string[]){
+ const result=new Set<string>();
+ for(let offset=0;offset<ids.length;offset+=60){
+  const chunk=ids.slice(offset,offset+60);
+  const {results}=await db().prepare(`SELECT object_id AS id FROM account_erasure_objects WHERE kind='media' AND object_id IN (${chunk.map(()=>'?').join(',')})`).bind(...chunk).all<{id:string}>();
+  for(const row of results)result.add(row.id);
+ }
+ return result;
+}
+function withoutErasedMedia<T extends {image:string;props?:Property[]}>(node:T,erased:Set<string>):T{
+ if(!erased.size)return node;
+ const remove=(v:string)=>{const id=propertyFileMediaId(v);return id&&erased.has(id)?'':v;};
+ function props(values:Property[]):Property[]{return values.map(p=>({...p,value:remove(p.value),...(p.values!==undefined?{values:p.values.map(remove).filter(Boolean)}:{}),children:props(p.children)}));}
+ return {...node,image:remove(node.image),...(node.props?{props:props(node.props)}:{})};
+}
+/** Remove only exact objects associated with an already-erased account. This
+ * operation can be safely retried after any interruption; tombstones make
+ * old manifests non-restorable before physical cleanup finishes. */
+export async function completeAccountObjectErasure(userId:string){
+ const token=await lock();
+ try{
+  const records=(await db().prepare('SELECT kind,object_id AS id FROM account_erasure_objects WHERE user_id=?').bind(userId).all<{kind:string;id:string}>()).results;
+  const trees=new Set(records.filter(r=>r.kind==='tree').map(r=>r.id)), media=new Set(records.filter(r=>r.kind==='media').map(r=>r.id));
+  for(const id of trees)if(!/^[A-Za-z0-9._:-]{1,100}$/.test(id))throw Error('Invalid erasure object');
+  for(const id of media)if(!/^[a-f0-9-]{36}$/.test(id))throw Error('Invalid erasure object');
+  // Refuse to delete an object if an independent live record exists.
+  for(const id of media)if(await db().prepare('SELECT id FROM media WHERE id=?').bind(id).first())throw Error('Erasure media still referenced by live metadata');
+  for(const id of trees)if(await db().prepare('SELECT id FROM trees WHERE id=?').bind(id).first())throw Error('Erasure tree still exists');
+  const deleteKeys=async(keys:string[])=>{for(let i=0;i<keys.length;i+=100){await renew(token);await bucket().delete(keys.slice(i,i+100));}};
+  await deleteKeys([...media]);
+  for(const m of await listBackups()){
+   await renew(token);
+   const prefix=key(m.id);
+   const updated:Manifest={...m,version:2,trees:m.trees.filter(e=>!trees.has(e.id)),media:m.media.filter(e=>!media.has(e.id))};
+   if(updated.trees.length!==m.trees.length||updated.media.length!==m.media.length||m.version===1){
+    // Rewrite the validated allowlist so old v1 account metadata is removed,
+    // leaving other users' recovery points and their checksums intact.
+    await jsonFile(prefix+'manifest.json',updated);
+   }
+  }
+  // Include unfinished staging directories and retries after a manifest write.
+  // Only canonical backup object names whose IDs occur in the tombstones match.
+  let cursor:string|undefined;
+  do{
+   await renew(token);const page=await bucket().list({prefix:PREFIX,cursor});
+   const matching=page.objects.filter(o=>{
+    const m=/^backups\/v1\/([a-f0-9-]{36})\/(trees|media)\/([^/]+)$/.exec(o.key);
+    if(!m)return false;
+    return m[2]==='trees'?m[3].endsWith('.json')&&trees.has(m[3].slice(0,-5)):media.has(m[3]);
+   }).map(o=>o.key);
+   await deleteKeys(matching);cursor=page.truncated?page.cursor:undefined;
+  }while(cursor);
+ }finally{await release(token);}
+}
 async function jsonFile(path: string, value: unknown) {
   const text = JSON.stringify(value),
     hash = await checksum(text);
@@ -192,11 +253,9 @@ async function createUnlocked(token: string) {
   for (const t of trees) {
     await renew(token);
     const { nodes: content, nodeAudit } = separateNodeAudit(await readAuditedNodes(t));
-    const nodes = validateNodes(content);
-    for (const node of nodes) {
-      const mediaId = backupMediaId(node.image);
-      if (mediaId) referencedMedia.add(mediaId);
-    }
+    const erased=await erasedMediaIds(treeMediaIds(content));
+    const nodes = validateNodes(content.map(n=>withoutErasedMedia(n,erased)));
+    for(const id of treeMediaIds(nodes)) referencedMedia.add(id);
     const file = prefix + "trees/" + t.id + ".json";
     const sha256 = await jsonFile(file, {
       id: t.id,
@@ -255,7 +314,7 @@ export async function maintenance() {
     await renew(token);
     const result = await db()
       .prepare(
-        "DELETE FROM tree_chunks WHERE created<? AND NOT EXISTS (SELECT 1 FROM trees WHERE trees.id=tree_chunks.tree_id AND (trees.data='@chunks:'||tree_chunks.revision OR (tree_chunks.revision IN ('audit:'||substr(trees.data,9), 'levels:'||substr(trees.data,9), 'relations:'||substr(trees.data,9), 'exam:'||substr(trees.data,9)) AND trees.data LIKE '@chunks:%')))",
+        "DELETE FROM tree_chunks WHERE created<? AND NOT EXISTS (SELECT 1 FROM trees WHERE trees.id=tree_chunks.tree_id AND (trees.data='@chunks:'||tree_chunks.revision OR (tree_chunks.revision IN ('audit:'||substr(trees.data,9), 'levels:'||substr(trees.data,9), 'relations:'||substr(trees.data,9), 'exam:'||substr(trees.data,9), 'count:'||substr(trees.data,9), 'summary:'||substr(trees.data,9)) AND trees.data LIKE '@chunks:%')))",
       )
       .bind(backup.created - DAY)
       .run();
@@ -288,6 +347,7 @@ export async function maintenance() {
 }
 
 export async function inspectTreeBackup(backupId: string, treeId: string) {
+  if(await db().prepare("SELECT object_id FROM account_erasure_objects WHERE kind='tree' AND object_id=?").bind(treeId).first())throw Error("Tree erased");
   const m = await getBackup(backupId),
     entry = m.trees.find((t) => t.id === treeId);
   if (!entry) throw Error("Tree not found in backup");
@@ -298,6 +358,7 @@ export async function inspectTreeBackup(backupId: string, treeId: string) {
   const text = await f.text();
   if ((await checksum(text)) !== entry.sha256) throw Error("Backup checksum mismatch");
   const legacy = JSON.parse(text);
+  const original=validateNodes(legacy.nodes);const erased=await erasedMediaIds(treeMediaIds(original));
   const tree = {
     id: legacy.id,
     name: legacy.name,
@@ -309,10 +370,11 @@ export async function inspectTreeBackup(backupId: string, treeId: string) {
     nodeLevels: legacy.nodeLevels,
     relationTypes: legacy.relationTypes,
     examPlan: normalizeExamPlan(legacy.examPlan),
-    ...resolveProperties(legacy, validateNodes(legacy.nodes)),
+    ...resolveProperties(legacy, original.map(n=>withoutErasedMedia(n,erased))),
   };
   validateRankedTree(tree.nodes, normalizeNodeLevels(tree.nodeLevels));
   validateNodeRelations(tree.nodes, normalizeRelationTypes(tree.relationTypes));
+  validateTaskStages(readTaskStages(tree.task_stages));
   return { manifest: m, tree };
 }
 // Restore is additive: never overwrite current trees, users, passwords or permissions.
@@ -320,10 +382,10 @@ export async function restoreTree(backupId: string, treeId: string, owner: strin
   const token = await lock();
   try {
     const { manifest, tree } = await inspectTreeBackup(backupId, treeId);
+    const name=reserveTreeCopyName(await ownedTreeNameKeys(owner),tree.name + " (restored)");
+    const nameKey=canonicalListName(name);
     const ids = new Map<string, string>();
-    for (const n of tree.nodes) {
-      const old = backupMediaId(n.image);
-      if (!old || ids.has(old)) continue;
+    for(const old of treeMediaIds(tree.nodes)) {
       const m = manifest.media.find((x) => x.id === old);
       if (!m || m.file !== key(backupId) + "media/" + old) throw Error("Backup image missing");
       const f = await bucket().get(m.file);
@@ -341,10 +403,7 @@ export async function restoreTree(backupId: string, treeId: string, owner: strin
         .run();
       ids.set(old, id);
     }
-    const nodes = tree.nodes.map((n: any) => ({
-      ...n,
-      image: ids.has(n.image?.slice(14)) ? "/api/media?id=" + ids.get(n.image.slice(14)) : n.image,
-    }));
+    const nodes = tree.nodes.map((n:any)=>remapTreeMedia(n,ids));
     const id = crypto.randomUUID(),
       stored = await storeNodes(
         id,
@@ -364,12 +423,13 @@ export async function restoreTree(backupId: string, treeId: string, owner: strin
         : "content";
     await db()
       .prepare(
-        "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,version,last_op,media_refs,property_schema,task_stages,archived,updated) VALUES (?,?,NULL,?,?,?,'private',0,?,1,NULL,?,?,?,?,?)",
+        "INSERT INTO trees(id,owner,folder,name,name_key,type,color,visibility,pending,data,version,last_op,media_refs,property_schema,task_stages,archived,updated) VALUES (?,?,NULL,?,?,?,?,'private',0,?,1,NULL,?,?,?,?,?)",
       )
       .bind(
         id,
         owner,
-        tree.name + " (restored)",
+        name,
+        nameKey,
         type,
         /^#[0-9a-f]{6}$/i.test(tree.color || "") ? tree.color : null,
         stored.data,

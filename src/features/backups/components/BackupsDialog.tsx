@@ -47,8 +47,6 @@ export default function BackupsDialog() {
   const backup = backups.find((b) => b.id === selected);
   return (
     <div className="backups-panel">
-      <p className="action-hint">{$tr(messages.backupsArePrivateToTheAdminAnd)}</p>
-      <p className="service-note">{$tr(messages.atLeast14BackupsAreRetainedPlus)}</p>
       {error && (
         <p role="alert" className="form-error">
           {$tr(error)}

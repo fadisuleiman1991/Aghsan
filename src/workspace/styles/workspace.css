@@ -272,7 +272,8 @@
   color: var(--muted);
 }
 
-.content-search input {
+.content-search > input,
+.content-search > .numeric-range-filter > input {
   background: var(--color-clear);
   padding: var(--ui-space-6);
   border: 0;
@@ -604,31 +605,10 @@
   margin: var(--ui-space-4);
 }
 
-.grid-columns-control {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ui-space-3);
-  padding-inline: var(--ui-space-6);
-  font-variant-numeric: tabular-nums;
-}
-.grid-columns-control > span {
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-@media (max-width: 760px) {
-  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control {
-    inline-size: 2.75rem;
-  }
-  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control > svg {
-    inline-size: 19px;
-    block-size: 19px;
-    flex: none;
-  }
-  .tree-workspace:not([data-workspace-fullscreen]) .grid-columns-control > span {
-    font-size: 0.9rem;
-    line-height: 1;
-  }
+/* The shared settings icon is unadorned; column counts remain in the
+   accessible description and the settings dialog. */
+.grid-columns-control > svg {
+  flex: none;
 }
 .fullscreen-more-actions {
   display: flex;
@@ -782,7 +762,7 @@
   margin: 0;
 }
 
-.view-tabs > button[data-view-settings-gesture] {
+.view-tabs > button[data-layout-view] {
   touch-action: manipulation;
   user-select: none;
   -webkit-touch-callout: none;
@@ -822,4 +802,23 @@
   padding-inline: var(--ui-space-4);
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/* Align the version subtitle with the operation title, not its leading icon. */
+.operation-menu :is(.update-check-version,.update-check-status) {margin-inline-start:calc(var(--ui-space-8) + var(--ui-action-icon) + var(--ui-space-8));}
+
+.import-safety-report { display:grid; gap:var(--ui-space-1,4px); font-size:.88rem; min-inline-size:0; }
+.import-safety-report h3 { margin:.25rem 0; font-size:1em; }
+.import-safety-report details { padding-inline-start:.6rem; min-inline-size:0; }
+.import-safety-report summary { cursor:pointer; padding-block:.2rem; overflow-wrap:anywhere; }
+.import-safety-report p { margin:.2rem 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.import-safety-report .check-label { align-items:center; display:flex; gap:.5rem; }
+.import-safety-report .check-label input { inline-size:18px; block-size:18px; flex:none; margin:0; }
+
+.promo-video-dialog .promo-video-player {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 65dvh;
+  object-fit: contain;
+  margin-block-end: var(--ui-space-12);
 }

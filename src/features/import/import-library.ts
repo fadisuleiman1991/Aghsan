@@ -1,5 +1,10 @@
+import { addImportIssue,type ImportIssue } from "./import-safety";
+import { validateTreeCandidate } from "../../domain/trees/validate-tree-candidate";
+import { identifyMedia } from "../../shared/files/identify-media";
+import {propertyMediaIds} from "../../domain/properties/typed-property-values";
 import {
   decodeLibraryArchive,
+  hasCanonicalLibraryManifest,
   encodeLibraryArchive,
   mediaPath,
   mediaReference,
@@ -39,25 +44,18 @@ export async function prepareLibraryImport(
 ) {
   if (file.size > 24 * 1024 * 1024) throw Error(messages.libraryArchiveTooLarge);
   const zip = new Uint8Array(await file.arrayBuffer());
-  const files = readDocumentZip(zip);
-  // Read previously generated Aghsan ZIPs too. Their original internal
-  // format remains supported; new exports always use real folders/files.
-  if (files["library.json"]) {
-    let legacy = false;
-    try {
-      legacy =
-        JSON.parse(new TextDecoder().decode(files["library.json"])).format === "aghsan-library";
-    } catch {}
-    if (legacy) {
-      const { archive } = decodeLibraryArchive(zip);
-      return {
-        file: archiveFile(zip),
-        folders: archive.folders,
-        trees: archive.trees.map(({ name, folder }) => ({ name, folder })),
-        warnings: [] as string[],
-      };
-    }
+  // Canonical data archives have a separate, higher media-entry budget;
+  // never send them through the ordinary document ZIP decoder's 600 entries.
+  if(hasCanonicalLibraryManifest(zip)){
+    const { archive } = decodeLibraryArchive(zip);
+    for(const tree of archive.trees) validateTreeCandidate({nodes:tree.nodes,definitions:tree.definitions,nodeLevels:tree.nodeLevels,relationTypes:tree.relationTypes});
+    return {
+      file: archiveFile(zip),folders: archive.folders,
+      trees: archive.trees.map(({name,folder})=>({name,folder})),
+      warnings: [] as string[],issues: [] as ImportIssue[],
+    };
   }
+  const files=readDocumentZip(zip);
   const layout = documentZipLayout(files, translateText(messages.mainLibrary, language));
   const folderIds = new Map(layout.folders.map((path) => [path, crypto.randomUUID()]));
   const archive: LibraryArchive = {
@@ -98,6 +96,8 @@ export async function prepareLibraryImport(
     }
   }
   const warnings = new Set<string>();
+  const issues:ImportIssue[]=[];
+  for(const path of layout.skippedPaths) addImportIssue(issues,"repair",messages.libraryUnsupportedFilesSkipped,path,path,messages.importSafetySkipped);
   for (const [i, doc] of layout.documents.entries()) {
     options.progress?.(i + 1 + " / " + layout.documents.length + " · " + doc.name);
     const kind = detectFormat(doc.name);
@@ -118,11 +118,15 @@ export async function prepareLibraryImport(
       ...options,
       useAghsanAttachment: layout.generated,
     });
+    if(source.settingsOnly) throw Error(messages.importSafetySettingsSeparate+" / "+doc.path);
+    if(source.settings) addImportIssue(issues,"warning",messages.importSafetySettingsSeparate,doc.path,undefined,messages.importSafetySkipped);
+    if(source.issues?.some(issue=>issue.severity==="block")) throw Error(doc.path+" / "+source.issues.filter(issue=>issue.severity==="block").map(issue=>issue.original??issue.message).join("; "));
     const result = previewImport(source, {
       ...settings,
       mapping: settings.mapping || detectMapping(source.columns),
     });
     result.warnings.forEach((w) => warnings.add(w));
+    issues.push(...(result.issues??[]).map(issue=>({...issue,affected:doc.path+" / "+issue.affected})));
     const nodes = [];
     for (const n of result.nodes) {
       let image = n.image;
@@ -135,6 +139,8 @@ export async function prepareLibraryImport(
         if (matched) {
           const id = crypto.randomUUID(),
             decoded = Uint8Array.from(atob(matched[2]), (char) => char.charCodeAt(0));
+          if(identifyMedia(decoded.subarray(0,128),matched[1])!==matched[1])
+            throw Error(messages.importSafetyMissingMedia+" / "+doc.path+" / "+n.name);
           assets[mediaPath(id)] = decoded;
           archive.media.push({ id, mime: matched[1], filename: "image." + matched[1].slice(6) });
           image = "/api/media?id=" + id;
@@ -145,10 +151,18 @@ export async function prepareLibraryImport(
           assets[mediaPath(original)] = media.bytes;
           archive.media.push(media.meta);
         }
-        if (!media) image = "";
+        if (!media) throw Error(messages.libraryArchiveMissingAttachment+" / "+doc.path+" / "+n.name);
+      }
+      for(const id of propertyMediaIds([n])){
+        const media=sourceMedia.get(id);
+        if(!media) throw Error(messages.libraryArchiveMissingAttachment);
+        if(!assets[mediaPath(id)]) {assets[mediaPath(id)]=media.bytes;archive.media.push(media.meta);}
       }
       nodes.push({ ...n, image });
     }
+    const definitions=result.definitions||inferDefinitions(nodes);
+    validateTreeCandidate({nodes,definitions,nodeLevels:settings.useMetadata?source.nodeLevels:undefined,
+      relationTypes:settings.useMetadata?source.relationTypes:undefined});
     archive.trees.push({
       id: crypto.randomUUID(),
       name: importedName,
@@ -157,7 +171,7 @@ export async function prepareLibraryImport(
       color: result.color || null,
       order: i,
       nodes,
-      definitions: result.definitions || inferDefinitions(nodes),
+      definitions,
       nodeLevels: settings.useMetadata ? source.nodeLevels : undefined,
       relationTypes: settings.useMetadata ? source.relationTypes : undefined,
     });
@@ -171,5 +185,6 @@ export async function prepareLibraryImport(
     folders: validated.folders,
     trees: validated.trees.map(({ name, folder }) => ({ name, folder })),
     warnings: [...warnings],
+    issues,
   };
 }

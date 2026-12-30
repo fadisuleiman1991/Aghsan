@@ -1,6 +1,7 @@
 import { libraryName, type LibraryNameItem } from "../library/localized-library-name";
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
+import type { RichText } from "./rich-text";
 import type { PropertyDefinition } from "../properties/tree-properties";
 import type { ExamPlan } from "./quiz-exam-plan";
 import type { Quiz } from "./quiz";
@@ -13,6 +14,9 @@ export type Property = {
   id: string;
   name: string;
   value: string;
+  /** Optional ordered values for a multi-valued custom property; value mirrors the first. */
+  values?: string[];
+  richText?: RichText[];
   manualValue?: string;
   translations?: Record<string, string>;
   children: Property[];
@@ -34,6 +38,7 @@ export type Node = {
   color: string;
   image: string;
   description: string;
+  descriptionRichText?: RichText;
   props: Property[];
   order: number;
   metaSource?: string;
@@ -41,6 +46,10 @@ export type Node = {
   metaType?: string;
   metaPending?: boolean;
   metaArchived?: boolean;
+  /** Derived, read-only total of the real tree; folders aggregate descendants. */
+  metaNodeCount?: number;
+  /** Derived read-only tree metadata, never a writable library field. */
+  metaSummary?: import("../meta/library-tree-metadata").LibraryTreeMetadata;
   metaPermissionGiven?: { name: string; role: "read" | "propose" | "edit" }[];
   metaPermissionReceived?: { name: string; role: "read" | "propose" | "edit" }[];
   done?: boolean;
@@ -57,6 +66,7 @@ export function renameTreeNode(node: Node, name: string): Node {
 }
 
 export type Tree = {
+  sharedDefaultView?: import("../../shared/preferences/shared-default-view").SavedView;
   /** Local projection baseline; never sent as a tree record to the server. */
   propertyViewBaseline?: Record<string,Record<string,string>>;
   draftNodeAudit?: import("./node-audit").NodeAuditIndex;

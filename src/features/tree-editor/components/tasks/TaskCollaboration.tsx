@@ -1,4 +1,5 @@
 "use client";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Bell, UserRound } from "lucide-react";
 import { useWorkspace } from "../../../../workspace/context";
@@ -219,15 +220,14 @@ function TaskEditor({
           rows={[{ id: kind, name, localizedName }]}
           label={m.collabTaskType}
           limit={80}
-          disabled={busy || !name.trim()}
+          disabled={busy}
           onChange={(apply) => setLocalizedName((local) => apply(kind, name, local))}
         />
       )}
       {error && <p role="alert">{t(error)}</p>}
       {data.canAssign && (
-        <label>
-          {t(m.collabTaskAssignee)}
-          <FieldMenu
+        <CompactField label={t(m.collabTaskAssignee)}>
+              <FieldMenu
             disabled={busy}
             value={row?.assigneeId ?? (row?.hasUnavailableAssignee ? "unavailable" : "")}
             onValueChange={(id) =>
@@ -250,12 +250,11 @@ function TaskEditor({
               </option>
             ))}
           </FieldMenu>
-        </label>
+        </CompactField>
       )}
       {data.canEditType && (
-        <label>
-          {t(m.collabTaskType)}
-          <FieldMenu
+        <CompactField label={t(m.collabTaskType)}>
+              <FieldMenu
             disabled={busy}
             value={row?.typeId ?? ""}
             onValueChange={(id) => void mutate({ action: "setType", typeId: id || null })}
@@ -267,7 +266,7 @@ function TaskEditor({
               </option>
             ))}
           </FieldMenu>
-        </label>
+        </CompactField>
       )}
       {data.canManageTypes && <DialogAdvancedToggle />}
       {data.canManageTypes && (

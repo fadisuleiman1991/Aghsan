@@ -1,3 +1,6 @@
+import { propertyFileMediaId,propertyMediaIds,treeMediaIds } from "../../domain/properties/typed-property-values";
+import { findNodeProperty } from "../../domain/properties/localized-tree-properties";
+import { propertyValues } from "../../domain/properties/multiple-property-values";
 import type { ArchiveSelection } from "../../domain/library/archive-selection";
 import { decodeLibraryArchive } from "../../domain/library/library-archive";
 import { download } from "../../infrastructure/browser/download";
@@ -34,6 +37,7 @@ export async function exportLibraryDocuments({
   const root = safeDocumentName(rootName) + "/";
   entries[root] = empty;
   const used = new Set<string>();
+  const mediaIds = new Set<string>();
   const folders = new Map(archive.folders.map((f) => [f.id, f]));
   const paths = new Map<string, string>();
   function folderPath(id: string): string {
@@ -102,6 +106,8 @@ export async function exportLibraryDocuments({
       );
     }
     if (format === "excel") {
+      // Excel canonical hidden metadata includes the complete source props.
+      for(const id of treeMediaIds(source.nodes))mediaIds.add(id);
       const { createExcel } = await import("./excel");
       const propIds = new Set(
         definitionColumns(output.propertyDefinitions || []).map((x) => "p:" + x.definition.id),
@@ -114,7 +120,7 @@ export async function exportLibraryDocuments({
             effective.length ? effective : ["name"],
             options.sum,
             localized.language,
-            localized,
+            {...localized,wordItemsBeforeCategories:false},
             source,
             target?.messages,
           )
@@ -122,23 +128,30 @@ export async function exportLibraryDocuments({
       );
     }
     if (["json", "yaml", "txt"].includes(format)) {
+      if(format!=="txt"){
+        if(options.fields.includes("props"))for(const id of propertyMediaIds(output.nodes))mediaIds.add(id);
+        if(options.fields.includes("image")&&options.imageMode!=="icon")
+          for(const node of output.nodes){const id=propertyFileMediaId(node.image);if(id)mediaIds.add(id);}
+        for(const field of options.fields.filter(f=>f.startsWith("p:")))
+          for(const node of output.nodes)
+            for(const value of propertyValues(findNodeProperty(node.props,field.slice(2)))){
+              const id=propertyFileMediaId(value);if(id)mediaIds.add(id);
+            }
+      }
       const { createStructured } = await import("./structured");
       entries[stem + "." + format] = new Uint8Array(
         await (await createStructured(output, format, localized)).arrayBuffer(),
       );
     }
   }
-  // Structured exports may contain links to uploaded files. Carry those bytes
-  // separately so their values and relative folders survive a different account.
-  if (
-    (format === "json" || format === "yaml") &&
-    options.fields.includes("image") &&
-    archive.media.length
-  ) {
+  // Include only the attachments actually referenced by portable structured
+  // data (or Excel's hidden structure), not by omitted fields.
+  const media=archive.media.filter(m=>mediaIds.has(m.id));
+  if (media.length) {
     entries[root + ".aghsan/"] = empty;
     entries[root + ".aghsan/media/"] = empty;
-    entries[root + ".aghsan/media.json"] = new TextEncoder().encode(JSON.stringify(archive.media));
-    for (const m of archive.media)
+    entries[root + ".aghsan/media.json"] = new TextEncoder().encode(JSON.stringify(media));
+    for (const m of media)
       entries[root + ".aghsan/media/" + m.id] = attachments["media/" + m.id];
   }
   if (Object.keys(entries).length === 1 && selection)

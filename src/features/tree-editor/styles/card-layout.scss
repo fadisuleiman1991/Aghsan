@@ -96,6 +96,7 @@
 /* Only the body scrolls inside a card. At its edge, both axes can continue
    in the canvas or task lane rather than stopping at the shared scroll region. */
 .card-live-face > :is(.grid-card-scroll, .slide-card-scroll) {
+  color: var(--field-text-default);
   flex: 1 1 0;
   min-inline-size: 0;
   min-block-size: 0;
@@ -211,7 +212,30 @@
   flex: none;
   color: var(--node-color);
 }
-/* Studio is a pure media face. The ordinary card chrome is not mounted. */
+/* Studio keeps the media surface; only desktop adds a compact action row. */
+.studio-drag-surface {
+  display: flex;
+  flex: 1 1 0;
+  min-block-size: 0;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+}
+.studio-drag-surface:is(.studio-desktop, :has(> .studio-video-surface)) { flex-direction: column; }
+.studio-media-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-3);
+  min-inline-size: 0;
+  padding-inline: var(--ui-space-3);
+}
+.studio-media-actions > button {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
 .studio-card-surface {
   flex: 1 1 0;
   display: grid;
@@ -226,6 +250,27 @@
   -webkit-touch-callout: none;
 }
 .studio-card-surface > * { pointer-events: none; }
+.studio-card-surface > .studio-video { pointer-events: auto; }
+.studio-video-surface {
+  cursor: auto;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+/* Allocate a tiny, non-overlapping title row; media uses the remaining height. */
+.studio-card-surface.studio-titled { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.studio-media-title {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--ui-space-1) var(--ui-space-3);
+  font-size: 0.7rem;
+  font-weight: normal;
+  line-height: 1.15;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio-video { min-inline-size: 0; max-inline-size: 100%; max-block-size: 100%; }
 .studio-card-surface:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .studio-media-image {
   display: block;
@@ -259,3 +304,80 @@
   gap: var(--ui-space-8);
 }
 .card-studio-gestures .field-menu-trigger { min-inline-size: 0; inline-size: 100%; }
+
+
+/* Children use the card's existing scrolling body. The card frame and studio
+   media geometry remain untouched. Very deep trees keep a usable label area. */
+.card-child-outline {
+  list-style: none;
+  padding: 0;
+  margin: var(--ui-space-4) 0;
+  min-inline-size: 0;
+}
+.card-child-outline > li {
+  list-style: none;
+  --card-child-depth: 0;
+  padding-inline-start: min(calc(var(--card-child-depth, 0) * .65rem), 25%);
+  margin: 0;
+}
+.card-child-row {
+  display: grid;
+  grid-template-columns: 16px 14px minmax(0,1fr);
+  gap: var(--ui-space-3);
+  align-items: start;
+  inline-size: 100%;
+  min-block-size: 24px;
+  min-inline-size: 0;
+  text-align: start;
+  font: inherit;
+  font-size: .8125rem;
+  line-height: 1.25;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: var(--ui-space-3) 0;
+}
+button.card-child-row { cursor: pointer; }
+button.card-child-row:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.card-child-row > bdi { min-inline-size: 0; overflow-wrap: anywhere; }
+.card-child-disclosure { display: grid; place-items: center; }
+html[dir="rtl"] .card-child-closed { transform: scaleX(-1); }
+
+/* Position groups only attach when a field is assigned outside ordinary flow.
+   Each group remains in the single existing scroll region, even when overflowing. */
+.card-body-zoned {
+  display:flex;
+  flex-direction:column;
+  flex:1 0 auto;
+  min-block-size:0;
+  box-sizing:border-box;
+}
+.grid-card-scroll:has(> .card-body-zoned) { display:flex; flex-direction:column; }
+.card-face-zones {
+  flex:1 0 auto;
+  display:flex;
+  flex-direction:column;
+  min-block-size:0;
+}
+.card-content-zone { min-inline-size:0; flex:0 0 auto; }
+/* Flexible, zero-basis spacers grow only when there is spare room. Their
+   minimum is included in natural content height, so they never inflate a
+   fitting card to the tallest area's size or collapse between full areas. */
+.card-face-zones::before,.card-face-zones::after { content:""; flex:1 0 0; min-block-size:0; }
+.card-zone-top { order:1; }
+.card-face-zones::before { order:2; }
+.card-zone-middle { order:3; }
+.card-face-zones::after { order:4; }
+.card-zone-bottom { order:5; }
+.card-face-zones:has(> .card-zone-top:not(:empty)):has(> .card-zone-middle:not(:empty))::before,
+.card-face-zones:has(> .card-zone-top:not(:empty)):has(> .card-zone-middle:empty):has(> .card-zone-bottom:not(:empty))::before,
+.card-face-zones:has(> .card-zone-middle:not(:empty)):has(> .card-zone-bottom:not(:empty))::after {
+  min-block-size:var(--ui-space-8);
+}
+
+.card-zone-property-list { padding-inline-start:1.35em; margin:0; min-inline-size:0; list-style-position:outside; }
+.card-zone-property-list[data-card-zone-list="bullet"] { list-style-type:disc; }
+.card-zone-property-list[data-card-zone-list="number"] { list-style-type:decimal; }
+.card-zone-property-list > li { display:list-item; min-inline-size:0; }
+.card-content-zone[data-card-zone-line-spacing] > p, .card-content-zone[data-card-zone-line-spacing] > .card-zone-property-list > li > p { line-height:inherit; }
+.card-zone-property-list > li > p { margin-block-start:0; }

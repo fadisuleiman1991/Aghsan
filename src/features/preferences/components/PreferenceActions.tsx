@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import { FileClock, PanelsTopLeft, RotateCcw, Sparkles } from "lucide-react";
+import { FileClock, PanelsTopLeft, RotateCcw, Settings, Sparkles } from "lucide-react";
 import { messages } from "../../../shared/i18n/translations";
 import { useSavedState } from "../settings-store";
 import type { MotionMode } from "../../../shared/motion/motion";
@@ -54,7 +54,7 @@ export function WorkspaceViewPreferences() {
 
 export function WorkspaceDeviceActions() {
   const syncMessageId = useId();
-  const { $tr, busy, resetPreferences, openChildModal, setDraftTreeId, preferences, user } =
+  const { $tr, busy, openChildModal, setDraftTreeId, preferences, user } =
     useWorkspace();
   return (
     <>
@@ -68,9 +68,9 @@ export function WorkspaceDeviceActions() {
         <FileClock aria-hidden="true" />
         {$tr(messages.draftsOnThisDevice)}
       </ActionButton>
-      <ActionButton disabled={busy || !preferences.ready} onClick={resetPreferences}>
-        <RotateCcw aria-hidden="true" />
-        {$tr(messages.resetPreferencesToDefaults)}
+      <ActionButton disabled={busy || !preferences.ready} aria-haspopup="dialog" onClick={() => openChildModal("applicationSettings")}>
+        <Settings aria-hidden="true" />
+        {$tr(messages.applicationSettings)}
       </ActionButton>
       {preferences.error && (
         <div className="settings-sync-notice">

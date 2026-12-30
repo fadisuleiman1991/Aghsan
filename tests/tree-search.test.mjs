@@ -56,7 +56,7 @@ test("outline and export preserve ancestor paths through and above the current s
   assert.deepEqual([...kept], ["leaf", "scope", "root"]);
 });
 
-const { projectFavoriteRows, projectFilteredExport, projectSearchOutline, projectShortcutRows } =
+const { projectFavoriteRows, projectFilteredExport, projectSearchOutline, projectShortcutRows, projectContextualFilteredHierarchy, visibleFilteredHierarchy } =
   await import("../src/features/tree-editor/tree-row-projections.ts");
 const { flatten } = await import("../src/domain/trees/model.ts");
 const hierarchy = rows => rows.map(({ node, parentId, depth }) => [node.id, parentId, depth]);
@@ -85,6 +85,17 @@ test("scoped outline and export share the match while export retains ancestors o
   assert.deepEqual(projectFilteredExport(nodes, rows, matches).map(({ id, parentId }) => [id, parentId]),
     [["outside", null], ["scope", "outside"], ["parent", "scope"], ["leaf", "parent"]]);
   assert.deepEqual(projectFilteredExport(nodes, rows, () => false), []);
+  const contextual=projectContextualFilteredHierarchy(nodes,rows,matches,false);
+  assert.deepEqual(hierarchy(contextual.rows),[["parent",null,0],["leaf","parent",1]]);
+  assert.deepEqual([...contextual.contextualIds],["parent"]);
+  assert.deepEqual([...contextual.matchingIds],["leaf"]);
+  assert.deepEqual([...contextual.branches],["parent"]);
+  assert.deepEqual(visibleFilteredHierarchy(contextual.rows,new Set(["parent"])).map(row=>row.node.id),["parent"]);
+  assert.deepEqual(visibleFilteredHierarchy(contextual.rows,new Set()).map(row=>row.node.id),["parent","leaf"]);
+  const hidden=projectContextualFilteredHierarchy(nodes,rows,matches,true);
+  assert.deepEqual(hierarchy(hidden.rows),[["leaf",null,0]]);
+  assert.equal(hidden.contextualIds.size,0);
+  assert.equal(nodes.find(n=>n.id==="leaf").parentId,"parent");
 });
 
 const { createTreeNodeComparator } = await import("../src/features/tree-editor/tree-sort.ts");
@@ -119,4 +130,89 @@ test("shortcut-group roots sort by their original name and render natural numeri
     auditFor: () => undefined,
   });
   assert.deepEqual([...roots].sort(compare).map(({ id }) => id), ["small", "large"]);
+});
+test("value presence works for every filter type and across multiple values, ignoring stale comparison criteria",async()=>{
+ const {togglePresenceRule,filterActive}=await import("../src/domain/filtering/filtering.ts");
+ for(const [type,populated] of [["text","word"],["number","0"],["date","2026-12-25"],["select","option"],["selectText","free"],["tree","/path"]]){
+   const initial={...defaultRule(type),value:"old",upperValue:"9",values:["old"],otherValues:true,exclude:true,join:"or"};
+   const filled=togglePresenceRule(initial,type,"notEmpty");
+   assert.equal(filled.join,"or");assert.equal(filled.value,"");assert.equal(filled.exclude,false);assert.equal(filled.values,undefined);
+   const p=compileFilter({...filled,values:["old"],otherValues:true},type,["old"]);
+   assert(p.test(populated));assert(!p.test(""));assert(!p.test("  "));
+   assert(searchValuesMatch(["",populated],filled,p.test));
+   const empty=togglePresenceRule(filled,type,"empty");
+   const e=compileFilter({...empty,values:["old"]},type,["old"]);assert(e.test(""));assert(!e.test(populated));
+   assert(!searchValuesMatch(["",populated],empty,e.test));assert(searchValuesMatch(["","  "],empty,e.test));
+   assert(!filterActive(togglePresenceRule(empty,type,"empty")));
+ }
+});
+
+test("Arabic harakat are ignored in real node searches, property filters, expressions and library search", async () => {
+  const item = node("one", null, { name: "الْكِتَابُ", description: "مَدْرَسَةٌ" });
+  const values = allNodeSearchValues(item, {
+    cell: (n, key) => n[key] ?? "",
+    propertyEntries: (_, localized) => [["التَّصْنِيفُ", localized ? "مَعْرِفَةٌ" : "عِلْمٌ"]],
+    translate: (_, source) => source, hasTaskStatus: false, meta: false, quiz: false,
+  });
+  const rule = (value, operator="contains", caseSensitive=false) => ({...defaultRule(),value,operator,caseSensitive});
+  for (const q of ["الكتاب","مَدرسة","التصنيف","علم","معرفة"])
+    assert(searchValuesMatch(values,rule(q),compileFilter(rule(q)).test),q);
+  for(const [op,query,value] of [
+    ["equals","كِتَاب","كتابُ"],["startsWith","الكتاب","الْكِتَابُ مفيد"],
+    ["endsWith","كِتَاب","هذا كتابٌ"],["wholeWord","كِتاب","هذا كِتَابٌ مفيد"],
+    ["regex","^كِتَاب$","كتابٌ"],
+  ]) assert(compileTreeColumnFilter("sample","p:text","text",rule(query,op,true)).test(value),op);
+  assert(!compileFilter(rule("علم","wholeWord")).test("مُعَلِّمٌ"));
+  assert(!compileFilter(rule("كتاب","equals")).test("كتابة"));
+  assert(compileFilter(rule("Mädchen")).test("Madchen"));
+  assert(compileFilter(rule("CAFE","equals")).test("Café"));
+  assert(compileFilter(rule("cat")).test("CAT"));
+  assert(!compileFilter(rule("cat","contains",true)).test("CAT"));
+  assert(compileFilter(rule("امل","equals")).test("أمل"));
+  assert(compileFilter(rule("كتاب","contains")).test("كِتَابۖ"));
+  assert(!compileFilter({...rule("كتاب"),exclude:true}).test("كِتَابٌ"));
+  assert(compileFilter(rule("كتاب","contains")).test("كتاب"));
+  assert(!compileFilter({...defaultRule("select"),values:["كِتَاب"]},"select").test("كتاب"),"choice identity stays exact");
+  const {compileLogicFilter}=await import("../src/domain/filtering/advanced-filter.ts");
+  assert(compileLogicFilter({expressions:[],result:'{{name}} CONTAINS "كتاب" AND {{p:tag}} = "عِلْم"'},["name","p:tag"]).test(k=>k==="name"?"كِتَابٌ":"علم"));
+  const {selectLibraryTrees}=await import("../src/domain/library/library-tree-selection.ts");
+  const lib=[{id:"one",name:"كُتُبٌ",visibility:"public",owner:"u",folder:null},{id:"two",name:"Mädchen",owner:"u",visibility:"public",folder:null}];
+  assert.deepEqual(selectLibraryTrees(lib,{language:"ar",search:"كتب"}).map(t=>t.id),["one"]);
+  assert.deepEqual(selectLibraryTrees(lib,{language:"de",search:"Madchen"}).map(t=>t.id),["two"]);
+  assert.equal(item.name,"الْكِتَابُ");
+});
+
+test("Unicode accent folding is shared by literal search, regex literals, saved expressions, outline, shortcuts and help",async()=>{
+  const {foldSearchText}=await import("../src/domain/filtering/search-text.ts");
+  const rule=(value,operator="equals",caseSensitive=false)=>({...defaultRule(),value,operator,caseSensitive});
+  for(const [query,value] of [
+    ["ا","أ"],["ا","إ"],["ا","آ"],["ا","ا\u0654"],["o","ö"],["o","õ"],["o","o\u0303"],
+    ["cafe","CAFÉ"],["acao","ação"],["Mädchen","Ma\u0308dchen"],["हिंदी","हिदी"],["σ","σ"],
+    ["😀 Cafe","😀 Café"],["שָׁלוֹם","שלום"],
+  ]){
+    assert(compileFilter(rule(query)).test(value),query+" = "+value);
+    assert.equal(foldSearchText(query),foldSearchText(value));
+  }
+  assert(!compileFilter(rule("SS")).test("ß"),"no compatibility transliteration");
+  assert(!compileFilter(rule("o")).test("ø"));
+  assert(!compileFilter(rule("o","equals",true)).test("Ö"));
+  assert(compileFilter(rule("O","equals",true)).test("Ö"));
+  assert(compileFilter(rule("^Mädchen$","regex")).test("Madchen"));
+  assert(compileFilter(rule("^أمل$","regex")).test("امل"));
+  assert(compileFilter(rule("^õ$","regex")).test("ö"));
+  assert(!compileFilter(rule("^[ö]$","regex")).test("o"));
+  assert(compileFilter(rule("^[ö]$","regex")).test("ö"));
+  assert(compileFilter(rule("\\p{M}","regex")).test("o\u0303"));
+  assert(!compileFilter(rule("\\p{M}","regex")).test("o"));
+  const {compileLogicFilter}=await import("../src/domain/filtering/advanced-filter.ts");
+  assert(compileLogicFilter({expressions:[],result:'{{name}} CONTAINS "acao" AND {{p:tag}} = "امل"'},["name","p:tag"]).test(k=>k==="name"?"Ação":"أمل"));
+  const {visibleOutline}=await import("../src/domain/trees/tree-traversal.ts");
+  const {searchShortcutNodes}=await import("../src/domain/trees/node-shortcuts.ts");
+  const tree=[node("root",null,{name:"Folder"}),node("child","root",{name:"Mädchen Ação"})];
+  assert.deepEqual(visibleOutline(tree,null,new Set(["root"]),"Madchen").map(r=>r.node.id),["root","child"]);
+  assert.deepEqual(searchShortcutNodes(tree,"madchen acao",n=>n.name).map(n=>n.id),["child"]);
+  const {findHelpTopics}=await import("../src/workspace/help-topics.ts");
+  const {messages}=await import("../src/shared/i18n/translations.ts");
+  assert(findHelpTopics("Übersicht",msg=>msg===messages.helpSearchTitle?"Übersicht":msg).includes("search"));
+  assert(findHelpTopics("Ubersicht",msg=>msg===messages.helpSearchTitle?"Übersicht":msg).includes("search"));
 });

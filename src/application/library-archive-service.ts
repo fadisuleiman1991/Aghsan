@@ -1,3 +1,7 @@
+import { ownedTreeNameKeys,reserveTreeCopyName } from "../infrastructure/cloudflare/owner-tree-name";
+import { canonicalListName } from "../domain/trees/unique-list-name";
+import {treeMediaReferenceSql} from "../infrastructure/cloudflare/tree-media-access";
+import {treeMediaIds,remapTreeMedia} from "../domain/properties/typed-property-values";
 import {
   db,
   config,
@@ -20,10 +24,11 @@ import { folderColor } from "../domain/library/library-folders";
 import { baseTypes } from "../domain/trees/model";
 import {
   archiveByteLimit,
+  archiveServerMediaLimit,
+  archiveServerExportBudget,
   encodeLibraryArchive,
   decodeLibraryArchive,
   mediaPath,
-  mediaReference,
   type LibraryArchive,
 } from "../domain/library/library-archive";
 import { selectArchiveItems, type ArchiveSelection } from "../domain/library/archive-selection";
@@ -37,7 +42,7 @@ type FolderRow = {
   color: string | null;
   sort_order: number;
 };
-type TypeRow = { id: string; name: string; icon: string; color: string | null; semantics: string };
+type TypeRow = { id: string; name: string; icon: string; color: string | null; semantics: string; property_schema: string };
 type TreeRow = {
   id: string;
   folder: string | null;
@@ -60,9 +65,9 @@ export async function exportLibrary(owner: string, selection: ArchiveSelection |
     d.prepare("SELECT * FROM trees WHERE owner=? ORDER BY updated DESC,id").bind(owner),
     d
       .prepare(
-        "SELECT id,name,icon,color,semantics FROM tree_types WHERE owner=? OR id IN (SELECT type FROM trees WHERE owner=?)",
+        "SELECT id,name,icon,color,semantics,CASE WHEN owner=? THEN property_schema ELSE '[]' END AS property_schema FROM tree_types WHERE owner=? OR id IN (SELECT type FROM trees WHERE owner=?)",
       )
-      .bind(owner, owner),
+      .bind(owner, owner, owner),
     d
       .prepare("SELECT value FROM user_preferences WHERE owner=? AND key='account:libraryOrder'")
       .bind(owner),
@@ -73,6 +78,10 @@ export async function exportLibrary(owner: string, selection: ArchiveSelection |
   const selected = selectArchiveItems(folders.results as FolderRow[], allTrees, selection);
   if (selection && !selected.folders.length && !selected.trees.length)
     throw Error(messages.libraryArchiveEmptySelection);
+  // treeJson reads at most four chunks/metadata queries per chunked tree.
+  // Reserve the rest of the Free Worker internal subrequest budget for R2.
+  const treeReadCost=4*selected.trees.filter(t=>t.data.startsWith("@chunks:")).length;
+  if(treeReadCost>archiveServerExportBudget)throw Error(messages.libraryArchiveServerLimit);
   const typeIds = new Set(selected.trees.map((t) => t.type));
   const includedTreeIds = new Set(selected.trees.map((t) => t.id));
   const availableTypes = new Set([...baseTypes, ...(types.results as TypeRow[])].map((t) => t.id));
@@ -81,10 +90,7 @@ export async function exportLibrary(owner: string, selection: ArchiveSelection |
   for (const [index, t] of allTrees.entries()) {
     if (!includedTreeIds.has(t.id)) continue;
     const content = await treeJson(t);
-    for (const node of content.nodes) {
-      const id = mediaReference(node.image);
-      if (id) refs.add(id);
-    }
+    for(const id of treeMediaIds(content.nodes)) refs.add(id);
     serialTrees.push({
       id: t.id,
       folder: t.folder,
@@ -98,19 +104,26 @@ export async function exportLibrary(owner: string, selection: ArchiveSelection |
       nodeLevels: content.nodeLevels,
       relationTypes: content.relationTypes,
       examPlan: content.examPlan,
+      taskStages: content.taskStages,
     });
   }
   const media: LibraryArchive["media"] = [];
   const files: Record<string, Uint8Array> = {};
   let bytes = 0;
-  for (const id of refs) {
-    // A reference in a private node does not grant access to another account's files.
-    const row = await d
-      .prepare(
-        "SELECT mime FROM media WHERE id=? AND (owner=? OR EXISTS (SELECT 1 FROM trees WHERE visibility='public' AND (instr(media_refs,?)>0 OR (data NOT LIKE '@chunks:%' AND instr(data,?)>0))))",
-      )
-      .bind(id, owner, id, "/api/media?id=" + id)
-      .first<{ mime: string }>();
+  if(refs.size>archiveServerMediaLimit||refs.size+treeReadCost>archiveServerExportBudget)
+    throw Error(messages.libraryArchiveServerLimit);
+  // One bounded, parameterized D1 read instead of one query per file.
+  // Retain the same original access predicate (owner or owned/public reference).
+  const authorized=new Map<string,string>();
+  if(refs.size){
+    const rows=await d.prepare(`SELECT m.id,m.mime FROM media m JOIN json_each(?1) j ON m.id=j.value
+      WHERE m.owner=?2 OR EXISTS (SELECT 1 FROM trees t WHERE (t.owner=?2 OR t.visibility='public') AND ${treeMediaReferenceSql("t","m.id","'/api/media?id=' || m.id")})`)
+      .bind(JSON.stringify([...refs]),owner).all<{id:string;mime:string}>();
+    for(const row of rows.results)authorized.set(row.id,row.mime);
+  }
+  if(authorized.size!==refs.size)throw Error(messages.libraryArchiveMissingAttachment);
+  for(const id of refs){
+    const row={mime:authorized.get(id)!};
     const obj = row && (await bucket().get(id));
     if (!obj || obj.size < 1) throw Error(messages.libraryArchiveMissingAttachment);
     if (obj.size > maxMediaBytes || (bytes += obj.size) > archiveByteLimit)
@@ -137,7 +150,7 @@ export async function exportLibrary(owner: string, selection: ArchiveSelection |
       trees: serialTrees,
       types: (types.results as TypeRow[])
         .filter((t) => !selection || typeIds.has(t.id))
-        .map((t) => ({ ...t, variants: names("type", t.id)?.variants })),
+        .map(({property_schema, ...t}) => ({ ...t, variants: names("type", t.id)?.variants, definitions: validateDefinitions(JSON.parse(property_schema), true) })),
       media,
     },
     files,
@@ -214,7 +227,8 @@ export async function importLibrary(
     throw Error(messages.libraryArchiveEmptySelection);
   const usedTypes = new Set(trees.map((t) => t.type));
   const types = archive.types.filter((t) => !selection || usedTypes.has(t.id));
-  const refs = new Set(trees.flatMap((t) => t.nodes.flatMap((n) => mediaReference(n.image) || [])));
+  const refs = new Set(trees.flatMap(t=>treeMediaIds(t.nodes)));
+  if(refs.size>archiveServerMediaLimit)throw Error(messages.libraryArchiveServerLimit);
   const media = archive.media
     .filter((m) => refs.has(m.id))
     .map((m) => {
@@ -234,6 +248,7 @@ export async function importLibrary(
   const owner = user.id,
     now = Date.now(),
     d = db();
+  const nameKeys=await ownedTreeNameKeys(owner);
   const reused = new Set<string>();
   if (matchFolders) {
     const existing = (
@@ -311,8 +326,8 @@ export async function importLibrary(
     const id = typeIds.get(t.id)!;
     writes.push(
       d
-        .prepare("INSERT INTO tree_types(id,owner,name,icon,color,semantics) VALUES (?,?,?,?,?,?)")
-        .bind(id, owner, t.name, t.icon, t.color || baseTypes[0].color, t.semantics),
+        .prepare("INSERT INTO tree_types(id,owner,name,icon,color,semantics,property_schema) VALUES (?,?,?,?,?,?,?)")
+        .bind(id, owner, t.name, t.icon, t.color || baseTypes[0].color, t.semantics, JSON.stringify(t.definitions ?? [])),
     );
     variant("type", id, t);
   }
@@ -337,10 +352,10 @@ export async function importLibrary(
     .sort((a, b) => a.order - b.order)
     .entries()) {
     const id = crypto.randomUUID();
-    const nodes = t.nodes.map((n) => {
-      const original = mediaReference(n.image);
-      return original ? { ...n, image: "/api/media?id=" + mediaIds.get(original)! } : n;
-    });
+    const name=reserveTreeCopyName(nameKeys,t.name);
+    const suffix=name===t.name?"":name.match(/ \(\d+\)$/)?.[0]??"";
+    const variants=Object.fromEntries(Object.entries(t.variants??{}).map(([lang,label])=>[lang,label.slice(0,200-suffix.length)+suffix]));
+    const nodes = t.nodes.map(n=>remapTreeMedia(n,mediaIds));
     const stored = prepareStoredNodes(
       id,
       stampNodeAudit(nodes, [], {}, now, actor),
@@ -353,22 +368,24 @@ export async function importLibrary(
     writes.push(
       d
         .prepare(
-          "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,media_refs,property_schema,version,updated) VALUES (?,?,?,?,?,?,'private',0,?,?,?,1,?)",
+          "INSERT INTO trees(id,owner,folder,name,name_key,type,color,visibility,pending,data,media_refs,property_schema,task_stages,version,updated) VALUES (?,?,?,?,?,?,?,'private',0,?,?,?,?,1,?)",
         )
         .bind(
           id,
           owner,
           t.folder ? folderIds.get(t.folder)! : null,
-          t.name,
+          name,
+          canonicalListName(name),
           typeIds.get(t.type) || t.type,
           t.color,
           stored.data,
           stored.mediaRefs,
           JSON.stringify(t.definitions),
+          t.taskStages?JSON.stringify(t.taskStages):null,
           now,
         ),
     );
-    variant("tree", id, t);
+    variant("tree", id, {...t,name,variants});
     newOrder[id] = treeOffset + rank;
   }
   if (trees.length)
@@ -390,10 +407,8 @@ export async function importLibrary(
     }
     await d.batch(writes);
   } catch (error) {
-    if (uploaded.length)
-      await bucket()
-        .delete(uploaded)
-        .catch(() => {});
+    for(let i=0;i<uploaded.length;i+=1000)
+      await bucket().delete(uploaded.slice(i,i+1000)).catch(()=>{});
     throw error;
   }
   return { folders: folders.length - reused.size, trees: trees.length, media: media.length };

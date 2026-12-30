@@ -1,0 +1,62 @@
+/* Shared simple search box; retain the established library class names for layout compatibility. */
+.library-search {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--muted);
+}
+
+.library-search > .library-search-icon {
+  position: absolute;
+  inset-inline-start: var(--ui-space-8);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.library-search > input {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 36px;
+  padding-block: 0;
+  padding-inline: var(--ui-space-30) var(--ui-space-8);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-input);
+  font-size: 0.875rem;
+}
+
+/* Compact dialog defaults must not place the text under the search glyph. */
+.modal .library-search > input:not([type="checkbox"]) {
+  padding-block: 0;
+  padding-inline-start: var(--ui-space-30);
+}
+
+.library-search[data-has-value="true"] > input {
+  padding-inline-end: var(--ui-space-35);
+}
+/* The shared clear control is used instead of the browser's second cancel glyph. */
+.library-search > input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.library-search > .library-search-clear {
+  position: absolute;
+  inset-inline-end: 2px;
+  inset-block: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.library-search > .library-search-clear:hover {
+  background: var(--hover);
+  color: var(--text);
+}

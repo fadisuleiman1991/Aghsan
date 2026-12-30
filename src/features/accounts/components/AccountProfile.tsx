@@ -5,6 +5,7 @@ import { messages } from "../../../shared/i18n/translations";
 import { Camera, UserRound, X } from "lucide-react";
 import { communityApi, communityPhotoUrl, compressProfilePhoto } from "../community-browser";
 import { communityText } from "../../../shared/i18n/community-copy";
+import {usernameCandidate,usernameMaxLength} from "../../../shared/accounts/username";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { useSavedState, useSettings } from "../../preferences/settings-store";
 import {
@@ -61,6 +62,8 @@ function ProfileFields({
   translate: (message: string) => string;
 }) {
   const [draft, setDraft] = useState(profile);
+  const [storedUsername,setStoredUsername]=useState<string|null>(null);
+  const [usernameDraft,setUsernameDraft]=useState<string>();
   const [invalid, setInvalid] = useState(false);
   const [storedPhoto, setStoredPhoto] = useState<boolean | null>(null);
   const [storedVisibility, setStoredVisibility] = useState<boolean | null>(null);
@@ -79,6 +82,7 @@ function ProfileFields({
           if (current) {
             setStoredPhoto(!!result.photo);
             setStoredVisibility(!!result.visible);
+            setStoredUsername(result.username??"");
           }
         })
         .catch(() => {
@@ -108,6 +112,10 @@ function ProfileFields({
     const value = normalizeDisplayProfile(draft);
     setInvalid(!value);
     if (!value) return;
+    if(usernameDraft!==undefined){
+      const candidate=usernameCandidate(usernameDraft);
+      if(!candidate.ok){setPhotoError(translate(candidate.reason==="invalid"?messages.accountUsernameInvalid:messages.accountUsernameUnavailable));return;}
+    }
     if (photoUserId) {
       pending.current = true;
       setWorking(true);
@@ -120,6 +128,7 @@ function ProfileFields({
             action: "profile",
             owner: photoUserId,
             profile: value,
+            ...(usernameDraft!==undefined?{username:usernameDraft}:{}),
             base64: photoDraft,
             enabled: visibilityDraft,
           },
@@ -134,6 +143,7 @@ function ProfileFields({
           setStoredVisibility(visibilityDraft);
           setVisibilityDraft(undefined);
         }
+        if(usernameDraft!==undefined){setStoredUsername(result.username??"");setUsernameDraft(undefined);}
         onSave(result.profile, true);
       } catch (issue) {
         setPhotoError(
@@ -201,7 +211,7 @@ function ProfileFields({
           </div>
           {photoDraft !== undefined && (
             <p className="muted" role="status">
-              {translate(messages.accountPhotoSaveHelp)}
+              {translate(messages.accountPhotoPendingSave)}
             </p>
           )}
         </section>
@@ -220,6 +230,19 @@ function ProfileFields({
           onChange={(e) => setDraft({ ...draft, primaryName: e.target.value })}
         />
       </label>
+      {photoUserId && (
+        <label>
+          <span>{translate(messages.accountUsername)}</span>
+          <input
+            autoComplete="off"
+            dir="ltr"
+            maxLength={usernameMaxLength}
+            value={usernameDraft??storedUsername??""}
+            disabled={disabled||working||storedUsername===null}
+            onChange={(event)=>setUsernameDraft(event.currentTarget.value===storedUsername?undefined:event.currentTarget.value)}
+          />
+        </label>
+      )}
       <label className="check-label settings-field-label">
         <input
           type="checkbox"
@@ -260,7 +283,6 @@ function ProfileFields({
             />
             <span>{communityText("discoverable", language)}</span>
           </label>
-          <p className="action-hint">{communityText("visibilityHelp", language)}</p>
         </div>
       )}
       {photoError && (

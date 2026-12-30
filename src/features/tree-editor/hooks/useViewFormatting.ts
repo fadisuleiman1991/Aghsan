@@ -1,16 +1,18 @@
 "use client";
-import { cardFacesPreferenceKey, defaultCardFaces, linkedCardView, type CardFacesSettings } from "../../../domain/trees/card-faces";
+import { cardFacesPreferenceKey, defaultCardFacesForTree, linkedCardView, type CardFacesSettings } from "../../../domain/trees/card-faces";
 import { useState } from "react";
 import { useSavedState } from "../../preferences/settings-store";
 
 export const gridColumnOptions = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
-const defaultOutline = { density: "default", spacing: "normal", guides: false } as const;
-const defaultSlides = { counter: true, image: "contain", transition: true } as const;
+export const defaultOutline = { density: "default", spacing: "normal", guides: false } as const;
+export const defaultSlides = { counter: true, image: "contain", transition: true } as const;
 export type OutlineFormat = {
   density: "compact" | "default" | "roomy";
   spacing: "narrow" | "normal" | "wide";
   guides: boolean;
+  filteredHierarchy?: boolean;
+  sortWithinTree?: boolean;
 };
 export type TaskBoardLayout = "auto" | "columns" | "rows";
 export type SlideFormat = { counter: boolean; image: "contain" | "cover"; transition: boolean };
@@ -44,7 +46,7 @@ export function useViewFormatting(treeId?: string) {
     key + ":slideFlipOnClick",
     false,
   );
-  const [cardFaces] = useSavedState<CardFacesSettings>(cardFacesPreferenceKey(treeId), defaultCardFaces);
+  const [cardFaces] = useSavedState<CardFacesSettings>(cardFacesPreferenceKey(treeId), defaultCardFacesForTree(false,!!treeId?.startsWith("meta_")));
   const linkedTo = linkedCardView(cardFaces);
   const [autoGridColumns, setAutoGridColumns] = useState<number>();
   return {

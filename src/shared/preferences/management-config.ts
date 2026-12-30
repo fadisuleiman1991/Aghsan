@@ -21,9 +21,9 @@ export const editableCommands = [
 ] as const;
 export type EditableCommand = (typeof editableCommands)[number];
 export type ShortcutChoice = "default" | "off" | `digit${number}`;
-export const headerControlIds = ["language", "theme", "help", "home"] as const;
+export const headerControlIds = ["language", "theme", "help", "promo", "home"] as const;
 export type HeaderControl = (typeof headerControlIds)[number];
-export const optionalHeaderControls = ["theme", "help"] as const;
+export const optionalHeaderControls = ["theme", "help", "promo"] as const;
 export type OptionalHeaderControl = (typeof optionalHeaderControls)[number];
 export const utilityPlacements = ["primary", "secondary"] as const;
 export type UtilityPlacement = (typeof utilityPlacements)[number];
@@ -98,7 +98,9 @@ export function normalizeManagementConfig(value: unknown): ManagementConfig {
   }
   return {
     groups: ordered(data.groups, desktopGroups),
-    headerControls: ordered(data.headerControls, headerControlIds),
+    headerControls: Array.isArray(data.headerControls) && data.headerControls.join() === "language,theme,help,home"
+      ? [...headerControlIds]
+      : ordered(data.headerControls, headerControlIds),
     hiddenHeader: pick(data.hiddenHeader, optionalHeaderControls),
     viewTabs:
       Array.isArray(data.viewTabs) && data.viewTabs.join() === previousDefaultViewTabs.join()

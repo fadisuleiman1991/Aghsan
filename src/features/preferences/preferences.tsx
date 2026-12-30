@@ -203,8 +203,8 @@ function PreferenceContent({ children, initialLanguage }: { children: React.Reac
       setExtraCode(undefined);
       setTheme("dark");
     };
-    window.addEventListener("aghsan-settings-reset", reset);
-    return () => window.removeEventListener("aghsan-settings-reset", reset);
+    window.addEventListener("aghsan-locale-reset", reset);
+    return () => window.removeEventListener("aghsan-locale-reset", reset);
   }, [initialLanguage]);
   return (
     <Context.Provider

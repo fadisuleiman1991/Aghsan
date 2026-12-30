@@ -1,11 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
+import {hasDuplicatePropertyEdits} from "../../../../domain/properties/multiple-property-values";
 import type { Node } from "../../../../domain/trees/model";
 import { orderedTaskStages, taskStageTitle } from "../../../../domain/trees/task-stages";
 import { messages } from "../../../../shared/i18n/translations";
 import { DialogAdvanced, DialogAdvancedToggle } from "../../../../shared/ui/Dialog";
 import FileField from "../../../../shared/ui/FileField";
 import ColorField from "../../../../shared/ui/ColorField";
+import RichTextField from "../../../../shared/ui/RichTextField";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import BulkField from "./BulkField";
 import BulkPropertyFields from "./BulkPropertyFields";
@@ -41,6 +43,9 @@ export default function BulkEditForm({
   labelForLevel,
   byParent,
   set,
+  setDescription,
+  descriptionRichText,
+  mixedDescription,
   toggle,
   apply,
 }: Pick<
@@ -73,6 +78,9 @@ export default function BulkEditForm({
   | "labelForLevel"
   | "byParent"
   | "set"
+  | "setDescription"
+  | "descriptionRichText"
+  | "mixedDescription"
   | "toggle"
   | "apply"
 >) {
@@ -86,7 +94,8 @@ export default function BulkEditForm({
     const label = $tr(message);
     const simpleKeys = new Set(["name", "color", "kind", "status", "description"]);
     const different =
-      simpleKeys.has(key) && new Set(selection.map((node) => node[key as keyof Node])).size > 1;
+      key === "description" ? mixedDescription :
+        simpleKeys.has(key) && new Set(selection.map((node) => node[key as keyof Node])).size > 1;
     return (
       <BulkField
         label={
@@ -105,7 +114,6 @@ export default function BulkEditForm({
   return (
     <form onSubmit={apply}>
       <fieldset className="bulk-edit-fields" disabled={fieldsetDisabled}>
-        <p className="action-hint">{$tr(messages.enableFieldsToApplyToAllSelected)}</p>
         {field(
           "name",
           messages.name,
@@ -173,23 +181,25 @@ export default function BulkEditForm({
               )}
             </>
           )
-        ) : (
+        ) : null}
           <>
             {field(
               "description",
               messages.description,
               (label) => (
-                <textarea
-                  aria-label={label}
+                <RichTextField
+                  label={label}
                   rows={3}
                   maxLength={20000}
                   value={values.description ?? ""}
-                  onChange={(e) => set("description", e.target.value)}
+                  doc={descriptionRichText}
+                  onChange={setDescription}
+                  disabled={fieldsetDisabled}
                 />
               ),
               singleNode?.description,
             )}
-            {activeType?.semantics === "tasks" &&
+            {!meta && activeType?.semantics === "tasks" &&
               field(
                 "status",
                 messages.taskStatusLabel,
@@ -209,7 +219,6 @@ export default function BulkEditForm({
                 "todo",
               )}
           </>
-        )}
         <DialogAdvancedToggle />
         <DialogAdvanced revealWhen={!!error}>
           {field(
@@ -227,7 +236,7 @@ export default function BulkEditForm({
           {(!meta || onlyNewMetaNodes) && !tree?.id?.startsWith("property_tree_") &&
             field(
               "kind",
-              messages.representation,
+              meta?messages.type:messages.representation,
               (label) => (
                 <FieldMenu
                   aria-label={label}
@@ -244,8 +253,7 @@ export default function BulkEditForm({
               selection[0]?.kind ?? "item",
             )}
         </DialogAdvanced>
-        {!meta && (
-          <>
+        <>
             <DialogAdvanced revealWhen={!!error}>
               {field(
                 "image",
@@ -274,9 +282,9 @@ export default function BulkEditForm({
                 "replace",
               )}
             </DialogAdvanced>
-            {(activeType?.semantics === "quiz" || editDefinitions.length > 0) && (
+            {((!meta && activeType?.semantics === "quiz") || editDefinitions.length > 0) && (
               <DialogAdvanced revealWhen={!!error}>
-                {activeType?.semantics === "quiz" && (
+                {!meta && activeType?.semantics === "quiz" && (
                   <BulkQuizFields
                     field={field}
                     values={values}
@@ -299,14 +307,13 @@ export default function BulkEditForm({
               </DialogAdvanced>
             )}
           </>
-        )}
       </fieldset>
       {error && <p role="alert">{$tr(error)}</p>}
       <div className="inline">
         <button
           type="submit"
           className="button accent"
-          disabled={fieldsetDisabled || (!Object.keys(values).length && !properties.size)}
+          disabled={fieldsetDisabled || (!Object.keys(values).length && !properties.size) || hasDuplicatePropertyEdits(properties,editDefinitions)}
         >
           {$tr(messages.apply)}
         </button>

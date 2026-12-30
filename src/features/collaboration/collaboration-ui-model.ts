@@ -18,6 +18,7 @@ export type ProposalSummary = {
 export type TreeAccessDetails = {
   access: "owner" | TreeRole | null;
   grants: TreeGrant[];
+  emailGrants: Array<{ email: string; role: TreeRole }>;
   proposals: ProposalSummary[];
 };
 export type MyAccessDetails = {

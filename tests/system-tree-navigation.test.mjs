@@ -21,16 +21,18 @@ test("system-tree navigation keeps unsaved changes until the latest pending acti
   assert.equal(navigation.leave, false);
 
   await act(async () => view.update(createElement(Probe, { dirty: true })));
-  await act(async () => guard.current(() => events.push("cancelled")));
+  let cancelled = 0;
+  await act(async () => guard.current(() => events.push("cancelled"), () => cancelled++));
   assert.equal(navigation.leave, true);
   assert.deepEqual(events, ["clean"]);
   await act(async () => navigation.cancelNavigation());
   assert.equal(navigation.leave, false);
   await act(async () => navigation.finishNavigation());
   assert.deepEqual(events, ["clean"]);
+  assert.equal(cancelled, 1);
 
   await act(async () => {
-    guard.current(() => events.push("superseded"));
+    guard.current(() => events.push("superseded"), () => cancelled++);
     guard.current(() => events.push("confirmed"));
   });
   assert.equal(navigation.leave, true);
@@ -40,6 +42,7 @@ test("system-tree navigation keeps unsaved changes until the latest pending acti
   });
   assert.equal(navigation.leave, false);
   assert.deepEqual(events, ["clean", "confirmed"]);
+  assert.equal(cancelled, 2);
 
   await act(async () => view.unmount());
   assert.equal(guard.current, null);
@@ -53,13 +56,14 @@ test("every advanced tree destination closes the mobile drawer before opening or
     return null;
   }
   await act(async () => { view = create(createElement(Probe)); });
-  const choose = (kind, current, guard = action => action()) => openSystemTreeDestination(
+  const choose = (kind, current, guard = action => action(), admin = true) => openSystemTreeDestination(
     kind, current,
     () => events.push("sidebar:closed"),
     () => events.push("dialog:closed"),
     guard,
     () => events.push("library"),
     kind => events.push(kind),
+    undefined, admin,
   );
   for (const kind of ["library", "interface", "operations", "code", "tests"]) {
     events.length = 0;
@@ -67,6 +71,8 @@ test("every advanced tree destination closes the mobile drawer before opening or
     assert.deepEqual(events, ["sidebar:closed", "dialog:closed", kind]);
   }
   events.length = 0;
+  choose("code", null, undefined, false);
+  assert.deepEqual(events, [], "unauthorized direct navigation does not change workspace");
   choose("tests", "tests");
   assert.deepEqual(events, ["sidebar:closed", "dialog:closed"], "reselecting closes the overlay without remounting");
   events.length = 0;

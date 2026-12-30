@@ -33,8 +33,8 @@ import type { LibraryView } from "../library-view";
 
 export default function LibrarySettings({
   recoveryRequests = 0,
-  onTraining,
-}: { recoveryRequests?: number; onTraining?: () => void } = {}) {
+  onTraining, onPermissions,
+}: { recoveryRequests?: number; onTraining?: () => void; onPermissions?: () => void } = {}) {
   const { $tr, user, trees, openChildModal, protect } = useWorkspace();
   const { profile, shows } = useInterfaceProfile();
   const { libraryView, setLibraryView } = useLibraryView(user?.id || "guest");
@@ -99,10 +99,10 @@ export default function LibrarySettings({
             {$tr(messages.accountSettings)}
           </ActionButton>
         )}
-        {user && !user.must_change && (
-          <ActionButton aria-haspopup="dialog" onClick={() => openChildModal("myTreePermissions")}>
+        {user && !user.must_change && onPermissions && (
+          <ActionButton onClick={onPermissions}>
             <Shield aria-hidden="true" />
-            {$tr(messages.collaborationMyPermissions)}
+            {$tr(messages.permissionGroupsTree)}
           </ActionButton>
         )}
         {user && (

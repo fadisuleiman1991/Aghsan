@@ -1,8 +1,9 @@
 import { libraryName } from "../../domain/library/localized-library-name";
 import { findTranslation } from "../../domain/trees/manual-data-translations";
 import { translatedTreeText } from "../../domain/trees/translated-tree-text";
-import { localizedPropertyValue } from "../../domain/properties/localized-tree-properties";
-import { isTextPropertyType } from "../../domain/properties/property-types";
+import { localizedPropertyValues, localizedPropertyValue } from "../../domain/properties/localized-tree-properties";
+import { propertyValues,duplicatePropertyValueIndices } from "../../domain/properties/multiple-property-values";
+import { hasPropertyOptions, isFreeTextPropertyValue } from "../../domain/properties/property-types";
 import { definitionEntries } from "../../domain/properties/tree-properties";
 import type { Property, Tree } from "../../domain/trees/model";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
@@ -36,6 +37,37 @@ export function localizeExport(tree: Tree, locale: ExportLanguage, structured = 
     structured && [...definitions.values()].some((d) => d.defaultMode === "expression");
   const names = new Map<string, string>();
   const optionValues = new Map<string, Map<string, string>>();
+  // Different canonical source values may share a translated caption. Export
+  // their source identities for that field rather than collapse distinct data
+  // or make a translated file fail uniqueness validation when re-imported.
+  const retainMultipleSource=new Set<string>();
+  const projectedOptions=new Map<string,string[]>();
+  for(const definition of definitions.values()){
+    const translated=keepSchema?definition.options:distinctLabels(definition.options,value=>
+      bounded(findTranslation(definition.dataTranslations,value,locale.code)||value,value,200));
+    projectedOptions.set(definition.id,translated);
+  }
+  function prospectiveValues(node:Tree["nodes"][number],p:Property,d:PropertyDefinition){
+    const labels=localizedPropertyValues(node,p,locale.code,d.type,locale.dictionary,d);
+    const options=projectedOptions.get(d.id)??d.options;
+    return propertyValues(p).map((source,index)=>{
+      const option=d.options.indexOf(source);
+      return d.type==="date"||d.type==="file"||d.type==="link"?source:
+        hasPropertyOptions(d.type)&&option>=0?options[option]:
+        keepSchema&&d.defaultMode?source:bounded(labels[index]??source,source,10000);
+    });
+  }
+  if([...definitions.values()].some(d=>d.multiple))for(const node of tree.nodes){
+    const visit=(props:Property[])=>props.forEach(p=>{
+      const d=definitions.get(p.id);
+      if(d?.multiple&&!retainMultipleSource.has(d.id)&&p.values!==undefined){
+        const values=prospectiveValues(node,p,d), options=projectedOptions.get(d.id)??d.options;
+        if(duplicatePropertyValueIndices(values,{type:d.type,options}).length)retainMultipleSource.add(d.id);
+      }
+      visit(p.children);
+    });
+    visit(node.props);
+  }
   const definitionsFor = (level: PropertyDefinition[]): PropertyDefinition[] => {
     const labels = keepSchema
       ? level.map((d) => d.name)
@@ -53,16 +85,14 @@ export function localizeExport(tree: Tree, locale: ExportLanguage, structured = 
     return level.map((definition, index) => {
       const text = (value: string) =>
         findTranslation(definition.dataTranslations, value, locale.code) || value;
-      const options = keepSchema
-        ? definition.options
-        : distinctLabels(definition.options, (value) => bounded(text(value), value, 200));
+      const options = retainMultipleSource.has(definition.id)?definition.options:projectedOptions.get(definition.id)??definition.options;
       const values = new Map(definition.options.map((value, i) => [value, options[i]]));
       const old = definition.defaultValue;
       const defaultValue =
-        !keepSchema && old && definition.defaultMode === "constant"
-          ? definition.type === "select"
+        !keepSchema && !retainMultipleSource.has(definition.id) && old && definition.defaultMode === "constant"
+          ? hasPropertyOptions(definition.type) && values.has(old)
             ? values.get(old) || old
-            : isTextPropertyType(definition.type)
+            : isFreeTextPropertyValue(definition,old)
               ? bounded(text(old), old, 10000)
               : old
           : old;
@@ -89,27 +119,25 @@ export function localizeExport(tree: Tree, locale: ExportLanguage, structured = 
       const properties = (items: Property[]): Property[] =>
         items.map((property) => {
           const definition = definitions.get(property.id);
-          const value =
-            definition?.type === "select"
-              ? optionValues.get(property.id)?.get(property.value) || property.value
+          const sourceValues=property.values!==undefined?propertyValues(property):[property.value];
+          const localized=property.values!==undefined
+            ? localizedPropertyValues(node,property,locale.code,definition?.type,locale.dictionary,definition)
+            : [localizedPropertyValue(node,property,locale.code,definition?.type,locale.dictionary,definition)];
+          const values=sourceValues.map((source,index)=>
+            retainMultipleSource.has(property.id)?source:
+            definition?.type === "date" || definition?.type === "file" || definition?.type === "link" ? source :
+            hasPropertyOptions(definition?.type) && optionValues.get(property.id)?.has(source)
+              ? optionValues.get(property.id)?.get(source) || source
               : keepSchema && definition?.defaultMode
-                ? property.value
-                : bounded(
-                    localizedPropertyValue(
-                      node,
-                      property,
-                      locale.code,
-                      definition?.type,
-                      locale.dictionary,
-                      definition,
-                    ),
-                    property.value,
-                    10000,
-                  );
+                ? source
+                : bounded(localized[index]??source,source,10000),
+          );
+          const value=values[0]??"";
           return {
             ...property,
             name: names.get(property.id) || property.name,
             value,
+            ...(property.values!==undefined?{values}:{}),
             children: properties(property.children),
           };
         });

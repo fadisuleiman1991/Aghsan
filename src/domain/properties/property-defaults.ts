@@ -1,3 +1,6 @@
+import {emptyPropertyLink,validPropertyLink} from "./link-property-value";
+import {populatedPropertyValues} from "./multiple-property-values";
+import { validPropertyDate,validPropertyFile } from "./typed-property-values";
 import { propertyApplies } from "./property-applicability";
 import { messages } from "../../shared/i18n/translations";
 import type { Node, Property } from "../trees/model";
@@ -39,6 +42,7 @@ export function validatePropertyDefaults(definitions: PropertyDefinition[], lega
       const parsed = parsePropertyExpression(d.defaultValue || "");
       const refs = parsed.references.map((key) => ({ key, definition: resolve(key) }));
       if (refs.some(({definition}) => definition?.type === "heading")) throw Error(messages.propertyCategoryCannotHaveValue);
+      if(refs.some(({definition})=>definition?.multiple))throw Error(messages.multiplePropertyExpressionReference);
       const previous = prior?.byId.get(d.id);
       const grandfathered = legacy === true || (
         previous?.type === d.type && previous.defaultMode === "expression" &&
@@ -69,8 +73,11 @@ export function validatePropertyDefaults(definitions: PropertyDefinition[], lega
   for (const id of edges.keys()) visit(id);
 }
 function validateValue(d: PropertyDefinition, value: string) {
+  if (d.type === "link" && !validPropertyLink(value)) throw Error(messages.linkPropertyInvalid);
   if (
     value.length > 10000 ||
+    (d.type === "date" && !validPropertyDate(value)) ||
+    (d.type === "file" && !validPropertyFile(value)) ||
     (d.type === "number" && value !== "" && !Number.isFinite(Number(value))) ||
     (d.type === "select" && value !== "" && !d.options.includes(value))
   )
@@ -133,7 +140,7 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
       if (active.has(d.id)) throw Error(messages.propertyExpressionsContainADependencyCycle);
       active.add(d.id);
       const stored = existing.get(d.id);
-      if (d.type === "heading" && (stored?.value || stored?.manualValue !== undefined || Object.keys(stored?.translations ?? {}).length))
+      if (d.type === "heading" && (populatedPropertyValues(stored).length || stored?.value || stored?.manualValue !== undefined || Object.keys(stored?.translations ?? {}).length))
         throw Error(messages.propertyCategoryCannotHaveValue);
       let result = stored?.value || "";
       if (d.defaultMode === "childrenSum")
@@ -162,6 +169,7 @@ export function createDefaultResolver(definitions: PropertyDefinition[]) {
                     : value(ref)
                   : String(node[key as keyof Node] ?? "");
               });
+      if(d.type==="link"&&stored?.values===undefined&&emptyPropertyLink(result))result="";
       validateValue(d, result);
       active.delete(d.id);
       cache.set(d.id, result);

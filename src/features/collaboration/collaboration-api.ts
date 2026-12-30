@@ -30,6 +30,14 @@ export function updateTreePermission(
 ) {
   return api(path(language), { treeId, userId, role }, "PUT");
 }
+export function updateTreeEmailPermission(
+  treeId: string,
+  email: string,
+  role: TreeRole | null,
+  language?: string,
+) {
+  return api(path(language), { treeId, email, role }, "PUT");
+}
 export function resolveEditProposal(
   treeId: string,
   proposalId: string,

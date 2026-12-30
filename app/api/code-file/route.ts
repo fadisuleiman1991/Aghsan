@@ -1,11 +1,12 @@
 import { codeFilePreview } from "../../../src/shared/files/code-file-kind";
 import { messages } from "../../../src/shared/i18n/translations";
-import { canWrite, fail, user } from "../../../src/infrastructure/cloudflare/server";
+import { fail, user } from "../../../src/infrastructure/cloudflare/server";
+import { canAccessCodeTree } from "../../../src/shared/accounts/user";
 import { codeFiles } from "../../../src/infrastructure/cloudflare/generated-code-files.server.mjs";
 
 export async function GET(request: Request) {
   const account = await user(request);
-  if (account?.role !== "admin" || !canWrite(account))
+  if (!canAccessCodeTree(account))
     return fail(messages.administratorsOnly, 403);
   const path = new URL(request.url).searchParams.get("path") || "";
   // Only an exact allowlisted archive key can be read. Never access a filesystem

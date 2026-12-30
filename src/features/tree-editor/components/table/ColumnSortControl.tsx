@@ -1,10 +1,12 @@
 "use client";
+import { ContextHelpButton } from "../../../../workspace/components/DialogHelp";
 import { useRef, useState } from "react";
 import { usePreferences } from "../../../preferences/preferences";
 import { messages } from "../../../../shared/i18n/translations";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import ActionButton from "../../../../shared/ui/ActionButton";
 import Dialog from "../../../../shared/ui/Dialog";
+import { useDialogChild } from "../../../../shared/ui/hooks/useDialogChild";
 import type { SortColumn } from "../../fixed-value-order";
 
 type Props = {
@@ -14,6 +16,7 @@ type Props = {
   count: number;
   onClick: () => void;
   onReorder: (priority: number) => void;
+  onCancel: () => void;
 };
 
 export default function ColumnSortControl({
@@ -23,9 +26,11 @@ export default function ColumnSortControl({
   count,
   onClick,
   onReorder,
+  onCancel,
 }: Props) {
   const { t, language } = usePreferences();
   const [choosing, setChoosing] = useState(false);
+  const child = useDialogChild(choosing);
   const rankRef = useRef<HTMLButtonElement>(null);
   const active = priority >= 0;
   const format = new Intl.NumberFormat(language);
@@ -60,13 +65,15 @@ export default function ColumnSortControl({
           {format.format(priority + 1)}
         </button>
       ) : <span className="column-sort-rank-space" aria-hidden />}
-      {choosing && active && (
+      {choosing && active && child.render(
         <Dialog
           className="bulk-dialog column-sort-dialog"
-          open={choosing}
+          desktopWidth="comfortable"
+          open={choosing && child.active}
           title={title}
           aria-label={title}
           onCloseRequest={() => dismiss()}
+          headingActions={<ContextHelpButton topic="sortPriority" title={title}/>}
         >
           <div className="filter-symbols">
             {Array.from({ length: count }, (_, index) => (
@@ -81,6 +88,7 @@ export default function ColumnSortControl({
                 {format.format(index + 1)}
               </ActionButton>
             ))}
+            <ActionButton onClick={()=>{onCancel();dismiss();}}>{t(messages.cancelColumnSort)}</ActionButton>
           </div>
         </Dialog>
       )}

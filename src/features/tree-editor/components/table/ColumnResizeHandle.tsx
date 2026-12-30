@@ -1,4 +1,5 @@
 "use client";
+import { tablePresentationScale } from "../../hooks/useTablePinchZoom";
 import { useRef } from "react";
 import type { PointerEvent } from "react";
 import {
@@ -61,7 +62,7 @@ export default function ColumnResizeHandle({
       onPointerMove={(event) => {
         const current = gesture.current;
         if (!current || event.pointerId !== current.id) return;
-        const delta = event.clientX - current.x;
+        const delta = (event.clientX - current.x) / tablePresentationScale(event.currentTarget.closest?.("table"));
         if (!current.moved && Math.abs(delta) < 3) return;
         current.moved = true;
         current.width = columnResizeWidth(current.initial, delta, direction);

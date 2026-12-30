@@ -3,29 +3,28 @@ import { useEffect, useRef, type ReactNode } from "react";
 import type { StudioAction, StudioFace } from "../../../../domain/trees/card-faces";
 
 const doubleWindow = 300;
-const holdDelay = 480;
+const maxTapDuration = 480;
 
 /** Studio actions use one gesture owner, independent of the card's ordinary
  * click/drag handlers. Delay a single tap only long enough to disambiguate it. */
-export default function StudioSurface({ settings, label, action, children }: {
-  settings: StudioFace; label: string; action: (action: StudioAction) => void; children: ReactNode;
+export default function StudioSurface({ settings, label, title = label, action, children, interactiveMedia = false }: {
+  settings: StudioFace; label: string; title?: string; interactiveMedia?: boolean; action: (action: StudioAction) => void; children: ReactNode;
 }) {
+  const surface = useRef<HTMLDivElement>(null);
   const latest = useRef({ settings, action });
   latest.current = { settings, action };
-  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; time: number } | null>(null);
-  const press = useRef<{ id: number; x: number; y: number } | null>(null);
+  const press = useRef<{ id: number; x: number; y: number; started: number } | null>(null);
   const suppress = useRef(false);
   const touchClick = useRef(false);
   const touchListener = useRef<((event:TouchEvent)=>void)|null>(null);
-  const clearHold = () => {
-    if (hold.current !== null) clearTimeout(hold.current);
+  const clearPress = () => {
     if (touchListener.current && typeof document !== "undefined") document.removeEventListener("touchstart",touchListener.current,true);
-    touchListener.current=null;hold.current=null;press.current=null;
+    touchListener.current=null;press.current=null;
   };
   const clearTap = () => { if (pending.current) clearTimeout(pending.current.timer); pending.current = null; };
   const run = (gesture: keyof StudioFace["actions"]) => latest.current.action(latest.current.settings.actions[gesture]);
-  const cancel = () => { clearHold(); clearTap(); suppress.current = true; };
+  const cancel = () => { clearPress(); clearTap(); suppress.current = true; };
   const registerTap = (point: { clientX: number; clientY: number; timeStamp: number }) => {
     const previous = pending.current;
     if (previous && point.timeStamp - previous.time <= doubleWindow &&
@@ -38,23 +37,30 @@ export default function StudioSurface({ settings, label, action, children }: {
       timer: setTimeout(() => { pending.current = null; run("tap"); }, doubleWindow),
     };
   };
-  useEffect(() => () => { clearHold(); clearTap(); }, []);
-  return <div className="studio-card-surface" role="button" tabIndex={0} aria-label={label}
+  useEffect(() => {
+    const card = surface.current?.closest(".node-card");
+    card?.addEventListener("aghsan-node-drag-start", cancel);
+    card?.addEventListener("dragstart", cancel);
+    return () => {
+      card?.removeEventListener("aghsan-node-drag-start", cancel);
+      card?.removeEventListener("dragstart", cancel);
+      clearPress(); clearTap();
+    };
+  }, []);
+  const showTitle = settings.enabled && settings.showTitle === true && !!title.trim();
+  return <div ref={surface} className={"studio-card-surface" + (interactiveMedia ? " studio-video-surface" : "") + (showTitle ? " studio-titled" : "")}
+    role={interactiveMedia ? undefined : "button"} tabIndex={interactiveMedia ? undefined : 0} aria-label={interactiveMedia ? undefined : label}
     onPointerDown={(event) => {
       if (!event.isPrimary) { cancel(); return; }
       if (event.button !== 0) return;
-      clearHold();
+      clearPress();
       suppress.current = false;
       touchClick.current = false;
-      press.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      press.current = { id: event.pointerId, x: event.clientX, y: event.clientY, started: Date.now() };
       if (event.pointerType === "touch" && typeof document !== "undefined") {
         touchListener.current=(touch:TouchEvent)=>{if(touch.touches.length>1)cancel();};
         document.addEventListener("touchstart",touchListener.current,{capture:true, passive:true});
       }
-      hold.current = setTimeout(() => {
-        if (!press.current) return;
-        clearHold(); clearTap(); suppress.current = true; run("hold");
-      }, holdDelay);
     }}
     onPointerMove={(event) => {
       const current = press.current;
@@ -62,14 +68,17 @@ export default function StudioSurface({ settings, label, action, children }: {
     }}
     onPointerUp={event => {
       const current = press.current;
-      clearHold();
+      clearPress();
+      if (current && Date.now() - current.started >= maxTapDuration) {
+        clearTap(); suppress.current = true;
+      }
       // Touch clicks may be delayed or synthesized differently by a WebView.
       // Pair the actual releases instead; ignore their compatibility clicks.
       if (event.pointerType === "touch" || event.pointerType === "pen") {
         touchClick.current = true;
         if (current?.id === event.pointerId && !suppress.current) registerTap(event);
       }
-    }} onPointerCancel={cancel} onPointerLeave={clearHold}
+    }} onPointerCancel={cancel} onPointerLeave={clearPress}
     onTouchStart={event => { if (event.touches.length > 1) cancel(); }}
     onContextMenu={event => event.preventDefault()}
     onClick={event => {
@@ -83,8 +92,9 @@ export default function StudioSurface({ settings, label, action, children }: {
     onKeyDown={event => {
       if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
       event.stopPropagation(); event.preventDefault();
-      if (!event.repeat) { clearTap(); run(event.shiftKey ? "hold" : event.ctrlKey || event.metaKey ? "double" : "tap"); }
+      if (!event.repeat) { clearTap(); run(event.ctrlKey || event.metaKey ? "double" : "tap"); }
     }}>
+    {showTitle && <bdi className="studio-media-title">{title}</bdi>}
     {children}
   </div>;
 }

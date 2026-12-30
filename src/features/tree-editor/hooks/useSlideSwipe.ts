@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
+import { isForeignDialogTarget } from "../../../shared/ui/dialog-event-boundary";
 
 /** Gallery gestures belong to the slides viewport, never to the shared card. */
 export function useSlideSwipe(
@@ -21,11 +22,14 @@ export function useSlideSwipe(
     const begin = (e: TouchEvent) => {
       start = null;
       suppressClick.current = false;
-      if (e.touches.length !== 1 || drag.current) return;
+      if (e.touches.length !== 1 || drag.current || isForeignDialogTarget(e.target, el)) return;
       const target = e.target as Element;
       if (
         target.closest?.(
-          "input,textarea,select,a,button:not(.card-face-indicator),.node-buttons,.task-check,.card-selection",
+          // An image preview is a real button for taps/accessibility, but its
+          // entire image is also a gallery swipe surface. Other controls retain
+          // their own interactions, notably native media playback and seeking.
+          "input,textarea,select,[contenteditable],[role=slider],audio,video,iframe,a,button:not(.card-face-indicator):not(.media-image-preview-trigger),.node-buttons,.task-check,.card-selection",
         )
       )
         return;
@@ -39,7 +43,7 @@ export function useSlideSwipe(
     };
     const move = (e: TouchEvent) => {
       if (!start) return;
-      if (drag.current || e.touches.length !== 1) {
+      if (drag.current || e.defaultPrevented || e.touches.length !== 1 || e.touches[0]?.identifier !== start.id) {
         start = null;
         return;
       }
@@ -90,8 +94,8 @@ export function useSlideSwipe(
       el.removeEventListener("touchcancel", cancel, true);
     };
   }, [enabled, frame, drag]);
-  return (e: { preventDefault(): void; stopPropagation(): void }) => {
-    if (!suppressClick.current) return;
+  return (e: { target?: EventTarget | null; currentTarget?: EventTarget | null; preventDefault(): void; stopPropagation(): void }) => {
+    if (isForeignDialogTarget(e.target, e.currentTarget) || !suppressClick.current) return;
     suppressClick.current = false;
     e.preventDefault();
     e.stopPropagation();

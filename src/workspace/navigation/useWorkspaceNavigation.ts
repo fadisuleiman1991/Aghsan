@@ -37,6 +37,7 @@ export function useWorkspaceNavigation({
   clearFilters,
   onDiscardInPlace,
   onHome,
+  onLogout,
   readProjectedTree,
 }: Pick<Dialogs, "setModal"> &
   Pick<Editor, "tree" | "owned" | "dirty" | "setTree" | "setDirty" | "setPast" | "setFuture"> & {
@@ -54,9 +55,10 @@ export function useWorkspaceNavigation({
     setError: (message: string) => void;
     setSidebar: Setter<boolean>;
     setMultiIds: Setter<Set<string>>;
-    clearFilters: () => void;
+    clearFilters: (treeId?: string) => void;
     onDiscardInPlace?: () => void;
     onHome?: () => void;
+    onLogout?: () => void;
     readProjectedTree?: (id: string) => Promise<NonNullable<Editor["tree"]> | undefined>;
   }) {
   const updateReload = useRef(false);
@@ -64,6 +66,7 @@ export function useWorkspaceNavigation({
   const [leaving, setLeaving] = useState(false);
   const [discardRevision, setDiscardRevision] = useState(0);
   const leaveAction = useRef<null | (() => void | Promise<void>)>(null);
+  const leaveCancel = useRef<null | (() => void)>(null);
   async function updateApplication() {
     if (busy || leaving || directEntryLeaveGuard?.current?.() === false) return;
     setLeaving(true);
@@ -83,13 +86,17 @@ export function useWorkspaceNavigation({
       setLeaving(false);
     }
   }
-  function requestLeave(action: () => void | Promise<void>) {
-    if (busy || leaving || directEntryLeaveGuard?.current?.() === false) return;
+  function requestLeave(action: () => void | Promise<void>, onCancel?: () => void) {
+    if (busy || leaving || leaveOpen || directEntryLeaveGuard?.current?.() === false) {
+      onCancel?.();
+      return;
+    }
     if (!dirty) {
       void action();
       return;
     }
     leaveAction.current = action;
+    leaveCancel.current = onCancel ?? null;
     setLeaveOpen(true);
   }
   function openSaveOptions() {
@@ -104,12 +111,16 @@ export function useWorkspaceNavigation({
     )
       return;
     leaveAction.current = null;
+    leaveCancel.current = null;
     setLeaveOpen(true);
   }
   function cancelLeave() {
     if (leaving) return;
     leaveAction.current = null;
+    const cancel = leaveCancel.current;
+    leaveCancel.current = null;
     setLeaveOpen(false);
+    cancel?.();
   }
   async function readSavedTree(id: string, linked = false) {
     const projected = await readProjectedTree?.(id);
@@ -148,6 +159,7 @@ export function useWorkspaceNavigation({
         onDiscardInPlace?.();
       }
       leaveAction.current = null;
+      leaveCancel.current = null;
       setLeaveOpen(false);
       await action?.();
     } catch (e) {
@@ -160,6 +172,8 @@ export function useWorkspaceNavigation({
     requestLeave(async () => {
       await run(async () => {
         await api("/api/auth", { action: "logout" });
+        // Clear local identity even if the following library refresh fails.
+        onLogout?.();
         finishHome();
         await workspace();
       });
@@ -196,11 +210,39 @@ export function useWorkspaceNavigation({
       setFuture([]);
       setDirty(false);
       setMultiIds(new Set());
-      clearFilters();
+      clearFilters(t.id);
       setSidebar(false);
       if (promptForDraft && user && t.owner === user.id) await drafts.promptForDraft(id);
     });
     return unavailable ? ("unavailable" as const) : ok ? ("opened" as const) : ("error" as const);
+  }
+  async function refreshCurrentTree() {
+    if (!tree || busy || leaving || leaveOpen) return;
+    if (dirty) {
+      // Refresh is read-only. Never replace local edits or a recovery draft.
+      setError(messages.refreshRequiresSave);
+      return;
+    }
+    // A direct-entry cell can still contain text that has not reached tree state.
+    // Require leaving that editing mode before fetching another snapshot.
+    if (directEntryLeaveGuard?.current) {
+      setError(messages.directEntryCompleteBeforeLeaving);
+      return;
+    }
+    const id = tree.id;
+    await run(async () => {
+      const latest = await readSavedTree(id);
+      if (latest?.id !== id || !Array.isArray(latest.nodes))
+        throw new Error(messages.treeUnavailable);
+      setTree(latest);
+      // Old undo snapshots must not overwrite data changed by another client.
+      setPast([]);
+      setFuture([]);
+      const availableIds = new Set(latest.nodes.map((node: { id: string }) => node.id));
+      setMultiIds((prior) => new Set([...prior].filter((nodeId) => availableIds.has(nodeId))));
+      // Keep the current view, scope, filters and unaffected selections; do not
+      // run openTree's navigation resets or re-open the recovery-draft dialog.
+    });
   }
   async function openTree(id: string, force = false) {
     if (!force) {
@@ -210,6 +252,14 @@ export function useWorkspaceNavigation({
     await loadTree(id);
   }
   const openLinkedTree = (id: string) => loadTree(id, true);
+  function openHistoryTree(id: string) {
+    return new Promise<"opened" | "unavailable" | "error" | "cancelled">((resolve) => {
+      requestLeave(async () => {
+        try { resolve(await loadTree(id)); }
+        catch { resolve("error"); }
+      }, () => resolve("cancelled"));
+    });
+  }
   function openMetaTree() {
     if (!protect() || !user) return;
     // The settings picker may have been opened from the mobile drawer.
@@ -242,7 +292,9 @@ export function useWorkspaceNavigation({
     logout,
     goHome,
     openTree,
+    refreshCurrentTree,
     openLinkedTree,
+    openHistoryTree,
     openMetaTree,
   };
 }

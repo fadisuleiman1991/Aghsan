@@ -1,16 +1,8 @@
+import {treeMediaIds} from "../domain/properties/typed-property-values";
 import { summarizeTreeActivity } from "../domain/trees/activity";
 import { activityRevisionGuard, activityStatements } from "../infrastructure/cloudflare/tree-activity";
-import {
-  validatePropertyLevels,
-  validateRequiredPropertyChanges,
-} from "../domain/properties/property-applicability";
-import {
-  validateDefinitions,
-  normalizeProperties,
-  resolveProperties,
-} from "../domain/properties/tree-properties";
-import { normalizeRelationTypes, validateNodeRelations } from "../domain/trees/node-relations";
-import { normalizeNodeLevels, validateRankedTree } from "../domain/trees/node-levels";
+import { resolveProperties } from "../domain/properties/tree-properties";
+import { validateTreeCandidate } from "../domain/trees/validate-tree-candidate";
 import { validateNodes } from "../domain/trees/model";
 import { separateNodeAudit, stampNodeAudit } from "../domain/trees/node-audit";
 import { validateTaskStages, readTaskStages } from "../domain/trees/task-stages";
@@ -70,25 +62,17 @@ export const validCollaborationId = (id: unknown): id is string =>
 async function validatedEdit(tree: StoredTree, b: TreeInput) {
   const previous = separateNodeAudit(await readAuditedNodes(tree));
   const baseline = resolveProperties(tree, validateNodes(previous.nodes));
-  const propertyDefinitions =
-    b.propertyDefinitions === undefined
-      ? baseline.propertyDefinitions
-      : validateDefinitions(b.propertyDefinitions, baseline.propertyDefinitions);
-  const nodes = normalizeProperties(validateNodes(b.nodes), propertyDefinitions);
-  const nodeLevels =
-    b.nodeLevels === undefined ? await readNodeLevels(tree) : normalizeNodeLevels(b.nodeLevels);
-  const relationTypes =
-    b.relationTypes === undefined
-      ? await readRelationTypes(tree)
-      : normalizeRelationTypes(b.relationTypes);
+  const [priorLevels,priorRelations]=await Promise.all([readNodeLevels(tree),readRelationTypes(tree)]);
+  const {nodes,propertyDefinitions,nodeLevels,relationTypes} = validateTreeCandidate({
+    nodes: b.nodes, definitions: b.propertyDefinitions, priorDefinitions: baseline.propertyDefinitions,
+    nodeLevels: b.nodeLevels === undefined ? priorLevels : b.nodeLevels,
+    relationTypes: b.relationTypes === undefined ? priorRelations : b.relationTypes,
+    baseline: baseline.nodes, priorNodeLevels:priorLevels, priorRelationTypes:priorRelations,
+  });
   const taskStages =
     b.taskStages === undefined
       ? readTaskStages(tree.task_stages)
-      : validateTaskStages(b.taskStages);
-  validateRankedTree(nodes, nodeLevels);
-  validateNodeRelations(nodes, relationTypes);
-  validatePropertyLevels(propertyDefinitions, nodeLevels);
-  validateRequiredPropertyChanges(nodes, baseline.nodes, propertyDefinitions);
+      : validateTaskStages(b.taskStages,readTaskStages(tree.task_stages));
   return {
     edit: { nodes, propertyDefinitions, nodeLevels, relationTypes, taskStages },
     previous,
@@ -139,12 +123,7 @@ export async function readProposalPayload(id: string): Promise<TreeInput | null>
   }
 }
 
-const mediaRefsFor = (nodes: { image: string }[]) =>
-  JSON.stringify([
-    ...new Set(
-      nodes.map((n) => /^\/api\/media\?id=([a-f0-9-]{36})$/.exec(n.image)?.[1]).filter(Boolean),
-    ),
-  ]);
+const mediaRefsFor = (nodes: Parameters<typeof treeMediaIds>[0]) => JSON.stringify(treeMediaIds(nodes));
 
 export async function saveCollaborativeEdit(r: Request, u: User, b: TreeInput) {
   if (!validCollaborationId(b.id)) return collaborationFail(r, "invalid", 400);

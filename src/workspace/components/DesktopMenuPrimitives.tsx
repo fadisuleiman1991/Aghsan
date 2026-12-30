@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Check, ChevronRight, Circle, type LucideIcon } from "lucide-react";
 import { Menubar } from "radix-ui";
 import type { ManagementConfig } from "../../shared/preferences/management-config";
@@ -40,6 +40,15 @@ export function MenuSection({
   );
 }
 
+export function isTransientSubmenuFocus(
+  owningPopup: Element | null | undefined,
+  focusTarget: EventTarget | null,
+  mouseTransitUntil: number,
+  now = Date.now(),
+) {
+  return !!owningPopup && focusTarget === owningPopup && now < mouseTransitUntil;
+}
+
 export function MenuBranch({
   label,
   icon: Icon,
@@ -65,9 +74,20 @@ export function MenuBranch({
           typeof navigator === "undefined" ? "" : navigator.platform,
         )
       : { hint: "", aria: undefined };
+  const trigger = useRef<HTMLDivElement>(null);
+  const mouseTransitUntil = useRef(0);
   return (
     <Menubar.Sub>
       <Menubar.SubTrigger
+        ref={trigger}
+        onPointerLeave={(event) => {
+          // Radix may focus the owning popup while moving between trigger and
+          // submenu (e.g. crossing the small gap in RTL). That transient focus
+          // is not an intentional departure from the submenu.
+          mouseTransitUntil.current = event.pointerType === "mouse" && event.currentTarget.dataset.state === "open"
+            ? Date.now() + 300 : 0;
+        }}
+        onKeyDown={() => { mouseTransitUntil.current = 0; }}
         className="desktop-menu-item"
         textValue={label}
         disabled={disabled}
@@ -93,7 +113,22 @@ export function MenuBranch({
         <ChevronRight size={14} className="desktop-menu-chevron" aria-hidden="true" />
       </Menubar.SubTrigger>
       <Menubar.Portal>
-        <Menubar.SubContent className="desktop-menu-popup" sideOffset={4} collisionPadding={8} loop>
+        <Menubar.SubContent
+          className="desktop-menu-popup"
+          sideOffset={4}
+          collisionPadding={8}
+          loop
+          onKeyDown={() => { mouseTransitUntil.current = 0; }}
+          onFocusOutside={(event) => {
+            // Ignore only the parent popup itself, never a sibling item,
+            // another menu, a navigation target or intentional outside click.
+            const owningPopup = trigger.current?.closest("[data-radix-menubar-content]");
+            if (isTransientSubmenuFocus(owningPopup, event.target, mouseTransitUntil.current)) {
+              mouseTransitUntil.current = 0;
+              event.preventDefault();
+            }
+          }}
+        >
           {children}
         </Menubar.SubContent>
       </Menubar.Portal>

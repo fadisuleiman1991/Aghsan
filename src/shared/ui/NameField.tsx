@@ -1,4 +1,5 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import {CompactField} from "./CompactField";
 import RequiredMark from "./RequiredMark";
 
 export default function NameField({
@@ -6,12 +7,6 @@ export default function NameField({
   ...props
 }: ComponentPropsWithoutRef<"input"> & { label: ReactNode }) {
   return (
-    <label>
-      <span>
-        {label}
-        <RequiredMark />
-      </span>
-      <input required maxLength={200} {...props} />
-    </label>
+    <CompactField label={<>{label}<RequiredMark/></>}><input required maxLength={200} {...props}/></CompactField>
   );
 }

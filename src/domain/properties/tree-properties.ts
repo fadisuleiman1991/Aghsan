@@ -1,3 +1,7 @@
+import {emptyPropertyLink,validPropertyLink} from "./link-property-value";
+import { normalizeRichValues } from "../trees/rich-text";
+import {populatedPropertyValues,validatePropertyValueList,duplicatePropertyValueIndices,repairExistingMultipleValues} from "./multiple-property-values";
+import { validPropertyDate,validPropertyFile } from "./typed-property-values";
 import { validNodeLevelId } from "../trees/node-levels";
 import {
   validateTreeTextTranslations,
@@ -7,7 +11,7 @@ import { findTranslation } from "../trees/manual-data-translations";
 import { messages } from "../../shared/i18n/translations";
 import { createDefaultResolver, validatePropertyDefaults } from "./property-defaults";
 import type { Node, Property } from "../trees/model";
-import { canonicalPropertyType, propertyTypes, type PropertyType } from "./property-types";
+import { canonicalPropertyType, duplicateAllowedValue, hasPropertyOptions, propertyTypes, type PropertyType } from "./property-types";
 export type { PropertyType } from "./property-types";
 export type PropertyDefinition = {
   id: string;
@@ -19,6 +23,7 @@ export type PropertyDefinition = {
   defaultValue?: string;
   readOnly?: boolean;
   required?: boolean;
+  multiple?: boolean;
   levelIds?: string[];
   translatable?: boolean;
   dataTranslations?: TreeTextTranslation[];
@@ -47,7 +52,7 @@ export function validateDefinitions(input: unknown, legacy?: true | PropertyDefi
       ids.add(v.id);
       names.add(v.name.trim());
       let options: string[] = [];
-      if (type === "select") {
+      if (hasPropertyOptions(type)) {
         if (
           !Array.isArray(v.options) ||
           !v.options.length ||
@@ -56,9 +61,10 @@ export function validateDefinitions(input: unknown, legacy?: true | PropertyDefi
         )
           throw Error(messages.specifyThePropertySAllowedValues);
         options = v.options.map((s: string) => s.trim());
-        if (new Set(options).size !== options.length)
+        if (duplicateAllowedValue(options) !== undefined)
           throw Error(messages.allowedValuesMustBeUnique);
       }
+      if (v.multiple != null && typeof v.multiple !== "boolean") throw Error(messages.invalidMultiplePropertyValues);
       if (v.required != null && typeof v.required !== "boolean")
         throw Error(messages.invalidPropertyDefinitions);
       if (
@@ -82,6 +88,11 @@ export function validateDefinitions(input: unknown, legacy?: true | PropertyDefi
       if (configured && (typeof v.defaultValue !== "string" || v.defaultValue.length > 10000))
         throw Error(messages.invalidDefaultValueExpression);
       const sum = v.defaultMode === "childrenSum";
+      if(v.multiple===true&&(type==="heading"||v.readOnly||sum||v.defaultMode==="expression"))
+        throw Error(messages.multiplePropertyComputedConflict);
+
+      if (type === "file" && (configured || v.readOnly || v.translatable)) throw Error(messages.filePropertyNoDefault);
+      if ((type === "date" || type === "link") && v.translatable) throw Error(messages.invalidTranslations);
       if (sum && type !== "number") throw Error(messages.invalidNumericPropertyValue);
       if (v.readOnly && !configured && !sum) throw Error(messages.setADefaultForTheReadOnly);
       if (type === "heading" && (configured || sum || v.required || v.readOnly || v.translatable || v.options?.length))
@@ -90,13 +101,14 @@ export function validateDefinitions(input: unknown, legacy?: true | PropertyDefi
         ...(configured
           ? {
               defaultMode: v.defaultMode,
-              defaultValue: v.defaultValue,
+              defaultValue: type === "link" && emptyPropertyLink(v.defaultValue) ? "" : v.defaultValue,
               readOnly: !!v.readOnly,
             }
           : sum
             ? { defaultMode: "childrenSum" as const }
             : {}),
         ...(v.required === true ? { required: true } : {}),
+        ...(v.multiple === true ? { multiple: true } : {}),
         ...(levelIds ? { levelIds } : {}),
         ...(v.translatable && !sum ? { translatable: true } : {}),
         ...(v.dataTranslations !== undefined
@@ -146,8 +158,8 @@ export function inferDefinitions(nodes: Node[]): PropertyDefinition[] {
       }
     return [...names].map(
       ([name, props]) => {
-        const type = props.some(p => p.children.length) && props.every(p => !p.value && p.manualValue === undefined && !Object.keys(p.translations ?? {}).length) ? "heading" : "text";
-        return {id: "legacy-" + sequence++, name, type, options: [], children: level(props.map(p => p.children))} as PropertyDefinition;
+        const type = props.some(p => p.children.length) && props.every(p => !populatedPropertyValues(p).length && p.values===undefined && p.manualValue === undefined && !Object.keys(p.translations ?? {}).length) ? "heading" : "text";
+        return {id: "legacy-" + sequence++, name, type, options: [], ...(props.some(p=>p.values!==undefined)?{multiple:true}:{}), children: level(props.map(p => p.children))} as PropertyDefinition;
       },
     );
   }
@@ -165,21 +177,34 @@ export function normalizeProperties(
       const d = defs.find((d) => d.id === p.id) || defs.find((d) => d.name === name);
       if (!d || used.has(d.id)) throw Error(messages.firstDefineThisPropertyInTreeSettings);
       used.add(d.id);
-      const value = p.value;
-      if (d.type === "number" && value.trim() !== "" && !Number.isFinite(Number(value)))
-        throw Error(messages.invalidNumericPropertyValue);
-      if (d.type === "select" && value !== "" && !d.options.includes(value))
-        throw Error(messages.thisValueIsNotOneOfThe);
+      if(p.values!==undefined)validatePropertyValueList(p.values,p.value);
+      const values=populatedPropertyValues(p).filter(v=>d.type!=="link"||!emptyPropertyLink(v));
+      if(d.multiple&&duplicatePropertyValueIndices(values,d).length)throw Error(messages.duplicatePropertyValues);
+      if(!d.multiple&&values.length>1)throw Error(messages.multiplePropertyCannotDisable);
+      const value=d.multiple || p.values!==undefined ? values[0]??"" : d.type==="link"&&emptyPropertyLink(p.value)?"":p.value;
+      const check=d.multiple?values:[value];
+      for(const entry of check){
+        if (d.type === "number" && entry.trim() !== "" && !Number.isFinite(Number(entry)))
+          throw Error(messages.invalidNumericPropertyValue);
+        if (d.type === "date" && !validPropertyDate(entry)) throw Error(messages.invalidDatePropertyValue);
+        if (d.type === "file" && !validPropertyFile(entry)) throw Error(messages.invalidFilePropertyValue);
+        if (d.type === "link" && !validPropertyLink(entry)) throw Error(messages.linkPropertyInvalid);
+        if (d.type === "select" && entry !== "" && !d.options.includes(entry))
+          throw Error(messages.thisValueIsNotOneOfThe);
+      }
       if (d.type === "heading" && (value !== "" || p.manualValue !== undefined || Object.keys(p.translations ?? {}).length))
         throw Error(messages.propertyCategoryCannotHaveValue);
+      const richText = (d.type==="multiline"||d.type==="text") ? normalizeRichValues(p.richText,check) : undefined;
       return {
         id: d.id,
         name: d.name,
         value,
+        ...(d.multiple?{values}:{}),
+        ...(richText ? { richText } : {}),
         ...(d.defaultMode === "childrenSum" && p.manualValue !== undefined
           ? { manualValue: p.manualValue }
           : {}),
-        ...(d.translatable && p.translations ? { translations: p.translations } : {}),
+        ...(d.translatable && p.translations && value===p.value ? { translations: p.translations } : {}),
         children: level(p.children, d.children),
       };
     });
@@ -234,7 +259,7 @@ export function resolveProperties(record: any, nodes: Node[]) {
           true, // Stored definitions predate the numeric expression type restriction.
         );
   return {
-    nodes: normalizeProperties(nodes, definitions),
+    nodes: normalizeProperties(repairExistingMultipleValues(nodes,definitions), definitions),
     propertyDefinitions: definitions,
   };
 }
@@ -315,10 +340,11 @@ export function mergePropertySchemas(
       if (d) {
         if (
           d.type !== s.type ||
+          !!d.multiple !== !!s.multiple ||
           !!d.required !== !!s.required ||
           JSON.stringify([...(d.levelIds ?? [])].sort()) !==
             JSON.stringify([...(s.levelIds ?? [])].sort()) ||
-          (s.type === "select" && s.options.some((o) => !d!.options.includes(o)))
+          (hasPropertyOptions(s.type) && s.options.some((o) => !d!.options.includes(o)))
         )
           throw Error(messages.theTwoTreesHaveIncompatiblePropertyDefinitions);
       } else {
@@ -356,6 +382,7 @@ export function mergePropertySchemas(
     }));
   return {
     propertyDefinitions: validateDefinitions(merged, destination),
+    propertyMap: mapping,
     nodes: normalizeProperties(
       nodes.map((n) => ({ ...n, props: remap(n.props) })),
       merged,

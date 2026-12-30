@@ -10,6 +10,7 @@ globalThis.__env = {
   AUTH_PEPPER: "test",
   DB: { prepare(sql) { return { bind(...args) { return {
     async first() {
+      if (sql.includes("FROM accepted_terms")) return { accepted: 1 }; // fixture has accepted current terms
       if (sql.includes("FROM sessions")) return { id: "owner", must_change: 0 };
       if (sql.includes("FROM media")) return records.get(args[0]);
       if (sql.includes("FROM trees")) return published.has(args[1]) ? { id: "public" } : null;

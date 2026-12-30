@@ -98,6 +98,10 @@ assert.deepEqual(sqlite.prepare('SELECT * FROM login_attempts').all(),[],
   'unauthorized or unconfigured calls do not consume quota');
 
 globalThis.__env.OPENAI_API_KEY='test-only-key';
+assert.deepEqual(await (await GET(request())).json(),{available:false},'key alone never activates unrelated paid translation');
+assert.equal((await POST(request(input))).status,503);
+assert.equal(fetches,0);
+globalThis.__env.OPENAI_TREE_TRANSLATION_ENABLED='1';
 globalThis.__env.OPENAI_MODEL='test-model';
 assert.deepEqual(await (await GET(request())).json(),{available:true});
 for (const payload of [

@@ -1,7 +1,9 @@
 "use client";
+import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { isPropertyTree } from "../../../domain/properties/property-tree";
-import { DialogAdvanced, DialogAdvancedToggle } from "../../../shared/ui/Dialog";
+import {CompactField,CompactFieldGroup} from "../../../shared/ui/CompactField";
 import ColorField from "../../../shared/ui/ColorField";
+import BoundedNumberInput from "../../../shared/ui/BoundedNumberInput";
 import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import DataLanguagePicker from "../../../shared/ui/DataLanguagePicker";
@@ -13,9 +15,12 @@ import { useWorkspace } from "../../../workspace/context";
 import { libraryArchiveMode } from "../../library/archive-dialog-mode";
 import { exportScopes, type ExportScope } from "../export-scope";
 import { exportFields } from "../export-data";
+import {readGeneralRichExpressions} from "../../../domain/trees/rich-expressions";
+import ExportColumnSettings, {exportColumnState} from "./ExportColumnSettings";
+import { columnRegions } from "../../tree-editor/table-columns";
 import { usePreferences } from "../../preferences/preferences";
 import { groupedPropertyFields, fieldsWithParentKeys, selectablePropertyFields } from "../../tree-editor/property-field-tree";
-import { PropertyFieldBranch, PropertyFieldBranches } from "../../../shared/ui/PropertyFieldBranches";
+
 export default function ExportDialog() {
   const {
     $tr,
@@ -26,6 +31,7 @@ export default function ExportDialog() {
     setExportOptions: set,
     archiveKeys,
     keys: standardKeys,
+    tableSettingsKeys, exportColumnKeys,
     archiveLabels,
     archiveParentKeys,
     tree,
@@ -40,16 +46,17 @@ export default function ExportDialog() {
   } = useWorkspace();
 
   const { activeLanguage } = usePreferences();
-  const keys = archiveKeys ?? standardKeys;
+  const keys = archiveKeys??standardKeys;
   const label = (key: string) => archiveLabels?.[key] || standardLabel(key);
   const check = (
-    key: "compact" | "pageNumbers" | "toc" | "rtl" | "excelStyled" | "sum",
+    key: "compact" | "pageNumbers" | "wordItemsBeforeCategories" | "balanceDocumentColumns" | "allowDocumentItemMerging" | "toc" | "rtl" | "excelStyled" | "sum",
     text: string,
   ) => (
-    <label className="check-label">
+    <label className={"check-label" + (key === "excelStyled" ? " export-app-colors" : "")}>
       <input
         type="checkbox"
-        checked={o[key]}
+        checked={key === "allowDocumentItemMerging" ? o[key] !== false : o[key] === true}
+        disabled={key === "allowDocumentItemMerging" ? busy || o.balanceDocumentColumns !== true : undefined}
         onChange={(e) => set({ ...o, [key]: e.target.checked })}
       />
       {text}
@@ -67,6 +74,11 @@ export default function ExportDialog() {
     dataTranslations: $tr(messages.treeDataTranslations),
   };
   const archive = libraryArchiveMode(modal);
+  const excelKeys = archive ? keys : [...new Set(exportColumnKeys ?? tableSettingsKeys ?? standardKeys)];
+  const dataKeys = [...new Set([...exportFields,...excelKeys])];
+  // Data selections include native structural fields alongside all permitted
+  // presentation columns. "props" keeps the complete property hierarchy.
+  const dataLabel=(key:string)=>key==="props"?$tr(messages.exportAllCustomProperties):names[key]||label(key);
   const appManaged = !archive && ((tree?.id?.startsWith("system-") || isPropertyTree(tree)) ?? false);
   const fieldGroups = (fieldKeys: readonly string[], labelFor: (key:string)=>string) => {
     const groups = groupedPropertyFields(fieldKeys.map(key => ({ key, label: labelFor(key) })),
@@ -77,31 +89,30 @@ export default function ExportDialog() {
       ...group, fields: fieldsWithParentKeys(selectablePropertyFields(group.fields), archiveParentKeys, archiveLabels),
     })) : groups;
   };
-  const excelGroups = fieldGroups(keys, label);
-  const dataGroups = fieldGroups([...exportFields.filter(k => k !== "props"), ...keys.filter(k => k.startsWith("p:"))], k => names[k] || label(k));
-  function dataField(k: string, name: string) {
-    return <label className="check-label">
-      <input type="checkbox" checked={o.fields.includes(k) || (k.startsWith("p:") && o.fields.includes("props"))}
-        onChange={(e) => {
-          let fields = o.fields;
-          if (k.startsWith("p:") && fields.includes("props"))
-            fields = [...fields.filter(c => c !== "props"), ...keys.filter(c => c.startsWith("p:"))];
-          if (k === "props" && e.target.checked) fields = fields.filter(c => !c.startsWith("p:"));
-          set({ ...o, fields: e.target.checked ? [...new Set([...fields, k])] : fields.filter(c => c !== k) });
-        }} />
-      <bdi>{name}</bdi>
-    </label>;
-  }
-  const [scope, setScope] = useState<ExportScope>("all");
+  const excelGroups = fieldGroups(excelKeys,label);
+  const dataGroups = fieldGroups(dataKeys.filter(key=>key!=="props"),dataLabel).map(group=>
+    group.id===(appManaged?"treeType":"custom")?{...group,fields:[{
+      key:"props",name:dataLabel("props"),label:dataLabel("props"),
+      field:{key:"props",label:dataLabel("props")},children:[],
+    },...group.fields]}:group);
+  const excelLayout = exportColumnState(o,excelKeys,columns);
+  const excelRegions = columnRegions(excelLayout,excelKeys,false);
+  const [formatChoice,setFormatChoice]=useState("word");
+  const [excelSection,setExcelSection]=useState<"categories"|"order"|"size">("categories");
+  const [scope, setScope] = useState<ExportScope | "with-settings" | "settings-only">("all");
   const [sortExport, setSortExport] = useState(false);
   const [includeShortcuts, setIncludeShortcuts] = useState(true);
   useEffect(() => {
     setScope("all");
     setSortExport(false);
     setIncludeShortcuts(true);
+    setFormatChoice("word");
+    setExcelSection("categories");
   }, [modal]);
-  const scopeLabels: Record<ExportScope, string> = {
+  const scopeLabels: Record<ExportScope | "with-settings" | "settings-only", string> = {
     all: messages.exportScopeAll,
+    "with-settings": messages.treeExportWithSettings,
+    "settings-only": messages.treeExportSettingsOnly,
     filtered: messages.exportScopeFiltered,
     view: messages.exportScopeView,
     favorites: messages.exportScopeFavorites,
@@ -118,138 +129,60 @@ export default function ExportDialog() {
     return () => URL.revokeObjectURL(url);
   }, [preparedWord, modal]);
   if (modal !== "export" && !archive) return null;
-  const actions = (formats: ReadonlyArray<readonly [string, string]>) =>
-    formats.map(([format, title]) => (
-      <ActionButton
-        className="button"
-        key={format}
-        disabled={
-          busy ||
-          (format === "excel" && !columns.some((k) => keys.includes(k))) ||
-          (["json", "yaml"].includes(format) && !o.fields.length)
-        }
-        onClick={() => exportFile(format, scope, sortExport && canSortExport, includeShortcuts)}
-      >
-        <FileDown />
-        {title}
-      </ActionButton>
-    ));
+  const portable = scope === "with-settings" || scope === "settings-only";
+  const formats:ReadonlyArray<readonly [string,string]> = [
+    ["word","Word"],["pdf","PDF"],["word-pdf","Word + PDF"],["txt","TXT"],["excel","Excel"],
+    ["json","JSON"],["yaml","YAML"],...(archive||(!appManaged&&!isMetaTree(tree))?[["zip","ZIP"]] as const:[]),
+  ];
+  const format=portable?"json":formats.some(([id])=>id===formatChoice)?formatChoice:"word";
+  const docFormat=["word","pdf","word-pdf"].includes(format);
+  const templateFormat=docFormat||format==="txt";
+  const structured=["json","yaml"].includes(format);
+  const excel=format==="excel";
+  const canExport = !busy && (portable?!!preferences.ready:!(
+    excel&&!excelRegions.pinned.length&&!excelRegions.free.length ||
+    structured&&!dataKeys.some(key=>o.fields.includes(key))
+  ));
+  const columnSettings = {options:o,change:set,selected:columns,changeSelected:setColumns};
   return (
     <div className="export-settings">
-      {archive && (
-        <p className="service-note">
-          {$tr(
-            archive.scope === "selected" ? messages.exportSelectedTrees : messages.exportAllTrees,
-          )}{" "}
-          · ZIP
-        </p>
-      )}
-      <section
-        className="export-group"
-        data-focus-group="export-scope"
-        aria-label={$tr(messages.exportNodeScope)}
-      >
-        <div className="export-scope-options">
-          {!archive && (
-            <label>
-              {$tr(messages.exportNodeScope)}
-              <FieldMenu
-                value={scope}
-                onValueChange={(value) => setScope(value as ExportScope)}
-                disabled={busy}
-              >
-                {exportScopes.map((value) => (
-                  <option key={value} value={value}>
-                    {$tr(scopeLabels[value])}
-                  </option>
-                ))}
-              </FieldMenu>
-            </label>
-          )}
-        </div>
+      {archive && <section className="export-scope-options" data-focus-group="export-scope" aria-label={$tr(messages.exportNodeScope)}>
+        <CompactField label={$tr(messages.exportNodeScope)}><bdi>{$tr(archive.scope==="selected"?messages.exportSelectedTrees:messages.exportAllTrees)}</bdi></CompactField>
+      </section>}
+      {!archive&&<section className="export-scope-options" data-focus-group="export-scope" aria-label={$tr(messages.exportNodeScope)}>
+        <CompactField label={$tr(messages.exportNodeScope)}>
+          <FieldMenu aria-label={$tr(messages.exportNodeScope)} value={scope} onValueChange={value=>setScope(value as typeof scope)} disabled={busy}>
+            {[...exportScopes, ...(!appManaged && !isMetaTree(tree) ? ["with-settings","settings-only"] as const : [])].map(value=><option key={value} value={value}>{$tr(scopeLabels[value])}</option>)}
+          </FieldMenu>
+        </CompactField>
+      </section>}
+      <section className="export-scope-options" data-focus-group="export-format" aria-label={$tr(messages.exportType)}>
+        <CompactField label={$tr(messages.exportType)}>
+          <FieldMenu aria-label={$tr(messages.exportType)} value={format} disabled={busy||portable} onValueChange={value=>{setFormatChoice(value);setExcelSection("categories");}}>
+            {(portable?[["json","JSON"]] as const:formats).map(([id,title])=><option key={id} value={id}>{title}</option>)}
+          </FieldMenu>
+        </CompactField>
       </section>
-      <section
-        className="export-group"
-        data-focus-group="export-word"
-        aria-labelledby="export-word-format"
-      >
-        <h3 id="export-word-format">Word / PDF / TXT</h3>
-        <div className="export-actions">
-          {actions([
-            ["word", "Word"],
-            ["pdf", "PDF"],
-            ["word-pdf", "Word + PDF"],
-            ["txt", "TXT"],
-          ])}
-          {preparedWord && wordLink && !archive && (
-            <a className="button primary" href={wordLink} download={preparedWord.name}>
-              <FileDown aria-hidden="true" />
-              {$tr(messages.downloadPreparedWord)}
-            </a>
-          )}
-        </div>
-      </section>
-      <section
-        className="export-group"
-        data-focus-group="export-excel"
-        aria-labelledby="export-excel-format"
-      >
-        <h3 id="export-excel-format">Excel</h3>
-        <div className="export-actions">{actions([["excel", "Excel"]])}</div>
-      </section>
-      <section
-        className="export-group"
-        data-focus-group="export-data"
-        aria-labelledby="export-data-format"
-      >
-        <h3 id="export-data-format">JSON / YAML</h3>
-        <div className="export-actions">
-          {actions([
-            ["json", "JSON"],
-            ["yaml", "YAML"],
-          ])}
-        </div>
-      </section>
-      <DataLanguagePicker
-        label={$tr(messages.exportLanguage)}
-        placeholder={$tr(messages.exportOriginalLanguage)}
-        value={o.dataLanguage || ""}
-        onChange={(dataLanguage) => set({ ...o, dataLanguage })}
-        disabled={busy}
-      />
-      <DialogAdvancedToggle />
-      <DialogAdvanced>
+      {!portable&&<section className="export-group" data-focus-group="export-general" aria-label={$tr(messages.formatGeneralSettings)}>
+        <h3>{$tr(messages.formatGeneralSettings)}</h3>
+        {format!=="zip"&&<DataLanguagePicker
+          label={$tr(messages.exportLanguage)}
+          placeholder={$tr(messages.exportOriginalLanguage)}
+          value={o.dataLanguage || ""}
+          onChange={(dataLanguage) => set({ ...o, dataLanguage })}
+          disabled={busy}
+        />}
         <label className="inline-preference-check">
-          <input
-            type="checkbox"
-            checked={includeShortcuts}
-            disabled={busy}
-            onChange={(event) => setIncludeShortcuts(event.currentTarget.checked)}
-          />
+          <input type="checkbox" checked={includeShortcuts} disabled={busy} onChange={(event) => setIncludeShortcuts(event.currentTarget.checked)} />
           <span>{$tr(messages.exportIncludeShortcuts)}</span>
         </label>
-        {!archive && canSortExport && (
-          <label className="inline-preference-check">
-            <input
-              type="checkbox"
-              checked={sortExport}
-              onChange={(event) => setSortExport(event.target.checked)}
-            />
-            <span>{$tr(messages.exportApplySort)}</span>
-          </label>
-        )}
-      </DialogAdvanced>
-      <DialogAdvanced>
-        <section
-          className="export-group"
-          data-focus-group="export-advanced-word"
-          aria-labelledby="export-advanced-word"
-        >
-          <h3 id="export-advanced-word">Word / PDF / TXT</h3>
-          <TemplateFields overrideKeys={keys} overrideLabel={label} />
-          <div className="form-grid three">
-            <label>
-              {$tr(messages.pageColumns)}
+        {!archive&&canSortExport&&<label className="inline-preference-check">
+          <input type="checkbox" checked={sortExport} disabled={busy} onChange={(event)=>setSortExport(event.currentTarget.checked)}/>
+          <span>{$tr(messages.exportApplySort)}</span>
+        </label>}
+        {docFormat&&<>
+          <CompactFieldGroup columns={2} className="export-document-format-fields">
+            <CompactField label={$tr(messages.pageColumns)}>
               <FieldMenu
                 value={o.pageColumns}
                 onValueChange={(fieldValue) => set({ ...o, pageColumns: Number(fieldValue) })}
@@ -258,9 +191,8 @@ export default function ExportDialog() {
                   <option key={n}>{n}</option>
                 ))}
               </FieldMenu>
-            </label>
-            <label>
-              {$tr(messages.font)}
+            </CompactField>
+            <CompactField label={$tr(messages.font)}>
               <FieldMenu
                 value={o.font}
                 onValueChange={(fieldValue) => set({ ...o, font: fieldValue })}
@@ -269,31 +201,23 @@ export default function ExportDialog() {
                   <option key={f}>{f}</option>
                 ))}
               </FieldMenu>
-            </label>
-            <label>
-              {$tr(messages.size)}
-              <input
-                type="number"
-                min="8"
-                max="32"
+            </CompactField>
+            <CompactField label={$tr(messages.size)}>
+              <BoundedNumberInput
+                key={`${modal}:${tree?.id??"library"}`}
+                min={8}
+                max={32}
                 value={o.size}
-                onChange={(e) =>
-                  set({
-                    ...o,
-                    size: Math.min(32, Math.max(8, Number(e.target.value) || 12)),
-                  })
-                }
+                onValueChange={size=>set(previous=>({...previous,size}))}
               />
-            </label>
-            <label>
-              {$tr(messages.textColor)}
+            </CompactField>
+            <CompactField label={$tr(messages.textColor)}>
               <ColorField
                 value={o.color}
                 onValueChange={(fieldValue) => set({ ...o, color: fieldValue })}
               />
-            </label>
-            <label>
-              {$tr(messages.imagesInFiles)}
+            </CompactField>
+            <CompactField label={$tr(messages.imagesInFiles)}>
               <FieldMenu
                 value={o.imageMode}
                 onValueChange={(fieldValue) =>
@@ -303,11 +227,8 @@ export default function ExportDialog() {
                 <option value="link">{$tr(messages.linkDefault)}</option>
                 <option value="icon">{$tr(messages.embeddedIcon)}</option>
               </FieldMenu>
-            </label>
-          </div>
-          <div className="form-grid">
-            <label>
-              {$tr(messages.headingColor)}
+            </CompactField>
+            <CompactField label={$tr(messages.headingColor)}>
               <FieldMenu
                 value={o.headingColor ? "custom" : "default"}
                 onValueChange={(fieldValue) =>
@@ -320,92 +241,84 @@ export default function ExportDialog() {
                 <option value="default">{$tr(messages.wordDefaultColor)}</option>
                 <option value="custom">{$tr(messages.customColor)}</option>
               </FieldMenu>
-            </label>
+            </CompactField>
             {o.headingColor && (
-              <label>
-                {$tr(messages.customHeadingColor)}
+              <CompactField label={$tr(messages.customHeadingColor)}>
                 <ColorField
                   value={o.headingColor}
                   onValueChange={(fieldValue) => set({ ...o, headingColor: fieldValue })}
                 />
-              </label>
+              </CompactField>
             )}
-          </div>
+          </CompactFieldGroup>
           <div className="check-grid">
             {check("compact", $tr(messages.narrowMarginsNormalByDefault))}
             {check("pageNumbers", $tr(messages.pageNumbers))}
             {check("toc", $tr(messages.tableOfContents))}
             {check("rtl", $tr(messages.rightToLeft))}
+            {(!archive||format==="word"||format==="word-pdf")&&check("wordItemsBeforeCategories", $tr(messages.wordItemsBeforeCategories))}
+            {check("balanceDocumentColumns", $tr(messages.balanceDocumentColumns))}
+            {check("allowDocumentItemMerging", $tr(messages.allowDocumentItemMerging))}
           </div>
-        </section>
-      </DialogAdvanced>
-      <DialogAdvanced>
-        <section
-          className="export-group"
-          data-focus-group="export-advanced-excel"
-          aria-labelledby="export-advanced-excel"
-        >
-          <h3 id="export-advanced-excel">Excel</h3>
-          <div className="property-field-selection export-field-selection" data-export-field-tree="excel">
-            {excelGroups.filter(group => group.fields.length > 0).map(group => (
-              <PropertyFieldBranch key={group.id} name={group.label} label={$tr(messages.expandOrCollapse) + group.label}
-                row={<strong>{group.label}</strong>}>
-                <PropertyFieldBranches fields={group.fields} depth={1} disclosureLabel={name => $tr(messages.expandOrCollapse) + name}
-                  render={({ key: k, label: fullLabel }, name) => (
-                    <label className="check-label" title={fullLabel}>
-                      <input type="checkbox" checked={columns.includes(k)} onChange={(e) =>
-                        setColumns(e.target.checked ? [...columns, k] : columns.filter(c => c !== k))} />
-                      <bdi>{name}</bdi>
-                    </label>
-                  )} />
-              </PropertyFieldBranch>
-            ))}
-          </div>
-          <div className="check-grid">
-            {check("excelStyled", $tr(messages.lightThemeStylingUncheckForPlain))}
-            {check("sum", $tr(messages.sumNumericColumns))}
-          </div>
-        </section>
-      </DialogAdvanced>
-      <DialogAdvanced>
-        <section
-          className="export-group"
-          data-focus-group="export-advanced-data"
-          aria-labelledby="export-advanced-data"
-        >
-          <h3 id="export-advanced-data">JSON / YAML</h3>
-          <div className="property-field-selection export-field-selection" data-export-field-tree="data">
-            {dataGroups.filter(group => group.fields.length > 0 || group.id === "custom").map(group => (
-              <PropertyFieldBranch key={group.id} name={group.label} label={$tr(messages.expandOrCollapse) + group.label}
-                row={group.id === "custom" ? dataField("props", names.props) : <strong>{group.label}</strong>}>
-                {group.fields.length > 0 ? <PropertyFieldBranches fields={group.fields} depth={1}
-                  disclosureLabel={name => $tr(messages.expandOrCollapse) + name}
-                  render={({ key }, name) => dataField(key, name)} /> : undefined}
-              </PropertyFieldBranch>
-            ))}
-          </div>
-        </section>
-      </DialogAdvanced>
-      <DialogAdvanced>
-        <section
-          className="export-group"
-          data-focus-group="export-other"
-          aria-label={$tr(messages.exportOtherOptions)}
-        >
-          <div className="export-default-actions">
-            <button
-              className="button"
-              disabled={!preferences.ready}
-              onClick={() => {
-                preferences.set("account:export", o);
-                setNotice(messages.defaultExportSettingsSaved);
-              }}
-            >
-              {$tr(messages.useTheseSettingsAsDefaultsForTrees)}
-            </button>
-          </div>
-        </section>
-      </DialogAdvanced>
+        </>}
+        {format==="txt"&&<CompactField label={$tr(messages.imagesInFiles)}>
+          <FieldMenu value={o.imageMode} onValueChange={(fieldValue)=>set({...o,imageMode:fieldValue as "link"|"icon"})}>
+            <option value="link">{$tr(messages.linkDefault)}</option>
+            <option value="icon">{$tr(messages.embeddedIcon)}</option>
+          </FieldMenu>
+        </CompactField>}
+        {excel&&<div className="check-grid">
+          {!archive&&check("wordItemsBeforeCategories",$tr(messages.wordItemsBeforeCategories))}
+          {check("excelStyled",$tr(messages.lightThemeStylingUncheckForPlain))}
+          {check("sum",$tr(messages.sumNumericColumns))}
+        </div>}
+      </section>}
+      {!portable&&templateFormat&&<section className="export-group" data-focus-group="export-expression" aria-label={$tr(messages.savedContentTemplates)}>
+        <h3>{$tr(messages.savedContentTemplates)}</h3>
+        <TemplateFields overrideKeys={keys} overrideLabel={label} />
+      </section>}
+      {!portable&&excel&&<section className="export-group" data-focus-group="export-excel-columns" aria-label={$tr(messages.excelColumns)}>
+        <CompactField label={$tr(messages.excelColumns)}>
+          <FieldMenu aria-label={$tr(messages.excelColumns)} value={excelSection} onValueChange={v=>setExcelSection(v as typeof excelSection)} disabled={busy}>
+            <option value="categories">{$tr(messages.tableColumnVisibilityOptions)}</option>
+            <option value="order">{$tr(messages.tableColumnOrderOptions)}</option>
+            <option value="size">{$tr(messages.tableColumnFormatOptions)}</option>
+          </FieldMenu>
+        </CompactField>
+        <div data-export-field-tree="excel">
+          <ExportColumnSettings {...columnSettings} keys={excelKeys} label={label} groups={excelGroups} section={excelSection} mode="excel"/>
+        </div>
+      </section>}
+      {!portable&&structured&&<section className="export-group" data-focus-group="export-data-fields" aria-label={$tr(messages.tableColumnVisibilityOptions)}>
+        <h3>{$tr(messages.tableColumnVisibilityOptions)}</h3>
+        <p className="service-note">{$tr(messages.exportDataHelp)}</p>
+        <div data-export-field-tree="data">
+          <ExportColumnSettings {...columnSettings} keys={dataKeys} label={dataLabel} groups={dataGroups} section="categories" mode="data"/>
+        </div>
+      </section>}
+      {!portable&&format!=="zip"&&<section
+        className="export-group" data-focus-group="export-other" aria-label={$tr(messages.exportOtherOptions)}>
+        <div className="export-default-actions">
+          <button className="button" disabled={busy||!preferences.ready||/\{\{\s*expr:/.test(o.template)}
+            title={/\{\{\s*expr:/.test(o.template)?$tr(messages.savedExpressionDefaultUnavailable):undefined}
+            onClick={()=>{
+              const generalIds=new Set(readGeneralRichExpressions(preferences.values??{}).map(def=>def.id));
+              const defaults={...o,levelTemplates:undefined,excelColumns:undefined,richExpressionLibrary:undefined,
+                expressionIds:o.expressionIds?.filter(id=>generalIds.has(id))};
+              preferences.set("account:export", defaults);
+              setNotice(messages.defaultExportSettingsSaved);
+            }}>
+            {$tr(messages.useTheseSettingsAsDefaultsForTrees)}
+          </button>
+        </div>
+      </section>}
+      <div className="export-format-actions" data-focus-group="export-submit">
+        <ActionButton className="button primary" disabled={!canExport}
+          onClick={()=>exportFile(format,scope,sortExport&&canSortExport,includeShortcuts)}>
+          <FileDown />{$tr(messages.export)} · {formats.find(([id])=>id===format)?.[1]??"JSON"}
+        </ActionButton>
+        {preparedWord&&wordLink&&!archive&&<a className="button export-prepared-word" href={wordLink} download={preparedWord.name}><FileDown aria-hidden="true"/>{$tr(messages.downloadPreparedWord)}</a>}
+      </div>
     </div>
   );
 }

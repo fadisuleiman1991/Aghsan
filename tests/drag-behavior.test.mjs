@@ -7,6 +7,16 @@ import React from 'react';
 import {create,act} from 'react-test-renderer';
 import assert from 'node:assert/strict';
 registerHooks({resolve(s,c,next){if(s.startsWith('.')&&!/\.[a-z]+$/i.test(s)){for(const ext of ['.tsx','.ts']){const u=new URL(s+ext,c.parentURL);if(existsSync(fileURLToPath(u)))return {url:u.href,shortCircuit:true}}}return next(s,c)},load(url,c,next){if(url.startsWith('file:')&&/\.tsx?$/.test(url)&&!url.includes('node_modules')){const file=fileURLToPath(url);return {format:'module',source:ts.transpileModule(readFileSync(file,'utf8'),{fileName:file,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX}}).outputText,shortCircuit:true}}return next(url,c)}});
+// This renderer has no browser DOM for portals/positioning. Keep the actual
+// choice wiring mounted and exercise popover positioning separately in preview.
+registerHooks({resolve(specifier, context, next) {
+  if (specifier === 'radix-ui' && context.parentURL?.endsWith('/BranchMovement.tsx'))
+    return next('data:text/javascript,' + encodeURIComponent(
+      'export const Popover = {Root: p => p.children, Trigger: p => p.children, Portal: p => p.children, Content: p => p.children};'));
+  return next(specifier, context);
+}});
+// Install the BranchMovement portal stub before importing any toolbar or
+// export renderer: the latter also shares TreeOutline and its interactions.
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const mockMatchMedia = () => ({ matches:false, addEventListener(){}, removeEventListener(){} });
 globalThis.window = { matchMedia: mockMatchMedia, addEventListener(){}, removeEventListener(){} };
@@ -52,6 +62,40 @@ for (const view of ['grid','slides','tree','table']) {
  await act(async()=>instance.unmount());
 }
 console.log('PASS select all: collapsed descendants stay unselected in every view');
+// The very same toolbar owns bulk expansion in both representations and
+// their filtered/shortcut projections. Mixed open groups must close first.
+for(const view of ['tree','table']) for(const fullscreen of [false,true]) {
+ for(const mode of ['ordinary','filtered','shortcuts']) {
+  let expanded=new Set(['root']);
+  let next;
+  const branchSet=new Set(['root','closed']);
+  const draw=(open)=>React.createElement(WorkspaceContext.Provider,{value:{
+    ...base,view,expanded:open,
+    flatShortcutView:mode==='shortcuts',groupedShortcutView:mode==='shortcuts',
+    shortcutGroupParents:branchSet,closedShortcutGroups:new Set([...branchSet].filter(id=>!open.has(id))),
+    projectedFilteredHierarchy:mode==='filtered',filterBranchIds:branchSet,filterExpanded:open,
+    setExpanded:value=>{next=value},
+    showAllShortcutGroups:value=>{next=value?new Set(branchSet):new Set()},
+    setFilteredBranchesOpen:value=>{next=value?new Set(branchSet):new Set()},
+  }},React.createElement(CanvasActions,{fullscreen}));
+  await act(async()=>{instance=create(draw(expanded))});
+  const btn=()=>instance.root.findByProps({'data-level-action':'expand'});
+  assert.equal(btn().props['aria-label'],'إغلاق الكل',mode+' mixed branches close first');
+  assert.equal(btn().props['aria-expanded'],true);
+  await act(async()=>btn().props.onClick());assert.equal(next.size,0);
+  expanded=next;
+  await act(async()=>instance.update(draw(expanded)));
+  assert.equal(btn().props['aria-label'],'فتح الكل');
+  assert.equal(btn().props['aria-expanded'],false);
+  await act(async()=>btn().props.onClick());assert.deepEqual([...next],[...branchSet]);
+  await act(async()=>instance.update(draw(next)));
+  assert.equal(btn().props['aria-label'],'إغلاق الكل');
+  await act(async()=>btn().props.onClick());assert.equal(next.size,0);
+  await act(async()=>instance.unmount());
+ }
+}
+console.log('PASS mixed branch expansion: collapse first in tree/table, normal/fullscreen, filtered/shortcut projections');
+
 const {default:CardActionFooter}=await import('../src/features/tree-editor/components/cards/CardActionFooter.tsx');
 const {default:NodeOperations}=await import('../src/features/tree-editor/components/node-actions/NodeOperations.tsx');
 const {useDialogNavigation}=await import('../src/workspace/hooks/useDialogNavigation.ts');
@@ -90,14 +134,6 @@ for (const view of ['grid','slides']) {
   assert.equal(favorite,item.id);
   await act(async()=>instance.unmount());
 }
-// This renderer has no browser DOM for portals/positioning. Keep the actual
-// choice wiring mounted and exercise popover positioning separately in preview.
-registerHooks({resolve(specifier, context, next) {
-  if (specifier === 'radix-ui' && context.parentURL?.endsWith('/BranchMovement.tsx'))
-    return next('data:text/javascript,' + encodeURIComponent(
-      'export const Popover = {Root: p => p.children, Trigger: p => p.children, Portal: p => p.children, Content: p => p.children};'));
-  return next(specifier, context);
-}});
 const {default:BranchMovement}=await import('../src/features/tree-editor/components/node-actions/BranchMovement.tsx');
 const commands=[];const moveContext={...base,owned:true,tree:{nodes},movementNode:'root',setMovementNode(){},previewBranchMove:()=>({destination:[],adjusted:0}),performBranchMove:(id,mode,dry)=>{if(!dry)commands.push(mode);return true}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:moveContext},React.createElement(BranchMovement,{id:'root'})))});
@@ -109,8 +145,46 @@ assert.equal(instance.root.findAllByType('small').length,0);
 await act(async()=>instance.root.findByType('input').props.onChange({target:{checked:false}}));
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[0].props.onClick());assert.equal(commands.at(-1),'indentOnly');
 await act(async()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());assert.equal(commands.at(-1),'outdent');
+const normalTrigger=instance.root.findAll(node=>node.props.className==='icon-button branch-movement-trigger'&&node.props.type==='button')[0];
+const normalIcon=normalTrigger.props.children.type,normalLabel=normalTrigger.props['aria-label'];
 await act(async()=>instance.unmount());
-console.log('PASS direct movement: adaptation option with no explanatory display');
+const dialogMoves=[],rowMenuChanges=[];
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...moveContext,movementNode:null,setMovementNode:id=>rowMenuChanges.push(id),performBranchMove:(id,mode,dry)=>{if(!dry)dialogMoves.push([id,mode]);return true}}},React.createElement(BranchMovement,{id:'root',labeled:true})));});
+const dialogPopup=()=>instance.root.findAll(node=>typeof node.props.onOpenChange==='function'&&typeof node.props.open==='boolean')[0];
+assert.ok(dialogPopup());assert.equal(dialogPopup().props.open,false);
+assert.ok(instance.root.findAll(node=>node.props.className==='button branch-movement-trigger'&&node.props.type==='button').length>0);
+await act(()=>dialogPopup().props.onOpenChange(true));
+assert.equal(dialogPopup().props.open,true);
+await act(()=>instance.root.findByType('input').props.onChange({target:{checked:false}}));
+await act(()=>instance.root.findAllByProps({className:'action-button '})[1].props.onClick());
+assert.deepEqual(dialogMoves,[['root','outdent']]);assert.equal(dialogPopup().props.open,false);assert.deepEqual(rowMenuChanges,[],'dialog does not leave a row popover open');
+await act(()=>instance.unmount());
+// The very same labeled control is used by Folder Operations.
+const libraryDialogMoves=[];
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...moveContext,libraryMovement:null,user:{id:'u'},folders:[{id:'p',parent:null,name:'Parent',color:'#000000',sort_order:0},{id:'f',parent:'p',name:'Folder',color:'#000000',sort_order:0}],trees:[],libraryOrder:{},performLibraryMove:(id,mode)=>{libraryDialogMoves.push([id,mode]);return Promise.resolve(true)}}},React.createElement(BranchMovement,{id:'folder:f',library:true,labeled:true})));});
+const libraryDialogPopup=()=>instance.root.findAll(node=>typeof node.props.onOpenChange==='function'&&typeof node.props.open==='boolean')[0];
+await act(()=>libraryDialogPopup().props.onOpenChange(true));
+await act(()=>instance.root.findByType('input').props.onChange({target:{checked:false}}));
+const folderOutdent=instance.root.findAllByProps({className:'action-button '})[1];assert.equal(folderOutdent.props.disabled,false);
+await act(async()=>folderOutdent.props.onClick());assert.deepEqual(libraryDialogMoves,[['folder:f','outdent']]);assert.equal(libraryDialogPopup().props.open,false);
+await act(()=>instance.unmount());
+const restrictedCommands=[];
+const restrictedContext={...moveContext,owned:false,canEdit:false,performBranchMove:()=>{throw Error('generic move forbidden')}};
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:restrictedContext},React.createElement(BranchMovement,{id:'root',restricted:{
+ open:true,busy:false,onOpenChange:()=>{},available:mode=>mode==='outdent',perform:mode=>restrictedCommands.push(mode)
+}})))});
+const restrictedTrigger=instance.root.findAll(node=>node.props.className==='icon-button branch-movement-trigger'&&node.props.type==='button')[0];
+assert.equal(restrictedTrigger.props.children.type,normalIcon,'restricted movement uses the same normal tree icon');
+assert.equal(restrictedTrigger.props['aria-label'],normalLabel);
+assert.equal(restrictedTrigger.props.disabled,false);
+assert.equal(instance.root.findAllByType('input').length,0,'no unsupported adaptation in restricted tree');
+const restrictedChoices=instance.root.findAllByProps({className:'action-button '});
+assert.equal(restrictedChoices[0].props.disabled,true);
+assert.equal(restrictedChoices[1].props.disabled,false);
+await act(async()=>restrictedChoices[0].props.onClick());assert.deepEqual(restrictedCommands,[]);
+await act(async()=>restrictedChoices[1].props.onClick());assert.deepEqual(restrictedCommands,['outdent']);
+await act(async()=>instance.unmount());
+console.log('PASS direct movement: adaptation option with no explanatory display, restricted permission movement shares exact trigger and only allowed choices');
 const {default:SlidesView}=await import('../src/features/tree-editor/components/cards/SlidesView.tsx');
 const intervals=new Map();globalThis.setInterval=fn=>{intervals.set(++sequence,fn);return sequence};globalThis.clearInterval=id=>intervals.delete(id);
 let slide=0;const drag={current:'root'};
@@ -267,13 +341,16 @@ assert.equal(fullscreenTabs.length, 4, 'four view buttons stay available within 
 assert.deepEqual(fullscreenBar.children.map(child=>child.props.className),
   ['workspace-fullscreen-context','workspace-tools-separator view-tools-separator',undefined,undefined,
     'workspace-tools-separator view-tools-separator workspace-fullscreen-exit-separator','icon-button workspace-fullscreen-toggle']);
+assert.equal(fullscreenBar.findAllByProps({className:'icon-button general-info-button'}).length,0);
+assert.equal(fullscreenBar.findAllByProps({className:'icon-button tree-operations-action'}).length,0);
 assert.equal(fullscreenBar.findByProps({className:'icon-button fullscreen-more-actions-trigger'}).props['aria-label'],messages.fullscreenMoreActions);
 const levelControls = fullscreenBar.findByProps({className:'workspace-fullscreen-context'});
 assert.equal(levelControls.findByProps({'aria-label':messages.previousLevel}).props.disabled,true);
 const contextControls = levelControls.findByProps({className:'canvas-selection-actions'}).children;
-assert.equal(contextControls.length, 4, 'edit stays in its own slot after formatting');
-assert.equal(levelControls.findAllByType('button').at(-2).props['aria-label'],messages.formatSlideView);
-assert.equal(levelControls.findByProps({'data-direct-entry-toggle':''}).props.disabled,true);
+assert.equal(contextControls.length, 3, 'card toolbar retains selection, level and formatting without expression editing');
+assert.equal(levelControls.findAllByType('button').at(-1).props['aria-label'],messages.formatSlideView);
+assert.equal(levelControls.findAllByProps({'data-direct-entry-toggle':''}).length,0);
+assert.equal(levelControls.findAllByProps({'data-card-expression-toggle':''}).length,0);
 
 assert.deepEqual(fullscreenTabs.map(button => button.props['aria-pressed']), [false, false, false, true]);
 let switchedTo = null;
@@ -321,6 +398,27 @@ slide=1;await swipeBody(11,1,25);assert.equal(slide,2,'quick small flick works')
 slide=1;prevented=0;await swipeBody(2,30);assert.equal(slide,1);assert.equal(prevented,0,'vertical content scrolling stays native');
 await swipeBody(7,1);assert.equal(slide,1,'touch jitter does not navigate');
 await swipeBody(22,1,150,{closest:()=>({})});assert.equal(slide,1,'interactive controls do not swipe');
+// Simulate actual DOM selector matching for the button wrapping an ordinary image.
+const imageTarget={closest(selector){
+ if(selector.includes('button:not(.card-face-indicator)')&&!selector.includes(':not(.media-image-preview-trigger)'))return {tagName:'BUTTON'};
+ return null;
+}};
+slide=1;prevented=0;await swipeBody(48,3,200,imageTarget);
+assert.equal(slide,2,'swipe beginning on the clickable image advances');
+assert(prevented>0,'only horizontal movement claims the image gesture');
+let imageClickBlocked=false;suppress({target:imageTarget,currentTarget:surface,preventDefault(){imageClickBlocked=true},stopPropagation(){}});
+assert(imageClickBlocked,'the compatibility click cannot open the image dialog');
+slide=1;prevented=0;await swipeBody(0,0,100,imageTarget);
+let tapBlocked=false;suppress({target:imageTarget,currentTarget:surface,preventDefault(){tapBlocked=true},stopPropagation(){}});
+assert.equal(slide,1,'a tap stays on the same slide');assert(!tapBlocked,'a tap may open the image dialog');
+await swipeBody(2,50,200,imageTarget);assert.equal(slide,1,'vertical swipes over images scroll');assert.equal(prevented,0);
+const videoTarget={closest(selector){return selector.split(',').includes('video')?{tagName:'VIDEO'}:null}};
+await swipeBody(48,2,200,videoTarget);assert.equal(slide,1,'native video seek gestures remain independent');
+await act(async()=>{surface.fire('touchstart',touch(0,0,0,imageTarget));surface.fire('touchmove',{...touch(48,1,150,imageTarget),defaultPrevented:true});surface.fire('touchend',touch(48,1,150,imageTarget))});
+assert.equal(slide,1,'another gesture owner can claim the move');
+
+const modalTarget={closest:selector=>selector==='dialog[open]'?{tagName:'DIALOG'}:null};
+prevented=0;await swipeBody(40,1,150,modalTarget);assert.equal(slide,1,'a PDF swipe never changes its underlying slide');assert.equal(prevented,0,'the dialog gets native scrolling');
 await act(async()=>{surface.fire('touchstart',touch(0,0));surface.fire('touchcancel',touch(25,1));surface.fire('touchend',touch(25,1))});assert.equal(slide,1,'cancelled touch cannot navigate');
 rtl=false;await act(async()=>instance.update(React.createElement(SwipeProbe)));await swipeBody(-20,1);assert.equal(slide,2,'LTR direction is independent from shared cards');
 await act(async()=>instance.unmount());assert.equal(surface.listeners.size,0,'native listeners removed on unmount');
@@ -339,6 +437,7 @@ for(const view of ['grid','slides','table']){
  const holdContext={...slideContext,owned:true,view,trackNodeDrag(){moves++},finishNodeDrag(){drag.current=null},canvasRef:{current:{contains:el=>el===targetNode||el===holdSurface,querySelectorAll:()=>hit?[hit]:[]}},drop(e,n,zone){assert.equal(e.currentTarget,holdSurface,'native document events must pass a canvas surface to the drop guard');assert.equal(n.id,'closed');assert.equal(zone,'inside');drops++;drag.current=null;}};
  await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:holdContext},React.createElement(NodeDragHandle,{id:'root',activation:'hold'},'Title')),{createNodeMock:()=>holdSurface})});
  const handle=instance.root.findByType('div');const down={...downSurface,currentTarget:holdSurface};
+ await act(async()=>{holdSurface.fire('touchstart',{...nativeTouch(),target:modalTarget});});await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));assert.equal(drag.current,null,'holding a PDF canvas never initiates a card/row drag in '+view);
  await act(async()=>{handle.props.onPointerDown(down);holdSurface.fire('touchstart',nativeTouch());fireDocument('touchmove',nativeTouch(2,25));});
  await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));assert.equal(drag.current,null,'quick scrolling cancels pending pickup in '+view);assert.equal(holdSurface.captures,0);
  await act(async()=>{handle.props.onPointerDown(down);holdSurface.fire('touchstart',nativeTouch());handle.props.onPointerCancel();});
@@ -455,7 +554,24 @@ console.log('PASS slide face remains stable across navigation and return');
 const fullCardSurface=new TouchSurface();drag.current=null;
 const fullCardContext={...slideContext,owned:true,view:'grid',finishNodeDrag(){drag.current=null},trackNodeDrag(){},canvasRef:{current:{contains:()=>true}}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:fullCardContext},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?fullCardSurface:new TouchSurface()})});
-await act(async()=>fullCardSurface.fire('touchstart',nativeTouch()));
+assert(fullCardSurface.listeners.get('touchstart').some(listener=>listener.options.capture && listener.options.passive),'whole-card pickup captures before nested media handlers while leaving scrolling native');
+const imageTouch=()=>{
+ const e=nativeTouch();
+ // A normal photo preview is a button, but its class exempts it from
+ // the card-specific exclusion selector. Ordinary controls still match.
+ e.target={closest:selector=>selector.includes("button:not(.media-image-preview-trigger)")?null:{}};
+ return e;
+};
+const controlTouch=()=>{const e=nativeTouch(); e.target={closest:()=>({})}; return e;};
+await act(async()=>fullCardSurface.fire('touchstart',controlTouch()));
+await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
+assert.equal(drag.current,null,'holding an operation button or actual input never starts drag');
+await act(async()=>{fullCardSurface.fire('touchstart',imageTouch());fireDocument('touchend',imageTouch())});
+assert.equal(drag.current,null,'short photo tap never starts drag');
+let shortClickBlocked=false;
+await act(async()=>instance.root.findByType('article').props.onClickCapture({preventDefault(){shortClickBlocked=true},stopPropagation(){}}));
+assert.equal(shortClickBlocked,false,'short photo tap retains opening action');
+await act(async()=>fullCardSurface.fire('touchstart',imageTouch()));
 await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
 assert.equal(drag.current,'root','holding the card body picks up the card');
 await act(async()=>fireDocument('touchend',nativeTouch()));assert.equal(drag.current,null);
@@ -469,12 +585,42 @@ console.log('PASS whole-card pickup and scroll click suppression');
 
 const slideSurface=new TouchSurface();drag.current=null;
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...fullCardContext,view:'slides'}},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?slideSurface:new TouchSurface()})});
-assert.equal(slideSurface.listeners.get('touchstart')?.length,1,'slides attach scroll handling but not card pickup');
+assert.equal(slideSurface.listeners.get('touchstart')?.length,2,'slides attach scrolling and whole-card pickup');
+await act(async()=>{slideSurface.fire('touchstart',nativeTouch());fireDocument('touchmove',nativeTouch(35,0));fireDocument('touchend',nativeTouch(35,0))});
+assert.equal(drag.current,null,'quick slide swipe stays a swipe, not drag');
 await act(async()=>slideSurface.fire('touchstart',nativeTouch()));
 await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
-assert.equal(drag.current,null,'holding a slide cannot pick up the card');
+assert.equal(drag.current,'root','holding a slide intentionally picks up the card');
+await act(async()=>fireDocument('touchend',nativeTouch()));assert.equal(drag.current,null);
 await act(async()=>instance.unmount());
-console.log('PASS slides exclude touch pickup while grid keeps whole-card holds');
+console.log('PASS slides allow deliberate holds while quick swipes remain navigation');
+// Studio must keep the actual NodeCard pickup wiring even though the usual
+// header isn't rendered. A touch on the media face uses the card as its host.
+const {defaultCardFaces,defaultStudioFace,cardFacesPreferenceKey}=await import('../src/domain/trees/card-faces.ts');
+const oldStorage=globalThis.localStorage;
+const studioSettings={...defaultCardFaces,studio:{front:{...defaultStudioFace,enabled:true}}};
+globalThis.localStorage={getItem:key=>key===cardFacesPreferenceKey('test')?JSON.stringify(studioSettings):null};
+try {
+ for(const mode of ['grid','slides']){
+  const studioHost=new TouchSurface(),studioChild=new TouchSurface();
+  studioChild.closest=()=>studioHost;
+  drag.current=null;
+  await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...fullCardContext,view:mode}},React.createElement(NodeCard,{node:nodes[0]})),{createNodeMock:element=>element.type==='article'?studioHost:studioChild})});
+  const card=instance.root.findByType('article');
+  assert.equal(card.props['data-card-studio-active'],true);
+  assert.equal(card.props.draggable,true,'native desktop drag stays enabled in Studio');
+  assert(instance.root.findAllByProps({className:'studio-card-surface'}).length);
+  assert(!instance.root.findAllByProps({className:'card-preview-header'}).length,'Studio remains media-only');
+  await act(async()=>studioHost.fire('touchstart',nativeTouch()));
+  await act(async()=>new Promise(resolve=>setTimeout(resolve,370)));
+  assert.equal(drag.current,'root','Studio grid and slides pickup wherever held');
+  await act(async()=>fireDocument('touchend',nativeTouch()));
+  assert.equal(drag.current,null);
+  await act(async()=>instance.unmount());
+ }
+} finally {globalThis.localStorage=oldStorage;}
+console.log('PASS Studio NodeCard retains pickup and mouse drag without card chrome; slides retain swipe');
+
 const {dropZone}=await import('../src/features/tree-editor/drop-zone.ts');
 const cardRect={left:100,top:50,width:200,height:100};
 assert.equal(dropZone({clientX:110,clientY:100},cardRect,true,false),'before');
@@ -537,6 +683,28 @@ assert.equal(drawerHost.index,0,'with no open drawer, Back retains its normal be
 await act(async()=>instance.unmount());
 assert.equal(drawerHost.events.get('popstate').size,0);
 console.log('PASS mobile sidebar hardware Back: stays on the route, no extra navigation, repeated close/reopen and listener cleanup');
+const {usePropertyBack}=await import('../src/workspace/hooks/usePropertyBack.ts');
+const propertyHost=historyProbe();
+globalThis.window=propertyHost;
+let propsOpen=false, backRequests=0, allowReturn=false, setPropsOpen;
+function PropertyBackProbe(){const [open,setOpen]=React.useState(false);propsOpen=open;setPropsOpen=setOpen;
+  usePropertyBack(open,()=>{backRequests++;if(allowReturn)setOpen(false)});return null;}
+await act(async()=>{instance=create(React.createElement(PropertyBackProbe));});
+await act(async()=>setPropsOpen(true));
+assert.equal(propertyHost.index,2);
+await act(async()=>{propertyHost.history.back();propertyHost.flush()});
+assert.equal(backRequests,1);assert(propsOpen);assert.equal(propertyHost.index,2,'canceled return reinstates the Back step');
+allowReturn=true;
+await act(async()=>{propertyHost.history.back();propertyHost.flush()});
+assert.equal(backRequests,2);assert(!propsOpen);assert.equal(propertyHost.index,1);assert.equal(propertyHost.queued,0);
+await act(async()=>setPropsOpen(true));
+await act(async()=>setPropsOpen(false));
+await act(async()=>propertyHost.flush());
+assert.equal(backRequests,2);assert.equal(propertyHost.index,1);
+await act(async()=>instance.unmount());
+assert.equal(propertyHost.events.get('popstate').size,0);
+console.log('PASS property workspace Back: same-route return, canceled save decision, header return, no extra traversal');
+
 
 const {default:ColumnResizeHandle}=await import('../src/features/tree-editor/components/table/ColumnResizeHandle.tsx');
 const widthsPreviewed=[], widthsSaved=[];
@@ -594,9 +762,9 @@ console.log('PASS vertical drop destinations: both edges share the lower row, fi
 const {useBranchMovement}=await import('../src/features/tree-editor/movement/useBranchMovement.ts');
 const visible=complex.map(entry=>({node:entry,depth:deepChain.indexOf(entry)}));
 let movement, committed, opened = new Set();
-function MovementProbe({view, activeRows=visible, testNodes=complex, flatShortcutView=false}) {
-  movement=useBranchMovement({tree:{id:'qa-deep',type:'content',nodes:testNodes},owned:true,
-    favoritesOnly:false,flatShortcutView,view,visibleRows:activeRows,outlineRows:activeRows,displayLimit:200,expanded:new Set(),
+function MovementProbe({view, activeRows=visible, testNodes=complex, flatShortcutView=false, owned=true, favoritesOnly=false, treeExtras={}}) {
+  movement=useBranchMovement({tree:{id:'qa-deep',type:'content',nodes:testNodes,...treeExtras},owned,
+    favoritesOnly,flatShortcutView,view,visibleRows:activeRows,outlineRows:activeRows,displayLimit:200,expanded:new Set(),
     commit:next=>{committed=next;return true},setExpanded(fn){opened=fn(opened)},setScope(){},setSelected(){},
     setError:error=>{throw new Error(error)}});
   return null;
@@ -759,6 +927,120 @@ for(const view of ["tree","table"]) {
   await act(async()=>instance.unmount());
 }
 console.log("PASS blocked destinations never commit; deliberate hover opens and closes once per visit");
+// The real hook must not reuse a cached valid/invalid target after tree
+// edits, changes to selection/levels/relations, or revoked edit permission.
+const cacheNodes=[node("cache-root"),node("cache-destination"),node("cache-other")];
+const cacheRows=cacheNodes.map(node=>({node,depth:0}));
+const cacheProps={view:"table",testNodes:cacheNodes,activeRows:cacheRows};
+await act(async()=>{instance=create(React.createElement(MovementProbe,cacheProps))});
+await act(async()=>movement.startNodeDrag("cache-root"));
+const cachedHit={id:"cache-destination",zone:"inside"};
+await act(async()=>movement.setNodeDropTarget(cachedHit));
+assert.equal(movement.nodeDropTarget.invalid,undefined);
+const aliasCache=cacheNodes.map(n=>n.id===cachedHit.id?{...n,shortcutTo:"cache-other"}:n);
+await act(async()=>instance.update(React.createElement(MovementProbe,{...cacheProps,testNodes:aliasCache})));
+assert.equal(movement.nodeDropTarget,null,"changed source clears the old marker before another pointer event");
+await act(async()=>movement.setNodeDropTarget(cachedHit));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.nodeShortcutNoChildren);
+await act(async()=>instance.update(React.createElement(MovementProbe,cacheProps)));
+await act(async()=>movement.setNodeDropTarget(cachedHit));
+assert.equal(movement.nodeDropTarget.invalid,undefined);
+await act(async()=>instance.update(React.createElement(MovementProbe,{...cacheProps,view:"grid"})));
+assert.equal(movement.drag.current,"cache-root","switching representations preserves the captured drag");
+assert.equal(movement.nodeDropTarget,null,"view switch clears the old placement");
+await act(async()=>movement.setNodeDropTarget(cachedHit));
+assert.equal(movement.nodeDropTarget.invalid,undefined);
+await act(async()=>instance.update(React.createElement(MovementProbe,{...cacheProps,owned:false})));
+assert.equal(movement.drag.current,null);assert.equal(movement.nodeDropTarget,null);
+committed=null;const release=canvasTargets();
+await act(async()=>movement.drop(release(20),cacheNodes[1],"inside"));
+assert.equal(committed,null,"revoking permission prevents a previously valid cached drop");
+await act(async()=>instance.update(React.createElement(MovementProbe,cacheProps)));
+await act(async()=>movement.startNodeDrag("cache-root"));
+await act(async()=>movement.setNodeDropTarget(cachedHit));
+await act(async()=>movement.startNodeDrag("cache-destination"));
+await act(async()=>movement.setNodeDropTarget(cachedHit));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.aNodeCannotBeMovedIntoItself,"new drag invalidates old selection");
+await act(async()=>movement.finishNodeDrag());
+await act(async()=>instance.unmount());
+
+const levelCacheNodes=[{...node("level-src"),kind:"category"},{...node("level-dest"),kind:"category",levelId:"sub"}];
+const levelCacheProps={view:"table",testNodes:levelCacheNodes,activeRows:levelCacheNodes.map(node=>({node,depth:0}))};
+await act(async()=>{instance=create(React.createElement(MovementProbe,levelCacheProps))});
+await act(async()=>movement.startNodeDrag("level-src"));
+const levelHit={id:"level-dest",zone:"inside"};
+await act(async()=>movement.setNodeDropTarget(levelHit));
+assert.equal(movement.nodeDropTarget.invalid,undefined);
+await act(async()=>instance.update(React.createElement(MovementProbe,{...levelCacheProps,treeExtras:{nodeLevels:[{id:"category"},{id:"sub",label:"Sub"},{id:"item"}]}})));
+await act(async()=>movement.setNodeDropTarget(levelHit));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.invalidParentLevel,"schema changes invalidate a cached valid target");
+await act(async()=>movement.finishNodeDrag());
+await act(async()=>instance.unmount());
+
+const relationCacheNodes=[{...node("rel-parent"),kind:"category",allowedChildRelationTypeIds:["member"]},{...node("rel-dest"),kind:"category",allowedChildRelationTypeIds:[]},{...node("rel-src","rel-parent"),relationTypeId:"member"}];
+const relationCacheProps={view:"table",testNodes:relationCacheNodes,activeRows:relationCacheNodes.map(node=>({node,depth:node.parentId?1:0}))};
+await act(async()=>{instance=create(React.createElement(MovementProbe,relationCacheProps))});
+await act(async()=>movement.startNodeDrag("rel-src"));
+const relationHit={id:"rel-dest",zone:"inside"};
+await act(async()=>movement.setNodeDropTarget(relationHit));
+assert.equal(movement.nodeDropTarget.invalid,undefined);
+await act(async()=>instance.update(React.createElement(MovementProbe,{...relationCacheProps,treeExtras:{relationTypes:[{id:"member",label:"Member"}]}})));
+await act(async()=>movement.setNodeDropTarget(relationHit));
+assert.equal(movement.nodeDropTarget.reason,dropMessages.parentRejectsRelation,"relationship definitions invalidate cached targets");
+await act(async()=>movement.finishNodeDrag());
+await act(async()=>instance.unmount());
+
+// Verify true large-tree performance structurally, not with timing assertions:
+// after validating the source once, hovering many positions must not read
+// an unrelated node's expensive properties; committing still must read them.
+const {createBranchDropPlan}=await import('../src/features/tree-editor/movement/branch-drop-plan.ts');
+for(const size of [2240,12000]){
+  let unrelatedReads=0;
+  const big=Array.from({length:size},(_,i)=>({...node("perf-"+i,i%40===0?null:"perf-"+(i-i%40)),kind:i%40===0?"category":"item",order:i}));
+  Object.defineProperty(big.at(-1),"props",{get(){unrelatedReads++;return [];},enumerable:true});
+  const largePlan=createBranchDropPlan({id:"large",type:"content",nodes:big},new Set(["perf-1"]));
+  assert.equal(largePlan.preview(big[42],"before"),true);
+  assert(unrelatedReads>0,"source is fully validated before fast previews");
+  const validatedReads=unrelatedReads;
+  for(let i=43;i<80;i++) {
+    assert.equal(largePlan.preview(big[i],"before"),true);
+    assert.equal(largePlan.preview(big[i],"before"),true);
+  }
+  assert.equal(unrelatedReads,validatedReads,"validating every hover must not traverse unrelated properties");
+  const result=largePlan.apply(big[45],"before");
+  assert(unrelatedReads>validatedReads,"actual drop still performs full validation");
+  assert.equal(result.find(n=>n.id==="perf-1").parentId,"perf-40");
+  assert.equal(big[1].parentId,"perf-0","previews and apply do not mutate the source");
+}
+
+// Compare condensed preview to fully validated materialization across mixed
+// siblings, multiple/disjoint/overlapping selections, aliases, levels and
+// relation restrictions, including invalid source trees that a drop repairs.
+const outcome=callback=>{try{return {changed:callback()}}catch(error){return {error:error.message}}};
+const levels=[{id:"super",label:"Super"},{id:"category"},{id:"item"},{id:"detail",label:"Detail"}];
+const relationTypes=[{id:"member",label:"Member"}];
+const scenarios=[
+  {nodes:[{...node("c"),kind:"category"},node("i"),{...node("cc","c"),kind:"category"},node("ci","c"),node("di","i"),node("j"),{...node("alias"),shortcutTo:"j"}]},
+  {nodes:[{...node("c"),kind:"category",preserveSiblingOrder:true,order:1},{...node("i"),order:0},{...node("j"),order:2},{...node("child","i"),order:1}]},
+  {nodes:[{...node("a"),kind:"category",levelId:"super"},{...node("b"),kind:"category",levelId:"category"},node("i","b"),{...node("detail","i"),levelId:"detail"}],nodeLevels:levels},
+  {nodes:[{...node("a"),kind:"category",allowedChildRelationTypeIds:["member"]},{...node("b"),kind:"category",allowedChildRelationTypeIds:[]},{...node("i","a"),relationTypeId:"member"},node("j")],relationTypes},
+  {nodes:[{...node("a"),kind:"category",allowedChildRelationTypeIds:[]},{...node("b"),kind:"category",allowedChildRelationTypeIds:["member"]},{...node("i","a"),relationTypeId:"member"}],relationTypes},
+  {nodes:[node("item"),{...node("bad","item"),kind:"category"},{...node("good"),kind:"category"}]},
+  {id:"meta_owner",nodes:[{...node("folder:a"),kind:"category"},{...node("folder:b"),kind:"category"},node("tree:a","folder:a"),node("tree:b","folder:b")]},
+];
+for(const scenario of scenarios) {
+  const tree={id:"parity",type:"content",...scenario};
+  for(let a=0;a<tree.nodes.length;a++) for(let b=a;b<tree.nodes.length;b++){
+    const selected=new Set([tree.nodes[a].id,tree.nodes[b].id]);
+    const plan=createBranchDropPlan(tree,selected);
+    for(const target of [null,...tree.nodes]) for(const zone of ["before","inside","after"]){
+      const full=outcome(()=>plan.apply(target,zone)!==tree.nodes);
+      assert.deepEqual(outcome(()=>plan.preview(target,zone)),full,JSON.stringify({selected:[...selected],target:target?.id,zone}));
+    }
+  }
+}
+console.log("PASS large-tree hover: compact markers, full drop validation, source and permission invalidation, mixed order/levels/relations preview parity");
+
 
 // An intentional hold can start on the title or any non-interactive cell
 // of an Interface Tree row. Quick swipes must not spend that gesture.

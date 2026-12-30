@@ -16,6 +16,9 @@ registerHooks({resolve(specifier,context,next){
 }});
 const sqlite = new DatabaseSync(":memory:");
 for (const f of readdirSync("drizzle").filter(x=>x.endsWith(".sql")).sort()) sqlite.exec(readFileSync("drizzle/"+f,"utf8"));
+// Unrelated route fixtures represent users who have already accepted the current conduct terms.
+const {termsVersion:fixtureTermsVersion}=await import("../src/shared/accounts/moderation.ts");
+sqlite.exec(`CREATE TRIGGER test_fixture_accept_terms AFTER INSERT ON users BEGIN INSERT OR IGNORE INTO accepted_terms(user_id,version,accepted_at) VALUES (NEW.id,'${fixtureTermsVersion}',0); END`);
 class Statement {
   constructor(sql,args=[]) { this.sql=sql; this.args=args; }
   bind(...args) { return new Statement(this.sql,args); }
@@ -37,7 +40,7 @@ globalThis.__env = {
     catch(e){sqlite.exec("ROLLBACK");throw e;}
   }},
   BUCKET:{
-    async put(id,bytes,options){const copy=Uint8Array.from(bytes);objects.set(id,{size:copy.length,customMetadata:options?.customMetadata,arrayBuffer:async()=>copy.buffer});},
+    async put(id,bytes,options){const copy=Uint8Array.from(bytes);objects.set(id,{size:copy.length,customMetadata:options?.customMetadata,arrayBuffer:async()=>copy.buffer,get body(){return new Blob([copy]).stream();}});},
     async get(id){return objects.get(id)||null;},
     async delete(ids){for (const id of ids) objects.delete(id);},
   },
@@ -58,10 +61,11 @@ const bodyFor=(bytes,selection)=>{const body=new FormData();body.set("archive",n
 const base={name:"My folder",color:null,order:0};
 const folder=(id,parent=null)=>({ ...base,id,parent });
 const tree=(id,at,type="content",nodes=[])=>({...base,id,name:id,folder:at,type,definitions:[],nodes});
+const typeTemplate=[{id:"size",name:"Size",type:"number",options:[],children:[]}];
 const initial={
   format:"aghsan-library", version:1,
   folders:[folder("outer"),folder("inner","outer"),folder("empty")],
-  types:[{id:"custom",name:"Custom",color:"#123456",icon:"X",semantics:"tasks",variants:{de:"Benutzerdefiniert"}}],
+  types:[{id:"custom",name:"Custom",color:"#123456",icon:"X",semantics:"tasks",variants:{de:"Benutzerdefiniert"},definitions:typeTemplate}],
   trees:[tree("photoTree","inner","custom",[n("branch",null,"category"),n("leaf","branch","item","/api/media?id="+photo)]), tree("another","outer")],
   media:[{id:photo,mime:"image/jpeg",filename:"photo.jpg"}],
 };
@@ -96,6 +100,7 @@ test("library ZIP: authentication, selective import/export, empty folders, trans
   assert.equal(own.archive.trees.length,1);
   assert.equal(own.archive.trees[0].nodes[1].parentId,"branch");
   assert.equal(own.archive.types[0].variants.de,"Benutzerdefiniert");
+  assert.deepEqual(own.archive.types[0].definitions,typeTemplate);
   assert.notEqual(own.archive.media[0].id,photo);
   assert.deepEqual(own.files[mediaPath(own.archive.media[0].id)],jpg);
   const result=await call("export",b,JSON.stringify({folders:["existing"],trees:[]}),"application/json");
@@ -281,4 +286,104 @@ test("ordered node levels survive storage and ZIP import, and invalid ancestry i
   assert.equal(exported.nodes.find(row=>row.id === "alias").shortcutTo,"subtask");
   assert.equal(exported.nodes.find(row=>row.id==="subtask").levelId,"subtask");
   assert.equal((await call("import",cookie,bodyFor(contents,null))).status,201);
+});
+
+test("single-tree ZIP packages only selected authorized attachment bytes and imports as a private tree",async()=>{
+ const {createTreeZip}=await import("../src/features/export/export-tree-zip.ts");
+ const {projectExportScope}=await import("../src/features/export/export-scope.ts");
+ const {GET}=await import("../app/api/media/route.ts");
+ // Use distinct synthetic accounts and a private owner-only photo.
+ for(const id of ["zipOwner","zipGuest"])sqlite.prepare("INSERT INTO users(id,email,salt,hash,role,must_change,created,email_verified) VALUES (?,?,?,?, 'user',0,0,1)").run(id,id.toLowerCase()+"@test.example","s","h");
+ const owner=(await session("zipOwner")).split(";")[0],guest=(await session("zipGuest")).split(";")[0];
+ const selectedFile="abcdefab-0123-0123-0123-012345678900",omittedFile="abcdefab-0123-0123-0123-012345678901";
+ const bytes=Uint8Array.from([255,216,255,42,99]);
+ for(const id of [selectedFile,omittedFile]){
+  sqlite.prepare("INSERT INTO media(id,owner,mime) VALUES (?,'zipOwner','image/jpeg')").run(id);
+  await globalThis.__env.BUCKET.put(id,bytes,{customMetadata:{filename:"Original.jpg"}});
+ }
+ const item=n("chosen",null,"item","/api/media?id="+selectedFile),omitted=n("omitted",null,"item","/api/media?id="+omittedFile);
+ const taskStages={labels:{todo:"Queue"},before:[],after:[]};
+ const source={...tree("zip-source",null,"tasks",[item,omitted]),taskStages,owner:"zipOwner",visibility:"private",version:1,updated:0,pending:0,propertyDefinitions:[]};
+ sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,updated) VALUES (?,'zipOwner',?,'tasks',?,0)").run(source.id,source.name,JSON.stringify(source.nodes));
+ const projected=projectExportScope(source,"selected",{matches:()=>true,visible:source.nodes,favorites:new Set(),selected:new Set([item.id])}).tree;
+ const calls=[];
+ const readFor=cookie=>async path=>{calls.push(String(path));return GET(new Request(origin+path,{headers:{Cookie:cookie}}));};
+ await assert.rejects(createTreeZip(projected,undefined,readFor(guest)),/./);
+ calls.length=0;
+ const zip=await createTreeZip(projected,undefined,readFor(owner));
+ assert.equal(calls.length,1);assert.match(calls[0],new RegExp(selectedFile));assert(!calls[0].includes(omittedFile));
+ const decoded=decodeLibraryArchive(zip);
+ assert.deepEqual(decoded.archive.trees.map(t=>t.nodes.map(n=>n.id)),[["chosen"]]);
+ assert.deepEqual(decoded.archive.trees[0].taskStages,taskStages);
+ assert.deepEqual(decoded.archive.media.map(m=>m.id),[selectedFile]);assert.deepEqual(decoded.files[mediaPath(selectedFile)],bytes);
+ assert.equal(decoded.archive.media[0].filename,"Original.jpg");assert.equal(decoded.archive.folders.length,0);
+ const imported=await call("import",guest,bodyFor(zip,null));assert.equal(imported.status,201,await imported.clone().text());
+ assert.deepEqual(await imported.json(),{folders:0,trees:1,media:1});
+ const restored=decodeLibraryArchive(new Uint8Array(await (await call("export",guest,"null","application/json")).arrayBuffer()));
+ assert.equal(restored.archive.trees[0].nodes.length,1);
+ assert.deepEqual(restored.archive.trees[0].taskStages,taskStages);
+ assert.notEqual(restored.archive.media[0].id,selectedFile);
+ assert.deepEqual(restored.files[mediaPath(restored.archive.media[0].id)],bytes);
+ // Shared whole-tree read grant authorizes this exact file; revocation blocks
+ // new exports without affecting the previously imported private copy.
+ sqlite.exec("INSERT INTO permission_groups(id,owner_id,name) VALUES ('zip-group','zipOwner','Zip group'); INSERT INTO permission_group_members(group_id,email) VALUES ('zip-group','zipguest@test.example'); INSERT INTO permission_group_trees(group_id,tree_id,whole_role,scope_mode) VALUES ('zip-group','zip-source','read','whole')");
+ const permitted=await createTreeZip(projected,undefined,readFor(guest));
+ assert.deepEqual(decodeLibraryArchive(permitted).archive.media.map(m=>m.id),[selectedFile]);
+ sqlite.exec("DELETE FROM permission_group_members WHERE group_id='zip-group'");
+ await assert.rejects(createTreeZip(projected,undefined,readFor(guest)),/./);
+ // Standard public access can obtain the same file, with no owner or hidden
+ // tree data in the archive.
+ sqlite.prepare("UPDATE trees SET visibility='public' WHERE id=?").run(source.id);
+ const shared=await createTreeZip(projected,undefined,readFor(guest));
+ assert.deepEqual(decodeLibraryArchive(shared).archive.trees[0].nodes.map(n=>n.id),["chosen"]);
+});
+
+test("large canonical ZIP supports 674 attachments in server roundtrip and 2240 in portable codec with safe restore limit",async()=>{
+ const {createTreeZip}=await import("../src/features/export/export-tree-zip.ts");
+ const {archiveMediaLimit,archiveServerMediaLimit,hasCanonicalLibraryManifest}=await import("../src/domain/library/library-archive.ts");
+ const {prepareLibraryImport}=await import("../src/features/import/import-library.ts");
+ const {defaultImportSettings}=await import("../src/features/import/import-mapping.ts");
+ const {messages}=await import("../src/shared/i18n/translations.ts");
+ assert.equal(archiveMediaLimit,2500);assert.equal(archiveServerMediaLimit,800);
+ const idFor=i=>"76543210-0123-0123-0123-"+String(i).padStart(12,"0");
+ const bytes=new Uint8Array([255,216,255,42,99]);
+ const makeTree=count=>({...tree("large-portable",null,"content",Array.from({length:count},(_,i)=>n("entry-"+i,null,"item","/api/media?id="+idFor(i)))),owner:"largeSource",visibility:"private",version:1,updated:0,pending:0,propertyDefinitions:[]});
+ let requested=0;
+ const read=async path=>{const url=new URL(path,origin);assert.equal(url.searchParams.get("id"),idFor(requested++));return new Response(bytes,{headers:{"Content-Type":"image/jpeg","Content-Disposition":'attachment; filename="photo.jpg"'}});};
+ sqlite.prepare("INSERT INTO users(id,email,salt,hash,role,must_change,created,email_verified) VALUES ('largeRestore','largerestore@test.example','s','h','user',0,0,1)").run();
+ const cookie=(await session("largeRestore")).split(";")[0];
+ const zip674=await createTreeZip(makeTree(674),undefined,read);
+ assert.equal(requested,674);
+ assert.equal(hasCanonicalLibraryManifest(zip674),true);
+ assert.equal(decodeLibraryArchive(zip674).archive.media.length,674);
+ const browserPreview=await prepareLibraryImport(new File([zip674],"home.zip"),defaultImportSettings,{ocrLanguage:"eng",forceOcr:false},"en","content");
+ assert.equal(browserPreview.trees.length,1);assert.equal(browserPreview.issues.length,0);
+ const imported=await call("import",cookie,bodyFor(zip674,null));
+ assert.equal(imported.status,201,await imported.clone().text());assert.deepEqual(await imported.json(),{folders:0,trees:1,media:674});
+ const reexport=await call("export",cookie,"null","application/json");
+ assert.equal(reexport.status,200,await reexport.clone().text());
+ const roundtrip=decodeLibraryArchive(new Uint8Array(await reexport.arrayBuffer()));
+ assert.equal(roundtrip.archive.media.length,674);assert.equal(roundtrip.archive.trees[0].nodes.length,674);
+ for(const m of roundtrip.archive.media)assert.deepEqual(roundtrip.files[mediaPath(m.id)],bytes);
+ requested=0;
+ const zip2240=await createTreeZip(makeTree(2240),undefined,read);
+ assert.equal(requested,2240);assert.equal(hasCanonicalLibraryManifest(zip2240),true);
+ const portable=decodeLibraryArchive(zip2240);
+ assert.equal(portable.archive.media.length,2240);assert.equal(portable.archive.trees[0].nodes.length,2240);
+ for(const m of portable.archive.media)assert.deepEqual(portable.files[mediaPath(m.id)],bytes);
+ const preview2240=await prepareLibraryImport(new File([zip2240],"words.zip"),defaultImportSettings,{ocrLanguage:"eng",forceOcr:false},"en","content");
+ assert.equal(preview2240.trees.length,1);
+ const before={objects:objects.size,trees:sqlite.prepare("SELECT count(*) n FROM trees").get().n,media:sqlite.prepare("SELECT count(*) n FROM media").get().n};
+ const refused=await call("import",cookie,bodyFor(zip2240,null));assert.equal(refused.status,413);assert.equal((await refused.json()).error,messages.libraryArchiveServerLimit);
+ assert.deepEqual({objects:objects.size,trees:sqlite.prepare("SELECT count(*) n FROM trees").get().n,media:sqlite.prepare("SELECT count(*) n FROM media").get().n},before,"no partial writes before limit error");
+ // Oversized server export fails before touching any unavailable attachments.
+ sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,updated) VALUES ('too-large-export','largeRestore','Too large','content',?,0)").run(JSON.stringify(makeTree(2240).nodes));
+ const refusedExport=await call("export",cookie,JSON.stringify({trees:["too-large-export"],folders:[]}),"application/json");
+ assert.equal(refusedExport.status,413);assert.equal((await refusedExport.json()).error,messages.libraryArchiveServerLimit);
+ await assert.rejects(createTreeZip(makeTree(2501),undefined,()=>{throw Error("must reject before fetching")}),error=>error.message===messages.libraryArchiveTooLarge);
+ // A spoofed EOCD counts and noncanonical paths are rejected even with the
+ // higher count budget; no partial manifest or extra disconnected file.
+ const spoof=Uint8Array.from(zip2240),view=new DataView(spoof.buffer);view.setUint16(spoof.length-22+8,2240,true);view.setUint16(spoof.length-22+10,2240,true);
+ assert.throws(()=>decodeLibraryArchive(spoof));
+ assert.throws(()=>decodeLibraryArchive(zipSync({"library.json":strToU8(JSON.stringify(portable.archive)),...portable.files,"../private":bytes})));
 });

@@ -4,9 +4,11 @@ import { useState } from "react";
 import { Popover } from "radix-ui";
 import { Palette } from "lucide-react";
 import { usePreferences } from "../../features/preferences/preferences";
+import { defaultFieldTextColor } from "../theme/colors";
 import { messages } from "../i18n/translations";
 
 const colors = [
+  defaultFieldTextColor,
   "#202629",
   "#ffffff",
   "#808080",

@@ -1,3 +1,5 @@
+import type { ExcelPresentation } from "./excel";
+import { nodeDepths } from "../../domain/trees/tree-traversal";
 import type { Node, Tree } from "../../domain/trees/model";
 import type { Language } from "../../shared/i18n/locales";
 import { messages } from "../../shared/i18n/translations";
@@ -43,12 +45,13 @@ export async function prepareExport(
   target?: ExportLanguage,
   onWordReady?: (file: PreparedWord) => void,
   fullTreeNodes: readonly Node[] = tree.nodes,
+  presentation?:ExcelPresentation,
 ) {
   try {
     const { source, output, localized } = projectExport(
       format,
       tree,
-      options,
+      {...options,sourceDepths:nodeDepths(fullTreeNodes)},
       language,
       filteredNodes,
       target,
@@ -68,11 +71,12 @@ export async function prepareExport(
         source,
         target?.messages,
         fullTreeNodes,
+        presentation,
       );
     }
     if (["json", "yaml", "txt"].includes(format)) {
       const { downloadStructured } = await import("./structured");
-      await downloadStructured(output, format, localized);
+      await downloadStructured(output, format, localized,presentation?.cell);
     }
     if (format.includes("pdf")) {
       const { printTree } = await import("./pdf");

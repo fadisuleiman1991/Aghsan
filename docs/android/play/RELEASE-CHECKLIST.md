@@ -1,43 +1,53 @@
-# Google Play preparation — Aghsan
+# Google Play production preparation — Aghsan
 
-Status: technical Android project prepared; no Play Console submission or public release performed.
+Status (27 December 2026): production access confirmed; no production release or upload performed by this preparation. This is a technical checklist, not a legal certification. The current live site and the actual Play package must be reviewed together because the native shell loads the web service.
 
-## Build outputs
+## 1. Package, signing and release selection
 
-- Debug-signed APK: installable preview for the owner to test, not a Play production release.
-- Release AAB: buildable, but unsigned unless the owner supplies the protected upload-key environment variables described in the Android README.
-- Package name (provisional until registered): app.aghsan.treedatarepresentation.
-- Version code 1, version name 1.0.0, min SDK 26, target SDK 36.
+- Exact package: `app.aghsan.treedatarepresentation`; Play currently contains closed-test bundle versionCode **1**, versionName **1.0.0**. Play App Signing is enabled. Recheck the highest uploaded code before building any new release.
+- Existing tested Play artifact may be promoted only with operator approval after current web fixes and policy checks. Its native shell lacks newer incoming Share support; its HTTPS web UI updates independently of the AAB.
+- For a replacement AAB, use the registered Play **upload key**, not the debug/preview key or a fresh incompatible key. Original key availability is not established by this source. If missing, follow the official Play upload-key reset procedure only after owner approval. Do not rotate or create a credential implicitly. Keep private key/passphrases out of source, logs and chat. The environment at review did not have Android SDK/Gradle or upload key variables available; JDK 21 was present.
+- Native project `apps/android`: target SDK 36, compile SDK 36, min SDK 26, JDK 17+; `:app:bundleRelease`, `:app:lint` and `node test-native-hooks.mjs` as described in its README. Set a new version code greater than all Play artifacts and verify signing certificate against Play's **upload** certificate; the app-signing certificate is different. Validate bundle/package with bundletool. No sideloading signature test substitutes for Play certificate validation.
 
-## Required before Play review
+## 2. Public policies and actual behavior
 
-1. Confirm this exact application ID before the first Play upload; changing it later creates another app.
-2. Owner signs into Play Console securely and confirms the developer account is enrolled/verified. No password belongs in this project or chat.
-3. Set up Play App Signing and generate/retain an upload key under the owner's control. Build and verify the signed release AAB.
-4. Provide a public HTTPS privacy-policy URL naming Aghsan and its actual operator/contact. The app uses email/password accounts, user-entered trees and uploaded images through the existing Cloudflare-hosted backend; do not claim no data collection.
-5. Implement a discoverable account-deletion request path inside the app AND an accessible web request page; the current website has account creation but no account-deletion workflow. This is a submission blocker, not a feature already completed.
-6. Fill Data safety and content-rating forms based on the actual backend, public/private sharing, retained backups and future providers. No ads or analytics SDK were added to the native shell. Public publication is a user/admin action, not sharing all private trees.
-7. Complete the privacy policy with actual retention/deletion rules, especially private backups. Do not publish the sample policy as a final legal statement without the owner's factual confirmation.
-8. Prepare real phone screenshots (not simulated mockups) in Arabic/English as applicable. Prepare the 512 × 512 store icon and 1024 × 500 feature graphic separately; the launcher vector is included in the Android source.
-9. Run internal testing and resolve crashes, login, OCR, export and print issues. Some new personal developer accounts require a closed test with at least 12 continuous opted-in testers for 14 days before production access.
-10. Review Google Play's WebView/minimum-functionality policies. Ownership of the wrapped site and a successful build do not guarantee review acceptance.
+- [Privacy page](https://quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site/privacy) and [account-deletion request page](https://quiet-branch-demo-fs26.fadi-suleiman-de.chatgpt.site/delete-account), both have public routes and account settings links in source. Verify publicly accessible current routes, operator/contact identity and actual practices. Policy copy includes selected attachments/data, collaboration, Brevo, optional OpenAI and configuration-gated Google features. Review the trilingual copy before publication; do not make unsupported promises about legal compliance, provider retention or automatic deletion.
+- [Google account-deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111): an in-app link to an accessible, usable external email request mechanism is permitted; **actual deletion** of associated data is still required. The public request page now includes a password-confirmed request form for regular signed-in users and retains the `fadi.sle@gmail.com` verified-email alternative. The administrator processes only a verified request and must distinguish relational deletion from pending physical-storage cleanup. The implementation and synthetic regression are documented in [account-erasure-runbook.md](../account-erasure-runbook.md). Verify the complete deployed process on a synthetic regular account before release; never delete a real account to demonstrate it. The scope must cover owned trees, active D1 and R2 media, preferences/profile, sessions/tokens, group permissions/memberships, terms acceptance, report metadata and block relationships, email invitations, community records held under the other participant, task notices/assignments, audit references, Google OAuth data, and future access/restoration. Identify necessary retention, disclose reasons, process provider requests where needed, and avoid reintroducing deleted identities from backups. This checklist is not itself a purge procedure, and no live account should be deleted as a test.
+- Current backup rotation keeps at least latest 14 recovery points and points younger than 14 days; retention may be longer if rotation stalls. Do not claim a fixed automatic deletion period or a provider zero-retention contract. Verify current operational retention, DPA/service-provider arrangements, cross-border transfers, applicable legal basis and transparency with the operator; obtain advice where needed.
+- [User-generated content policy](https://support.google.com/googleplay/android-developer/answer/9876937): public trees and direct community messaging require effective ongoing moderation, terms defining/prohibiting objectionable content and behavior, acceptance before creating/uploading UGC, accessible in-app user/content reporting and user blocking. The candidate migration 0034 adds explicit versioned terms acceptance, server-side creation/upload/publication/community guards, in-app report/block and an admin-only report queue in AR/EN/DE. Existing read/export/recovery paths remain accessible. Synthetic API tests exercise these controls; verify the complete UI on an installed Android release, actual ongoing moderation workflows, and current terms prior to submission. The existing email report contact is an additional channel, not a substitute for in-app controls.
+- [AI-generated content policy](https://support.google.com/googleplay/android-developer/answer/13985936): if applicable, prevent prohibited generation and provide in-app reporting/flagging; admin-only experiments and translation/classification should not be advertised as general-user AI creation. Reconfirm live capability flags, provider processing terms and disclosures. `store:false` on API requests is not a zero-retention promise. Verify any required declarations of AI-generated **listing assets** ([Play guidance](https://support.google.com/googleplay/android-developer/answer/17262077)).
 
-## Device acceptance checklist
+## 3. Data safety declaration review (draft, not submitted)
 
-- Android 8+ and a recent Android System WebView; test at least one current Android 16 device.
-- Startup, offline error/retry, rotation, system gestures, keyboard overlap, app relaunch and back handling.
-- Registration, login, logout and session persistence; private/public tree access remains unchanged.
-- Arabic RTL, English/German LTR, all themes; tree/table/grid/slides and pinned columns.
-- Pick images and all supported document formats from Android Files; OCR handles selected language and progress.
-- Export JSON/DOCX/XLSX via Save file; filenames, contents and MIME types are correct, including non-Latin names.
-- Print / Save as PDF uses the HTML tree layout, includes accessible images, and works twice in the same session.
-- Cancel file import/export/printing and retry, without stale callbacks or crashes.
-- Same account on browser/app shows saved data; browser drafts are not synchronized automatically.
-- No production credentials/private signing keys in APK/source/archive; release WebView debugging is disabled.
+Use the [current Play Data safety instructions](https://support.google.com/googleplay/android-developer/answer/10787469). Play's declaration covers all versions distributed on the package, including the web content served through the app. Do not blindly copy a closed-test declaration. Collect/sharing answers are summarized globally across versions. Data sent outside the device must be considered even if ephemeral.
 
-## Official references checked 2026-12-02
+| Data type / evidence | Proposed declaration and purposes |
+| --- | --- |
+| Display name, email, password-derived verifier, account ID, optional username; registration/profile/auth (`auth.ts`, `community.ts`) | Collected for account management, authentication, security and app functionality. Not ephemeral when saved. Signed-in primary functionality requires registration data; display name is required in current UI. Guest use may view public trees, and username is optional. Verify optional-versus-required per actual experience and form definitions. |
+| User-generated content (trees, categories, properties/values, URLs, imported text, messages to assistant, custom language files); tree routes/import | Collection when user chooses to save or submits a processing request. App functionality; saved data is not ephemeral. Translation sends explicitly selected text to configured OpenAI; source is preserved. |
+| Photos, videos, audio files, files and documents; media route (`media.ts` writes R2 and owner/MIME metadata in D1), profile photo | Optional, collected when chosen/saved/attached or uploaded; include all relevant Play data types. App functionality, not ephemeral when saved. Local document parsing/OCR alone is not collection if data is never transmitted. |
+| In-app messages and contacts/social graph; `community.ts`, permission groups/member emails, assigned tasks | Optional user-initiated collaboration and messaging. Account IDs/contact state, invitation addresses and chat messages are stored; task assignments and memberships are stored. No access to operating-system address book or mailbox implied. |
+| App interactions/other activity; preferences/favorites, membership/permission changes, tree activity records, audit notices | Collection as needed for functionality/security/account management. Logs are not automatically ephemeral; no marketing or analytics SDK observed. |
+| Network/IP, session and derived rate-limit keys; `auth.ts`, `account.ts`, Cloudflare | Hosting/authentication security. Confirm provider log retention, identifiers and whether the app or SDK infers location/device identity before filing corresponding Play data types. Do not characterize IP-based security as GPS collection. |
+| Email processor and optional external services | Brevo receives recipient address and token-bearing verification/reset messages; OpenAI receives translation text and, for configured admin trials, bounded assistant request/context and link classification labels/descriptions. Google direct account sync and provider metadata retrieval are gated. Confirm actual enabled configuration for all served users, provider role/terms/retention, and any third-party uses. |
 
-https://support.google.com/googleplay/android-developer/answer/11926878
-https://support.google.com/googleplay/android-developer/answer/13327111
-https://support.google.com/googleplay/android-developer/answer/14151465
-https://developer.android.com/build/releases/agp-8-13-0-release-notes
+- Encryption in transit: first-party HTTPS, cleartext disabled, certificate failures not bypassed by native source, provider calls HTTPS. Verify all real off-device transfers and SDK/provider paths before affirming. Do not claim end-to-end encryption, independent security audit or certification.
+- Sharing: data may be transferred to hosting/email/AI providers or specifically granted users. Google permits service-provider and sufficiently disclosed user-initiated sharing exceptions, but those do not exempt collection. Verify actual provider agreements and uses and applicable exceptions (including public content, private group permissions and user-directed links); don't mark “no sharing” without that review. No data sale, ad SDK or personalized advertising in inspected application code; confirm operational facts with operator.
+- No dedicated GPS, contacts, SMS, call log, camera/microphone permission or app inventory access in native manifest; only Internet permission. No intentional health/financial category extraction or native ad identifiers observed. Arbitrary user-supplied content may contain sensitive text; do not claim that such data can never be stored.
+- Account/data deletion: provide the public `/delete-account` link and accurately describe the manual request mechanism and actual handling. Do not assert automated full deletion until verified.
+
+## 4. Store listing and review
+
+- Review `STORE-LISTING-DRAFT.md` in all three languages against the actual selected bundle. Preserve existing app identity, appropriate contact, category, pricing and countries; confirm any changes with the operator.
+- Verify existing store screenshots, 512 × 512 icon, 1024 × 500 feature graphic and applicable labeling. Use the actual UI; don't imply Android Share if releasing the old shell. No fabricated assets, tests or endorsements.
+- Confirm target audience and IARC content rating for real public/shared content and direct messaging. The privacy policy targets users 16+. Confirm applicable age handling, terms, UGC policy and any other required app-content forms. An independent audit or formal security certification has not been established.
+- Verify production access and policy-status dashboard, complete/reconcile Play app-content declarations, review credentials/instructions for authenticated features, then prepare a production draft. Before final submission report the selected bundle, country availability, outstanding facts and policy remediation to the operator. Do not confuse production permission, a draft or review with publication.
+
+## 5. Device acceptance
+
+- Android 8+ and a recent Android System WebView, including current Android 16 hardware where available: startup, offline/retry, rotation, system gestures, keyboard overlap, app relaunch, back handling and file picker.
+- Register, verify email, login, reset password, logout and session persistence using synthetic/approved test accounts; private/default-public/group/property access remains correct.
+- Arabic RTL and English/German LTR, tree/table/grid/slides, presentation settings and profile visibility.
+- Pick images and supported document formats; OCR, export JSON/DOCX/XLSX via Save file, filenames/MIME, print/Save as PDF, cancellation and repeated operations, local/server draft boundaries.
+- For new native shell only, test Android incoming URL/file/multiple photo sharing and preview/confirmation; no unexpected upload or overwrite. Test actual installed release instead of inferring from code checks.
+- Verify no release WebView debugging, credentials or signing keys in artifacts; no physical-device claim based solely on unit tests.

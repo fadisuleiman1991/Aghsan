@@ -68,3 +68,15 @@
   font-size: 0.75rem;
   color: var(--text-tertiary);
 }
+
+.text-replace-options { display:flex; flex-direction:column; gap:var(--ui-space-4); }
+.text-replace-options > button { align-self:stretch; }
+.text-replacement-preview { flex:none; min-inline-size:0; border-top:1px solid var(--border); background:var(--panel); padding:var(--ui-space-4) var(--ui-space-8); }
+.text-replacement-confirm { display:flex; align-items:center; gap:var(--ui-space-4); min-inline-size:0; }
+.text-replacement-confirm > span { flex:1; min-inline-size:0; overflow-wrap:anywhere; font-size:.875rem; }
+.text-replacement-confirm > button { flex:none; }
+.text-replacement-details > summary { cursor:pointer; font-size:.8125rem; }
+.text-replacement-matches { max-block-size:24vh; overflow:auto; overscroll-behavior:contain; }
+.text-replacement-match { display:flex; flex-direction:column; gap:var(--ui-space-2); padding-block:var(--ui-space-3); border-bottom:1px solid var(--border); }
+.text-replacement-match > bdi { white-space:pre-wrap; overflow-wrap:anywhere; }
+.replacement-match { background:var(--text-replacement-match-bg); color:var(--text-replacement-match-text); border-radius:2px; padding:0; }

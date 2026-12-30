@@ -42,7 +42,7 @@ export default function ReadOnlyPropertyTree({
     const Value = expandable ? "span" : "div";
     const row = <>
       <span className="disclosure" aria-hidden="true">
-        {expandable ? <ChevronLeft size={15} /> : <span />}
+        {expandable ? <ChevronLeft size={15} /> : null}
       </span>
       <span className="kind-icon" aria-hidden="true">
         {node.kind === "category" ? <Folder size={18} /> : <Box size={17} />}

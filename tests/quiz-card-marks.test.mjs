@@ -308,6 +308,21 @@ test('full details expose grouped, empty, hidden and legacy properties independe
       assert.equal(empty.props['data-property-outline-multiline'],undefined);
       assert.match(flattenText(empty),/—/);
     }
+    const {makePropertyTree,makeTypePropertySource,propertyMeta}=await import('../src/domain/properties/property-tree.ts');
+    const {messages,catalog}=await import('../src/shared/i18n/translations.ts');
+    const source=makeTypePropertySource({id:'hybrid-type',name:'Hybrid',semantics:'content',owner:'u',propertyDefinitions:[{id:'choice',name:'Choice',type:'selectText',options:['Open','Closed'],children:[]}]},'Hybrid');
+    const propertyTree=makePropertyTree(source,'content',false,s=>s);
+    for(const locale of ['ar','de','en']){
+      await act(async()=>ui.update(card('tree',{inspector:true,staticDetails:true,node:propertyTree.nodes[0],
+        context:{...context,tree:propertyTree,activeType:baseTypes.find(t=>t.id==='properties'),$tr:text=>translateText(text,locale)}})));
+      const optionRow=ui.root.findByProps({'data-full-property-key':'p:'+propertyMeta.options});
+      assert.equal(flattenText(optionRow.findByProps({className:'node-name'})),catalog.propertyAllowedValuesShort[locale]);
+      assert.match(flattenText(optionRow),/Open/);
+      assert(!flattenText(optionRow).includes(catalog.allowedValuesOnePerLine[locale]));
+      const readOnlyRow=ui.root.findByProps({'data-full-property-key':'p:'+propertyMeta.readonly});
+      assert.equal(flattenText(readOnlyRow.findByProps({className:'node-name'})),catalog.systemReadOnly[locale]);
+      assert(!flattenText(readOnlyRow).includes(catalog.readOnlyValueUpdatesAutomatically[locale]));
+    }
     await act(async () => ui.unmount());
   },{front:[],back:[],showFrontTitle:false,showBackTitle:false});
 });
@@ -344,4 +359,38 @@ test('studio faces mount only media or an empty surface and restore regular card
       } finally { if(renderer)await act(async()=>renderer.unmount()); }
     }
   },layout);
+});
+
+test('desktop studio enters the branch and exposes view download and favorite below media', async () => {
+  const {defaultStudioFace}=await import('../src/domain/trees/card-faces.ts');
+  const layout={...defaultCardFacesForTree(true),studio:{front:{...defaultStudioFace,enabled:true}}};
+  const priorWindow=globalThis.window;
+  globalThis.window={ matchMedia:query=>({matches:query==="(min-width: 761px)",addEventListener(){},removeEventListener(){}}),
+    addEventListener(){},removeEventListener(){} };
+  const entered=[], favorites=[];
+  const event={key:'Enter',ctrlKey:true,repeat:false,target:1,currentTarget:1,stopPropagation(){},preventDefault(){}};
+  try{
+    await fixture(true,async()=>{
+      for(const view of ['grid','slides']){
+        let renderer;
+        try{
+          await act(()=>{renderer=create(card(view,{node:{...category,image:'/examples/day-trip-v1/train.webp'},context:{
+            depth:(node)=>entered.push(node.id), favoritesReady:true,
+            favoriteIds:new Set([category.id]),toggleFavoriteForNode:id=>favorites.push(id)
+          }}));});
+          const face=visible(renderer);
+          const surface=face.findByProps({className:'studio-card-surface'});
+          const footer=face.findByProps({className:'studio-media-actions'});
+          assert.equal(surface.parent.parent,footer.parent.parent);
+          const controls=footer.findAllByType('button');
+          assert.deepEqual(controls.map(c=>c.props['data-studio-operation']),['view','download','favorite']);
+          assert.equal(controls[2].props['aria-pressed'],true);
+          await act(()=>controls[2].props.onClick());
+          await act(()=>surface.props.onKeyDown(event));
+          assert.equal(renderer.root.findAllByType('dialog').length,0);
+        }finally{if(renderer)await act(()=>renderer.unmount());}
+      }
+    },layout);
+    assert.deepEqual(entered,['group','group']);assert.deepEqual(favorites,['group','group']);
+  }finally{if(priorWindow===undefined)delete globalThis.window;else globalThis.window=priorWindow;}
 });

@@ -9,9 +9,11 @@ import { usePreferences } from "../../../preferences/preferences";
 export default function NodeActions({
   node: n,
   onShowDetails,
+  disabled = false,
 }: {
   node: Node | null;
   onShowDetails?: (node: Node) => void;
+  disabled?: boolean;
 }) {
   const {
     $tr,
@@ -19,6 +21,7 @@ export default function NodeActions({
     setOps,
     ops,
     view,
+    flatCardSorting,
     favoriteIds,
     favoritesReady,
     toggleFavoriteForNode,
@@ -37,28 +40,28 @@ export default function NodeActions({
     <div className="node-buttons">
       {showCardActions && (
         <>
-          <button
+          {(!flatCardSorting || n?.shortcutTo) && <button
             className="icon-button card-action-level"
             title={$tr(messages.enterTheNextLevel)}
             aria-label={n ? $tr(messages.openDescendantsOf) + name : $tr(messages.openDescendants)}
-            disabled={!n}
+            disabled={disabled||!n}
             onClick={(e) => {
               e.stopPropagation();
-              if (n) depth(n);
+              if (n&&!disabled) depth(n);
             }}
           >
             <Layers size={16} />
-          </button>
+          </button>}
           {(onShowDetails || !n) && (
             <button
               type="button"
               className="icon-button card-action-info"
               title={$tr(messages.viewItemDetails)}
               aria-label={n ? $tr(messages.propertiesOf) + name : $tr(messages.viewItemDetails)}
-              disabled={!n}
+              disabled={disabled||!n}
               onClick={(e) => {
                 e.stopPropagation();
-                if (n) onShowDetails?.(n);
+                if (n&&!disabled) onShowDetails?.(n);
               }}
             >
               <Info size={16} />
@@ -71,10 +74,10 @@ export default function NodeActions({
         className="icon-button card-action-favorite"
         title={favoriteAction}
         aria-label={n ? favoriteAction + ": " + name : favoriteAction}
-        disabled={!n || !favoritesReady}
+        disabled={disabled||!n || !favoritesReady}
         onClick={(event) => {
           event.stopPropagation();
-          if (n) toggleFavoriteForNode(n.id);
+          if (n&&!disabled) toggleFavoriteForNode(n.id);
         }}
       >
         <Star size={16} fill={isFavorite ? "currentColor" : "none"} />
@@ -89,10 +92,10 @@ export default function NodeActions({
                 : $tr(messages.operationsFor)) + name
             : $tr(messages.nodeOperations)
         }
-        disabled={!n}
+        disabled={disabled||!n}
         onClick={(e) => {
           e.stopPropagation();
-          if (n) setOps(ops === n.id ? null : n.id);
+          if (n&&!disabled) setOps(ops === n.id ? null : n.id);
         }}
       >
         {bulk ? <ListChecks size={18} /> : <Ellipsis size={18} />}

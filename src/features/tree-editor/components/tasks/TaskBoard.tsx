@@ -1,4 +1,5 @@
 "use client";
+import { isForeignDialogTarget } from "../../../../shared/ui/dialog-event-boundary";
 import {
   useEffect,
   useId,
@@ -77,6 +78,8 @@ export default function TaskBoard({
   const {
     $tr,
     levelNodes,
+    levelOccurrences,
+    repeatedSortKey,
     displayLimit,
     tree,
     canEdit,
@@ -105,7 +108,7 @@ export default function TaskBoard({
   );
   const number = new Intl.NumberFormat(language);
   const orientation = useTaskBoardOrientation(taskBoardLayout);
-  const movable = !pinchPreview && !!tree && canEdit && !busy;
+  const movable = !repeatedSortKey && !pinchPreview && !!tree && canEdit && !busy;
   const configuredCount =
     Number.isInteger(gridColumns) && gridColumns >= 1 && gridColumns <= 8 ? gridColumns : 0;
   const visibleCount = configuredCount || autoGridColumns || 1;
@@ -445,7 +448,7 @@ export default function TaskBoard({
       role="region"
       aria-label={$tr(messages.taskBoard)}
       tabIndex={0}
-      onDragStartCapture={(event) => event.preventDefault()}
+      onDragStartCapture={(event) => { if (!isForeignDialogTarget(event.target, event.currentTarget)) event.preventDefault(); }}
       onPointerDown={pointerStart}
       onPointerMove={pointerMove}
       onPointerUp={(event) => {
@@ -458,6 +461,7 @@ export default function TaskBoard({
         if (pickup.current?.pointer === event.pointerId) stop();
       }}
       onClickCapture={(event) => {
+        if (isForeignDialogTarget(event.target, event.currentTarget)) return;
         if (suppressClick.current && event.detail > 0) {
           suppressClick.current = false;
           event.preventDefault();
@@ -494,12 +498,13 @@ export default function TaskBoard({
                 orientation === "rows" ? taskStageTitle(stage, $tr, activeLanguage) : undefined
               }
             >
-              {nodes.map((node) => {
+              {(repeatedSortKey&&!pinchPreview?levelOccurrences.filter(({node})=>nodes.some(n=>n.id===node.id)):nodes.map(node=>({node,occurrence:undefined}))).slice(0,displayLimit).map(({node,occurrence}) => {
                 const target = preview?.target?.cardId === node.id ? preview.target : null;
                 return (
                   <NodeCard
-                    key={node.id}
+                    key={occurrence?.id??node.id}
                     node={node}
+                    occurrence={occurrence}
                     taskBoard
                     pinchPreview={pinchPreview}
                     onShowDetails={onShowDetails}

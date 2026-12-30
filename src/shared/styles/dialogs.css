@@ -75,21 +75,8 @@
   margin-top: var(--ui-space-7);
 }
 
-/* Color and file share the same top edge, label baseline and control gap. */
-.dialog-body .node-appearance-fields > :is(label, .file-field-label) {
-  align-self: start;
-  margin-block: var(--ui-space-12);
-  gap: var(--ui-space-6);
-  font-size: 0.925rem;
-}
-@media (max-width: 760px) {
-  .dialog-body .node-appearance-fields > :is(label, .file-field-label) {
-    margin-block: var(--ui-space-8);
-    gap: var(--ui-space-4);
-    font-size: 0.875rem;
-  }
-}
-.dialog-body .node-appearance-fields :is(.color-field-trigger, .file-field-button) {
+/* Keep the existing color/file controls sized as before inside compact rows. */
+.dialog-body .node-general-fields :is(.color-field-trigger, .file-field-button) {
   min-block-size: var(--ui-control-height);
 }
 
@@ -97,6 +84,12 @@
 .node-attachment-field {
   min-inline-size: 0;
   text-align: start;
+}
+.node-attachment-content {
+  display: grid;
+  gap: var(--ui-space-6);
+  inline-size: 100%;
+  min-inline-size: 0;
 }
 .node-attachment-field .file-field {
   column-gap: var(--ui-space-8);
@@ -164,6 +157,13 @@
   margin-inline: var(--ui-space-8);
 }
 
+/* Conversion decisions are long, consequential choices: always one per row. */
+[data-tree-type-change-preview] > .operation-menu.embedded {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-4);
+}
+
 .export-settings h3 {
   margin: var(--ui-space-20) 0 var(--ui-space-10);
 }
@@ -217,22 +217,31 @@
   margin-bottom: var(--ui-space-22);
 }
 
-.type-list > div {
+.type-list > .type-property-row {
+  width: 100%;
+  box-sizing: border-box;
+  min-width:0;
   display: flex;
   align-items: center;
   gap: var(--ui-space-12);
   background: var(--surface-input);
   padding: var(--ui-space-10) var(--ui-space-15);
   border-radius: 8px;
+  border: 0;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.type-list > div > span {
+.type-list > .type-property-row > span {
   font-size: 1.4rem;
 }
 
 .type-list small {
   margin-inline-start: auto;
 }
+.type-property-row strong { min-width:0; overflow-wrap:anywhere; }
+.type-property-row > svg { flex-shrink:0; }
 
 .approval {
   display: flex;
@@ -414,10 +423,19 @@
   margin-block: 0;
   color: inherit;
 }
+/* Advantages introductory copy uses the same regular body size as the list. */
+.modal .help-advantages .help-intro {
+  font-size: inherit;
+  font-weight: normal;
+  line-height: inherit;
+}
 .help .help-guide-link {
   margin-block-start: var(--ui-space-12);
   max-inline-size: 100%;
   white-space: normal;
+}
+.help > section:first-of-type h3 {
+  margin-block-start: var(--ui-space-12);
 }
 .help ul {
   margin-block: 0;
@@ -501,6 +519,7 @@
   white-space: pre-line;
 }
 .confirmation-question {
+  white-space: pre-line;
   color: var(--text);
   line-height: 1.55;
 }
@@ -513,7 +532,7 @@
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: stretch;
-  gap: var(--ui-space-8);
+  gap: var(--ui-dialog-action-gap);
 }
 .confirmation-actions .button {
   min-block-size: 2.5rem;
@@ -548,6 +567,7 @@
   gap: var(--ui-space-8);
   flex-wrap: wrap;
 }
+label.inline-preference-check,
 .dialog-body label.inline-preference-check {
   display: flex;
   flex-flow: row nowrap;
@@ -560,6 +580,7 @@
   min-inline-size: 0;
   text-align: start;
 }
+label.inline-preference-check > input[type="checkbox"],
 .dialog-body label.inline-preference-check > input[type="checkbox"] {
   flex: 0 0 1rem;
   inline-size: 1rem;
@@ -568,9 +589,16 @@
   min-block-size: 0;
   margin: 0;
 }
+label.inline-preference-check > span,
 .dialog-body label.inline-preference-check > span {
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+.dialog-body label.terms-consent-row {
+  margin-block: var(--ui-space-8);
+}
+.terms-consent-link {
+  white-space: nowrap;
 }
 .export-scope-options {
   display: grid;
@@ -626,3 +654,230 @@
   gap: 0.3rem;
   margin-block: 0.45rem;
 }
+
+/* Export scope and file format choices stay compact without clipping on phones. */
+.export-settings {display:grid;gap:var(--ui-space-5);min-inline-size:0;}
+.export-settings .export-scope-options {display:block;min-inline-size:0;}
+.dialog-body .export-settings .export-scope-options > label {display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:var(--ui-space-6);margin:0;min-inline-size:0;}
+.export-settings .export-scope-options > label > bdi {flex:1;min-inline-size:0;overflow-wrap:anywhere;}
+.export-settings .export-scope-options .field-menu-trigger {flex:0 1 58%;width:auto;min-inline-size:0;min-block-size:32px;padding-block:var(--ui-space-3);font-size:.875rem;}
+.export-format-actions,.export-format-actions > div {display:flex;flex-wrap:wrap;align-items:center;gap:var(--ui-space-4);min-inline-size:0;max-inline-size:100%;}
+.dialog-body .export-settings .export-format-actions .button {min-block-size:32px;padding:var(--ui-space-3) var(--ui-space-6);font-size:.8125rem;gap:var(--ui-space-3);white-space:nowrap;}
+.export-format-actions svg {inline-size:14px;block-size:14px;flex:none;}
+.dialog-body .export-settings .export-group {gap:var(--ui-space-5);padding-block:var(--ui-space-3);}
+.dialog-body .export-settings label {margin-block:var(--ui-space-3);}
+/* Avoid stacking general export-group spacing around each expression scope.
+   Keep the shared check row's touch target and typography unchanged. */
+.dialog-body .export-settings [data-focus-group="export-expression"],
+.dialog-body .export-settings .export-expression-choices > .export-group {
+  gap: 0;
+  padding-block: 0;
+}
+.dialog-body .export-settings .export-expression-choices > .export-group + .export-group {
+  padding-block-start: var(--ui-space-4);
+}
+.dialog-body .export-settings .export-expression-choices .settings-check-row {
+  margin-block: 0;
+}
+.dialog-body .export-settings .export-expression-choices > .export-group > h3 {
+  margin: 0;
+}
+
+.export-settings .export-actions {margin:var(--ui-space-3) 0;gap:var(--ui-space-4);}
+.export-settings .export-prepared-word {justify-self:start;max-inline-size:100%;}
+
+.dialog-body .export-settings .dialog-advanced-toggle {min-block-size:32px;margin-block:var(--ui-space-2);padding-block:var(--ui-space-3);}
+.export-settings .check-grid {gap:var(--ui-space-4);}
+
+/* Shared low-height label/control pairs, with consistent tracks in either direction. */
+.compact-field-group {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-4);min-inline-size:0;container-type:inline-size;}
+@media (min-width:800px){.compact-field-group[data-compact-field-columns="2"]{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--ui-space-12);}}
+.dialog-body .compact-field-row,.compact-field-row {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--ui-space-4) var(--ui-space-6);min-inline-size:0;margin:0;padding:0;line-height:1.2;font-size:.875rem;}
+.compact-field-label {flex:0 1 44%;min-inline-size:min(100%,5rem);overflow-wrap:anywhere;line-height:1.2;}
+.compact-field-control {display:flex;align-items:center;flex:1 1 0;min-inline-size:min(100%,8rem);max-inline-size:100%;}
+.dialog-body .compact-field-control > :is(input,select,.field-menu-trigger),.compact-field-control > :is(input,select,.field-menu-trigger){min-inline-size:0;inline-size:100%;block-size:32px;min-block-size:32px;padding-block:var(--ui-space-3);font-size:inherit;line-height:1.2;box-sizing:border-box;}
+.compact-field-control > .field-menu-trigger > span {min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+@container (max-width:245px){.compact-field-row {flex-direction:column;align-items:stretch;gap:var(--ui-space-2);}.compact-field-row > * {flex:0 0 auto;inline-size:100%;}}
+@media (max-width:285px){.dialog-body .compact-field-row {flex-direction:column;align-items:stretch;gap:var(--ui-space-2);}.compact-field-row > * {flex:0 0 auto;inline-size:100%;}}
+.export-settings .export-format-divider {border:0;border-block-start:1px solid var(--border);margin-block:var(--ui-space-5);}
+.export-settings .compact-field-group {margin-block:var(--ui-space-4);}
+
+.dialog-body .export-settings .export-scope-options > .compact-field-row {display:flex;flex-direction:row;flex-wrap:wrap;}
+.export-settings .export-scope-options .compact-field-control > .field-menu-trigger {width:100%;flex:1 1 auto;}
+
+/* Export formatting has a separator only when its two-column layout is active. */
+.export-settings .export-app-colors {font-size:.875rem;}
+@media (min-width:800px){
+  .compact-field-group:is(.export-document-format-fields,.import-format-fields) {position:relative;}
+  .compact-field-group:is(.export-document-format-fields,.import-format-fields):has(> :nth-child(2))::after {content:"";position:absolute;inset-block:0;inset-inline-start:50%;border-inline-start:1px solid var(--border);pointer-events:none;}
+}
+
+/* Short numeric controls reserve only the width needed for digits, leaving the label the rest. */
+.compact-field-row.compact-numeric-field {flex-direction:row;align-items:center;}
+.compact-numeric-field > .compact-field-label {flex:1 1 0;min-inline-size:min(100%,7rem);inline-size:auto;}
+.compact-numeric-field > .compact-field-control {flex:0 0 min(4.5rem,100%);min-inline-size:0;inline-size:auto;}
+.compact-numeric-field .compact-field-control > input {padding-inline:var(--ui-space-6);}
+
+.type-form-fields {display:flex;flex-direction:column;gap:var(--ui-space-8);min-inline-size:0;}
+
+/* The reusable field reserves the same leading icon track as operations;
+   the icon attaches to the label instead of consuming field width or wrapping. */
+.dialog-body .compact-field-row[data-leading-icon] {
+  padding-inline-start:calc(var(--ui-space-8) + var(--ui-action-icon) + var(--ui-space-8));
+}
+.compact-field-row[data-leading-icon] > .compact-field-label {position:relative;}
+.compact-field-label-icon {
+  position:absolute;
+  inset-inline-start:calc(0px - var(--ui-action-icon) - var(--ui-space-8));
+  inset-block-start:50%;
+  transform:translateY(-50%);
+  display:inline-flex;
+  inline-size:var(--ui-action-icon);
+  block-size:var(--ui-action-icon);
+  color:var(--icon);
+  pointer-events:none;
+}
+.compact-field-label-icon > svg {inline-size:100%;block-size:100%;}
+/* Tree-setting fields share the title column with icon-led operations. */
+.dialog-body .tree-operations-menu [data-focus-group="tree-data"] > .compact-field-row {
+  padding-inline-start:calc(var(--ui-space-8) + var(--ui-action-icon) + var(--ui-space-8));
+  padding-inline-end:var(--ui-space-8);
+  padding-block:var(--ui-space-4);
+  margin:0;
+  font-size:.9rem;
+  line-height:1.5;
+}
+.tree-operations-menu [data-focus-group="tree-data"] .compact-field-label {line-height:1.5;}
+
+.type-details table { width:100%; border-collapse:collapse; text-align:start; font-size:.9rem; }
+.type-details th,.type-details td { padding:6px; text-align:start; overflow-wrap:anywhere; border-bottom:1px solid var(--border); vertical-align:top; }
+
+.dialog-body .node-identity-fields { gap:var(--ui-space-8); margin-block:var(--ui-space-4) var(--ui-space-8); }
+/* Property definition controls share the group gap instead of stacking their own margins. */
+.dialog-body .property-definition-fields > :is(label, fieldset, .action-hint) { margin:0; }
+
+.origin-type-properties { display:flex; flex-direction:column; gap:var(--ui-space-8); }
+.origin-type-properties > section > details { border-block-end:1px solid var(--border); padding-block-end:var(--ui-space-6); }
+.origin-type-properties > section > details > summary { cursor:pointer; padding-block:var(--ui-space-6); font-weight:600; }
+.origin-type-properties > section > details > summary > svg { vertical-align:middle; margin-inline:var(--ui-space-6); }
+.origin-type-properties > section > h4 { margin:var(--ui-space-8) 0 var(--ui-space-4); color:var(--muted); }
+.origin-type-properties table { margin-block-start:var(--ui-space-4); }
+
+/* Choice lists in read-only type properties float independently of table layout. */
+.type-values-trigger { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; padding:2px 6px; min-height:24px; }
+.type-values-popover { width:max-content; max-width:min(24rem,var(--radix-popover-content-available-width)); max-height:min(18rem,var(--radix-popover-content-available-height)); overflow:auto; }
+.type-values-popover ul { margin:0; padding-block:4px; padding-inline:24px 12px; }
+.type-values-popover li { padding-block:3px; overflow-wrap:anywhere; }
+
+.filter-comparison-label { display:flex; align-items:center; gap:var(--ui-space-4); margin-block-start:4px; }
+.filter-comparison-meaning { display:block; font-size:.8rem; color:var(--muted); }
+.regex-help-trigger { flex:none; }
+.regex-filter-guide { display:grid; gap:var(--ui-space-8); }
+.regex-filter-guide p, .regex-filter-guide h3 { margin:0; }
+.regex-guide-group { border-block-end:1px solid var(--border); padding-block-end:var(--ui-space-6); }
+.regex-guide-list { display:grid; gap:var(--ui-space-5); margin-block:var(--ui-space-6) 0; }
+.regex-guide-list dt { font-size:.85rem; }
+.regex-guide-patterns { display:flex; flex-wrap:wrap; gap:var(--ui-space-3) var(--ui-space-8); margin:0; }
+.regex-guide-patterns bdi { max-inline-size:100%; overflow-wrap:anywhere; }
+.regex-guide-patterns code { color:var(--text); font-size:.82rem; }
+
+/* Existing-node updates: compact file mapping rows with adjacent checkboxes. */
+.dialog-body .bulk-update-form {display:grid;gap:var(--ui-space-6);min-inline-size:0;}
+.dialog-body .bulk-update-form p {margin:0;line-height:1.35;font-size:.875rem;}
+.bulk-update-tabs,.bulk-attachment-choices {display:flex;align-items:center;gap:var(--ui-space-8);flex-wrap:wrap;}
+.bulk-attachment-list {display:grid;gap:0;max-block-size:48vh;overflow-y:auto;min-inline-size:0;}
+.bulk-attachment-row {display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-3);padding-block:var(--ui-space-5);border-block-end:1px solid var(--border);min-inline-size:0;}
+.bulk-attachment-name {font-size:.8125rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-inline-size:0;}
+.dialog-body .bulk-attachment-target {inline-size:100%;block-size:32px;min-block-size:32px;line-height:1.2;padding-block:var(--ui-space-3);padding-inline:var(--ui-space-6);font-size:.875rem;box-sizing:border-box;min-inline-size:0;}
+.dialog-body .bulk-attachment-choices .inline-preference-check {gap:var(--ui-space-4);font-size:.8125rem;line-height:1.2;}
+.bulk-attachment-row .form-error {margin:0;font-size:.8125rem;line-height:1.3;}
+@media (min-width:800px){.bulk-attachment-row{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;align-items:center;column-gap:var(--ui-space-8);} .bulk-attachment-row .form-error{grid-column:1/-1;}}
+
+/* Searchable contextual help uses the existing modal scrolling region. */
+.help-articles {
+  display: grid;
+  gap: var(--ui-space-12);
+  margin-block-end: var(--ui-space-12);
+  min-inline-size: 0;
+}
+.help-article-list {
+  display: grid;
+  gap: var(--ui-space-6);
+  min-inline-size: 0;
+}
+.help-article {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: var(--ui-space-8);
+  min-inline-size: 0;
+}
+.help-article-toggle {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-8);
+  text-align: start;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--ui-space-4);
+}
+.help-article-toggle svg { flex: 0 0 auto; }
+.help-article h4 { margin: 0; }
+.help-article-body:not([hidden]) {
+  display: grid;
+  gap: var(--ui-space-6);
+  margin-block-start: var(--ui-space-8);
+}
+.help .help-article-body p { margin: 0; }
+
+
+/* Sign-in with Google: approved logo and light-theme button treatment.
+   Auth-only assets remain local; no font or third-party request on entry. */
+@font-face {
+  font-family: "Aghsan Google Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/identity/google-sans-medium-arabic.woff2") format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "Aghsan Google Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/identity/google-sans-medium-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Aghsan Google Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/identity/google-sans-medium-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+.button.external-auth-google {
+  min-block-size: 40px;
+  min-inline-size: 0;
+  border: 1px solid var(--external-auth-google-border);
+  border-radius: 4px;
+  background: var(--external-auth-google-bg);
+  color: var(--external-auth-google-text);
+  font-family: "Aghsan Google Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  gap: 10px;
+  padding-inline: 12px;
+  white-space: normal;
+  justify-content: center;
+}
+.button.external-auth-google > img { inline-size: 18px; block-size: auto; flex: 0 0 auto; object-fit: contain; }
+.button.external-auth-google:hover:not(:disabled) { background: var(--external-auth-google-hover); color: var(--external-auth-google-text); border-color: var(--external-auth-google-border); }

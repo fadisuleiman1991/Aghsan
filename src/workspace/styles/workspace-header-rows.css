@@ -29,7 +29,8 @@
   font-size: clamp(1.05rem, 3cqi, 1.65rem);
   line-height: 1.3;
 }
-.workspace-tree-summary > h1 > bdi {
+.workspace-tree-summary > h1 > bdi,
+.workspace-tree-summary > h1 > .tree-refresh-title > bdi {
   display: inline-block;
 }
 .workspace-tree-meta {
@@ -138,4 +139,24 @@
 }
 .shortcut-visibility-options > .action-button {
   justify-content: flex-start;
+}
+
+.tree-refresh-title {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.tree-refresh-title:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.topbar .tree-refresh-title {
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -107,6 +107,8 @@ await act(async () => workspace.copyNode(root));
 await act(async () => workspace.paste(null));
 const copiedRoot = workspace.tree.nodes.find((node) => !node.parentId && node.id !== root.id);
 assert(copiedRoot, "clipboard creates an independent branch");
+assert.equal(copiedRoot.name,"Original (2)","new copies get a distinct sibling path");
+assert.equal(workspace.tree.nodes.find(n=>n.id===root.id).name,root.name,"copying never renames an existing node");
 assert(workspace.tree.nodes.some((node) => node.parentId === copiedRoot.id && node.id !== child.id));
 await act(async () => workspace.undo());
 assert.deepEqual(workspace.tree.nodes.map((node) => node.id), ["root", "child"]);

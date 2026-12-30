@@ -1,4 +1,5 @@
 "use client";
+import {CompactField} from "../../shared/ui/CompactField";
 import { useId, useState } from "react";
 import { Layers, Plus, Settings, UserRound } from "lucide-react";
 import { baseTypes } from "../../domain/trees/model";
@@ -263,9 +264,8 @@ export default function TrainingLibraryPractice({
                 />
               </label>
               {creating.kind === "tree" && (
-                <label>
-                  {t(messages.type)}
-                  <FieldMenu
+                <CompactField label={t(messages.type)}>
+              <FieldMenu
                     value={creating.type}
                     onValueChange={(type) => setForm({ ...creating, type })}
                   >
@@ -275,12 +275,11 @@ export default function TrainingLibraryPractice({
                       </option>
                     ))}
                   </FieldMenu>
-                </label>
+                </CompactField>
               )}
               {!creating.editId && (
-                <label>
-                  {t(messages.trainingLibraryFolderChoice)}
-                  <FieldMenu
+                <CompactField label={t(messages.trainingLibraryFolderChoice)}>
+              <FieldMenu
                     value={creating.folder}
                     onValueChange={(folder) => setForm({ ...creating, folder })}
                   >
@@ -291,7 +290,7 @@ export default function TrainingLibraryPractice({
                       </option>
                     ))}
                   </FieldMenu>
-                </label>
+                </CompactField>
               )}
               <ActionButton type="submit">
                 {t(

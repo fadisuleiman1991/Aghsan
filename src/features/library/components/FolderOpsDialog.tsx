@@ -4,6 +4,7 @@ import { messages } from "../../../shared/i18n/translations";
 import ActionButton from "../../../shared/ui/ActionButton";
 import { Archive, ArchiveRestore, FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
+import BranchMovement from "../../tree-editor/components/node-actions/BranchMovement";
 export default function FolderOpsDialog() {
   const { confirmAction } = useAppPrompts();
   const {
@@ -37,6 +38,7 @@ export default function FolderOpsDialog() {
         <span className="folder-color-dot" style={{ background: folder.color }} />
         <bdi>{folder.name}</bdi>
       </h3>
+      <BranchMovement id={"folder:"+folder.id} library labeled/>
       <ActionButton disabled={busy} onClick={() => newFolder(folder.id)}>
         <FolderPlus />
         {$tr(messages.addSubfolder)}

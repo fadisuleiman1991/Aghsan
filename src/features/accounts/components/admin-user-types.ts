@@ -21,5 +21,7 @@ export type AccountPage = {
   total: number;
   pageSize: number;
   emailEnabled: boolean;
+  /** Filtered account scan navigation: total is the source account count, not a result count. */
+  filteredNavigation?: { previous: boolean; next: import("./admin-user-scan").AdminAccountCursor | null };
 };
 export type Action = "suspend" | "reactivate" | "revoke" | "sendRecovery" | "manualRecovery";

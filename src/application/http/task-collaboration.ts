@@ -10,7 +10,7 @@ import {
   user,
 } from "../../infrastructure/cloudflare/server";
 import { accountAvailableSql, suspensionKey } from "../../infrastructure/cloudflare/account-access";
-import { readTreeCollaborators, treeAccess } from "../../infrastructure/cloudflare/tree-access";
+import { readTreeCollaborators, treeAccess, effectiveRoleSql, activeAccountSql } from "../../infrastructure/cloudflare/tree-access";
 import {
   displayProfileKey,
   normalizeDisplayProfile,
@@ -31,16 +31,20 @@ type TreeRow = {
 async function context(id: string, account: NonNullable<Awaited<ReturnType<typeof user>>>) {
   const tree = await db().prepare("SELECT * FROM trees WHERE id=?").bind(id).first<TreeRow>();
   if (!tree) return null;
-  const [role, collaborators] = await Promise.all([
+  const [role, list, explicit] = await Promise.all([
     treeAccess(tree, account),
-    readTreeCollaborators(id),
+    readTreeCollaborators(id,tree.owner===account.id),
+    db().prepare(`SELECT ${effectiveRoleSql("?1","?2")} AS role`).bind(id,account.id).first<{role:string|null}>(),
   ]);
-  if (
-    role !== "owner" &&
-    tree.visibility !== "public" &&
-    !collaborators.some((person) => person.userId === account.id)
-  )
-    return null;
+  if(role!=="owner"&&tree.visibility!=="public"&&!explicit?.role)return null;
+  const direct=list.some(person=>person.userId===account.id);
+  // A member's task picker never reveals the roster of another owner's
+  // group. Only the owner sees group assignees; the member can see their own
+  // identity and existing direct collaborators.
+  const collaborators=[...list];
+  if(!direct&&(role==="edit"||role==="propose")&&tree.owner!==account.id)
+    collaborators.push({userId:account.id,name:"",role});
+  const canAssign=role==="owner"||tree.visibility==="public"||direct||role==="edit";
   const semantics =
     baseTypes.find((type) => type.id === tree.type)?.semantics ??
     (
@@ -54,7 +58,7 @@ async function context(id: string, account: NonNullable<Awaited<ReturnType<typeo
         tree,
         role,
         collaborators,
-        canAssign: true,
+        canAssign,
         canEditType: role === "owner" || role === "edit",
       }
     : null;
@@ -128,6 +132,10 @@ export async function GET(request: Request) {
       return type;
     }
   });
+  const latest=await db().prepare("SELECT * FROM trees WHERE id=?").bind(treeId).first<TreeRow>();
+  const fresh=await user(request);
+  if(!latest||latest.data!==ctx.tree.data||latest.owner!==ctx.tree.owner||!fresh||
+     await treeAccess(latest,fresh)!==ctx.role)return unavailable();
   return reply({
     types: localizedTypes,
     entries: assignedEntries,
@@ -137,7 +145,7 @@ export async function GET(request: Request) {
     canManageTypes: ctx.role === "owner",
   });
 }
-const roleSql = "(SELECT role FROM tree_grants WHERE tree_id=? AND user_id=?)";
+
 export async function POST(request: Request) {
   const account = await user(request);
   if (!account || !canWrite(account)) return unavailable();
@@ -221,7 +229,8 @@ export async function POST(request: Request) {
         `INSERT INTO task_collaboration(tree_id,node_id,type_id,task_name,updated)
       SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM trees WHERE id=? AND data=?)
       AND (? IS NULL OR EXISTS(SELECT 1 FROM task_types WHERE id=? AND tree_id=?))
-      AND (?=? OR ${roleSql}='edit')
+      AND EXISTS(SELECT 1 FROM trees t JOIN users u ON u.id=? WHERE t.id=? AND t.data=? AND ${activeAccountSql("u.id")}
+       AND (t.owner=u.id OR ${effectiveRoleSql("t.id","u.id")}='edit'))
       ON CONFLICT(tree_id,node_id) DO UPDATE SET type_id=excluded.type_id,task_name=excluded.task_name,updated=excluded.updated`,
       )
       .bind(
@@ -236,9 +245,8 @@ export async function POST(request: Request) {
         input.typeId,
         ctx.tree.id,
         account.id,
-        ctx.tree.owner,
         ctx.tree.id,
-        account.id,
+        ctx.tree.data,
       )
       .run();
     return result.meta.changes ? reply({ ok: true }) : fail(messages.treeUnavailable, 409);
@@ -269,9 +277,10 @@ export async function POST(request: Request) {
         WHERE saved.id=? AND saved.data=? AND actor.must_change=0
         AND NOT EXISTS(SELECT 1 FROM user_preferences ban WHERE ban.owner=actor.id AND ban.key=?)
         AND (saved.owner=actor.id OR saved.visibility='public' OR EXISTS(
-          SELECT 1 FROM tree_grants g WHERE g.tree_id=saved.id AND g.user_id=actor.id)))
+          SELECT 1 FROM effective_tree_grants g WHERE g.tree_id=saved.id AND g.user_id=actor.id) OR EXISTS(
+          SELECT 1 FROM effective_broad_tree_grants g WHERE g.tree_id=saved.id AND g.user_id=actor.id AND g.role='edit')))
       AND (? IS NULL OR EXISTS(SELECT 1 FROM users u WHERE u.id=? AND u.must_change=0 AND ${accountAvailableSql}
-       AND (u.id=? OR (SELECT role FROM tree_grants WHERE tree_id=? AND user_id=u.id) IN ('edit','propose'))))
+       AND (u.id=? OR (SELECT role FROM effective_broad_tree_grants WHERE tree_id=? AND user_id=u.id) IN ('edit','propose'))))
       AND (SELECT assignee_id FROM task_collaboration WHERE tree_id=? AND node_id=?) IS ?
       ON CONFLICT(tree_id,node_id) DO UPDATE SET assignee_id=excluded.assignee_id,task_name=excluded.task_name,updated=excluded.updated`,
       )

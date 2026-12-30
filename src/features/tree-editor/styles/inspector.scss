@@ -292,6 +292,9 @@
   padding: var(--ui-space-8);
   cursor: default;
 }
+.inspector-body > .node-card:has(> .media-video-attachment) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .inspector-body > .node-card:has(.node-image) {
   grid-template-columns: minmax(0, var(--ui-detail-image-width)) minmax(0, 1fr);
 }

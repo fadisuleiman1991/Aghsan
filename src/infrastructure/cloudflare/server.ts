@@ -1,6 +1,7 @@
+import {treeMediaIds} from "../../domain/properties/typed-property-values";
 import { normalizeExamPlan, type ExamPlan } from "../../domain/trees/quiz-exam-plan";
 import type { User } from "../../shared/accounts/user";
-import { readTaskStages } from "../../domain/trees/task-stages";
+import { readTaskStages, orderedTaskStages } from "../../domain/trees/task-stages";
 import { accountAvailableSql, suspensionKey } from "./account-access";
 import {
   attachNodeAudit,
@@ -9,8 +10,10 @@ import {
   type StoredNode,
 } from "../../domain/trees/node-audit";
 import { messages } from "../../shared/i18n/translations";
-import { resolveProperties } from "../../domain/properties/tree-properties";
+import type { LibraryTreeMetadata } from "../../domain/meta/library-tree-metadata";
+import { resolveProperties, definitionColumns, inferDefinitions, validateDefinitions } from "../../domain/properties/tree-properties";
 import { env } from "cloudflare:workers";
+import { jsonRequestMaxBytes } from "../http/bounded-json";
 export const db = () => env.DB!;
 export const config = () => env as any;
 export const fail = (message: string, status = 400) =>
@@ -18,7 +21,7 @@ export const fail = (message: string, status = 400) =>
 export const reply = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
 export function safe(request: Request) {
-  if (Number(request.headers.get("content-length") || 0) > 18000000)
+  if (Number(request.headers.get("content-length") || 0) > jsonRequestMaxBytes)
     throw Error(messages.requestTooLarge);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin)
@@ -100,11 +103,11 @@ export async function readTree(id: string, u: User | null) {
   return t;
 }
 import { normalizeRelationTypes, type RelationType } from "../../domain/trees/node-relations";
-import { normalizeNodeLevels, type NodeLevel } from "../../domain/trees/node-levels";
+import { normalizeNodeLevels, defaultNodeLevels, type NodeLevel } from "../../domain/trees/node-levels";
 export async function readNodeLevels(t: { id: string; data: string }) {
   if (!t.data.startsWith("@chunks:")) return undefined;
   const data = await readChunkText(t.id, "levels:" + t.data.slice(8));
-  return data ? normalizeNodeLevels(JSON.parse(data)) : undefined;
+  return data ? normalizeNodeLevels(JSON.parse(data),true) : undefined;
 }
 async function readChunkText(treeId: string, revision: string) {
   const rows = await db()
@@ -118,6 +121,106 @@ export async function readNodes(t: { id: string; data: string }): Promise<Stored
   const data = await readChunkText(t.id, t.data.slice(8));
   if (!data) throw Error(messages.treeContentUnavailable);
   return JSON.parse(data);
+}
+/** Counts belong to an immutable content revision, not a mutable library
+ * item. New writes store them with the same guard as the content; older
+ * revisions are counted once on demand and cached only if still current.
+ * Never send the tree payload to the library client. */
+export async function readLibraryNodeCounts(rows: readonly {id:string;data:string}[]){
+  const result=new Map<string,number>();
+  const revisions=rows.filter(row=>row.data.startsWith("@chunks:")).map(row=>({id:row.id,revision:"count:"+row.data.slice(8)}));
+  if(revisions.length){
+    const cached=await db().prepare(`SELECT c.tree_id AS id,c.content FROM tree_chunks c JOIN json_each(?) j
+      ON c.tree_id=json_extract(j.value,'$.id') AND c.revision=json_extract(j.value,'$.revision') WHERE c.position=0`)
+      .bind(JSON.stringify(revisions)).all<{id:string;content:string}>();
+    for(const row of cached.results){
+      const count=Number(row.content);
+      if(/^\d+$/.test(row.content)&&Number.isSafeInteger(count)&&count>=0)result.set(row.id,count);
+    }
+  }
+  const pending=[];
+  for(const row of rows){
+    if(result.has(row.id))continue;
+    try{
+      const nodes=await readNodes(row);
+      if(!Array.isArray(nodes))continue;
+      result.set(row.id,nodes.length);
+      if(row.data.startsWith("@chunks:")){
+        const revision="count:"+row.data.slice(8);
+        pending.push(db().prepare(`INSERT OR IGNORE INTO tree_chunks(id,tree_id,revision,position,content,created)
+          SELECT ?,?,?,0,?,? WHERE EXISTS(SELECT 1 FROM trees WHERE id=? AND data=?)`)
+          .bind(revision+":0",row.id,revision,String(nodes.length),Date.now(),row.id,row.data));
+      }
+    }catch{/* Count unavailable; don't misreport an unreadable tree as empty. */}
+  }
+  for(let offset=0;offset<pending.length;offset+=40){
+    try{await db().batch(pending.slice(offset,offset+40));}catch{/* Cache is optional. */}
+  }
+  return result;
+}
+type SummaryRow = {id:string;data:string; property_schema?:string|null; type?:string; task_stages?:string|null; updated?:number; version?:number};
+type ContentSummary = {metaCategoryCount:number;metaItemCount:number;metaShortcutCount:number;metaAttachmentCount:number;metaLevelCount:number;metaRelationCount:number;metaPropertyCount?:number};
+function contentSummary(nodes:StoredNode[],levels?:NodeLevel[],relations?:RelationType[],legacySchema=false):ContentSummary {
+  return {
+    metaCategoryCount:nodes.filter(node=>node.kind==="category").length,
+    metaItemCount:nodes.filter(node=>node.kind==="item").length,
+    metaShortcutCount:nodes.filter(node=>!!node.shortcutTo).length,
+    metaAttachmentCount:treeMediaIds(nodes).length,
+    metaLevelCount:(levels??defaultNodeLevels).length,
+    metaRelationCount:relations?.length??0,
+    ...(legacySchema?{metaPropertyCount:definitionColumns(inferDefinitions(nodes)).length}:{}),
+  };
+}
+const contentSummaryKeys=["metaCategoryCount","metaItemCount","metaShortcutCount","metaAttachmentCount","metaLevelCount","metaRelationCount"] as const;
+function parseContentSummary(raw:string):ContentSummary|undefined {
+  try {
+    const value=JSON.parse(raw);
+    if (!value || !contentSummaryKeys.every(key=>Number.isSafeInteger(value[key])&&value[key]>=0))return undefined;
+    return Object.fromEntries([...contentSummaryKeys,"metaPropertyCount"].filter(key=>Number.isSafeInteger(value[key])&&value[key]>=0).map(key=>[key,value[key]])) as ContentSummary;
+  }catch{return undefined;}
+}
+/** Only owner/authorized collaboration rows may be passed here. The first
+ * legacy read fills a small immutable content-revision summary; subsequent
+ * library reads do not load real node content. No property values are exposed. */
+export async function readLibraryTreeSummaries(rows:readonly SummaryRow[]):Promise<Map<string,LibraryTreeMetadata>> {
+  const cached=new Map<string,ContentSummary>();
+  const revisions=rows.filter(row=>row.data.startsWith("@chunks:")).map(row=>({id:row.id,revision:"summary:"+row.data.slice(8)}));
+  if(revisions.length){
+    const records=await db().prepare(`SELECT c.tree_id AS id,c.content FROM tree_chunks c JOIN json_each(?) j
+      ON c.tree_id=json_extract(j.value,'$.id') AND c.revision=json_extract(j.value,'$.revision') WHERE c.position=0`)
+      .bind(JSON.stringify(revisions)).all<{id:string;content:string}>();
+    for(const row of records.results){const value=parseContentSummary(row.content);if(value)cached.set(row.id,value);}
+  }
+  const result=new Map<string,LibraryTreeMetadata>(), pending=[];
+  for(const row of rows){
+    const metadata:LibraryTreeMetadata={metaTreeId:row.id,metaUpdated:row.updated,metaVersion:row.version};
+    let content=cached.get(row.id);
+    if(!content || (row.property_schema==null&&content.metaPropertyCount===undefined)){
+      try {
+        const [nodes,levels,relations]=await Promise.all([readNodes(row),readNodeLevels(row),readRelationTypes(row)]);
+        if(Array.isArray(nodes)){
+          content=contentSummary(nodes,levels,relations,row.property_schema==null);
+          if(row.data.startsWith("@chunks:")){
+            const revision="summary:"+row.data.slice(8);
+            pending.push(db().prepare(`INSERT OR REPLACE INTO tree_chunks(id,tree_id,revision,position,content,created)
+              SELECT ?,?,?,0,?,? WHERE EXISTS(SELECT 1 FROM trees WHERE id=? AND data=?)`)
+              .bind(revision+":0",row.id,revision,JSON.stringify(content),Date.now(),row.id,row.data));
+          }
+        }
+      }catch{/* Unknown rather than invented zero. */}
+    }
+    Object.assign(metadata,content);
+    if(row.property_schema!=null){
+      delete metadata.metaPropertyCount;
+      try{metadata.metaPropertyCount=definitionColumns(validateDefinitions(JSON.parse(row.property_schema),true)).length;}catch{/* Unavailable schema. */}
+    }
+    if(row.type==="tasks" || row.task_stages!=null){
+      try{metadata.metaTaskStageCount=orderedTaskStages(readTaskStages(row.task_stages)).length;}catch{/* Unavailable stages. */}
+    }
+    result.set(row.id,metadata);
+  }
+  for(let offset=0;offset<pending.length;offset+=40){try{await db().batch(pending.slice(offset,offset+40));}catch{/* Optional cache. */}}
+  return result;
 }
 export async function readTreeNodeAudit(t: { id: string; data: string }): Promise<NodeAuditIndex> {
   if (!t.data.startsWith("@chunks:")) return {};
@@ -168,7 +271,7 @@ export async function readExamPlan(t: { id: string; data: string }) {
 export async function readRelationTypes(t: { id: string; data: string }) {
   if (!t.data.startsWith("@chunks:")) return undefined;
   const data = await readChunkText(t.id, "relations:" + t.data.slice(8));
-  return data ? normalizeRelationTypes(JSON.parse(data)) : undefined;
+  return data ? normalizeRelationTypes(JSON.parse(data),true) : undefined;
 }
 export function prepareStoredNodes(
   treeId: string,
@@ -184,6 +287,8 @@ export function prepareStoredNodes(
   if (bytes.byteLength > 12000000) throw Error(messages.thisTreeExceeds12MbSplitIt);
   const revision = crypto.randomUUID();
   const statements = chunkStatements(treeId, revision, bytes, guard);
+  statements.push(...chunkStatements(treeId, "count:" + revision, encoder.encode(String(nodes.length)), guard));
+  statements.push(...chunkStatements(treeId, "summary:" + revision, encoder.encode(JSON.stringify(contentSummary(nodes,nodeLevels,relationTypes))), guard));
   // Private provenance has its own revision. Older builds and public reads
   // access only the content revision, including after a site rollback.
   if (Object.keys(nodeAudit).length)
@@ -215,11 +320,7 @@ export function prepareStoredNodes(
     );
   if (examPlan)
     statements.push(...chunkStatements(treeId, "exam:" + revision, encoder.encode(JSON.stringify(examPlan)), guard));
-  const mediaRefs = JSON.stringify([
-    ...new Set(
-      nodes.map((n) => n.image?.match(/^\/api\/media\?id=([a-f0-9-]+)$/)?.[1]).filter(Boolean),
-    ),
-  ]);
+  const mediaRefs = JSON.stringify(treeMediaIds(nodes));
   return { data: "@chunks:" + revision, mediaRefs, statements };
 }
 export async function storeNodes(

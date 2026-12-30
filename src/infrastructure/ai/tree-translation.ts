@@ -1,3 +1,5 @@
+import { boundedJSON } from "../http/bounded-json";
+export { boundedJSON } from "../http/bounded-json";
 import { canonicalLanguagePackCode } from "../../shared/i18n/language-packs";
 
 /** Provider boundary: only the explicitly selected text is passed to the model. */
@@ -17,29 +19,6 @@ function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-export async function boundedJSON(message: Request | Response, maximum: number): Promise<unknown> {
-  if (Number(message.headers.get("content-length")) > maximum || !message.body)
-    throw Error("body limit");
-  const reader = message.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let json = "";
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maximum) throw Error("body limit");
-      json += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(json + decoder.decode());
-  } catch {
-    void reader.cancel().catch(() => {});
-    throw Error("invalid JSON body");
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 export function translationInput(value: unknown): Input | null {
   if (

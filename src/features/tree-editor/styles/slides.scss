@@ -159,7 +159,12 @@
 }
 
 @mixin vertical-swipe-surface {
-  .slides .slide-frame {
+  // The card body is itself a scroll container. Browsers can stop resolving
+  // touch-action there rather than at the outer slide frame. Apply the same
+  // axis ownership here and on the non-video Studio surface.
+  .slides .slide-frame,
+  .slides .slide-card-scroll,
+  .slides .studio-card-surface:not(.studio-video-surface) {
     touch-action: pan-y;
   }
 }

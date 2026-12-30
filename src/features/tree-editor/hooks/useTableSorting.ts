@@ -5,6 +5,7 @@ import type { TreeSort } from "../fixed-value-order";
 import {
   cycleColumnSort,
   moveSortPriority,
+  retainSortColumns,
   setColumnValueOrder,
   treeSortColumns,
   toggleSimpleColumnSort,
@@ -61,6 +62,7 @@ export function useTableSorting(
       valueOrder,
       simpleCycle: () => setSort(current => toggleSimpleColumnSort(current, key)),
       cycle: () => setSort((current) => cycleColumnSort(current, key, rememberedOrder)),
+      cancel: () => setSort(current=>retainSortColumns(current, candidate=>candidate!==key)),
       reorder: (index: number) => setSort((current) => moveSortPriority(current, key, index)),
     } as const;
   }

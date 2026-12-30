@@ -7,6 +7,8 @@ const acceptedFiles: Record<string, string> = {
   word: ".docx",
   excel: ".xlsx",
   txt: ".txt",
+  csv: ".csv,text/csv",
+  tsv: ".tsv,text/tab-separated-values",
   pdf: ".pdf",
   image: ".jpg,.jpeg,.png,.webp",
   json: ".json",

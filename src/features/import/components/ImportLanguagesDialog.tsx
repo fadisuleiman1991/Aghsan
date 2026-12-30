@@ -1,4 +1,6 @@
 "use client";
+import { ContextHelpButton } from "../../../workspace/components/DialogHelp";
+import {CompactField} from "../../../shared/ui/CompactField";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Upload, X } from "lucide-react";
@@ -52,16 +54,15 @@ export default function ImportLanguageTrigger({ text }: { text: string }) {
       id={id}
       open={!layer || layer.active}
       title={label}
+      headingActions={<ContextHelpButton topic="importLanguages" title={label} disabled={busy}/>}
       className="modal translation-child-dialog"
       busy={busy}
       onCloseRequest={() => setOpen(false)}
     >
       <div className="data-translation-form">
-        <p className="muted">{$tr(messages.importFileLanguagesHint)}</p>
         {manual && (
-          <label>
-            {$tr(messages.importManualTextLanguage)}
-            <FieldMenu
+          <CompactField label={$tr(messages.importManualTextLanguage)}>
+              <FieldMenu
               value={manualLanguage}
               disabled={busy}
               aria-label={$tr(messages.importManualTextLanguage)}
@@ -72,7 +73,7 @@ export default function ImportLanguageTrigger({ text }: { text: string }) {
             >
               {languages.map(({ code, name }) => <option key={code} value={code} lang={code}>{name}</option>)}
             </FieldMenu>
-          </label>
+          </CompactField>
         )}
         {importFlow.importProgress && <p role="status">{importFlow.importProgress}</p>}
         {error && (
@@ -96,7 +97,7 @@ export default function ImportLanguageTrigger({ text }: { text: string }) {
               <input
                 hidden
                 type="file"
-                accept=".json,.yaml,.yml,.txt,.docx,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"
+                accept=".json,.yaml,.yml,.txt,.csv,.tsv,.docx,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"
                 ref={(el) => {
                   pickers.current[code] = el;
                 }}

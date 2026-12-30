@@ -1,4 +1,5 @@
 "use client";
+import { ContextHelpButton } from "../../../workspace/components/DialogHelp";
 import { useState } from "react";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import { Download, FileUp, Languages, Trash2 } from "lucide-react";
@@ -78,6 +79,7 @@ export default function LanguagePacksDialog({
       open
       className={canManagePacks ? "modal wide" : "modal"}
       title={$tr(messages.languageSettings)}
+      headingActions={<ContextHelpButton topic="languagePacks" disabled={busy || workspaceBusy} />}
       busy={busy || workspaceBusy}
       onCloseRequest={onClose}
     >
@@ -93,7 +95,6 @@ export default function LanguagePacksDialog({
         <DialogAdvanced>
           <section className="language-pack-settings">
             <h3>{$tr(messages.manageLanguagePacks)}</h3>
-            <p className="action-hint">{$tr(messages.languagePackPrivate)}</p>
             {error && (
               <p className="form-error" role="alert">
                 {$tr(error)}
@@ -145,7 +146,6 @@ export default function LanguagePacksDialog({
                   {$tr(messages.languagePackTemplate)}
                 </ActionButton>
               </div>
-              <p className="action-hint">{$tr(messages.languagePackTemplateHelp, "{0}")}</p>
               {replacement && (
                 <ConfirmationContent
                   question={$tr(messages.languagePackReplaceConfirm)}

@@ -1,17 +1,21 @@
 "use client";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import { useRef, useState } from "react";
 import { Copy, Share2 } from "lucide-react";
 import type { Tree } from "../../../../domain/trees/model";
 import { messages } from "../../../../shared/i18n/translations";
 import Dialog from "../../../../shared/ui/Dialog";
+import {useDialogChild} from "../../../../shared/ui/hooks/useDialogChild";
+import ActionButton from "../../../../shared/ui/ActionButton";
 import { treeShareUrl, validTreeAddressId } from "../../../../workspace/navigation/tree-address";
 import { useWorkspace } from "../../../../workspace/context";
 import { shareTreeFromMobile } from "../../../../workspace/navigation/share-tree";
 
-export default function ShareTreeButton({ tree }: { tree: Tree }) {
+export default function ShareTreeButton({tree,labeled=false,disabled=false}:{tree:Tree;labeled?:boolean;disabled?:boolean}) {
   const { $tr } = useWorkspace();
   const [url, setUrl] = useState("");
   const [feedback, setFeedback] = useState("");
+  const child=useDialogChild(!!url);
   const input = useRef<HTMLInputElement>(null);
   const title = $tr(messages.shareTree);
   if (!validTreeAddressId(tree.id)) return null;
@@ -27,31 +31,29 @@ export default function ShareTreeButton({ tree }: { tree: Tree }) {
     }
   }
 
+  async function share(){
+    if(disabled)return;
+    setFeedback("");
+    const link=treeShareUrl(tree.id,window.location.href);
+    const title=tree.visibility==="public"?tree.name:$tr(messages.treeLink);
+    if(!(await shareTreeFromMobile(window,{title,url:link})))setUrl(link);
+  }
+
   return (
     <>
-      <button
-        type="button"
-        className="icon-button tree-share-button"
-        title={title}
-        aria-label={title}
-        aria-haspopup="dialog"
-        onClick={async () => {
-          setFeedback("");
-          const link = treeShareUrl(tree.id, window.location.href);
-          const title = tree.visibility === "public" ? tree.name : $tr(messages.treeLink);
-          if (!(await shareTreeFromMobile(window, { title, url: link }))) setUrl(link);
-        }}
-      >
+      {labeled ? <ActionButton type="button" disabled={disabled} onClick={share} aria-haspopup="dialog">
+        <Share2 size={17} aria-hidden="true"/>{title}
+      </ActionButton> : <button type="button" className="icon-button tree-share-button" title={title}
+        aria-label={title} aria-haspopup="dialog" disabled={disabled} onClick={share}>
         <Share2 size={17} aria-hidden="true" />
-      </button>
-      {!!url && (
-        <Dialog open title={title} onCloseRequest={() => setUrl("")}>
+      </button>}
+      {!!url && child.render(
+        <Dialog open={child.active} title={title} onCloseRequest={() => setUrl("")}>
           <p className="action-hint">
             {$tr(tree.visibility === "public" ? messages.treeLinkPublic : messages.treeLinkPrivate)}
           </p>
-          <label>
-            {$tr(messages.treeLink)}
-            <input
+          <CompactField label={$tr(messages.treeLink)}>
+              <input
               ref={input}
               type="url"
               readOnly
@@ -59,7 +61,7 @@ export default function ShareTreeButton({ tree }: { tree: Tree }) {
               value={url}
               onFocus={(event) => event.currentTarget.select()}
             />
-          </label>
+          </CompactField>
           <div className="inline">
             <button type="button" className="button primary" onClick={() => void copy()}>
               <Copy size={16} aria-hidden="true" />

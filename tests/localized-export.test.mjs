@@ -47,9 +47,30 @@ test('export language uses saved variants and source fallback without changing c
   assert.equal(validateDefinitions(output.propertyDefinitions)[0].defaultValue,'Offen');
   assert.match(toTxt(output,{template:'{{name}}: {{p:text}}',imageMode:'link'},'https://example.test'),/Hallo: Entwurf/);
   assert.equal(exportObject(output).name,'Mein Baum');
+  const multi=structuredClone(tree);
+  multi.propertyDefinitions[0].multiple=true;
+  multi.nodes[0].props[0].values=['Open','Closed'];
+  multi.propertyDefinitions[1].multiple=true;
+  multi.nodes[0].props[1].values=['Draft','Hello'];
+  const localized=localizeExport(multi,german,true);
+  assert.deepEqual(localized.nodes[0].props[0].values,['Offen','Geschlossen']);
+  assert.deepEqual(localized.nodes[0].props[1].values,['Entwurf','Hallo']);
+  assert.equal(localized.nodes[0].props[0].value,'Offen');
+  assert.deepEqual(multi.nodes[0].props[0].values,['Open','Closed']);
 });
 test('a private pack can provide display text and keeps an absent translation unchanged', () => {
   const output = localizeExport(tree,{code:'fr',direction:'ltr',base:'en',dictionary:{Hello:'Bonjour'}});
   assert.equal(output.nodes[0].name,'Bonjour');
   assert.equal(output.nodes[0].description,'No translation');
+});
+
+test('localized export retains distinct source identities if translated multi values collide',async()=>{
+ const multi=structuredClone(tree);
+ multi.propertyDefinitions[1].multiple=true;
+ multi.nodes[0].props[1].values=['Draft','Hello'];
+ multi.nodes[0].dataTranslations=[translation('Draft','Gleich'),translation('Hello','Gleich')];
+ const localized=localizeExport(multi,german,true);
+ assert.deepEqual(localized.nodes[0].props[1].values,['Draft','Hello']);
+ const {normalizeProperties}=await import('../src/domain/properties/tree-properties.ts');
+ assert.doesNotThrow(()=>normalizeProperties(validateNodes(localized.nodes),validateDefinitions(localized.propertyDefinitions)));
 });

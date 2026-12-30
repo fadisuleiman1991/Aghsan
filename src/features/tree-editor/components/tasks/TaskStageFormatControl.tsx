@@ -1,9 +1,10 @@
 "use client";
+import { ContextHelpButton } from "../../../../workspace/components/DialogHelp";
 import {
   ChevronDown,
   ChevronUp,
   Columns3,
-  LayoutGrid,
+  SlidersHorizontal,
   List,
   MonitorSmartphone,
   Plus,
@@ -26,8 +27,11 @@ import {
   orderedTaskStages,
   reorderTaskStage,
   taskStageTitle,
+  taskStageNameConflict,
   type TaskStages,
 } from "../../../../domain/trees/task-stages";
+import {canonicalListName} from "../../../../domain/trees/unique-list-name";
+import type { LocalizedLibraryName } from "../../../../domain/library/localized-library-name";
 import { isTaskStatus } from "../../../../domain/trees/tasks";
 import { useTaskBoardOrientation } from "../../hooks/useTaskBoardOrientation";
 import { gridColumnOptions } from "../../hooks/useViewFormatting";
@@ -40,7 +44,14 @@ const layouts = [
   ["rows", List, messages.taskBoardRows],
 ] as const;
 
-export default function TaskStageFormatControl({ dialogOnly = false, onClose }: { dialogOnly?: boolean; onClose?: () => void } = {}) {
+function withStageTranslations(config:TaskStages,apply:(id:string,name:string,local?:LocalizedLibraryName)=>LocalizedLibraryName|undefined):TaskStages {
+  return {...config,localizedNames:Object.fromEntries(orderedTaskStages(config).flatMap(stage=>{
+    const local=apply(stage.id,stage.name??"",stage.localizedName);
+    return local?[[stage.id,local]]:[];
+  }))};
+}
+
+export default function TaskStageFormatControl({ dialogOnly = false, onClose, section="all" }: { dialogOnly?: boolean; onClose?: () => void; section?: "all" | "general" } = {}) {
   const {
     $tr,
     tree,
@@ -75,6 +86,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
   if (!tree) return null;
   const config = draft ?? tree.taskStages ?? emptyTaskStages;
   const stages = orderedTaskStages(config);
+  const nameConflict=taskStageNameConflict(config,tree.taskStages);
   const canAdd = config.before.length + config.after.length < maxExtraTaskStages;
   const hasDeletion =
     draft !== null &&
@@ -115,15 +127,13 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
         title={accessibleLabel}
         aria-label={accessibleLabel}
         aria-haspopup="dialog"
-        data-count={count}
         disabled={busy}
         onClick={() => {
           setDraft(initialDraft());
           setOpen(true);
         }}
       >
-        <LayoutGrid size={15} aria-hidden="true" />
-        <span aria-hidden="true">{count ?? "–"}</span>
+        <SlidersHorizontal size={17} aria-hidden="true" />
       </button>}
       {(open || dialogOnly) && (
         <Dialog
@@ -131,6 +141,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
           data-view-format="task-board"
           open
           title={label}
+          headingActions={<ContextHelpButton topic="taskStages" title={label} disabled={busy} />}
           busy={busy}
           allowChild
           keyboardGroups={showFaces ? taskBoardFormatKeyboardGroups : undefined}
@@ -175,7 +186,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
                 className="table-settings-panel"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!busy && commitTaskStages(config)) close();
+                  if (!busy && !nameConflict && commitTaskStages(config)) close();
                 }}
               >
                 <section
@@ -190,24 +201,8 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
                         label={messages.taskStageName}
                         limit={maxTaskStageName}
                         disabled={busy}
-                        onChange={(apply) =>
-                          setDraft(
-                            (current) =>
-                              current && {
-                                ...current,
-                                localizedNames: Object.fromEntries(
-                                  orderedTaskStages(current).flatMap((stage) => {
-                                    const local = apply(
-                                      stage.id,
-                                      stage.name ?? "",
-                                      stage.localizedName,
-                                    );
-                                    return local ? [[stage.id, local]] : [];
-                                  }),
-                                ),
-                              },
-                          )
-                        }
+                        validateUpdates={apply=>taskStageNameConflict(withStageTranslations(config,apply),tree.taskStages)?messages.duplicateNamedEntry:undefined}
+                        onChange={apply=>setDraft(current=>current&&withStageTranslations(current,apply))}
                       />
                     </DialogHeadingSlot.Provider>
                   </div>
@@ -218,6 +213,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
                     const stageName = stage.name || fieldName;
                     const previous = stages[index - 1]?.id ?? "";
                     const next = stages[index + 1]?.id ?? "";
+                    const invalid=!!nameConflict&&[stageName,...Object.values(stage.localizedName?.variants??{})].some(name=>canonicalListName(name)===canonicalListName(nameConflict));
                     return (
                       <div key={stage.id} className="column-order-row">
                         <input
@@ -229,6 +225,8 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
                           aria-label={fieldName}
                           placeholder={fieldName}
                           value={stage.name ?? ""}
+                          aria-invalid={invalid||undefined}
+                          aria-describedby={invalid?id+"-duplicate":undefined}
                           onChange={(event) => change(stage.id, event.target.value)}
                         />
                         {!builtIn && (
@@ -272,6 +270,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
                     );
                   })}
                 </section>
+                {nameConflict&&<p id={id+"-duplicate"} role="alert" className="form-error compact-field-error">{$tr(messages.duplicateNamedEntry)}</p>}
                 {hasDeletion && (
                   <p className="task-stage-removal-note" role="status">
                     {$tr(messages.taskStageDeleteMovesTasks)}
@@ -286,7 +285,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
                     type="submit"
                     className="button primary"
                     disabled={
-                      busy ||
+                      busy || !!nameConflict ||
                       [...config.before, ...config.after].some((stage) => !stage.name.trim())
                     }
                   >
@@ -296,7 +295,7 @@ export default function TaskStageFormatControl({ dialogOnly = false, onClose }: 
               </form>
             )}
           </div>
-          {showFaces && <CardFacesEditor mode="grid" key={tree.id} />}
+          {showFaces && <CardFacesEditor mode="grid" key={tree.id} section={section} />}
         </Dialog>
       )}
     </>

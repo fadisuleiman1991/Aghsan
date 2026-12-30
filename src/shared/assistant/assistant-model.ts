@@ -13,7 +13,7 @@ export type Operation = {
   description?: string;
   color?: string;
 };
-export type Plan = { summary: string; operations: Operation[] };
+export type Plan = { summary: string; operations: Operation[]; management?: import("./management-plan").ManagementAction; structureActions?:import("../../domain/trees/assistant-structure").StructureAction[] } & import("./property-plan").PropertyPlan;
 export function applyPlan(nodes: Node[], operations: Operation[]): Node[] {
   if (!Array.isArray(operations) || operations.length > 100) throw Error(messages.invalidPlan);
   let result = structuredClone(nodes);
@@ -21,8 +21,13 @@ export function applyPlan(nodes: Node[], operations: Operation[]): Node[] {
     if (!["add", "update", "delete", "move"].includes(op.action))
       throw Error(messages.operationNotAllowed);
     if (op.action === "add") {
+      // AI proposals carry server-allocated stable IDs so subsequent operations
+      // can reference a previously added parent. Local commands omit the ID.
+      const id=op.id ?? crypto.randomUUID();
+      if (typeof id !== "string" || !id || id.length>100 || result.some(n=>n.id===id))
+        throw Error(messages.invalidPlan);
       result.push({
-        id: crypto.randomUUID(),
+        id,
         parentId: op.parentId || null,
         kind: op.kind || "item",
         name: op.name || "",
@@ -37,6 +42,7 @@ export function applyPlan(nodes: Node[], operations: Operation[]): Node[] {
       if (!node) throw Error(messages.requestedNodeNotFound);
       if (op.action === "delete") {
         const ids = descendants(result, node.id);
+        if(result.some(n=>!ids.has(n.id)&&n.shortcutTo&&ids.has(n.shortcutTo)))throw Error(messages.assistantManagementDependency);
         result = result.filter((n) => !ids.has(n.id));
       } else if (op.action === "move") {
         if (op.parentId && descendants(result, node.id).has(op.parentId))

@@ -391,6 +391,20 @@ tr[data-branch-move-highlight] {
   margin: 0;
   box-sizing: border-box;
 }
+.carried-branch-copy .node-card:is([data-card-face], [data-card-studio-active]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.carried-branch-copy .node-card:is([data-card-face], [data-card-studio-active]) .card-fixed-faces {
+  flex: 1 1 0;
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.carried-branch-copy .node-card:is([data-card-face], [data-card-studio-active]) .card-live-face {
+  min-block-size: 0;
+  overflow: hidden;
+}
 .carried-branch-copy .data-table {
   table-layout: fixed;
 }

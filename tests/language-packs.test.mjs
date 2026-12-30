@@ -26,7 +26,7 @@ sqlite.exec(`
 `);
 let beforeUpdate;
 globalThis.__env = {
-  DB: { prepare: (sql) => ({ bind: (...args) => ({
+  DB: { batch: async statements => { sqlite.exec("BEGIN"); try { const results=[]; for (const statement of statements) results.push(await statement.run()); sqlite.exec("COMMIT"); return results; } catch (error) { sqlite.exec("ROLLBACK"); throw error; } }, prepare: (sql) => ({ bind: (...args) => ({
     first: async () => sqlite.prepare(sql).get(...args) ?? null,
     all: async () => ({results:sqlite.prepare(sql).all(...args)}),
     run: async () => {
@@ -85,7 +85,7 @@ assert.equal((await remove('fr-CA',{token:otherToken})).status,200);
 assert.equal((await update('fr-CA',{'Hello':'wrong'},{token:otherToken})).status,404);
 assert.deepEqual(await (await GET(request())).json(),{packs:[{...french,code:'fr-CA'}]});
 assert.deepEqual(await (await prefs.GET(request())).json(),{owner:'u1',values:{'account:locale':'ar'}});
-assert.equal((await prefs.POST(request({owner:'u1',action:'reset'}))).status,200);
+assert.equal((await prefs.POST(request({owner:'u1',action:'reset',selection:['locale']}))).status,200);
 assert.deepEqual(await (await prefs.GET(request())).json(),{owner:'u1',values:{}});
 assert.equal((await prefs.POST(request({owner:'u1',key:'language-pack:fr-CA',value:french}))).status,400);
 assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM user_preferences WHERE key='language-pack:fr-CA'").get().n,1);

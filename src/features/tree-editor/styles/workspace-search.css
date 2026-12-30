@@ -52,3 +52,43 @@
   background: var(--hover);
   color: var(--text);
 }
+
+/* Replace the existing leading search glyph with one compact semantic action;
+   keep the field's width, padding, line-height and dialog layout unchanged. */
+.workspace-search-field > .workspace-semantic-action {
+  position: absolute;
+  inset-inline-start: 2px;
+  inset-block: 2px;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.workspace-search-field > .workspace-semantic-action:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.workspace-search-field > .workspace-semantic-progress {
+  position: absolute;
+  inset-inline: var(--ui-space-30) var(--ui-space-35);
+  inset-block-end: 2px;
+  inline-size: auto;
+  block-size: 2px;
+  pointer-events: none;
+  accent-color: var(--accent);
+}
+
+.workspace-search-field > .workspace-semantic-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

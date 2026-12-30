@@ -1,11 +1,12 @@
 "use client";
 import AccountAvatarPhoto from "../../accounts/components/AccountAvatarPhoto";
 import { useId, useRef, useState, type CSSProperties } from "react";
+import ActionButton from "../../../shared/ui/ActionButton";
 import DropFeedback from "../../../shared/ui/DropFeedback";
 import LibraryResizeHandle from "./LibraryResizeHandle";
 import { messages } from "../../../shared/i18n/translations";
 import { useSettings, useDeviceState } from "../../preferences/settings-store";
-import { Bell, ChevronLeft, LogIn, LogOut, Plus, Settings, X, UserRound } from "lucide-react";
+import { Bell, ChevronLeft, LogIn, LogOut, Plus, Settings, X, UserRound, RefreshCw } from "lucide-react";
 import { useWorkspace } from "../../../workspace/context";
 import AghsanMark from "../../../shared/ui/AghsanMark";
 import CompactLibrary from "./CompactLibrary";
@@ -50,6 +51,10 @@ export default function LibrarySidebar({
     newFolder,
     folders,
     setFolderExpanded,
+    refreshLibraries,
+    libraryRefreshing,
+    busy,
+    loading,
   } = useWorkspace();
   const [width, setWidth] = useDeviceState<number | null>("libraryWidth", null);
   const [collapsed, setCollapsed] = useDeviceState("libraryCollapsed", false);
@@ -116,16 +121,38 @@ export default function LibrarySidebar({
           target="[data-drop-invalid=true]"
           text={libraryZone?.reason ? $tr(libraryZone.reason) : undefined}
         />
-        <button
-          type="button"
-          className="icon-button sidebar-collapse-toggle"
-          aria-label={$tr(collapsedAppearance ? messages.expandLibrary : messages.collapseLibrary)}
-          title={$tr(collapsedAppearance ? messages.expandLibrary : messages.collapseLibrary)}
-          aria-expanded={!collapsedAppearance}
-          onClick={() => setCollapsed((value) => !value)}
-        >
-          <ChevronLeft size={18} />
-        </button>
+        <div className="sidebar-header-actions">
+          <button
+            type="button"
+            className="icon-button library-refresh"
+            aria-label={$tr(messages.refreshLibraries)}
+            title={$tr(messages.refreshLibraries)}
+            disabled={busy || loading || libraryRefreshing}
+            aria-busy={!!libraryRefreshing}
+            onClick={() => void refreshLibraries()}
+          >
+            <RefreshCw size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="icon-button sidebar-collapse-toggle"
+            aria-label={$tr(collapsedAppearance ? messages.expandLibrary : messages.collapseLibrary)}
+            title={$tr(collapsedAppearance ? messages.expandLibrary : messages.collapseLibrary)}
+            aria-expanded={!collapsedAppearance}
+            onClick={() => setCollapsed((value) => !value)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            className="mobile-only icon-button sidebar-close"
+            aria-label={$tr(messages.closeLibrary)}
+            title={$tr(messages.closeLibrary)}
+            onClick={() => setSidebar(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
         <div className="sidebar-top ui-fixed-region">
           <div className="brand">
             <button
@@ -140,13 +167,6 @@ export default function LibrarySidebar({
                 <strong>{$tr(messages.aghsan)}</strong>
                 <span className="brand-subtitle">{$tr(messages.treeDataRepresentation)}</span>
               </span>
-            </button>
-            <button
-              className="mobile-only icon-button sidebar-close"
-              aria-label={$tr(messages.closeLibrary)}
-              onClick={() => setSidebar(false)}
-            >
-              <X />
             </button>
           </div>
           <div className="library-tools">

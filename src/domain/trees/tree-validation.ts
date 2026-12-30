@@ -1,3 +1,5 @@
+import {validatePropertyValueList} from "../properties/multiple-property-values";
+import { normalizeRichText, normalizeRichValues } from "./rich-text";
 import type { Node, Property } from "./model";
 import { isValidNodeMediaReference } from "./example-media";
 import { normalizeQuiz, normalizeQuizPassMinimum } from "./quiz";
@@ -8,6 +10,16 @@ import { normalizeNodeRelationFields } from "./node-relations";
 import { validNodeLevelId } from "./node-levels";
 import { messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
+
+/** A relocation only changes this structural edge; use the identical rule
+ * during hover and full validation. */
+export function validateNodeParent(node: Node, parent: Node | undefined) {
+  if (!node.parentId) return;
+  if (!parent) throw Error(messages.parentNotFound);
+  if (parent.shortcutTo) throw Error(messages.nodeShortcutNoChildren);
+  if (node.kind === "category" && parent.kind === "item")
+    throw Error(messages.aCategoryCannotBePlacedUnderAn);
+}
 
 /** Validate external node records before a tree is persisted. */
 export function validateNodes(input: unknown): Node[] {
@@ -25,10 +37,13 @@ export function validateNodes(input: unknown): Node[] {
       p.children.length > 100
     )
       throw Error(messages.invalidProperty);
+    const richText = normalizeRichValues(p.richText, Array.isArray(p.values) ? p.values : [p.value]);
     return {
       id: String(p.id).slice(0, 100),
       name: p.name,
       value: p.value,
+      ...(richText ? { richText } : {}),
+      ...(p.values !== undefined ? {values:validatePropertyValueList(p.values,p.value)} : {}),
       ...(typeof p.manualValue === "string" && p.manualValue.length <= 10000
         ? { manualValue: p.manualValue }
         : {}),
@@ -64,6 +79,7 @@ export function validateNodes(input: unknown): Node[] {
       throw Error(messages.invalidNodeShortcut);
     const image = String(v.image || "");
     if (image && !isValidNodeMediaReference(image)) throw Error(messages.uploadImageFromApp);
+    const descriptionRichText = normalizeRichText(v.descriptionRichText, v.description);
     return {
       id: v.id,
       parentId: v.parentId === null ? null : String(v.parentId),
@@ -75,6 +91,7 @@ export function validateNodes(input: unknown): Node[] {
       ...(Number.isSafeInteger(v.temporaryLevel) && v.temporaryLevel > 0
         ? { temporaryLevel: v.temporaryLevel as number } : {}),
       description: v.description,
+      ...(descriptionRichText ? { descriptionRichText } : {}),
       color: /^#[0-9a-f]{6}$/i.test(v.color) ? v.color : dataColors.node,
       image,
       props: v.props.map((p: any) => prop(p)),
@@ -104,13 +121,7 @@ export function validateNodes(input: unknown): Node[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const done = new Set<string>();
   for (const n of nodes) {
-    if (n.parentId) {
-      const p = byId.get(n.parentId);
-      if (!p) throw Error(messages.parentNotFound);
-      if (p.shortcutTo) throw Error(messages.nodeShortcutNoChildren);
-      if (n.kind === "category" && p.kind === "item")
-        throw Error(messages.aCategoryCannotBePlacedUnderAn);
-    }
+    validateNodeParent(n, n.parentId ? byId.get(n.parentId) : undefined);
   }
   for (const start of nodes) {
     if (done.has(start.id)) continue;
@@ -130,6 +141,7 @@ export function validateNodes(input: unknown): Node[] {
       ? {
           ...n,
           description: "",
+          descriptionRichText: undefined,
           image: "",
           props: [],
           status: undefined,

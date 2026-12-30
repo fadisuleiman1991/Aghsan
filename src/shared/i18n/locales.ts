@@ -1,5 +1,5 @@
 import { catalog, documentContentsTitles, languageNames } from "./translations";
-export const defaultLanguage = "de" as const;
+export const defaultLanguage = "en" as const;
 export const supportedLanguages = ["ar", "en", "de"] as const;
 export type Language = (typeof supportedLanguages)[number];
 const ordinalLocales: Record<Language, string> = { ar: "ar-EG", en: "en", de: "en" };

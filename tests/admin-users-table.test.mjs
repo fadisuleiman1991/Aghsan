@@ -88,3 +88,66 @@ assert.match(cards([{...example,suspended:true}]), /إعادة تفعيل الح
 assert.doesNotMatch(cards([{...example,suspended:true}]), /إنهاء الجلسات|إيقاف الحساب/);
 assert.match(cards([example],true,"de"), /Demo Person[\s\S]*Registriert am[\s\S]*Link zum Zurücksetzen des Passworts senden/);
 console.log("PASS compact accounts cards: no horizontal table, bilingual profile, and same protected/recovery actions");
+
+// The new users asset uses the same server-authorized account fields and shared
+// action implementation, not a second set of account permissions.
+const {projectAdminUsersTree}=await import("../src/features/app-management/system-users-tree.ts");
+const {groupSystemTreeOptions,visibleSystemTreeOptions,canOpenSystemTree}=await import("../src/features/app-management/system-tree-options.ts");
+const accountTree=projectAdminUsersTree([example,{...example,id:"protected",role:"admin",protected:true}],s=>s,"ar",false);
+assert.equal(accountTree.tree.owner,"aghsan-system");
+assert.equal(accountTree.tree.id,"system-users");
+assert.equal(accountTree.tree.visibility,"private");
+assert.equal(accountTree.tree.nodes[0].name,"عضو تجريبي");
+assert.ok(accountTree.tree.propertyDefinitions.every(p=>p.readOnly));
+const props=Object.fromEntries(accountTree.tree.nodes[0].props.map(p=>[p.id,p.value]));
+assert.equal(props["account-email"],example.email);
+assert.equal(props["account-email-status"],messages.adminUserEmailVerified);
+assert.equal(props["account-status"],messages.adminUserActive);
+assert.equal(props["account-recovery"],messages.adminRecoveryPending);
+assert.equal(props["account-info"],messages.emailDeliveryIsNotConfiguredConnectAn);
+assert.match(props["account-registered"],/^2026-12-\d\d$/);
+assert.equal(accountTree.targets.get("admin-user:protected").protected,true);
+assert.deepEqual(groupSystemTreeOptions(visibleSystemTreeOptions(true)).map(g=>g.items.map(o=>o.id)),
+  [["library","permissions","users","properties"],["interface","operations","code","tests"]]);
+assert.equal(canOpenSystemTree("users",false,true),false);
+assert.equal(canOpenSystemTree("users",true,true),true);
+assert.equal(visibleSystemTreeOptions(false).some(o=>o.id==="users"),false);
+const {useAdminUsers}=await import("../src/features/accounts/components/useAdminUsers.ts");
+const {AppPromptContext}=await import("../src/shared/ui/AppPrompts.tsx");
+const {create,act}=await import("react-test-renderer");
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+let mgmt,confirmed=false,calls=[],prompts=[];
+const members=[example,{...example,id:"protected",role:"admin",protected:true},{...example,id:"suspended",suspended:true}];
+globalThis.fetch=async (path,options)=>{
+  calls.push({path,body:options.body?JSON.parse(options.body):null});
+  return {ok:true,json:async()=>options.body?{}:{users:members,page:1,total:3,pageSize:25,emailEnabled:true}};
+};
+const confirmAction=async(...args)=>{prompts.push(args);return confirmed;};
+function HookProbe({actorId}){mgmt=useAdminUsers({actorId,$tr:s=>s,language:"ar"});return null;}
+const probe=actorId=>React.createElement(AppPromptContext.Provider,{value:{confirmAction}},React.createElement(HookProbe,{actorId}));
+let instance;
+await act(async()=>{instance=create(probe(null))});
+assert.equal(calls.length,0);
+assert.equal(mgmt.result,null);
+await act(async()=>instance.update(probe("admin")));
+assert.equal(calls[0].path,"/api/admin-users?q=&page=1");
+assert.equal(mgmt.result.users.length,3);
+await act(async()=>mgmt.manage(members[1],"suspend"));
+await act(async()=>mgmt.manage(members[2],"revoke"));
+assert.equal(prompts.length,0,"protected and suspended account actions may not be invoked");
+await act(async()=>mgmt.manage(example,"manualRecovery"));
+assert.equal(prompts.length,0,"recovery action must match provider state");
+await act(async()=>mgmt.manage(example,"revoke"));
+assert.equal(prompts.length,1);
+assert(calls.every(c=>!c.body),"cancelled confirmation never writes");
+confirmed=true;
+await act(async()=>mgmt.manage(example,"revoke"));
+assert.deepEqual(calls.find(c=>c.body).body,{id:"member",action:"revoke",language:"ar"});
+assert.equal(prompts.at(-1)[2].recipient,example.email);
+await act(async()=>instance.update(probe(null)));
+assert.equal(mgmt.result,null);
+const priorCalls=calls.length;
+await act(async()=>mgmt.manage(example,"revoke"));
+assert.equal(calls.length,priorCalls,"no access or mutations after losing admin authority");
+await act(async()=>instance.unmount());
+console.log("PASS actual shared management hook and users-tree fields: active admin gate, existing actions, confirmation, and no data after loss of authority");

@@ -15,6 +15,7 @@ import { translatedTreeText } from "../../../../domain/trees/translated-tree-tex
 import { usePreferences } from "../../../preferences/preferences";
 import type { Node } from "../../../../domain/trees/model";
 import { useWorkspace } from "../../../../workspace/context";
+import TextReplacementHighlight from "../TextReplacementHighlight";
 import { useNodeTypeState } from "../fields/NodeTypeProvider";
 
 export default function QuizFace({
@@ -66,7 +67,7 @@ export function QuizQuestion({
   ready: boolean;
   save: (answer: string) => void;
 }) {
-  const { $tr } = useWorkspace();
+  const { $tr,textReplacement } = useWorkspace();
   const { language, activeLanguage, dataDictionary, answerDictionaries } = usePreferences();
   const { direction } = getLocale(language);
   const displayText = (source: string) =>
@@ -93,7 +94,7 @@ export function QuizQuestion({
       }}
     >
       <legend>
-        <bdi>{displayText(q.prompt)}</bdi>
+        <bdi>{textReplacement?<TextReplacementHighlight nodeId={node.id} field="quizPrompt" text={displayText(q.prompt)}/>:displayText(q.prompt)}</bdi>
       </legend>
       {hasQuizOptions(q.kind) ? (
         <div className="quiz-options">
@@ -123,7 +124,7 @@ export function QuizQuestion({
                     save(encodeChoiceSelection(next));
                   }}
                 />
-                <bdi dir={direction}>{displayText(choice)}</bdi>
+                <bdi dir={direction}>{textReplacement?<TextReplacementHighlight nodeId={node.id} field="quizOptions" text={displayText(choice)}/>:displayText(choice)}</bdi>
                 {outcome && (
                   <span className="quiz-feedback-label">
                     {$tr(

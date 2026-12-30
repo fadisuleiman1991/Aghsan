@@ -120,6 +120,146 @@
       "when": 1797874118855,
       "tag": "0016_tree_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798105700000,
+      "tag": "0017_tree_type_properties",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798227074974,
+      "tag": "0018_tree_email_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798242898809,
+      "tag": "0019_google_source_connections",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798251282750,
+      "tag": "0020_classification_trial_budget",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798256832165,
+      "tag": "0021_google_sync_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798257407262,
+      "tag": "0022_google_sync_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798286990889,
+      "tag": "0023_draft_tree_deletions",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798300263108,
+      "tag": "0024_google_personal_preview",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798322686651,
+      "tag": "0025_permission_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798327141126,
+      "tag": "0026_permission_scope_mode",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798330875513,
+      "tag": "0027_permission_scoped_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1798331045816,
+      "tag": "0028_permission_broad_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798363915070,
+      "tag": "0029_permission_operation_matrix",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798363965040,
+      "tag": "0030_legacy_grants_in_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798388648340,
+      "tag": "0031_incoming_group_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798391397193,
+      "tag": "0032_owner_name_identity",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798391417199,
+      "tag": "0033_unique_account_username",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1798394404787,
+      "tag": "0034_play_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "6",
+      "when": 1798395215339,
+      "tag": "0035_account_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1798467576757,
+      "tag": "0036_external_signin",
+      "breakpoints": true
     }
   ]
 }

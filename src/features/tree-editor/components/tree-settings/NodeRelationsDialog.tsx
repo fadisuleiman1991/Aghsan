@@ -1,22 +1,27 @@
 "use client";
-import { useState } from "react";
+import { useState, useId } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { messages as m } from "../../../../shared/i18n/translations";
 import {
   normalizeRelationTypes,
+  relationTypeNameConflict,
   validateNodeRelations,
   type RelationType,
 } from "../../../../domain/trees/node-relations";
+import {canonicalListName} from "../../../../domain/trees/unique-list-name";
+import FieldActionRow from "../../../../shared/ui/FieldActionRow";
 import ActionButton from "../../../../shared/ui/ActionButton";
 import LabelTranslations from "../../../../shared/ui/LabelTranslations";
 import RequiredMark from "../../../../shared/ui/RequiredMark";
 import { useWorkspace } from "../../../../workspace/context";
 
 export default function NodeRelationsDialog() {
+  const fieldId = useId();
   const { $tr, tree, canEdit, busy, commitRelationTypes, closeModal } = useWorkspace();
   const [types, setTypes] = useState<RelationType[]>(() => tree?.relationTypes ?? []);
   const [error, setError] = useState("");
   if (!tree || !canEdit) return null;
+  const nameConflict=relationTypeNameConflict(types,tree.relationTypes??[]);
   const used = new Set(
     tree.nodes.flatMap((node) => [
       node.relationTypeId,
@@ -29,8 +34,9 @@ export default function NodeRelationsDialog() {
       className="dialog-form"
       onSubmit={(event) => {
         event.preventDefault();
+        if(nameConflict)return;
         try {
-          validateNodeRelations(tree.nodes, normalizeRelationTypes(types));
+          validateNodeRelations(tree.nodes, normalizeRelationTypes(types,tree.relationTypes));
         } catch (error) {
           setError((error as Error).message);
           return;
@@ -43,6 +49,7 @@ export default function NodeRelationsDialog() {
         label={m.relationTypeLabel}
         limit={100}
         disabled={busy}
+        validateUpdates={apply=>relationTypeNameConflict(types.map(row=>({...row,localizedName:apply(row.id,row.label,row.localizedName)})),tree.relationTypes??[])?m.duplicateRelationType:undefined}
         onChange={(apply) =>
           setTypes((rows) =>
             rows.map((row) => ({
@@ -53,17 +60,16 @@ export default function NodeRelationsDialog() {
         }
       />
       <p className="action-hint">{$tr(m.relationTypesHelp)}</p>
-      {types.map((type, i) => (
-        <div key={type.id} className="inline" data-operation-group="">
-          <label style={{ flex: "1 1 10rem", minWidth: 0 }}>
-            <span>
-              {$tr(m.relationTypeLabel)} {i + 1}
-              <RequiredMark />
-            </span>
+      {types.map((type, i) => {
+        const invalid=!!nameConflict&&[type.label,...Object.values(type.localizedName?.variants??{})].some(name=>canonicalListName(name)===canonicalListName(nameConflict));
+        return <FieldActionRow key={type.id} id={fieldId + type.id} label={<>{$tr(m.relationTypeLabel)} {i + 1}<RequiredMark /></>}>
             <input
+                id={fieldId + type.id}
               required
               maxLength={100}
               value={type.label}
+              aria-invalid={invalid||undefined}
+              aria-describedby={invalid?fieldId+"-duplicate":undefined}
               onChange={(event) => {
                 const label = event.target.value;
                 setError("");
@@ -72,7 +78,7 @@ export default function NodeRelationsDialog() {
                 );
               }}
             />
-          </label>
+
           <ActionButton
             type="button"
             className="icon-button"
@@ -86,9 +92,10 @@ export default function NodeRelationsDialog() {
           >
             <Trash2 size={17} />
           </ActionButton>
-        </div>
-      ))}
-      {error && (
+          </FieldActionRow>;
+      })}
+      {nameConflict&&<p id={fieldId+"-duplicate"} role="alert" className="form-error compact-field-error">{$tr(m.duplicateRelationType)}</p>}
+      {error && !nameConflict && (
         <p className="form-error" role="alert">
           {$tr(error)}
         </p>
@@ -102,7 +109,7 @@ export default function NodeRelationsDialog() {
           <Plus size={17} />
           {$tr(m.addRelationType)}
         </ActionButton>
-        <ActionButton type="submit" className="primary" disabled={busy}>
+        <ActionButton type="submit" className="primary" disabled={busy||!!nameConflict}>
           {$tr(m.apply)}
         </ActionButton>
       </div>

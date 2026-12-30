@@ -6,11 +6,12 @@ import { messages } from "../../../shared/i18n/translations";
 import type { Node } from "../../../domain/trees/model";
 import { taskStatus } from "../../../domain/trees/tasks";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
+import TextReplacementHighlight from "./TextReplacementHighlight";
 import { useWorkspace } from "../../../workspace/context";
 import { useNodeTypeState } from "./fields/NodeTypeProvider";
 
-export function StyledNodeName({ node }: { node: Node }) {
-  const { $tr } = useWorkspace();
+export function StyledNodeName({ node, showSystemIcon = true }: { node: Node; showSystemIcon?: boolean }) {
+  const { $tr,textReplacement } = useWorkspace();
   const Icon = useSystemNodeContext()?.iconFor?.(node.id);
   const state = useNodeTypeState();
   const { activeLanguage, dataDictionary } = usePreferences();
@@ -28,8 +29,8 @@ export function StyledNodeName({ node }: { node: Node }) {
           <Link2 className="system-node-icon" size={15} aria-label={$tr(messages.nodeShortcut)} />
         </span>
       )}
-      {Icon && <Icon className="system-node-icon" size={15} aria-hidden="true" />}
-      {translatedTreeText(node, node.name, activeLanguage, dataDictionary)}
+      {showSystemIcon && Icon && <Icon className="system-node-icon" size={15} aria-hidden="true" />}
+      {textReplacement?<TextReplacementHighlight nodeId={node.id} field="name" text={translatedTreeText(node,node.name,activeLanguage,dataDictionary)}/>:translatedTreeText(node,node.name,activeLanguage,dataDictionary)}
     </bdi>
   );
 }

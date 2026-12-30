@@ -157,15 +157,17 @@
   }
 }
 
-/* The desktop toolbar and presentation canvas share one centered width. */
+/* Desktop presentation deliberately uses the full available application
+   viewport; a fixed maximum made fullscreen narrower than ordinary view. */
 .app-shell[data-desktop-workspace] .tree-workspace[data-workspace-fullscreen] {
-  --ui-desktop-presentation-width: 72rem;
   > :is(.workspace-fullscreen-toolbar, .canvas-layout) {
-    inline-size: min(calc(100% - var(--ui-space-24)), var(--ui-desktop-presentation-width));
-    margin-inline: auto;
+    inline-size: 100%;
+    max-inline-size: none;
+    min-inline-size: 0;
+    margin-inline: 0;
   }
   > .canvas-layout {
-    padding-inline: 0;
+    padding: 0;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     transition: none;
   }

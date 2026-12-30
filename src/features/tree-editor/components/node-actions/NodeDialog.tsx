@@ -1,4 +1,5 @@
 "use client";
+import {CompactField, CompactFieldGroup} from "../../../../shared/ui/CompactField";
 
 import { useMemo, useState } from "react";
 import { DialogAdvanced, DialogAdvancedToggle } from "../../../../shared/ui/Dialog";
@@ -7,6 +8,7 @@ import FileField from "../../../../shared/ui/FileField";
 import ColorField from "../../../../shared/ui/ColorField";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import RequiredMark from "../../../../shared/ui/RequiredMark";
+import RichTextField from "../../../../shared/ui/RichTextField";
 import NameField from "../../../../shared/ui/NameField";
 import DataTranslationEditor from "../../../../shared/ui/DataTranslationEditor";
 import {
@@ -28,6 +30,7 @@ import NodeTypeFields from "../fields/NodeTypeFields";
 import { messages } from "../../../../shared/i18n/translations";
 import { children, descendants, nodeIndex } from "../../../../domain/trees/model";
 import { isMetaTree } from "../../../../domain/meta/meta-tree";
+import { preserveMultipleDraftRows } from "../../../../domain/properties/multiple-property-values";
 import { normalizeProperties } from "../../../../domain/properties/tree-properties";
 import { useWorkspace } from "../../../../workspace/context";
 import { PropertyValueFields } from "../fields/properties";
@@ -68,7 +71,7 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
     defaultError = "";
   if (modal === "node" && draft)
     try {
-      values = normalizeProperties([draft], definitions, childNodes)[0].props;
+      values = preserveMultipleDraftRows(normalizeProperties([draft], definitions, childNodes)[0].props,draft.props,definitions);
     } catch (e) {
       defaultError = (e as Error).message;
     }
@@ -94,11 +97,13 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
   const optionalDefinitions = visibleDefinitions.filter(
     (definition) => !hasRequiredValue(definition),
   );
+  const hasMetaFields = isMetaTree(tree);
+  const hasOptionalFields = !isShortcut && optionalDefinitions.length > 0;
+  const hasRelationFields = shows("schema") && !hasMetaFields && !!tree?.relationTypes?.length;
   const propertyFields = (fields: PropertyDefinition[]) =>
     fields.length > 0 && (
       <>
         <h3>{$tr(messages.customProperties)}</h3>
-        <p className="action-hint">{$tr(messages.definePropertiesInTreeSettingsEnterOnly)}</p>
         <PropertyValueFields
           definitions={fields}
           value={values}
@@ -113,9 +118,9 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
       <form onSubmit={submitNode}>
         <DataTranslationEditor
           disabled={busy}
-          fields={nodeTranslationFields({ ...draft, props: values }, definitions).filter(
+          fields={nodeTranslationFields({ ...draft, props: values }, definitions, true).filter(
             (field, i, all) =>
-              all.findIndex((other) => other.source.trim() === field.source.trim()) === i,
+              all.findIndex((other) => field.source.trim() ? other.source.trim() === field.source.trim() : other.key === field.key) === i,
           )}
           read={(field, code) =>
             findTranslation(draft.dataTranslations, field.source, code) ||
@@ -141,14 +146,13 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
             )
           }
         >
-          <div className="form-grid">
+          <CompactFieldGroup columns={1} className="node-identity-fields node-general-fields">
             <NameField
               label={$tr(messages.name)}
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
             />
-            <label>
-              {$tr(messages.representation)}
+            <CompactField label={$tr(isMetaTree(tree)?messages.type:messages.representation)}>
               {isMetaTree(tree) ? (
                 <FieldMenu
                   disabled={
@@ -203,7 +207,7 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
                             }
                           >
                             {nodeLevelLabel(level, activeLanguage) ||
-                              $tr(id === "category" ? messages.categoryFolder : messages.itemLeaf)}
+                              $tr(id === "category" ? messages.category : messages.item)}
                           </option>
                         );
                       })}
@@ -211,18 +215,67 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
                   );
                 })()
               )}
-            </label>
-          </div>
-          {!isMetaTree(tree) && !isShortcut && (
+            </CompactField>
+            <CompactField label={$tr(messages.color)}>
+              <ColorField
+                value={draft.color}
+                onValueChange={(fieldValue) => setDraft({ ...draft, color: fieldValue })}
+              />
+            </CompactField>
+            {!isShortcut && (!hideAttachment || draft.image) && (
+              <CompactField label={$tr(messages.nodeAttachment)} asGroup className="node-attachment-field">
+                <div className="node-attachment-content">
+                  {!hideAttachment && (
+                    <FileField
+                      t={$tr}
+                      label={$tr(messages.nodeAttachment)}
+                      disabled={busy}
+                      hasFile={!!draft.image}
+                      fileName={picked?.url === draft.image ? picked?.name : undefined}
+                      onSelect={async (file) => {
+                        const url = await uploadImage(file);
+                        if (url) setPicked({ url, name: file.name });
+                      }}
+                    />
+                  )}
+                  {attachmentError && (
+                    <p className="form-error" role="alert">
+                      {$tr(attachmentError)}
+                    </p>
+                  )}
+                  {draft.image && (
+                    <div className="node-attachment-preview">
+                      <MediaPreview
+                        src={draft.image}
+                        label={$tr(messages.nodeAttachment)}
+                        className="draft-media-preview"
+                        priority
+                      />
+                      <button
+                        type="button"
+                        className="text-button danger node-attachment-remove"
+                        disabled={busy}
+                        onClick={() => {
+                          setPicked(undefined);
+                          clearAttachmentError();
+                          setDraft((current) => current && { ...current, image: "" });
+                        }}
+                      >
+                        {$tr(messages.removeAttachment)}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </CompactField>
+            )}
+          </CompactFieldGroup>
+          {!isShortcut && (
             <>
               <label>
                 {$tr(messages.description)}
-                <textarea
-                  rows={3}
-                  maxLength={20000}
-                  value={draft.description}
-                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                />
+                <RichTextField label={$tr(messages.description)} rows={3} maxLength={20000}
+                  value={draft.description} doc={draft.descriptionRichText}
+                  onChange={(description,descriptionRichText) => setDraft({ ...draft, description, descriptionRichText })}/>
               </label>
               <NodeTypeFields draft={draft} setDraft={setDraft} />
               {propertyFields(requiredDefinitions)}
@@ -283,67 +336,12 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
               </ShortcutNodeMenu>
             </div>
           )}
-          <DialogAdvancedToggle />
-          <DialogAdvanced revealWhen={!!nodeFormError || !!defaultError}>
-            <div className="form-grid node-appearance-fields">
-              <label>
-                <span>{$tr(messages.color)}</span>
-                <ColorField
-                  value={draft.color}
-                  onValueChange={(fieldValue) => setDraft({ ...draft, color: fieldValue })}
-                />
-              </label>
-              {!isMetaTree(tree) && !isShortcut && (!hideAttachment || draft.image) && (
-                <div className="file-field-label node-attachment-field">
-                  <span>{$tr(messages.nodeAttachment)}</span>
-                  {!hideAttachment && (
-                    <FileField
-                      t={$tr}
-                      label={$tr(messages.nodeAttachment)}
-                      disabled={busy}
-                      hasFile={!!draft.image}
-                      fileName={picked?.url === draft.image ? picked?.name : undefined}
-                      onSelect={async (file) => {
-                        const url = await uploadImage(file);
-                        if (url) setPicked({ url, name: file.name });
-                      }}
-                    />
-                  )}
-                  {attachmentError && (
-                    <p className="form-error" role="alert">
-                      {$tr(attachmentError)}
-                    </p>
-                  )}
-                  {draft.image && (
-                    <div className="node-attachment-preview">
-                      <MediaPreview
-                        src={draft.image}
-                        label={$tr(messages.nodeAttachment)}
-                        className="draft-media-preview"
-                        priority
-                      />
-                      <button
-                        type="button"
-                        className="text-button danger node-attachment-remove"
-                        disabled={busy}
-                        onClick={() => {
-                          setPicked(undefined);
-                          clearAttachmentError();
-                          setDraft((current) => current && { ...current, image: "" });
-                        }}
-                      >
-                        {$tr(messages.removeAttachment)}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+          {(hasMetaFields || hasOptionalFields || hasRelationFields) && <DialogAdvancedToggle />}
+          {(hasMetaFields || hasOptionalFields) && <DialogAdvanced revealWhen={!!nodeFormError || (!!defaultError&&defaultError!==messages.duplicatePropertyValues)}>
             {isMetaTree(tree) && (
               <div className="form-grid">
-                <label>
-                  {$tr(messages.parentFolder)}
-                  <FieldMenu
+                <CompactField label={$tr(messages.parentFolder)}>
+              <FieldMenu
                     value={draft.parentId || ""}
                     onValueChange={(fieldValue) =>
                       setDraft({ ...draft, parentId: fieldValue || null })
@@ -361,24 +359,22 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
                         </option>
                       ))}
                   </FieldMenu>
-                </label>
-                <label>
-                  {$tr(messages.order)}
-                  <input
+                </CompactField>
+                <CompactField label={$tr(messages.order)}>
+              <input
                     type="number"
                     min={0}
                     step={1}
                     value={draft.order}
                     onChange={(e) => setDraft({ ...draft, order: Number(e.target.value) })}
                   />
-                </label>
+                </CompactField>
               </div>
             )}
             {isMetaTree(tree) && draft.kind === "item" && (
               <div className="form-grid">
-                <label>
-                  {$tr(messages.type)}
-                  <FieldMenu
+                <CompactField label={$tr(messages.type)}>
+              <FieldMenu
                     value={draft.metaType || "content"}
                     onValueChange={(fieldValue) => setDraft({ ...draft, metaType: fieldValue })}
                   >
@@ -388,10 +384,9 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
                       </option>
                     ))}
                   </FieldMenu>
-                </label>
-                <label>
-                  {$tr(messages.visibility)}
-                  <FieldMenu
+                </CompactField>
+                <CompactField label={$tr(messages.visibility)}>
+              <FieldMenu
                     value={draft.metaVisibility || "private"}
                     onValueChange={(fieldValue) =>
                       setDraft({ ...draft, metaVisibility: fieldValue })
@@ -407,17 +402,16 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
                   {draft.metaPending && (
                     <small>{$tr(messages.awaitingAdministratorApproval)}</small>
                   )}
-                </label>
+                </CompactField>
               </div>
             )}
-            {!isMetaTree(tree) && !isShortcut && propertyFields(optionalDefinitions)}
-          </DialogAdvanced>
-          {shows("schema") && !isMetaTree(tree) && !!tree?.relationTypes?.length && (
+            {!isShortcut && propertyFields(optionalDefinitions)}
+          </DialogAdvanced>}
+          {hasRelationFields && (
             <DialogAdvanced revealWhen={!!nodeFormError}>
               {draft.parentId && (
-                <label>
-                  {$tr(messages.relationToParent)}
-                  <FieldMenu
+                <CompactField label={$tr(messages.relationToParent)}>
+              <FieldMenu
                     value={draft.relationTypeId ?? ""}
                     disabled={busy}
                     onValueChange={(value) =>
@@ -441,7 +435,7 @@ export default function NodeDialog({ hideAttachment = false }: { hideAttachment?
                         </option>
                       ))}
                   </FieldMenu>
-                </label>
+                </CompactField>
               )}
               <RelationAllowlistFields
                 title={$tr(messages.allowedParentRelations)}

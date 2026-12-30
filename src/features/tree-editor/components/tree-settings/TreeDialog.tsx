@@ -1,9 +1,11 @@
 "use client";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import { FileUp } from "lucide-react";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import { selectableTreeTypes } from "../../../../domain/trees/model";
 import { useId, useState } from "react";
 import FolderPickerField from "../../../library/components/FolderPickerField";
+import {libraryFolderChoices} from "../../../library/tree-choice";
 import { libraryName } from "../../../../domain/library/localized-library-name";
 import { usePreferences } from "../../../preferences/preferences";
 import NameTranslationFields from "../../../library/components/NameTranslationFields";
@@ -87,9 +89,8 @@ export default function TreeDialog() {
             onChange={(e) => setNewTree({ ...newTree, name: e.target.value })}
           />
         </label>
-        <label>
-          {$tr(messages.type)}
-          <FieldMenu
+        <CompactField label={$tr(messages.type)}>
+              <FieldMenu
             value={newTree.type}
             onValueChange={(fieldValue) => setNewTree({ ...newTree, type: fieldValue })}
           >
@@ -99,13 +100,14 @@ export default function TreeDialog() {
               </option>
             ))}
           </FieldMenu>
-        </label>
+        </CompactField>
         <FolderPickerField
           label={$tr(messages.folder2)}
           createLabel={$tr(messages.createNewFolder)}
           onCreate={() => newFolder(newTree.folder, true)}
           disabled={busy}
           value={newTree.folder}
+          optionTree={libraryFolderChoices(folders,activeLanguage)}
           onValueChange={(fieldValue) => setNewTree({ ...newTree, folder: fieldValue })}
         >
           <option value="">{$tr(messages.mainLibrary)}</option>

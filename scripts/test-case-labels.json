@@ -1,4 +1,136 @@
 {
+  "growth video selects appropriate language and device orientation": [
+    "فيديو نمو الشجرة يختار اللغة واتجاه الجهاز المناسبين",
+    "Baumwachstumsvideo wählt passende Sprache und Geräteausrichtung"
+  ],
+  "Document export font size allows clearing and retyping while actions receive only a bounded number": [
+    "حجم خط تصدير المستند يسمح بالمسح وإعادة الكتابة مع حفظ رقم ضمن النطاق فقط",
+    "Schriftgröße beim Dokumentexport kann geleert und neu eingegeben werden; Aktionen erhalten einen gültigen Bereichswert"
+  ],
+  "rich expression picker uses type scope, actual private schema and intersection of every ancestor's selected levels": [
+    "منتقي التعابير يراعي النوع ومخطط الشجرة الخاص وتقاطع مستويات جميع الآباء",
+    "Ausdrucksauswahl berücksichtigt Typ, privates Schema und Ebenenschnittmenge aller Vorfahren"
+  ],
+  "rich composition uses stable separate IDs, blocks cycles, type and level mismatches and renders nested marks/data tokens": [
+    "تركيب التعابير بمعرفات مستقرة يمنع الدورات وتعارض النوع والمستويات ويعرض التنسيق والمراجع المتداخلة",
+    "Ausdruckskomposition nutzt stabile IDs, verhindert Zyklen sowie Typ- und Ebenenkonflikte und rendert verschachtelte Formatierung und Datenverweise"
+  ],
+  "legacy card libraries migrate stable formatted IDs only until authoritative private storage exists": [
+    "مكتبات البطاقات القديمة تُرحَّل بمعرفات وتنسيق ثابت حتى تفعيل التخزين الخاص",
+    "Alte Kartenbibliotheken behalten stabile formatierte IDs bis eine maßgebliche private Bibliothek gespeichert wird"
+  ],
+  "rich library preferences validate owner-scope keys, bounded IDs, marks, composition and cross-scope references": [
+    "تحقق إعدادات المكتبة من نطاق المالك والمعرفات والتنسيق والتركيب والمراجع بين النطاقات",
+    "Bibliothekseinstellungen prüfen Eigentümerbereich, IDs, Formatierung, Komposition und bereichsübergreifende Referenzen"
+  ],
+  "portable scoped expression library carries only associated general closure and never stale historical definitions": [
+    "نقل مكتبة التعابير يحمل الاعتماديات العامة المرتبطة فقط دون تعريفات قديمة محذوفة",
+    "Portable Ausdrucksbibliothek enthält nur zugehörige allgemeine Abhängigkeiten und keine veralteten Definitionen"
+  ],
+  "numeric expression deletion blocks authoritative formatted definitions and reset clears only selected expression preferences": [
+    "حذف التعبير الرقمي يحمي التعابير المنسقة المعتمدة وإعادة الضبط تمسح المحدد فقط",
+    "Löschen numerischer Ausdrücke schützt maßgebliche formatierte Definitionen; Zurücksetzen betrifft nur ausgewählte Einstellungen"
+  ],
+  "general manager starts with universal fields, selects type and intersects levels in editor only": [
+    "مدير التعابير العامة يبدأ بالحقول المشتركة ويحدد النوع وتقاطع المستويات في المحرر",
+    "Allgemeine Ausdrucksverwaltung beginnt mit universellen Feldern und wählt Typ und Ebenenschnittmenge im Editor"
+  ],
+  "private manager includes its own fields and compatible general references": [
+    "مدير التعابير الخاصة يعرض حقوله ومراجع التعابير العامة المتوافقة",
+    "Private Ausdrucksverwaltung enthält eigene Felder und kompatible allgemeine Verweise"
+  ],
+  "changing type or level scope cannot break definitions in other trees, while editing text is allowed": [
+    "تغيير نطاق النوع أو المستوى لا يكسر تعاريف الأشجار الأخرى مع السماح بتحرير النص",
+    "Typ- oder Ebenenänderung darf Definitionen anderer Bäume nicht beschädigen; Textbearbeitung bleibt möglich"
+  ],
+  "operation buttons open normal scope-specific child routes and general is usable without a tree": [
+    "أزرار العمليات تفتح حوارات فرعية حسب النطاق والتعابير العامة تعمل دون شجرة",
+    "Aktionsschaltflächen öffnen bereichsspezifische Unterdialoge; allgemeine Ausdrücke sind ohne Baum nutzbar"
+  ],
+  "real tree operations and application settings show one scope manager beside transfer actions": [
+    "عمليات الشجرة وإعدادات التطبيق تعرض مديراً واحداً لكل نطاق قرب النقل",
+    "Tatsächliche Baumoperationen und Anwendungseinstellungen zeigen jeweils eine Ausdrucksverwaltung neben Transferaktionen"
+  ],
+  "general help keeps a fixed topic order independent of the screen and searches in all interface languages": [
+    "المساعدة العامة بترتيب ثابت مستقل عن الشاشة وبحث بكل لغات الواجهة",
+    "Allgemeine Hilfe hat eine feste ansichtsunabhängige Reihenfolge und Suche in allen Oberflächensprachen"
+  ],
+  "shared rich expression views keep only selected definitions and their dependency closure": [
+    "العروض المشتركة تحفظ التعابير المختارة واعتمادياتها فقط",
+    "Geteilte Ausdrucksansichten speichern nur ausgewählte Definitionen und deren Abhängigkeiten"
+  ],
+  "restoring a rich expression view follows current scope without restoring removed definitions": [
+    "استعادة العرض تتبع مستويات التعريف الحالي دون إعادة التعابير المحذوفة",
+    "Wiederherstellung folgt dem aktuellen Geltungsbereich ohne gelöschte Definitionen wiederherzustellen"
+  ],
+  "shared default initialization never overwrites general or existing private expressions": [
+    "تهيئة العرض المشترك لا تستبدل التعابير العامة أو الخاصة الموجودة",
+    "Geteilte Standardansicht überschreibt weder allgemeine noch bestehende private Ausdrücke"
+  ],
+  "dialog context is precise across create/edit, transfer modes and view formatting; generic help remains independent": [
+    "مساعدة الحوار محددة حسب الإضافة والتعديل والنقل وتنسيق العرض والمساعدة العامة مستقلة",
+    "Dialoghilfe ist spezifisch für Erstellen, Bearbeiten, Transfer und Ansichtsformatierung; allgemeine Hilfe bleibt separat"
+  ],
+  "real transfer information merges exact format instructions and context guide into one opening": [
+    "معلومات النقل تجمع إرشادات الصيغ والمساعدة السياقية في نافذة واحدة",
+    "Transferinformationen vereinen genaue Formatanleitungen und Kontexthilfe in einem Dialog"
+  ],
+  "account settings and people information stay in the standard header dialog in all interface languages": [
+    "معلومات إعدادات الحساب والأشخاص في أيقونة الحوار القياسية بكل لغات الواجهة",
+    "Kontoeinstellungen und Personeninformationen im standardmäßigen Kopfdialog in allen Oberflächensprachen"
+  ],
+  "card expression manager is list-first, opens one shared child form, and returns to list on cancel or save": [
+    "مدير تعابير البطاقة يبدأ بالقائمة ويفتح نموذجاً مشتركاً ويعود عند الإلغاء أو الحفظ",
+    "Karten-Ausdrucksverwaltung beginnt mit der Liste, öffnet ein gemeinsames Formular und kehrt nach Abbruch oder Speichern zurück"
+  ],
+  "saved cards freeze the effective expression level scopes and retain only associated definition fallbacks": [
+    "حفظ البطاقات يثبت نطاق مستويات التعبير ويحفظ التعريفات المرتبطة فقط",
+    "Gespeicherte Karten fixieren die effektiven Ausdrucksebenen und behalten nur zugeordnete Definitionen"
+  ],
+  "portable saved view keeps scoped card-expression IDs, associated rich definitions and property remapping": [
+    "نقل العرض المحفوظ يحفظ معرّفات التعابير ومستوياتها والتنسيق وإعادة تعيين الخصائص",
+    "Übertragbare gespeicherte Ansicht erhält Ausdrucks-IDs, Ebenen, Rich-Text-Definitionen und Eigenschaftszuordnung"
+  ],
+  "exporting old personal views enriches their missing associated definition without changing source preferences": [
+    "تصدير العروض الشخصية القديمة يضيف التعريف المرتبط المفقود دون تغيير التفضيلات الأصلية",
+    "Export älterer persönlicher Ansichten ergänzt fehlende Definitionen ohne Quelldaten zu ändern"
+  ],
+  "card expression definition scopes are read-only and apply consistently to all card faces": [
+    "نطاق مستويات تعريف التعبير للقراءة فقط ويطبّق على جميع أوجه البطاقات",
+    "Ausdrucksebenen sind schreibgeschützt und gelten einheitlich für alle Kartenseiten"
+  ],
+  "saving and restoring a real view preserves expression associations without overwriting current definitions": [
+    "حفظ العرض واستعادته يحفظ ارتباط التعابير دون استبدال التعريفات الحالية",
+    "Speichern und Wiederherstellen einer Ansicht erhält Ausdruckszuordnungen ohne aktuelle Definitionen zu überschreiben"
+  ],
+  "template formatting follows changing reference values, clips literal ranges and ignores unsafe stale marks": [
+    "تنسيق القالب يتبع تغير قيم المراجع ويقص النطاقات ويتجاهل التنسيق القديم غير الآمن",
+    "Vorlagenformatierung folgt geänderten Referenzwerten, begrenzt Textbereiche und ignoriert unsichere alte Markierungen"
+  ],
+  "rich templates and level-scoped export remain portable after property ID remap": [
+    "القوالب المنسقة والتصدير لكل مستوى يبقيان قابلين للنقل بعد إعادة تعيين معرفات الخصائص",
+    "Rich-Text-Vorlagen und ebenenbezogener Export bleiben nach Zuordnung der Eigenschafts-IDs übertragbar"
+  ],
+  "contextual help suspends its caller without replacing the form or discarding unsaved changes": [
+    "المساعدة السياقية توقف الحوار مؤقتاً دون استبدال النموذج أو إلغاء التعديلات غير المحفوظة",
+    "Kontexthilfe hält den aufrufenden Dialog an, ohne Formulare oder ungespeicherte Änderungen zu verwerfen"
+  ],
+  "custom property filling puts the name, required marker and unchanged type in one logical row": [
+    "تعبئة الخاصية الخاصة تعرض الاسم وعلامة الإلزام والنوع دون تغيير تنسيقه في صف واحد",
+    "Benutzerdefinierte Eigenschaften zeigen Name, Pflichtmarkierung und unveränderten Typ in einer logischen Zeile"
+  ],
+  "hierarchical tree picker places the disclosure close to the caption while checks stay aligned": [
+    "تقريب سهم فتح المجلد من الاسم مع محاذاة علامات الاختيار",
+    "Ordnerpfeil nahe am Namen und Auswahlmarkierungen ausgerichtet"
+  ],
+  "Arabic harakat are ignored in real node searches, property filters, expressions and library search": [
+    "تجاهل الحركات العربية في البحث والفلاتر والتعابير والمكتبة",
+    "Arabische Vokalzeichen bei Knoten-, Eigenschafts-, Ausdrucks- und Bibliothekssuche ignorieren"
+  ],
+  "mobile input-only multiline clipboard creates nodes in the actual outline and mobile table": [
+    "اللصق متعدد الأسطر من لوحة مفاتيح الجوال في الشجرة والجدول الفعليين",
+    "Mehrzeilige mobile Eingabe in echter Baumansicht und mobiler Tabelle"
+  ],
   "action hints use an opt-in shared style with compact margins and no effect on alerts": [
     "نمط مشترك لتلميحات العمليات بهوامش صغيرة دون التأثير على التنبيهات",
     "Gemeinsamer optionaler Hinweisstil mit kompakten Abständen ohne Einfluss auf Warnmeldungen"
@@ -130,6 +262,10 @@
   "writable properties preserve unrelated fields; computed and inapplicable fields stay read-only": [
     "تعديل الخصائص دون تغيير الحقول الأخرى مع إبقاء الحقول المحسوبة وغير المناسبة للقراءة فقط",
     "Schreibbare Eigenschaften erhalten fremde Felder; berechnete und unzutreffende Felder bleiben schreibgeschützt"
+  ],
+  "multiline name paste adds ordered siblings atomically without intercepting text properties": [
+    "لصق عدة أسطر كعقد مرتبة في عملية واحدة دون التأثير على الخصائص النصية",
+    "Mehrzeilige Namen in einer Aktion als geordnete Knoten einfügen, ohne Texteigenschaften abzufangen"
   ],
   "Enter inserts the first child of a populated branch or a sibling of a childless row": [
     "زر Enter يضيف أول ابن للفرع أو أخًا للعقدة بلا أبناء",
@@ -327,6 +463,10 @@
     "فصل عنوان الحوار ومجموعة الأزرار والمحتوى القابل للتمرير",
     "Dialogtitel, Aktionsgruppe und Scrollbereich trennen"
   ],
+  "dense dialogs can opt into desktop-only comfort widths without changing the mobile shell": [
+    "يمكن توسيع مربعات الحوار المكتظة على الحاسوب فقط دون تغيير تنسيق الهاتف",
+    "Dichte Dialoge können auf dem Desktop breiter sein, ohne das mobile Layout zu verändern"
+  ],
   "the shared dialog does not expose a disclosure when it contains no advanced controls": [
     "عدم إظهار مفتاح التوسيع في الحوار دون إعدادات متقدمة",
     "Keinen Aufklappschalter ohne erweiterte Einstellungen anzeigen"
@@ -438,6 +578,10 @@
   "missing bucket and failed media metadata writes are distinguished": [
     "تمييز حاوية التخزين المفقودة عن خطأ كتابة البيانات الوصفية",
     "Fehlenden Speicherbucket von fehlgeschlagenem Metadatenschreiben unterscheiden"
+  ],
+  "absolute depth is numeric, root-zero, scoped independently of display, and recomputed after moving": [
+    "العمق رقمي يبدأ من صفر ويستقل عن العرض ويُعاد حسابه عند النقل",
+    "Die absolute Tiefe ist numerisch, beginnt bei null, bleibt unabhängig von der Ansicht und wird beim Verschieben neu berechnet"
   ],
   "counts the whole underlying tree, excludes self, and does not traverse shortcut targets": [
     "عد كامل الشجرة دون العقدة نفسها أو اجتياز أهداف الاختصارات",
@@ -883,6 +1027,14 @@
     "فرز جذور مجموعات الاختصارات باسمها الأصلي وبالترتيب الرقمي الطبيعي للنص",
     "Wurzeln von Verknüpfungsgruppen sortieren nach Originalnamen in natürlicher numerischer Textreihenfolge"
   ],
+  "type change impact distinguishes retained schema, suspended behavior and type-scoped expression dependencies": [
+    "تمييز الخصائص المحفوظة والسلوك الموقوف والتعابير المرتبطة بالنوع عند مراجعته",
+    "Typwechsel unterscheidet erhaltene Eigenschaftsstruktur, ausgesetztes Verhalten und typgebundene Ausdrücke"
+  ],
+  "type review creates a new private copy with target type and keeps an unsaved source intact": [
+    "إنشاء نسخة خاصة بالنوع الجديد مع إبقاء تعديلات الأصل غير المحفوظة",
+    "Typprüfung erstellt private Kopie mit neuem Typ und erhält ungespeicherte Änderungen des Originals"
+  ],
   "tree type can be staged without modifying nodes only for an ordinary tree owner": [
     "تغيير نوع الشجرة دون تعديل العقد متاح للمالك العادي فقط",
     "Baumtyp kann nur vom regulären Eigentümer ohne Knotenänderung vorgemerkt werden"
@@ -898,6 +1050,10 @@
   "the guide uses Android Downloads when supported and keeps the older file-picker fallback": [
     "تنزيل الدليل في مجلد تنزيلات أندرويد عند دعمه وإبقاء اختيار الملف بديلاً",
     "Leitfaden nutzt Android Downloads, sofern unterstützt, und behält die frühere Dateiauswahl als Ersatz"
+  ],
+  "only table filter settings contain the persisted hierarchy sort control": [
+    "خيار الفرز الشجري محفوظ ومتاح فقط في فرز الأعمدة والفلترة",
+    "Gespeicherte Baumsortierung nur in den Spaltenfiltereinstellungen"
   ],
   "the four view triggers open native settings dialogs and backdrop closes each": [
     "فتح إعدادات العروض الأربعة بحوارات نظامية وإغلاقها بالضغط خارجها",
@@ -923,13 +1079,13 @@
     "استعادة العرض الحالي وإعدادات العروض الأربعة من نسخة مسماة دون استبدال السجلات السابقة",
     "Benannter Schnappschuss stellt aktive Ansicht und vier Ansichtseinstellungen ohne Überschreiben alter Einträge wieder her"
   ],
-  "advanced card settings have two editors and a single palette inserts at the active caret": [
-    "محرران لإعدادات البطاقات المتقدمة ولوحة واحدة للإدراج عند المؤشر النشط",
-    "Erweiterte Karteneinstellungen haben zwei Editoren und eine Palette zum Einfügen an der aktiven Schreibmarke"
+  "named card expressions share one library while every face selects independently": [
+    "مكتبة تعابير واحدة مع اختيار مستقل لكل وجه من البطاقات",
+    "Gemeinsame Ausdrucksbibliothek bei unabhängiger Auswahl für jede Kartenseite"
   ],
-  "view tabs open exactly one settings dialog on hold, double-click or Alt+Enter": [
-    "فتح حوار إعدادات واحد بالضغط المطول أو النقر المزدوج أو Alt+Enter",
-    "Ansichtsreiter öffnen genau einen Einstellungsdialog durch Halten, Doppelklick oder Alt+Enter"
+  "view tabs switch immediately without opening settings on hold, double-click or Alt+Enter": [
+    "ألسنة العرض تبدّل العرض فورًا دون فتح الإعدادات بالضغط المطوّل أو النقر المزدوج أو Alt+Enter",
+    "Ansichtsreiter wechseln sofort, ohne Einstellungen durch langes Drücken, Doppelklick oder Alt+Enter zu öffnen"
   ],
   "reset restores only current card defaults, or the source defaults when linked": [
     "استعادة الإعدادات الافتراضية للبطاقة الحالية أو المصدر عند الربط فقط",
@@ -1031,9 +1187,9 @@
     "طي فروع التعبيرات الشجرية بشكل مستقل وإدراج مراجع استيراد ثابتة للخصائص الشجرية",
     "Verschachtelte Ausdrucksbäume einzeln einklappen und stabile Importreferenzen für Baumfelder einfügen"
   ],
-  "export and computed defaults use the same nested reference tree and preserve expression grammar": [
-    "التصدير والقيم الافتراضية المحسوبة تستخدم نفس شجرة المراجع وتحافظ على قواعد التعبيرات",
-    "Export und berechnete Standardwerte nutzen denselben Referenzbaum und bewahren die Ausdruckssyntax"
+  "export keeps legacy text read-only while computed defaults preserve the nested reference grammar": [
+    "التصدير يحفظ النص القديم دون تعديل والقيم الافتراضية المحسوبة تحافظ على شجرة المراجع",
+    "Export hält alte Vorlagen schreibgeschützt; berechnete Standardwerte bewahren den Referenzbaum"
   ],
   "property field projections preserve nested value parents and exact transfer keys": [
     "تحافظ إسقاطات الخصائص على الأب ذي القيمة ومفاتيح النقل الأصلية",
@@ -1079,6 +1235,14 @@
     "تفاصيل العقدة الكاملة: مساحات مستقلة للعناوين والقيم والتفاف على الشاشة الضيقة وهوامش مدمجة",
     "Knotendetails nutzen eigene Rasterbereiche, umbrechende Werte auf schmalen Karten und kompakte Ränder"
   ],
+  "property metadata uses short localized captions and restores legacy drafts without changing values": [
+    "تستخدم بيانات الخصائص التسميات القصيرة المترجمة وتستعيد المسودات القديمة دون تغيير القيم",
+    "Eigenschaftsmetadaten verwenden kurze übersetzte Beschriftungen und stellen alte Entwürfe ohne Wertänderungen wieder her"
+  ],
+  "new property dialog keeps translation beside multiple values and folds display settings without losing changes": [
+    "يعرض حوار الخاصية الجديدة قابلية الترجمة بعد تعدد القيم ويطوي إعدادات العرض دون فقد التغييرات",
+    "Der Dialog für neue Eigenschaften zeigt Übersetzbarkeit nach Mehrfachwerten und klappt Anzeigeeinstellungen ohne Datenverlust ein"
+  ],
   "property node edit stages values and view flags until save and keeps protected definitions fixed": [
     "تحرير عقدة الخاصية يحفظ القيم وإعدادات العرض مؤقتاً حتى الحفظ مع حماية التعريفات الثابتة",
     "Bearbeiten eines Eigenschaftsknotens puffert Werte und Anzeigeoptionen bis zum Speichern und schützt feste Definitionen"
@@ -1105,10 +1269,1410 @@
   ],
   "generated origin trees use the stem type without changing destination IDs": [
     "أشجار الأصول المولّدة تستخدم نوع الأصول مع الحفاظ على معرفات الوصول",
-    "Erzeugte Stammbäume nutzen den Stammtyp ohne geänderte Ziel-IDs"
+    "Erzeugte Grundlagenbäume nutzen den Grundlagentyp ohne geänderte Ziel-IDs"
   ],
   "direct-entry select options use localized presentation labels and commit canonical values": [
     "التعديل المباشر يعرض الخيارات المترجمة ويحفظ القيم الأصلية",
     "Direkteingabe zeigt übersetzte Auswahltexte und speichert kanonische Werte"
+  ],
+  "shared expression migration reserves existing IDs and keeps linked/dormant face usage distinct": [
+    "ترحيل التعابير المشتركة مع الحفاظ على المعرفات واستخدام الأوجه المرتبطة والمستقلة",
+    "Migration gemeinsamer Ausdrücke erhält IDs und unterscheidet verknüpfte und unabhängige Seiten"
+  ],
+  "grid format count cannot enlarge the shared toolbar icon slot": [
+    "عدد البطاقات لا يوسع موضع أيقونة تنسيق الشبكات",
+    "Rasteranzahl verbreitert den gemeinsamen Symbolplatz nicht"
+  ],
+  "the shared translation editor opens empty data and respects only external edit locks": [
+    "محرر الترجمة المشترك يفتح دون نص ويحترم قيود التحرير فقط",
+    "Gemeinsamer Übersetzungseditor öffnet ohne Text und berücksichtigt nur Bearbeitungssperren"
+  ],
+  "selected preference groups cannot reset any protected or unselected values": [
+    "إعادة الضبط الانتقائية لا تمس أي بيانات محمية أو خيارات غير محددة",
+    "Selektives Zurücksetzen schützt nicht ausgewählte und geschützte Werte"
+  ],
+  "card layout reset preserves expression library; expression reset removes references without deleting saved layouts": [
+    "استعادة تنسيق البطاقة تحفظ التعابير وحذفها يزيل المراجع دون حذف العروض",
+    "Kartenlayout zurücksetzen behält Ausdrücke; Löschen entfernt Verweise ohne gespeicherte Ansichten zu löschen"
+  ],
+  "type schemas reuse protected property projections and expose semantics while keeping custom definitions editable": [
+    "أشجار خصائص الأنواع تعرض خصائص النوع المحمية مع إمكانية تعديل الخصائص المضافة",
+    "Baumtypschemata zeigen geschützte Eigenschaften und erlauben eigene Definitionen"
+  ],
+  "interface icon identifiers and SVG previews match real controls in each language": [
+    "معرفات الأيقونات ورسومها تطابق العمليات الفعلية بكل لغة",
+    "Symbolkennungen und SVG-Vorschauen entsprechen den Bedienelementen in allen Sprachen"
+  ],
+  "interface icon metadata belongs to its occurrence, including shortcut rows": [
+    "بيانات أيقونة الواجهة تتبع موقعها بما فيه الاختصارات",
+    "Symbolmetadaten gehören zum jeweiligen Vorkommen einschließlich Verknüpfungen"
+  ],
+  "outline, table and full details render interface icon SVG without duplicate name glyphs": [
+    "الشجرة والجدول والتفاصيل تعرض رمز الواجهة دون تكراره",
+    "Baum, Tabelle und Details zeigen das Oberflächensymbol ohne doppelte Symbole"
+  ],
+  "configured grid and slide card faces render icon field previews": [
+    "وجها بطاقات الشبكات والشرائح يعرضان معاينات حقول الأيقونات",
+    "Konfigurierte Karten- und Folienseiten zeigen Symbolfeldvorschauen"
+  ],
+  "allowed values translate together with exact positional line validation": [
+    "ترجمة القيم المسموحة في حقل واحد مع التحقق من عدد الأسطر وترتيبها",
+    "Erlaubte Werte gemeinsam übersetzen und Anzahl sowie Reihenfolge der Zeilen prüfen"
+  ],
+  "application settings menu opens and explicit import mode applies only valid application files": [
+    "تفتح قائمة إعدادات التطبيق ولا تستورد إلا ملفاً صالحاً مع تحديد طريقة الاستيراد",
+    "Anwendungseinstellungen öffnen und nur gültige Dateien nach Modusauswahl importieren"
+  ],
+  "portable settings exclude personal data and keep application and tree scopes separate": [
+    "تستبعد الإعدادات المحمولة البيانات الشخصية وتفصل نطاق التطبيق عن الشجرة",
+    "Portable Einstellungen schließen persönliche Daten aus und trennen Anwendung und Baum"
+  ],
+  "replace and merge are scoped and never overwrite exam attempts or other trees": [
+    "الاستبدال والتكامل محصوران بالنطاق ولا يغيران محاولات الامتحان أو الأشجار الأخرى",
+    "Ersetzen und Zusammenführen bleiben im Bereich und ändern weder Prüfungsversuche noch andere Bäume"
+  ],
+  "portable file validation covers cards columns live rules and malformed values": [
+    "التحقق من ملفات الإعدادات يشمل البطاقات والأعمدة وقواعد الفلترة والقيم غير الصالحة",
+    "Dateiprüfung umfasst Karten, Spalten, aktive Filter und ungültige Werte"
+  ],
+  "settings store imports once, reloads across devices, and preserves unrelated pending preferences": [
+    "يستورد مخزن الإعدادات مرة واحدة ويعيد التحميل ويحفظ التفضيلات الأخرى المعلقة",
+    "Einstellungsspeicher importiert einmal, lädt geräteübergreifend und bewahrt andere ausstehende Einstellungen"
+  ],
+  "tree JSON settings exports preserve node and property identity and exclude ownership": [
+    "تصدير إعدادات الشجرة يحفظ معرّفات العقد والخصائص ويستبعد الملكية",
+    "JSON-Export bewahrt Knoten- und Eigenschaftsidentität ohne Eigentümerdaten"
+  ],
+  "tree preference references map to copied properties and nodes, never unrelated trees": [
+    "تربط مراجع التفضيلات بالعقد والخصائص المنسوخة لا بالأشجار غير المرتبطة",
+    "Einstellungsreferenzen werden kopierten Knoten und Eigenschaften statt fremden Bäumen zugeordnet"
+  ],
+  "settings-only import uses the active destination and does not insert tree nodes": [
+    "استيراد الإعدادات فقط يستهدف الشجرة النشطة ولا يضيف عقداً",
+    "Reiner Einstellungsimport nutzt den aktiven Zielbaum ohne neue Knoten einzufügen"
+  ],
+  "date and file values validate without timezone shifts or arbitrary URLs": [
+    "التحقق من التاريخ والملف دون تغيير المنطقة الزمنية أو قبول روابط خارجية",
+    "Datum und Datei ohne Zeitzonenverschiebung oder beliebige URLs prüfen"
+  ],
+  "date ranges include whole boundary days, partial bounds and precise minutes": [
+    "تصفية التواريخ بحدود شاملة واختيارية ودقة الدقائق",
+    "Datumsbereiche mit ganzen Grenztagen, optionalen Grenzen und Minuten"
+  ],
+  "real property editor and date filter render calendar and optional minute controls": [
+    "حقول محرر الخصائص والتصفية للتاريخ والوقت الاختياري",
+    "Eigenschaftseditor und Datumsfilter mit Kalender und optionaler Uhrzeit"
+  ],
+  "library archive preserves attachment bytes and remaps nested file references": [
+    "حفظ مرفقات الخصائص في الأرشيف وإعادة ربطها عند الاستيراد",
+    "Bibliotheksarchiv erhält Dateiinhalte und ordnet Dateiverweise neu zu"
+  ],
+  "audit timestamps filter by visible local date and sort by exact immutable time": [
+    "تصفية سجلات الإنشاء والتعديل بالتاريخ المحلي وترتيبها بالتوقيت الأصلي",
+    "Erstellungs- und Änderungsdaten nach lokalem Datum filtern und exakt zeitlich sortieren"
+  ],
+  "compact date range has isolated one-row sizing and preserves numeric range layout": [
+    "جعل مدى التواريخ بسطر مستقل دون تغيير تنسيق مدى الأرقام",
+    "Kompakte Datumsgrenzen in einer Zeile ohne Änderung der Zahlenfilter"
+  ],
+  "property types share one distinct ordered grouping in all three languages": [
+    "تجميع أنواع الخصائص وترتيبها دون تكرار باللغات الثلاث",
+    "Einheitliche, eindeutige Eigenschaftsgruppen in drei Sprachen"
+  ],
+  "multiple property editor preserves ordered values, row removal, and old scalar fields": [
+    "تحرير القيم المتعددة بالترتيب وحذفها دون تغيير الحقول المفردة",
+    "Mehrfachwerte geordnet bearbeiten und entfernen; Einzelfelder bleiben unverändert"
+  ],
+  "typed repeated rows use native date and file inputs without changing scalar layout": [
+    "حقول التاريخ والملف المتكررة دون تغيير تنسيق الحقول المفردة",
+    "Native Datums- und Dateifelder für Mehrfachwerte ohne Änderung der Einzelfelder"
+  ],
+  "inline and bulk list edits replace only the requested values and preserve sibling properties": [
+    "استبدال القيم المتعددة في التعديل المباشر والجماعي دون تغيير الخصائص الأخرى",
+    "Mehrfachwerte direkt oder gesammelt bearbeiten; andere Eigenschaften erhalten"
+  ],
+  "multiple property values preserve ordered typed data and old scalar compatibility": [
+    "حفظ القيم المتعددة المرتبة والأنواع مع توافق القيم المفردة القديمة",
+    "Geordnete typisierte Mehrfachwerte und ältere Einzelwerte erhalten"
+  ],
+  "multiple property validation rejects malformed arrays and each invalid typed value": [
+    "رفض مصفوفات وقيم متعددة غير صالحة لكل نوع",
+    "Ungültige Mehrfachwertfelder und typisierte Einzelwerte ablehnen"
+  ],
+  "schema edits disable multiplicity only after reducing values and preserve nested values": [
+    "تعديل الخصائص دون فقدان القيم المتعددة والمتداخلة",
+    "Schemaänderungen ohne Verlust von Mehrfachwerten und verschachtelten Werten"
+  ],
+  "each multiple textual value is translatable without copying another value translation": [
+    "ترجمة كل قيمة نصية متعددة مستقلة",
+    "Jeden Text-Mehrfachwert separat übersetzen"
+  ],
+  "sort within the tree orders only canonical sibling sets in table outline filters and exports": [
+    "الفرز داخل مجموعات الأشقاء في الجدول والشجرة والفلترة والتصدير",
+    "Sortierung kanonischer Geschwistergruppen in Tabelle, Baum, Filtern und Export"
+  ],
+  "multi-valued sorting projects distinct occurrence identities while preserving real nodes and hierarchy": [
+    "إظهار تكرارات الفرز بهويات مستقلة دون تكرار العقد الحقيقية",
+    "Sortierwiederholungen mit eigenen Anzeigeidentitäten bei unveränderten Knoten und Hierarchie"
+  ],
+  "multi-valued filters match any value and exclusions apply to the whole property": [
+    "تطابق أي قيمة وتطبيق الاستبعاد على الخاصية كلها",
+    "Beliebigen Wert filtern und Ausschluss auf die gesamte Eigenschaft anwenden"
+  ],
+  "global search selects typed multi-valued fields and matches later values": [
+    "البحث العام في الخصائص متعددة القيم وإيجاد جميع القيم",
+    "Globale Suche nach typisierten Mehrfachwerten einschließlich späterer Werte"
+  ],
+  "mixed text choices in general and table filters are individually selectable in every language": [
+    "اختيار القيم النصية المدخلة في الفلتر العام والجدول باللغات الثلاث",
+    "Eingegebene Textwerte in der allgemeinen Suche und Tabellenfiltern in allen Sprachen einzeln auswählen"
+  ],
+  "large mixed choice lists reveal more values without dropping restored selections": [
+    "عرض المزيد من القيم النصية مع الحفاظ على القيم المحددة سابقًا",
+    "Weitere freie Textwerte anzeigen und wiederhergestellte Auswahl behalten"
+  ],
+  "search popup checkboxes stay compact with visible labels outside toolbar input sizing": [
+    "مربعات اختيار البحث المدمجة مع بقاء أسماء القيم ظاهرة",
+    "Kompakte Suchauswahl mit sichtbaren Wertbeschriftungen außerhalb der Suchleistenfeldgrößen"
+  ],
+  "repeat indicator is localized and identifies the sorted value": [
+    "ترجمة مؤشر تكرار العقدة وإظهار قيمة الفرز",
+    "Wiederholungssymbol lokalisiert und zeigt sortierten Wert"
+  ],
+  "canonical duplicate values are rejected per property and legacy repetitions are repaired losslessly": [
+    "منع تكرار القيم المعيارية داخل الخاصية وإصلاح تكرارات البيانات القديمة دون فقدان القيم المختلفة",
+    "Kanonische Duplikate je Eigenschaft ablehnen und alte Wiederholungen verlustfrei korrigieren"
+  ],
+  "duplicate draft rows immediately show validation and can be corrected without losing blanks": [
+    "التحقق المباشر من القيم المكررة أثناء التحرير والحفاظ على الأسطر الفارغة",
+    "Doppelte Entwurfswerte sofort anzeigen und leere Zeilen erhalten"
+  ],
+  "localized export retains distinct source identities if translated multi values collide": [
+    "حماية القيم الأصلية المختلفة عند تطابق ترجماتها في التصدير",
+    "Unterschiedliche Quellwerte bei kollidierenden Exportübersetzungen erhalten"
+  ],
+  "invalid native imports are blocked without generic fallback": [
+    "منع الاستيراد الأصلي غير الصالح دون استنتاج عام",
+    "Ungültige Originalimporte ohne generischen Rückfall blockieren"
+  ],
+  "partial imports and skipped records require explicit approval": [
+    "موافقة صريحة على الاستيراد الجزئي والسجلات المتجاهلة",
+    "Teildaten und ausgelassene Zeilen ausdrücklich bestätigen"
+  ],
+  "safety report exposes grouped original and proposed values and approval": [
+    "تقرير السلامة يعرض القيم الأصلية والمقترحة والموافقة",
+    "Prüfbericht gruppiert ursprüngliche und vorgeschlagene Werte sowie Freigabe"
+  ],
+  "ZIP review lists skipped files and refuses invalid native trees": [
+    "فحص ZIP يسرد الملفات المتجاهلة ويرفض الأشجار الأصلية غير الصالحة",
+    "ZIP-Prüfung listet ausgelassene Dateien und lehnt ungültige Originalbäume ab"
+  ],
+  "named expression libraries reject canonical and localized collisions without altering reference identities": [
+    "رفض أسماء التعبيرات المكررة والأسماء المترجمة مع حفظ المراجع",
+    "Doppelte Ausdrucksnamen einschließlich Übersetzungen ohne Änderung der Referenzen ablehnen"
+  ],
+  "card expression creation and rename show duplicate errors before any persisted edit": [
+    "إظهار خطأ التكرار فوراً عند إنشاء تعبير البطاقة أو إعادة تسميته",
+    "Doppelte Kartenausdrucksnamen vor dem Speichern anzeigen"
+  ],
+  "logical expression editor rejects duplicate source or translated names immediately while preserving aliases": [
+    "رفض تكرار أسماء التعبيرات المنطقية الأصلية والمترجمة فوراً مع حفظ المراجع",
+    "Doppelte Logikausdrucksnamen einschließlich Übersetzungen sofort ablehnen"
+  ],
+  "restoring legacy saved layouts refuses new expression-name collisions before changing any view state": [
+    "رفض دمج أسماء تعبيرات مكررة قبل تطبيق عرض محفوظ قديم",
+    "Alte Ansichten mit kollidierenden Ausdrucksnamen vor der Anwendung ablehnen"
+  ],
+  "named tree definitions reject canonical and localized duplicates without losing legacy identities": [
+    "منع تكرار أسماء التعريفات الأصلية والمترجمة مع الحفاظ على المعرّفات القديمة",
+    "Doppelte originale und übersetzte Baumdefinitionen ohne Verlust alter IDs ablehnen"
+  ],
+  "level and relation dialogs reject newly repeated names immediately and keep legacy IDs": [
+    "منع تكرار أسماء المستويات والروابط فوراً مع الحفاظ على المعرّفات القديمة",
+    "Doppelte Ebenen- und Beziehungsnamen sofort ablehnen; alte IDs erhalten"
+  ],
+  "relation label translation child blocks adding a duplicate localized label until repaired": [
+    "منع تكرار اسم رابط مترجم حتى إصلاحه",
+    "Doppelte übersetzte Beziehungsnamen bis zur Korrektur sperren"
+  ],
+  "task stage format refuses a duplicate custom or built-in display name without modifying stage IDs": [
+    "منع تكرار اسم مرحلة مخصصة أو أساسية دون تغيير المعرّفات",
+    "Doppelte benutzerdefinierte oder integrierte Phasennamen ohne Änderung der IDs ablehnen"
+  ],
+  "removing a legacy duplicate logical alias keeps the surviving record and its dependent references": [
+    "حذف تعبير مكرر قديم دون حذف الاسم الباقي أو المراجع التابعة",
+    "Ein altes doppeltes Alias löschen und den verbleibenden Ausdruck samt Referenzen erhalten"
+  ],
+  "property pickers use shared schema branches and retain exact search and source mapping keys": [
+    "قوائم الخصائص تستخدم فروع المخطط وتحافظ على مفاتيح البحث والاستيراد",
+    "Eigenschaftsauswahl verwendet Schemazweige und erhält Such- und Importzuordnungen"
+  ],
+  "multi-select: standalone backdrop dismisses without reopening": [
+    "إغلاق فلتر القيم بالضغط خارجه دون إعادة فتحه",
+    "Mehrfachauswahl durch Klick außerhalb schließen ohne erneutes Öffnen"
+  ],
+  "multi-select: nested backdrop dismisses without reopening or closing parent": [
+    "إغلاق فلتر القيم المتداخل دون إعادة فتحه أو إغلاق الحوار الأب",
+    "Verschachtelte Mehrfachauswahl schließen ohne erneutes Öffnen oder Schließen des übergeordneten Dialogs"
+  ],
+  "bulk image matching requires unique existing node paths and excludes shortcuts": [
+    "مطابقة الصور بمسارات عقد فريدة واستثناء الاختصارات",
+    "Bildzuordnung über eindeutige Knotenpfade ohne Verknüpfungen"
+  ],
+  "bulk image application keeps node identities order and all existing values with optional extra images": [
+    "ربط الصور مع الحفاظ على الهوية والترتيب والقيم وإضافة الصور الاختيارية",
+    "Bildzuordnung erhält Identitäten, Reihenfolge und Werte mit optionalen Zusatzbildern"
+  ],
+  "bulk image dialog previews matches and commits only after every upload succeeds": [
+    "معاينة المطابقة وعدم اعتماد الصور إلا بعد نجاح جميع عمليات الرفع",
+    "Bildzuordnungsvorschau und Übernahme erst nach erfolgreichem Upload aller Dateien"
+  ],
+  "bulk property sources preserve empty and omitted cells in JSON CSV and TSV without guessing": [
+    "مصادر تحديث الخصائص تحفظ الخلايا الفارغة والمحذوفة دون التخمين",
+    "JSON CSV und TSV erhalten leere und ausgelassene Zellen ohne zu raten"
+  ],
+  "bulk value dialog requires explicit approval after preview before committing mapped data": [
+    "معاينة قيم الخصائص وتأكيدها الصريح قبل الاعتماد",
+    "Eigenschaftsvorschau und ausdrückliche Bestätigung vor Übernahme"
+  ],
+  "bulk property updates match full paths only and preserve omitted values": [
+    "تحديث الخصائص بالمسار الكامل فقط مع حفظ القيم غير المذكورة",
+    "Eigenschaften nur anhand vollständiger Pfade aktualisieren und fehlende Werte erhalten"
+  ],
+  "path uniqueness prevents new sibling collisions and allows unchanged legacy groups": [
+    "منع أسماء العقد الشقيقة المكررة الجديدة مع إبقاء المجموعات القديمة دون تغيير",
+    "Neue Geschwister-Namenskonflikte verhindern und bestehende unverändert zulassen"
+  ],
+  "bulk replace and merge scope preserve omitted properties unless explicitly cleared": [
+    "الاستبدال والتكامل يحفظان القيم غير المذكورة ما لم يُطلب مسحها",
+    "Ersetzen und Zusammenführen erhalten fehlende Werte ohne ausdrückliches Löschen"
+  ],
+  "card child visibility persists independently and its outline expands only the chosen branch": [
+    "ظهور أبناء البطاقة مستقل وفتح التفرعات يتم داخل الفرع المختار",
+    "Unterknotenanzeige wird unabhängig gespeichert und klappt nur den gewählten Zweig auf"
+  ],
+  "bulk quiz correction preserves answer slots grading and media in both update modes": [
+    "تصحيح نص السؤال وخياراته جماعياً يحفظ مواقع الإجابات والتقييم والملفات في كلا الوضعين",
+    "Quiz-Massenkorrektur erhält Antwortpositionen, Bewertung und Medien in beiden Modi"
+  ],
+  "bulk translations preserve source questions grading and unrelated languages and reject stale source text": [
+    "استيراد الترجمات يحفظ نص السؤال والتقييم واللغات الأخرى ويرفض النصوص غير المطابقة",
+    "Übersetzungsimport erhält Quelltexte, Bewertung und andere Sprachen und weist falsche Quelltexte ab"
+  ],
+  "studio touch preview ignores compatibility click from opener; next deliberate tap closes normally": [
+    "فتح صورة الاستديو باللمس يتجاهل النقرة التابعة ويفسح للنقرة التالية إغلاقها",
+    "Studio-Touch-Vorschau ignoriert den auslösenden Folge-Klick und lässt ein bewusstes Schließen zu"
+  ],
+  "studio video uses native playback and isolated controls with separate card operations": [
+    "تشغيل الفيديو في الاستديو بأدوات تحكم مستقلة وعمليات بطاقة منفصلة",
+    "Studio-Video mit nativer Wiedergabe und unabhängigen Kartenaktionen"
+  ],
+  "video attachments fill the available width without inheriting image thumbnail sizing": [
+    "مرفقات الفيديو تملأ العرض المتاح دون وراثة مقاس الصور المصغرة",
+    "Videoanhänge füllen die verfügbare Breite ohne Bildminiaturgröße"
+  ],
+  "ordinary attachment previews retain original immediate backdrop dismissal": [
+    "معاينة المرفقات العادية تبقى قابلة للإغلاق فوراً بالضغط خارجها",
+    "Normale Dateivorschau schließt unverändert sofort beim Klick auf den Hintergrund"
+  ],
+  "card field formats and vertical groups persist through ordering copying and linked views": [
+    "تنسيق الخصائص ومجموعات موضعها العمودي محفوظان خلال الترتيب والنسخ وربط العروض",
+    "Feldformatierungen und vertikale Gruppen bleiben bei Sortierung, Kopieren und verknüpften Ansichten erhalten"
+  ],
+  "merge/replace a single data file by full path, preserve original IDs and unrelated sibling branches": [
+    "تكامل واستبدال ملف واحد بالمسار مع الحفاظ على معرفات العقد والفروع الأخرى",
+    "Zusammenführen und Ersetzen einer Datei nach Pfad erhält IDs und andere Zweige"
+  ],
+  "omitted and empty values preserve old data; explicit JSON null clears in replace": [
+    "القيم الغائبة والفارغة لا تمسح البيانات؛ null يمسح في الاستبدال",
+    "Fehlende und leere Werte erhalten Daten; explizites null löscht beim Ersetzen"
+  ],
+  "ambiguous and duplicate paths block the entire operation, never use source IDs to match": [
+    "المسار الملتبس أو المكرر يمنع العملية دون المطابقة بالمعرف",
+    "Mehrdeutige und doppelte Pfade verhindern den Vorgang ohne ID-Abgleich"
+  ],
+  "ZIP holds a single manifest and referenced primary plus property files; uploads are staged and remapped before returning candidate": [
+    "حزمة ZIP تحوي بيانات واحدة وملفات مرتبطة؛ الرفع وإعادة الربط قبل الاعتماد",
+    "ZIP mit einer Datendatei und verknüpften Dateien; Upload und Zuordnung vor Bestätigung"
+  ],
+  "actual ImportDestination exposes all three modes; matched modes hide sibling insertion position": [
+    "واجهة الاستيراد تعرض الطرق الثلاث وتخفي موضع الإدراج عند المطابقة",
+    "Importdialog zeigt drei Modi und blendet Einfügeposition bei Abgleich aus"
+  ],
+  "real import workflow previews before committing matching modes and ZIP never mutates on upload failure": [
+    "معاينة الاستيراد قبل الاعتماد وفشل رفع ZIP لا يغيّر الشجرة",
+    "Importvorschau vor Übernahme; ZIP-Uploadfehler ändert Baum nicht"
+  ],
+  "card formatting toolbar overrides the shared two-column grid without affecting table visibility": [
+    "شريط تنسيق البطاقة يتجاوز شبكة العمودين دون التأثير على ظهور أعمدة الجدول",
+    "Kartenformatierungsleiste überschreibt das Zweispaltenraster ohne die Tabellensichtbarkeit zu verändern"
+  ],
+  "reviewed legacy {rows} JSON is a matched update, preserves quiz grading and exact source text": [
+    "تحديث JSON بالمسار يحافظ على تقييم الأسئلة والنص الأصلي",
+    "JSON-Pfadaktualisierung erhält Quizbewertung und Quelltext"
+  ],
+  "flat CSV/TSV/TXT path rows can correct quiz text without replacing grading or slots": [
+    "تحديث نص الأسئلة عبر CSV أو TSV أو TXT يحافظ على ترتيب الإجابات والتقييم",
+    "CSV-, TSV- und TXT-Pfade korrigieren Quiztexte ohne Änderung der Bewertung oder Reihenfolge"
+  ],
+  "regular ZIP accepts legacy rows and CSV manifests, preserving translation payload and media filename references": [
+    "ZIP يدعم صفوف البيانات وCSV ويحافظ على الترجمات ومراجع الملفات",
+    "ZIP unterstützt Datensätze und CSV mit Übersetzungen und Dateireferenzen"
+  ],
+  "normal import workflow opens reviewed file as merge at tree root, even from a nested scope": [
+    "الاستيراد العادي يدمج الملف المراجع من جذر الشجرة حتى داخل فرع",
+    "Normaler Import führt geprüfte Datei vom Baumstamm aus zusammen, auch aus einem Zweig"
+  ],
+  "the actual Import dialog contains path table and path-named media as source types in all three languages; no standalone operation catalog remains": [
+    "مربع الاستيراد يدعم جدول المسارات والملفات بأسمائها باللغات الثلاث دون عملية منفصلة",
+    "Importdialog unterstützt Pfadtabelle und Pfaddateien in drei Sprachen ohne getrennte Aktion"
+  ],
+  "preview counts changed explicit targets rather than path ancestors": [
+    "المعاينة تعدّ العقد المعدلة الفعلية دون أسلاف المسار",
+    "Vorschau zählt tatsächlich geänderte Ziele ohne Pfadvorfahren"
+  ],
+  "card position zones grow natural spacers and maintain minimum gaps without extra scroll containers": [
+    "مناطق البطاقة تستخدم فراغات مرنة طبيعية وحداً أدنى للفصل دون تمرير إضافي",
+    "Kartenbereiche nutzen flexible natürliche Abstände und einen Mindestabstand ohne weitere Scrollcontainer"
+  ],
+  "desktop studio enters the branch and exposes view download and favorite below media": [
+    "استديو سطح المكتب يدخل الفرع ويعرض العرض والتنزيل والمفضلة أسفل الوسائط",
+    "Desktop-Studio öffnet den Zweig und zeigt Anzeigen, Download und Favorit unter dem Medium"
+  ],
+  "table images and file properties show compact lazy thumbnails and open the original media on demand": [
+    "تعرض خلايا الصور والملفات مصغرات مؤجلة التحميل وتفتح الملف الأصلي عند الطلب",
+    "Bild- und Dateispalten zeigen verzögert geladene Miniaturen und öffnen das Original auf Anfrage"
+  ],
+  "desktop studio view opens the file and download retains the original attachment name": [
+    "عرض الاستديو يفتح الملف والتنزيل يحفظ اسم المرفق الأصلي",
+    "Desktop-Studio zeigt die Datei und lädt sie unter ihrem Originalnamen herunter"
+  ],
+  "actual Table Visibility dialog reuses card formatting controls, separately persists columns and leaves pinning/order/hidden unchanged in all three languages": [
+    "حوار ظهور الجدول يستخدم أدوات البطاقات ويحفظ تنسيق الأعمدة دون تغيير التثبيت والترتيب والظهور باللغات الثلاث",
+    "Der Dialog zur Tabellensichtbarkeit nutzt Kartenformatierung, speichert Spalten separat und lässt Fixierung, Reihenfolge und Sichtbarkeit in drei Sprachen unverändert"
+  ],
+  "operations table visibility uses its independent text styles and never styles action-only controls": [
+    "تنسيق نص جدول العمليات مستقل ولا يطبق على عناصر العمليات وحدها",
+    "Die Operationstabelle hat unabhängige Textstile und formatiert keine reinen Aktionssteuerelemente"
+  ],
+  "actual TableView styles name/property/description cells but not headers or fixed actions": [
+    "الجدول ينسق خلايا الاسم والخاصية والوصف دون الرأس أو العمليات الثابتة",
+    "Tabellenansicht formatiert Namens-, Eigenschafts- und Beschreibungszellen, nicht Kopfzeilen oder feste Aktionen"
+  ],
+  "formats survive column normalization, hidden fields, portable settings, remapping and saved view validation": [
+    "تنسيقات الأعمدة تبقى بعد التطبيع والإخفاء ونقل الإعدادات والتحقق من العروض",
+    "Formate bleiben bei Normalisierung, Ausblenden, übertragbaren Einstellungen, Zuordnung und Prüfung gespeicherter Ansichten erhalten"
+  ],
+  "interface tree lists the shared formatting controls under column visibility in Arabic English and German": [
+    "شجرة الواجهات تسرد أدوات التنسيق المشتركة تحت ظهور الأعمدة باللغات الثلاث",
+    "Oberflächenbaum führt die gemeinsamen Formatierungsoptionen unter Spaltensichtbarkeit in drei Sprachen auf"
+  ],
+  "a blank canonical property can display and search language-specific meanings without a German value": [
+    "خاصية بقيمة أصلية فارغة تعرض معاني اللغات وتقبل البحث فيها دون قيمة ألمانية",
+    "Leere kanonische Eigenschaft zeigt und durchsucht sprachspezifische Bedeutungen ohne deutschen Wert"
+  ],
+  "operation groups format the source table and four card faces independently using shared controls": [
+    "تنسيق جدول المصدر وأوجه البطاقات الأربعة مستقلاً من جدول العمليات",
+    "Operationen formatieren Quelltabelle und vier Kartenflächen unabhängig"
+  ],
+  "list presentation preserves literal middle dots and separates true values and line breaks without changing default text": [
+    "عرض القوائم يحافظ على النقاط الوسطية ويفصل القيم والأسطر دون تغيير العرض الافتراضي",
+    "Listendarstellung bewahrt Mittelpunkte und trennt echte Werte und Zeilen ohne Änderung des Standardtexts"
+  ],
+  "literal replacement respects case, whole words, starts ends and Unicode offsets": [
+    "الاستبدال المباشر يحترم الحالة والكلمات الكاملة وحدود النص",
+    "Literales Ersetzen beachtet Großschreibung, Wortgrenzen und Unicode-Positionen"
+  ],
+  "replacement candidate respects selected scope and retains immutable source typed values and answer keys": [
+    "معاينة الاستبدال تحترم النطاق والقيم المقيدة ومفاتيح الإجابات",
+    "Ersetzungsvorschau respektiert Bereich, typisierte Werte und Antwortschlüssel"
+  ],
+  "replacement edits active manual translations without erasing other languages or changing shared outside fields": [
+    "استبدال الترجمة النشطة دون حذف اللغات الأخرى أو تغيير حقول خارج النطاق",
+    "Ersetzung bearbeitet aktive Übersetzungen ohne andere Sprachen oder externe Felder zu verändern"
+  ],
+  "actual search filter closes on preview, highlights exact words, cancel preserves data and confirm is undoable": [
+    "الفلتر يغلق للمعاينة مع تمييز النص والإلغاء والتراجع عن التأكيد",
+    "Suchfilter schließt bei Vorschau, markiert Text und ermöglicht Abbruch und Rückgängig"
+  ],
+  "formatting and links are separate from original plain text; only selected substring becomes link": [
+    "تنسيق النص والرابط المحدد دون تغيير القيمة الأصلية",
+    "Formatierung und Links getrennt vom Originaltext; nur die Auswahl wird verlinkt"
+  ],
+  "unsafe URLs and style values never render; stale formatting is ignored": [
+    "رفض الروابط والتنسيقات غير الآمنة وتجاهل التنسيق القديم",
+    "Unsichere URLs und Stile werden nicht angezeigt; veraltete Formatierung wird ignoriert"
+  ],
+  "native JSON export/validation retains text formatting and multiple values without altering plain fields": [
+    "حفظ التنسيق والقيم المتعددة في JSON دون تغيير النص",
+    "JSON erhält Formatierung und Mehrfachwerte bei unverändertem Klartext"
+  ],
+  "plain text edits remap untouched spans and don't apply a stale link to replacement text": [
+    "إزاحة التنسيق مع النص دون ربط النص المستبدل برابط قديم",
+    "Textänderungen verschieben Formatierung ohne alte Links auf Ersatztext"
+  ],
+  "rich editor and field controls share the horizontal alignment glyphs, mirrored by the shared RTL selector": [
+    "أيقونات المحاذاة الأفقية مشتركة في المحرر والحقول مع عكسها في العربية",
+    "Gemeinsame Symbole für horizontale Ausrichtung mit RTL-Spiegelung"
+  ],
+  "rich editor uses shared dialog action gap and viewport-constrained flexible panes": [
+    "تباعد مشترك لأزرار الحوار ومساحات تحرير مرنة ضمن الشاشة",
+    "Gemeinsamer Dialogabstand und flexible Editorflächen im Ansichtsfenster"
+  ],
+  "value presence works for every filter type and across multiple values, ignoring stale comparison criteria": [
+    "الفلترة على وجود قيمة لكل الأنواع والقيم المتعددة دون شروط مقارنة قديمة",
+    "Wertvorhandenheit für alle Filtertypen und Mehrfachwerte ohne veraltete Kriterien"
+  ],
+  "presence buttons render explicit labels on all filter types in Arabic English and German": [
+    "أزرار وجود القيمة تظهر بوضوح في كل أنواع الفلاتر واللغات الثلاث",
+    "Explizite Wertvorhandenheits-Schaltflächen für alle Filtertypen in drei Sprachen"
+  ],
+  "link type stores an optional caption separately from the safe URL and rejects unsafe or duplicate targets": [
+    "نمط الرابط يحفظ نص العرض والعنوان الآمن ويرفض الروابط غير الآمنة والمكررة",
+    "Linktyp speichert Anzeigetext und sichere URL und weist unsichere oder doppelte Ziele ab"
+  ],
+  "link values survive native JSON and localized export and appear as real hyperlinks in Excel": [
+    "حفظ الروابط في JSON والتصدير وظهورها كروابط حقيقية في Excel",
+    "Linkwerte bleiben in JSON und Export erhalten und erscheinen als echte Excel-Hyperlinks"
+  ],
+  "new standalone link property saves without requiring an address until a value is supplied": [
+    "حفظ خاصية رابط اختيارية فارغة والتحقق عند إدخال قيمة فقط",
+    "Optionale Link-Eigenschaft ohne Adresse speichern und nur eingegebene Werte prüfen"
+  ],
+  "shared tree default is validated and initializes only missing personal presentation values": [
+    "التحقق من العرض الافتراضي المشترك دون تجاوز الإعدادات الشخصية",
+    "Gemeinsame Baumstandardansicht validieren und persönliche Einstellungen respektieren"
+  ],
+  "owner can save a default from the saved views dialog while ordinary personal saves stay private": [
+    "حفظ عرض افتراضي من حوار العروض مع إبقاء العروض الشخصية خاصة",
+    "Baumstandard im Dialog speichern und persönliche Ansichten privat halten"
+  ],
+  "external links deduplicate provider identities and preserve arbitrary links": [
+    "منع تكرار الروابط المكافئة وحفظ الروابط العامة",
+    "Externe Linkidentitäten deduplizieren und allgemeine Links erhalten"
+  ],
+  "metadata retrieval is limited to fixed provider endpoints and sanitized text": [
+    "حصر جلب المعلومات بالمزودات الثابتة وتنقية النص",
+    "Metadatenabruf nur über festgelegte Anbieter und bereinigten Text"
+  ],
+  "external links use the normal validated import and skip existing links without changing data": [
+    "استيراد الروابط بفحص السلامة وتجاوز الروابط الموجودة",
+    "Externe Links sicher importieren und vorhandene Links unverändert lassen"
+  ],
+  "automatic link classification matches multilingual topics and preserves unknown links": [
+    "تصنيف الروابط حسب الموضوع بعدة لغات وعزل المجهول",
+    "Mehrsprachige Linkkategorisierung und unbekannte Links"
+  ],
+  "automatic classification reuses the most specific existing category without editing its contents": [
+    "إعادة استخدام الصنف القائم الأكثر تحديداً دون تعديله",
+    "Genaueste vorhandene Kategorie ohne Änderungen wiederverwenden"
+  ],
+  "Google source connection is disabled without complete configuration and uses restricted scopes with PKCE": [
+    "الربط معطل دون إعداد كامل وصلاحيات محدودة مع PKCE",
+    "Google-Verbindung ohne vollständige Konfiguration deaktiviert; begrenzte Rechte mit PKCE"
+  ],
+  "Google refresh tokens are encrypted and bound to the owner and purpose": [
+    "تشفير رمز التجديد وربطه بالمالك والغرض",
+    "Aktualisierungstoken verschlüsselt und an Eigentümer und Zweck gebunden"
+  ],
+  "Google OAuth rejects and revokes an unexpected scope grant": [
+    "رفض وإبطال صلاحيات Google غير المتوقعة",
+    "Unerwartete Google-Berechtigungen ablehnen und widerrufen"
+  ],
+  "Google read-only previews fetch only whitelisted metadata and preserve folder relationships": [
+    "معاينة بيانات Google الوصفية فقط وحفظ علاقات المجلدات",
+    "Google-Vorschau nur mit erlaubten Metadaten und Ordnerbeziehungen"
+  ],
+  "external links use a full-width stacked text field and move help into import information": [
+    "حقل الروابط بعرض الحوار ونقل الشرح إلى معلومات الاستيراد",
+    "Linkfeld in Dialogbreite; Hinweise in Importinformationen"
+  ],
+  "classification trial requires administrator and fresh explicit consent; key alone enables no other paid AI": [
+    "التصنيف التجريبي يتطلب مديراً وموافقة صريحة جديدة ولا يفعّل المفتاح خدمات مدفوعة أخرى",
+    "Testkategorisierung erfordert Administrator und neue ausdrückliche Zustimmung; der Schlüssel aktiviert keine anderen kostenpflichtigen KI-Funktionen"
+  ],
+  "shared bounded JSON reader preserves byte limits, strict UTF-8, cancellation and legacy export": [
+    "قارئ JSON المشترك يحافظ على حدود البايتات والتحقق الصارم من UTF-8 والإلغاء والتصدير السابق",
+    "Gemeinsamer JSON-Leser bewahrt Bytegrenzen, striktes UTF-8, Abbruch und bisherigen Export"
+  ],
+  "assistant enforces the existing transport size after authentication and preserves large local plans": [
+    "المساعد يفرض حد حجم الطلب الحالي بعد المصادقة ويحافظ على الخطط المحلية الكبيرة",
+    "Assistent erzwingt die bestehende Anfragengröße nach Authentifizierung und erhält große lokale Pläne"
+  ],
+  "semantic provider payload is bounded metadata only and validates indexed category paths and refusal": [
+    "طلب التصنيف يقتصر على البيانات الوصفية المحدودة ويفحص المسارات المفهرسة والرفض",
+    "Kategorisierungsanfrage enthält nur begrenzte Metadaten und prüft indizierte Pfade sowie Ablehnungen"
+  ],
+  "classification reserves the global trial budget atomically and enforces the hourly account limit": [
+    "التصنيف يحجز الميزانية التجريبية العامة ذرياً ويفرض الحد الساعي للحساب",
+    "Kategorisierung reserviert das globale Testbudget atomar und erzwingt das stündliche Kontolimit"
+  ],
+  "semantic paths select relative unambiguous categories and preserve existing tree contents and deduplicate links": [
+    "مسارات التصنيف تختار الأصناف النسبية غير الملتبسة وتحفظ محتوى الشجرة وتمنع الروابط المكررة",
+    "Semantische Pfade wählen eindeutige relative Kategorien, bewahren Bauminhalte und deduplizieren Links"
+  ],
+  "semantic preview falls back locally after an unavailable or malformed response without repeated paid requests": [
+    "معاينة التصنيف ترجع إلى الطريقة المحلية بعد تعذر الاستجابة أو فسادها دون تكرار الطلبات المدفوعة",
+    "Semantische Vorschau fällt bei nicht verfügbarer oder fehlerhafter Antwort lokal zurück, ohne kostenpflichtige Wiederholungen"
+  ],
+  "actual import dialog makes semantic classification opt in each time in all supported languages": [
+    "حوار الاستيراد الفعلي يطلب اختيار التصنيف الذكي في كل مرة وبكل اللغات",
+    "Der tatsächliche Importdialog verlangt die Zustimmung zur intelligenten Kategorisierung jedes Mal in allen Sprachen"
+  ],
+  "existing import workflow previews AI proposals before any insertion or save": [
+    "مسار الاستيراد الحالي يعاين اقتراحات الذكاء الاصطناعي قبل الإدراج أو الحفظ",
+    "Bestehender Importablauf zeigt KI-Vorschläge vor dem Einfügen oder Speichern als Vorschau"
+  ],
+  "native shared media retains original bytes and uses the existing confirmed import pipeline": [
+    "الاحتفاظ بملفات الوسائط المشاركة الأصلية واستيرادها بعد التأكيد",
+    "Geteilte Originalmedien behalten und erst nach Bestätigung importieren"
+  ],
+  "native sharing opens the normal import dialog without fetching; a shared file is read only on preview": [
+    "المشاركة تفتح الاستيراد المعتاد دون جلب أو رفع، وتقرأ الملف فقط عند المعاينة",
+    "Teilen öffnet normalen Import ohne Abruf oder Upload; Datei erst in Vorschau lesen"
+  ],
+  "native media batches route mixed documents separately, preserve selected bytes and enforce limits before upload": [
+    "معالجة ملفات الوسائط دفعة واحدة، مع فصل مستندات البيانات وحفظ البايتات والحدود دون رفع مبكر",
+    "Medien gemeinsam prüfen, Datendokumente getrennt verarbeiten; Originalbytes und Grenzen vor dem Upload erhalten"
+  ],
+  "shared Android images appear together in the actual import dialog; skip and rename before one confirmed insertion": [
+    "تظهر صور أندرويد المشاركة في حوار واحد مع تخطي وتسمية وتأكيد إدراج واحد",
+    "Geteilte Android-Bilder im gemeinsamen Dialog überspringen, umbenennen und einmalig einfügen"
+  ],
+  "external reconciliation deduplicates canonical identity and preserves exact arbitrary URL query and fragment": [
+    "مطابقة المعرفات ومنع تكرار الروابط مع حفظ الاستعلامات والأجزاء الأصلية",
+    "Exakte Identitäten und Links ohne Verlust von Abfrage oder Fragment deduplizieren"
+  ],
+  "external reconciliation never archives missing items, partial results, failed reads or unsupported tombstones": [
+    "عدم أرشفة العناصر الغائبة أو نتائج الفحص الناقصة أو الفاشلة أو غير المؤكدة",
+    "Keine Archivierung bei fehlenden Einträgen, Teilabfragen, Lesefehlern oder unbelegtem Status"
+  ],
+  "external archive requires current source scope and intact managed node rather than a manual link or title": [
+    "لا أرشفة إلا ضمن المصدر الصحيح وعقدة مرتبطة سليمة لا بالعنوان أو الرابط اليدوي",
+    "Archivierung nur bei passender Quelle und intakter Zuordnung, nicht nach Titel oder manuellem Link"
+  ],
+  "external archive is a preview and reversible exact node movement, preserving manually edited values and deduplication": [
+    "معاينة الأرشفة ونقل قابل للتراجع مع حفظ التعديلات اليدوية ومنع التكرار",
+    "Archivvorschau und umkehrbare Knotenverschiebung ohne Verlust manueller Werte oder Duplikate"
+  ],
+  "external archive refuses ambiguous duplicate bindings, name collisions, missing archive and nonleaf nodes": [
+    "رفض الأرشفة عند التباس الربط أو تعارض الاسم أو عدم وجود الأرشيف أو أبناء العقدة",
+    "Keine Archivierung bei mehrdeutiger Zuordnung, Namenskonflikten, fehlendem Archiv oder Unterknoten"
+  ],
+  "reconciliation rejects locally modified previews and inconsistent complete snapshots": [
+    "رفض المعاينات المعدلة واللقطات المتعارضة",
+    "Manipulierte Vorschauen und widersprüchliche Momentaufnahmen ablehnen"
+  ],
+  "authorized Google page snapshots deduplicate exact records and never infer inactivity": [
+    "إزالة تكرار سجلات صفحات Google المصرح بها دون استنتاج التعطيل من الغياب",
+    "Exakte Datensätze autorisierter Google-Seiten ohne abgeleitete Inaktivität deduplizieren"
+  ],
+  "AI assistant and classification share one atomic budget and hourly gate; assistant only returns scoped proposals": [
+    "يشترك المساعد والتصنيف في ميزانية ذرية وحد طلبات موحد مع مقترحات محددة بالفرع",
+    "KI-Assistent und Kategorisierung teilen atomares Budget und Anfragelimit; Vorschläge bleiben im Zweig"
+  ],
+  "AI assistant requires fresh consent and explicit preview confirmation without committing on request or cancel": [
+    "موافقة جديدة ومعاينة مؤكدة للمساعد دون تعديل عند الطلب أو الإلغاء",
+    "Neue Zustimmung und explizite Vorschaufreigabe ohne Änderung bei Anfrage oder Abbruch"
+  ],
+  "AI assistant shows localized trial consent and blocks preview until opted in": [
+    "يعرض المساعد الموافقة المحلية ويمنع المعاينة قبل الموافقة",
+    "KI-Assistent zeigt lokalisierte Zustimmung und blockiert Vorschau bis zur Freigabe"
+  ],
+  "AI assistant creates root nodes and earlier-add child hierarchies using only reserved aliases": [
+    "إنشاء عقد الجذر وأبنائها باستخدام معرفات مؤقتة محجوزة والتحقق من ترتيبها",
+    "KI-Assistent erstellt Wurzelknoten und Kindhierarchien nur mit reservierten Aliasen"
+  ],
+  "source library preview is read only, adopts own localized folder, creates private source trees and avoids repeats": [
+    "معاينة المصادر دون تعديل واعتماد المجلد المحلي ومنع تكرار الأشجار الخاصة",
+    "Quellenvorschau ohne Änderungen, eigenen Ordner übernehmen und private Quellbäume nicht duplizieren"
+  ],
+  "source library append preserves IDs and fails closed on stale preview or another owner's token": [
+    "إضافة روابط مع حفظ المعرفات ورفض المعاينة القديمة أو موافقة مالك آخر",
+    "Links hinzufügen, IDs erhalten und veraltete Vorschau oder fremdes Token ablehnen"
+  ],
+  "source library requires explicit folder choice when names collide and creates nothing on conflict": [
+    "اختيار صريح للمجلد عند تشابه الأسماء دون إنشاء أي بيانات عند التعارض",
+    "Bei Namenskonflikten explizite Ordnerauswahl erzwingen und keine Daten anlegen"
+  ],
+  "source library creates a localized folder only on confirmation and groups generic host aliases": [
+    "تشكيل مجلد مترجم بعد التأكيد فقط وتجميع روابط المضيف نفسه",
+    "Übersetzten Ordner erst nach Bestätigung erstellen und Hostvarianten gruppieren"
+  ],
+  "AI assistant creates typed property fields and separate AR EN DE variants without modifying names or existing data": [
+    "إنشاء خصائص معرفة النوع وترجمات منفصلة دون تغيير الأسماء والبيانات السابقة",
+    "KI-Assistent erstellt typisierte Eigenschaften und separate AR EN DE Varianten ohne bestehende Daten zu ändern"
+  ],
+  "progressive classification previews only imported unclassified links and creates categories for shared topics": [
+    "معاينة إعادة تصنيف الروابط المستوردة غير المصنفة وإنشاء أصناف للمجموعات فقط",
+    "Vorschau nur für importierte nicht kategorisierte Links und Kategorien für gemeinsame Themen"
+  ],
+  "progressive classification rejects tampered previews and leaves conflicting, archived or singleton groups unchanged": [
+    "رفض المعاينات المعدلة والإبقاء على الروابط المتعارضة والمؤرشفة والمنفردة",
+    "Manipulierte Vorschauen ablehnen und Konflikte, archivierte und einzelne Links unverändert lassen"
+  ],
+  "progressive classification shows explicit localized path preview and only confirms on a separate action": [
+    "معاينة مسارات التصنيف باللغات الثلاث والتأكيد الصريح في خطوة منفصلة",
+    "Lokalisierte Pfadvorschau und explizite Bestätigung in einem getrennten Schritt"
+  ],
+  "Google selected import is positive-only with exact URLs and a known folder path": [
+    "استيراد عناصر Google المحددة فقط مع الروابط الأصلية ومسار المجلد المعروف",
+    "Nur ausgewählte Google-Elemente mit exakten URLs und bekanntem Ordnerpfad importieren"
+  ],
+  "Google metadata selection previews and appends privately without merging homonymous folders or altering previous items": [
+    "معاينة وإضافة بيانات Google الخاصة دون دمج المجلدات المتشابهة أو تعديل البيانات القديمة",
+    "Private Google-Metadaten vorprüfen und ergänzen ohne gleichnamige Ordner zusammenzuführen oder alte Inhalte zu verändern"
+  ],
+  "Google sources dialog requires explicit row selection before local import preview": [
+    "يتطلب حوار مصادر Google تحديد العناصر صراحة قبل معاينة الاستيراد المحلي",
+    "Der Google-Quellendialog verlangt eine explizite Auswahl vor der lokalen Importvorschau"
+  ],
+  "Prepared Google links use the shared preview and confirmation flow with private-only local imports": [
+    "تستخدم روابط Google المجهزة مسار المعاينة والتأكيد المشترك مع استيراد محلي خاص فقط",
+    "Vorbereitete Google-Links nutzen gemeinsame Vorschau und Bestätigung nur für private lokale Importe"
+  ],
+  "assistant management clears whole tree contents or branch descendants only with explicit scope and preserves definitions": [
+    "حذف محتويات الشجرة أو الفرع بطلب صريح مع إبقاء تعريفات الخصائص",
+    "Baum- oder Zweiginhalte nur im ausdrücklich gewählten Bereich löschen"
+  ],
+  "assistant management uses ordinary schema deletion and safely clears values without corrupting unrelated data or dependencies": [
+    "حذف تعريفات الخصائص ومسح القيم مع حماية البيانات والتبعيات",
+    "Eigenschaftsdefinitionen und Werte unter Schutz der Abhängigkeiten löschen"
+  ],
+  "assistant management server verifies ownership and intent, sends no provider request, and returns a read-only proposal": [
+    "فحص ملكية ونية الحذف دون إرسال طلب ذكاء وبدون تعديل الخادم",
+    "Eigentum und Absicht prüfen; kein KI-Aufruf oder Serveränderung"
+  ],
+  "assistant management preview permits large-tree clear without sending node data; cancel and stale confirmation never commit": [
+    "معاينة حذف شجرة كبيرة دون إرسال العقد ورفض الإلغاء والمعاينات القديمة",
+    "Vorschau großer Baumlöschung ohne Knotendaten; Abbruch und veraltete Vorschau bleiben ohne Änderung"
+  ],
+  "assistant destructive preview is explicit and localized with counts and separate confirmation": [
+    "معاينة حذف صريحة ومترجمة مع الأعداد وتأكيد منفصل",
+    "Explizite lokalisierte Löschvorschau mit Anzahl und getrennter Bestätigung"
+  ],
+  "Assistant structure creates renames assigns and removes levels with stable IDs and untouched data": [
+    "ينشئ المساعد المستويات ويعيد تسميتها ويسندها ويحذفها مع حفظ المعرفات والبيانات الأخرى",
+    "Assistent erstellt, benennt um, weist zu und entfernt Ebenen ohne andere Daten zu ändern"
+  ],
+  "Assistant structure rejects built-in level changes used levels property dependencies and unsafe assignments": [
+    "يرفض المساعد تعديل المستويات الأساسية أو حذف مستوى مستخدم أو تعييناً غير صالح",
+    "Assistent schützt Basisebenen und lehnt verwendete oder ungültig zugewiesene Ebenen ab"
+  ],
+  "Assistant structure creates manages and clears typed parent relations and allowed lists explicitly": [
+    "ينشئ المساعد العلاقات المحددة النوع ويديرها ويمحوها والقوائم المسموحة صراحة",
+    "Assistent erstellt, verwaltet und entfernt typisierte Beziehungen und erlaubte Listen explizit"
+  ],
+  "Assistant structure refuses invalid relationship constraints and cannot write outside the selected branch": [
+    "يرفض المساعد قيود العلاقات المخالفة ولا يكتب خارج الفرع المحدد",
+    "Assistent lehnt ungültige Beziehungsregeln ab und bleibt im ausgewählten Zweig"
+  ],
+  "Assistant structure manages shortcut references without deleting or overwriting originals": [
+    "يدير المساعد مراجع الاختصارات دون حذف العقد الأصلية أو استبدالها",
+    "Assistent verwaltet Knotenreferenzen ohne Originale zu löschen oder zu überschreiben"
+  ],
+  "Assistant structured provider aliases add edit and delete levels relations and shortcuts without exposing real IDs": [
+    "إضافة وتعديل وحذف المستويات والعلاقات والاختصارات بمعرفات مؤقتة دون كشف المعرفات الحقيقية",
+    "Ebenen, Beziehungen und Verknüpfungen mit temporären Aliasen ohne echte IDs verwalten"
+  ],
+  "Assistant structure preview confirms one combined editor commit and rejects stale structural revision": [
+    "معاينة بنيوية وتأكيد تعديل محرر موحد مع رفض المراجعة القديمة",
+    "Strukturvorschau mit atomarer Editoränderung und Ablehnung veralteter Revision"
+  ],
+  "Assistant creates typed URL properties using only request-local address aliases and preserves display labels": [
+    "إنشاء خصائص الروابط باستخدام معرفات مؤقتة للروابط المدخلة وحفظ تسميات العرض",
+    "URL-Eigenschaften nur mit anfragelokalen Aliasen und Anzeigetexten erstellen"
+  ],
+  "Assistant edits existing property definitions using stable aliases and refuses type or option changes that lose existing values": [
+    "تعديل تعريفات الخصائص بالمعرفات الثابتة ورفض الأنواع والخيارات التي تفقد القيم",
+    "Eigenschaftsdefinitionen mit stabilen Aliasen bearbeiten und wertvernichtende Typ- oder Optionsänderungen ablehnen"
+  ],
+  "Assistant URL aliases populate category and new item links and reject incomplete or ambiguous model plans": [
+    "تعبئة رابط الصنف والعنصر بمعرف مؤقت ورفض الخطة الناقصة أو الملتبسة",
+    "URL-Aliase für Kategorien und neue Elemente nutzen und unvollständige oder mehrdeutige Pläne ablehnen"
+  ],
+  "Google sync profiles bind an exact private source tree and refresh only explicit provider-positive previews": [
+    "يربط ملف تحديث Google شجرة خاصة محددة ويعاين فقط سجلات المصدر الموجودة صراحة",
+    "Google-Aktualisierungsprofile binden einen konkreten privaten Baum und prüfen nur bestätigte vorhandene Quelldaten"
+  ],
+  "Google sync rejects paused stale shared expired and raced previews without losing nodes": [
+    "يرفض تحديث Google المعاينات المتوقفة أو القديمة أو المشتركة أو المنتهية أو المتعارضة دون فقد العقد",
+    "Google-Aktualisierung lehnt pausierte, veraltete, geteilte, abgelaufene und konkurrierende Vorschauen ohne Knotenverlust ab"
+  ],
+  "Google reconnect never silently rebinds previous profiles and provider failure is not deletion evidence": [
+    "لا يعيد ربط Google الملفات السابقة تلقائياً ولا يعد فشل المزود دليلاً على الحذف",
+    "Google-Neuverbindung bindet alte Profile nie automatisch um; Anbieterfehler sind kein Löschbeleg"
+  ],
+  "Google sync schema migration preserves legacy connections for lazy generation assignment": [
+    "يحفظ ترحيل Google الاتصالات السابقة لتعيين هوية ثابتة عند أول استخدام",
+    "Google-Schemamigration erhält bestehende Verbindungen für die spätere einmalige Generationszuweisung"
+  ],
+  "Google sync dialog exposes enable pause and manual refresh with a separate confirmation in three languages": [
+    "يعرض حوار Google التفعيل والإيقاف والتحديث اليدوي مع تأكيد منفصل بثلاث لغات",
+    "Google-Dialog zeigt Aktivieren, Pausieren und manuelle Aktualisierung mit separater Bestätigung in drei Sprachen"
+  ],
+  "Owner-only scheduled Google checks require explicit opt-in and retain one private pending preview until review": [
+    "يتطلب فحص Google المجدول موافقة المالك ويحتفظ بمعاينة خاصة واحدة حتى مراجعتها",
+    "Geplante Google-Prüfungen erfordern die ausdrückliche Zustimmung des Eigentümers und behalten eine private Vorschau bis zur Prüfung"
+  ],
+  "Scheduled Google lease blocks concurrent calls and stopping the schedule invalidates a late read": [
+    "يمنع قفل فحص Google المجدول التزامن ويلغي إيقاف الجدولة نتيجة القراءة المتأخرة",
+    "Sperre verhindert gleichzeitige Google-Prüfungen; Abschalten des Plans macht verspätetes Ergebnis ungültig"
+  ],
+  "Scheduled Google checks discard expired previews and provider failures without deleting tree nodes": [
+    "يتعامل فحص Google المجدول مع انتهاء المعاينات وفشل المزود دون حذف العقد",
+    "Geplante Google-Prüfungen verwerfen abgelaufene Vorschauen und Anbieterfehler ohne Knoten zu löschen"
+  ],
+  "Google schedule migration leaves existing profiles opted out without backfill": [
+    "يترك ترحيل جدولة Google ملفات التحديث الحالية غير مفعلة دون تعبئة سابقة",
+    "Google-Zeitplanmigration lässt bestehende Profile ohne Nachbefüllung deaktiviert"
+  ],
+  "User playlist exports accept only documented video IDs and deduplicate existing links": [
+    "استيراد معرفات فيديوهات القوائم الموثقة ومنع تكرار الروابط",
+    "Playlist-Export mit dokumentierten Video-IDs und Duplikatschutz"
+  ],
+  "TikTok exports isolate only likes and favourites and fail closed for foreign or ambiguous records": [
+    "عزل إعجابات ومفضّلات تيك توك ورفض السجلات الغريبة والملتبسة",
+    "TikTok-Export isoliert Likes und Favoriten und lehnt fremde oder mehrdeutige Einträge ab"
+  ],
+  "User source export limits reject oversized unsupported or overfull files without reading them": [
+    "منع الملفات الكبيرة أو الصيغ غير المدعومة وتطبيق حدود الروابط",
+    "Datei- und Linkgrenzen für Quellenexporte durchsetzen"
+  ],
+  "User source export UI previews only parsed canonical links privately in three languages": [
+    "معاينة الروابط المستخرجة فقط بشكل خاص باللغات الثلاث",
+    "Nur extrahierte kanonische Links privat in drei Sprachen prüfen"
+  ],
+  "Google compliance gate defaults closed despite credentials and preserves cleanup": [
+    "إيقاف Google افتراضياً حتى مع بيانات الاعتماد مع إمكان إلغاء الربط",
+    "Google bleibt trotz Zugangsdaten gesperrt; Aufräumen bleibt möglich"
+  ],
+  "Personal Mode one-shot likes preview is default-off, owner/session scoped, bounded and revoked before display": [
+    "معاينة الإعجابات الشخصية لمرة واحدة متوقفة افتراضياً ومقيدة بالمالك والجلسة مع إلغاء الإذن قبل العرض",
+    "Einmalige persönliche Like-Vorschau standardmäßig aus, an Eigentümer und Sitzung gebunden, Widerruf vor Anzeige"
+  ],
+  "Personal preview uses online tokens only and errors cannot disclose metadata before revocation": [
+    "المعاينة الشخصية تستخدم إذناً آنياً فقط ولا تعرض البيانات عند تعذر إلغاء الإذن",
+    "Persönliche Vorschau verwendet nur Online-Token und zeigt bei unklarem Widerruf keine Metadaten"
+  ],
+  "Personal preview UI starts only on explicit click while sync is paused, and blocks native webviews": [
+    "المعاينة الشخصية تبدأ بطلب صريح فقط مع إيقاف المزامنة ومنع متصفح التطبيق المضمن",
+    "Persönliche Vorschau startet nur nach ausdrücklichem Klick bei pausierter Synchronisation und sperrt eingebettete WebViews"
+  ],
+  "Duplicate archive scans exact identities including archived paths and moves only explicitly selected leaves": [
+    "مطابقة الروابط الدقيقة مع الأرشيف ونقل النسخ المختارة فقط",
+    "Exakte Linkduplikate einschließlich Archivpfade erkennen und nur ausgewählte Blätter verschieben"
+  ],
+  "Duplicate archive creates a localized root only on confirmed preview and rejects stale tampered or foreign actions": [
+    "إنشاء أرشيف مترجم عند اعتماد المعاينة فقط ورفض الطلبات المتغيرة أو الخارجية",
+    "Lokales Archiv nur nach Bestätigung erstellen und veraltete, manipulierte oder fremde Aktionen ablehnen"
+  ],
+  "Duplicate archive blocks conflicting destinations, keeps multi-link items and never rounds generic URL identity": [
+    "رفض تعارض الأرشيف وحماية العناصر متعددة الروابط والحفاظ على معرّف الرابط العام",
+    "Archivkonflikte abweisen, Mehrfachlinks schützen und generische URL-Identität beibehalten"
+  ],
+  "Duplicate archive panel requires separate keeper selection, preview and local commit in three languages": [
+    "تحديد الأصل ومعاينة ثم تطبيق محلي باللغات الثلاث",
+    "Originalauswahl, Vorschau und lokale Übernahme getrennt in drei Sprachen"
+  ],
+  "Public metadata endpoint fails closed without separate explicit readiness": [
+    "توقف نقطة جلب المعلومات العامة دون جاهزية صريحة منفصلة",
+    "Öffentliche Metadaten-Endstelle bleibt ohne ausdrückliche separate Freigabe gesperrt"
+  ],
+  "Manual title and optional description remain independent from provider metadata": [
+    "العنوان اليدوي والوصف الاختياري مستقلان عن معلومات المزود",
+    "Manueller Titel und optionale Beschreibung bleiben unabhängig von Anbietermetadaten"
+  ],
+  "draft lifecycle distinguishes reversible tree and ancestor-folder archive from deletion": [
+    "تمييز أرشفة الشجرة أو مجلدها القابلة للاستعادة عن حذفها النهائي",
+    "Baum- und übergeordnete Ordnerarchivierung vom endgültigen Löschen unterscheiden"
+  ],
+  "only successful owner hard deletion records durable receipts, including meta-tree changes": [
+    "إثبات الحذف النهائي الناجح للمالك فقط بما فيه تعديل شجرة الإدارة",
+    "Dauerhafter Beleg nur bei erfolgreicher endgültiger Löschung durch den Eigentümer, auch im Verwaltungsbaum"
+  ],
+  "draft status requests are bounded and strictly owner-scoped; projections use their source": [
+    "طلبات حالة المسودات محدودة ومقيّدة بالمالك؛ الإسقاطات تتبع مصدرها",
+    "Begrenzte Entwurfsstatusabfragen nur für den Eigentümer; Projektionen folgen ihrer Quelle"
+  ],
+  "progressive classification learns a custom category from two independent local notes and doesn't guess from one": [
+    "استنتاج صنف مخصص من ملاحظات رابطين مستقلين دون التخمين من رابط واحد",
+    "Eigene Kategorie aus zwei unabhängigen lokalen Notizen ableiten, nicht aus einer"
+  ],
+  "progressive classification grows a nested topic only when multiple new links share it": [
+    "إنشاء صنف فرعي عند اشتراك عدة روابط جديدة في الموضوع",
+    "Unterkategorie nur bei mehreren neuen Links mit gemeinsamem Thema"
+  ],
+  "native share permits first-login preview but never crosses an authenticated account boundary": [
+    "تسمح المشاركة بمعاينة تسجيل الدخول الأول ولا تعبر حدود الحسابات",
+    "Native Freigabe erlaubt Vorschau nach Erstanmeldung, aber keinen Kontowechsel"
+  ],
+  "outline formatting groups the four icon-led operations with accessible compact controls": [
+    "يجمع تنسيق الشجرة العمليات الأربع الحالية بأيقونات وعناصر تحكم مدمجة يسهل الوصول إليها",
+    "Baumformatierung gruppiert die vier vorhandenen Aktionen mit Symbolen und barrierearmen kompakten Steuerelementen"
+  ],
+  "complete stored image path ZIP: 2,240 exact targets, bounded slices, no generic limit change": [
+    "استيراد ZIP صور كامل: مطابقة 2240 عقدة مع قراءة محدودة دون تغيير حدود الاستيراد العام",
+    "Vollständiges Bild-ZIP: 2240 exakte Ziele, begrenzte Dateiausschnitte, unveränderte allgemeine Limits"
+  ],
+  "stored image path ZIP fails closed on malformed paths, unmatched nodes and corrupt or nonimage bytes": [
+    "رفض ZIP الصور عند وجود مسارات غير صالحة أو عقد غير مطابقة أو ملفات تالفة",
+    "Bild-ZIP lehnt ungültige Pfade, nicht zugeordnete Knoten und beschädigte oder bildfremde Dateien ab"
+  ],
+  "actual import dialog previews stored image paths in merge only and adopts all results after confirmation": [
+    "معاينة مسارات الصور في نافذة الاستيراد الفعلية بوضع التكامل فقط واعتماد النتائج بعد التأكيد",
+    "Importdialog zeigt Bildpfade nur beim Zusammenführen und übernimmt nach Bestätigung alle Ergebnisse"
+  ],
+  "real authenticated route: owner-only group administration and no incoming member roster": [
+    "إدارة المجموعة للمالك وعزل قائمة الأعضاء",
+    "Gruppenverwaltung nur für Eigentümer und private Mitgliederliste"
+  ],
+  "route rejects spoofed actors, CSRF, oversized and invalid payloads": [
+    "رفض انتحال الهوية والطلبات المخالفة",
+    "Abwehr gefälschter Akteure, CSRF und ungültiger Anfragen"
+  ],
+  "schema deletion atomically removes scoped field grants; reusing the ID does not revive them": [
+    "إزالة منح الخاصية المحذوفة ذرياً",
+    "Atomare Entfernung veralteter Eigenschaftsrechte"
+  ],
+  "structural rights require explicit whole mode; field creation and deletion cannot silently restore them": [
+    "الصلاحيات البنيوية تتطلب اختيار كامل الشجرة",
+    "Strukturrechte erfordern expliziten Gesamtbaum-Modus"
+  ],
+  "paginated group tree/member lists follow the same privacy policy; all-denied tree hidden": [
+    "صفحات الأشجار والأعضاء تحمي الخصوصية",
+    "Seitennavigation schützt Bäume und Mitgliederlisten"
+  ],
+  "scoped read returns only positive fields, does not expose hidden media, schema, translations, or dependent computed values": [
+    "قراءة الخصائص المسموحة دون تسريب البيانات",
+    "Eingeschränkte Leseansicht schützt verborgene Daten"
+  ],
+  "scoped HTTP edit preserves hidden fields and rejects media forgery, stale revision, revocation and route spoof": [
+    "تعديل الخصائص يحفظ البيانات المخفية ويرفض التزوير",
+    "Eigenschaftsänderung schützt verborgene Daten und blockiert Fälschung"
+  ],
+  "scoped propose/review roundtrip is owner-only and rechecks author policy on approval": [
+    "مراجعة التعديلات المقيّدة مع إعادة تحقق الصلاحيات",
+    "Prüfung eingeschränkter Vorschläge mit erneuter Rechteprüfung"
+  ],
+  "whole group access joins direct precedence without exposing group roster or broadening a scoped grant": [
+    "صلاحيات المجموعة الكامل دون كشف القائمة أو توسيع المنح",
+    "Gesamtgruppenrecht ohne Offenlegung oder unzulässige Ausweitung"
+  ],
+  "whole group task access keeps other group rosters hidden and read-only member cannot mutate assignments": [
+    "حماية أعضاء المجموعات وصلاحيات إسناد المهام",
+    "Schutz der Gruppenlisten und Aufgaben-Zuweisungsrechte"
+  ],
+  "typed patches preserve hidden values and tree identity, handle missing nested fields and collect exact file reference": [
+    "تحديث القيم يحفظ البيانات المخفية وهوية الشجرة",
+    "Typisierte Änderungen bewahren verborgene Werte und Baumidentität"
+  ],
+  "rejects unauthorized writes, forgery, duplicates, invalid typed values, required clearing and computed changes": [
+    "رفض التعديلات غير المسموحة والقيم المخالفة",
+    "Abwehr unzulässiger Änderungen und ungültiger Werte"
+  ],
+  "builtin writes reject structural/unknown fields and require coupled task permission": [
+    "تعديل الحقول المدمجة مع حماية البنية والحقول المترابطة",
+    "Integrierte Felder schützen Struktur und verknüpfte Rechte"
+  ],
+  "permission tree incoming groups expose no roster or owner controls, scope opens separate projection": [
+    "المجموعات الواردة لا تعرض الأعضاء أو أدوات المالك",
+    "Eingehende Gruppen zeigen keine Mitgliederlisten oder Eigentümersteuerung"
+  ],
+  "scoped editor supports four projections and sends only the selected typed field patch": [
+    "العروض الأربعة ترسل تعديل الخاصية المحددة فقط",
+    "Vier Ansichten senden nur die gewählte Eigenschaftsänderung"
+  ],
+  "selection template preserves labels and IDs, prunes empty branches and safely handles cycles": [
+    "قالب الاختيار يحفظ الأسماء والمعرفات ويتعامل مع الفروع الفارغة والدورات",
+    "Auswahlvorlage erhält Namen und IDs, entfernt leere Zweige und behandelt Zyklen"
+  ],
+  "library tree template uses actual folders and language labels, not guessed path separators": [
+    "قالب الأشجار يعتمد المجلدات والتسميات الفعلية",
+    "Baumvorlage nutzt echte Ordner und Sprachbezeichnungen"
+  ],
+  "permissions group entry offers only eligible owned trees in their real folder hierarchy": [
+    "قائمة المجموعة تعرض الأشجار المملوكة المسموحة في مجلداتها",
+    "Gruppenauswahl zeigt nur zulässige eigene Bäume in ihrer Ordnerhierarchie"
+  ],
+  "actual import destination uses same branch scaffold and keeps category-only restrictions": [
+    "وجهة الاستيراد تستخدم القالب الشجري وتحافظ على قيود الأصناف",
+    "Importziel verwendet dieselbe Zweigstruktur und behält Kategorienbeschränkungen"
+  ],
+  "exact old effective roles retained, pending and unverified invitations retain dynamic semantics": [
+    "حفظ الصلاحيات القديمة والدعوات المعلقة وغير الموثقة",
+    "Alte Rechte und ausstehende E-Mail-Einladungen bleiben erhalten"
+  ],
+  "changing a migrated bound group to a scoped matrix cannot revive old broad grants or email fallback": [
+    "تقييد المجموعة المرحّلة لا يعيد تفعيل المنح الواسعة أو البريد",
+    "Eingeschränkte migrierte Gruppe reaktiviert keine alten Vollrechte oder E-Mail-Freigaben"
+  ],
+  "authenticated group management preserves account matching and hides other members/private emails": [
+    "إدارة المجموعات الموثقة تحمي الهوية وخصوصية الأعضاء",
+    "Authentifizierte Gruppenverwaltung schützt Identität und Mitgliederdaten"
+  ],
+  "protected historical grant fails atomically rather than partially migrating": [
+    "رفض الترحيل الجزئي لمنح الشجر المحمي",
+    "Geschützte alte Freigabe verhindert eine Teilmigration"
+  ],
+  "operation matrix applies exact operations, denies raw save and rechecks policy during atomic patch": [
+    "مصفوفة العمليات تمنع الحفظ الخام وتعيد التحقق الذري",
+    "Vorgangsmatrix sperrt Rohspeicherung und prüft Rechte atomar"
+  ],
+  "read consent requests reveal no title/content; owner approves exact policy; revoke and readd cannot reactivate": [
+    "طلبات القراءة لا تكشف المحتوى وعند سحبها لا تعود تلقائياً",
+    "Leseanfragen schützen Inhalte; Widerruf bleibt wirksam"
+  ],
+  "mixed whole-tree structural patches use exact operation modes; proposals revalidate and approve atomically": [
+    "العمليات البنيوية المختلطة والموافقة الذرية على المقترحات",
+    "Gemischte Strukturänderungen und atomare Genehmigung"
+  ],
+  "matrix property overrides are paginated and retired definitions cannot regain a positive grant": [
+    "ترقيم صفحات الاستثناءات ومنع عودة صلاحيات التعريفات المحذوفة",
+    "Paginierte Feldregeln; gelöschte Definitionen erhalten keine alten Rechte"
+  ],
+  "group permission mutations log atomically once per changed tree, with no roster details": [
+    "سجل ذري مرة لكل شجرة متأثرة دون بيانات الأعضاء",
+    "Atomare Rechteprotokollierung pro geändertem Baum ohne Mitgliederdetails"
+  ],
+  "whole mode disables row controls and omits overrides; switching back before save preserves draft": [
+    "وضع كامل الشجرة يعطل الاستثناءات والرجوع قبل الحفظ يصون المسودة",
+    "Vollbaummodus deaktiviert Ausnahmen; Wechsel vor Speichern erhält Entwurf"
+  ],
+  "failed Save leaves dialog open with draft; Cancel does not submit": [
+    "فشل الحفظ يصون المسودة والإلغاء لا يرسل",
+    "Fehlgeschlagene Speicherung erhält Entwurf; Abbruch sendet nichts"
+  ],
+  "member read request reveals no protected identity or content; sends only group and tree IDs, denies duplicate click": [
+    "طلب القراءة دون كشف المحتوى ومنع الضغط المكرر",
+    "Leseanfrage ohne Inhaltsfreigabe und Doppelklick"
+  ],
+  "owner sees filtered requests, approves pending and revokes approved explicitly": [
+    "المالك يراجع الطلبات ويوافق أو يسحب الموافقة",
+    "Eigentümer genehmigt und widerruft ausgewählte Leseanfragen"
+  ],
+  "whole operation modes gate independent direct adds, moves and deletes": [
+    "صلاحيات الإضافة والنقل والحذف منفصلة",
+    "Unabhängige Rechte zum Hinzufügen, Verschieben und Löschen"
+  ],
+  "explicit mixed operations require all grants and leave original snapshot unchanged": [
+    "عمليات مختلطة تتطلب جميع المنح وتحفظ الأصل",
+    "Gemischte Vorgänge erfordern alle Rechte und erhalten den Ausgangsstand"
+  ],
+  "a scoped grant or an unapproved whole read cannot grant structural writes": [
+    "صلاحية جزئية أو قراءة غير معتمدة لا تسمح بتغيير البنية",
+    "Teilrechte oder nicht genehmigter Lesezugriff erlauben keine Strukturänderung"
+  ],
+  "deletion preserves descendants unless explicitly deleted or moved by an authorized edit": [
+    "حفظ الأبناء ما لم يعتمد حذفهم أو نقلهم صراحة",
+    "Unterknoten bleiben ohne explizites Löschen oder Verschieben erhalten"
+  ],
+  "no surviving shortcuts to deleted targets and no automatic copying of their contents": [
+    "منع اختصارات لأهداف محذوفة والنسخ الضمني للمحتوى",
+    "Keine Verknüpfungen zu gelöschten Zielen oder impliziten Kopien"
+  ],
+  "rejects unknown operation, fields, replayed IDs, duplicates, malformed positions and cycles": [
+    "رفض العمليات والحقول والمعرفات والمواضع والدورات المخالفة",
+    "Ungültige Vorgänge, Felder, IDs, Positionen und Zyklen ablehnen"
+  ],
+  "add and reorder within existing branch use displayed order, without changing node properties": [
+    "الإضافة وإعادة الترتيب دون تعديل خصائص العقد",
+    "Hinzufügen und Sortieren ohne Änderung der Knoteneigenschaften"
+  ],
+  "rejects duplicate sibling names, invalid category parent and mixed proposal direct bypass": [
+    "رفض تكرار الأشقاء والأب المخالف وتجاوز الموافقة",
+    "Doppelte Geschwisternamen, ungültige Eltern und Genehmigungsumgehung ablehnen"
+  ],
+  "does not silently alter existing custom or builtin fields": [
+    "عدم تغيير الخصائص الحالية ضمنياً",
+    "Vorhandene Felder nicht implizit ändern"
+  ],
+  "add-only or delete-only cannot reorder surviving mixed-kind siblings": [
+    "صلاحية الإضافة أو الحذف لا تعيد ترتيب الأشقاء تلقائياً",
+    "Nur Hinzufügen oder Löschen erlaubt keine Neusortierung"
+  ],
+  "computed aggregate changes are not silently authorized by a structural operation": [
+    "عدم تخويل النتائج المحسوبة ضمنياً عبر العمليات البنيوية",
+    "Strukturvorgänge erlauben keine impliziten Aggregatänderungen"
+  ],
+  "parent and deletion helpers include only visible nodes, reject implicit descendants and cycles": [
+    "اختيار الآباء والحذف يقتصر على العقد الظاهرة ويرفض الدورات",
+    "Eltern- und Löschauswahl beschränkt sich auf sichtbare Knoten"
+  ],
+  "member deletion UI needs explicit every-descendant check, submits exact proposal endpoint": [
+    "تأكيد صريح لكل ابن قبل طلب الحذف",
+    "Löschvorschlag erfordert explizite Auswahl aller Nachfolger"
+  ],
+  "add-only control sends minimal direct add without a full tree body; no read means no actions": [
+    "إضافة مباشرة ببيانات محددة ولا عمليات دون قراءة",
+    "Minimales direktes Hinzufügen; ohne Leserecht keine Aktionen"
+  ],
+  "matrix field changes derive exact add/edit/delete intent from canonical values": [
+    "تحديد الإضافة والتعديل والحذف من القيم الأصلية",
+    "Art der Feldänderung aus kanonischen Werten ableiten"
+  ],
+  "linked task operations require the mode of every known affected field": [
+    "تغييرات المهام المترابطة تتطلب حقوق كل حقل متأثر",
+    "Verknüpfte Aufgabenfelder erfordern Rechte für alle betroffenen Felder"
+  ],
+  "matrix member field workflow blocks denied delete, proposes edits, then performs independent direct structural add": [
+    "منع الحذف غير المسموح وإرسال التعديل للموافقة وإضافة بنيوية مستقلة",
+    "Nicht erlaubtes Löschen sperren, Änderung vorschlagen und getrennt hinzufügen"
+  ],
+  "tree permissions directs owner to permission groups, never individual grant editing": [
+    "توجيه المالك إلى المجموعات دون منح فردي",
+    "Eigentümer zu Gruppen statt Einzelberechtigungen leiten"
+  ],
+  "incoming pending tree cannot open or fetch protected content; requests read only by explicit click": [
+    "عدم جلب محتوى الشجرة المعلقة وطلب القراءة الصريح",
+    "Geschützte Inhalte bleiben gesperrt; Leseanfrage nur durch Klick"
+  ],
+  "owner opens separate operation matrix and saves all dimensions through group endpoint": [
+    "فتح المالك حوار المصفوفة وحفظ العمليات عبر المجموعة",
+    "Eigentümer öffnet getrennte Matrix und speichert Vorgangsrechte über Gruppe"
+  ],
+  "simplified permission roles faithfully round-trip, and historic mixed/read-gated policies summarize conservatively": [
+    "الأدوار المبسطة تبقى مطابقة والحقوق القديمة المختلطة تُمثّل دون توسيع",
+    "Vereinfachte Rollen bleiben erhalten, alte Mischrechte werden konservativ dargestellt"
+  ],
+  "permission tree metadata shows owner display name and authorized tree scope, never another group roster or count": [
+    "شجرة الصلاحيات تعرض اسم المالك والنطاق المسموح دون كشف أعضاء الآخرين أو عددهم",
+    "Berechtigungsbaum zeigt Eigentümername und zulässigen Umfang, nie fremde Mitglieder oder Anzahl"
+  ],
+  "simple scoped edits permit changing, adding and clearing values only, preserve unrelated historic restrictions on save": [
+    "تعديل الخصائص المقيّد يسمح بتغيير القيم وإضافتها ومسحها مع حفظ القيود السابقة",
+    "Eingeschränkte Bearbeitung erlaubt Wertänderungen bei Erhalt früherer Einschränkungen"
+  ],
+  "hierarchical menu aligns root trees and folders using the same radio-mark and label slots": [
+    "محاذاة أشجار الجذر ومجلداته في القائمة الشجرية المشتركة",
+    "Hierarchische Auswahl richtet Wurzelbäume und Ordner mit denselben Markierungsplätzen aus"
+  ],
+  "shared property permission rows offer only read and two edit modes plus no access in AR/DE/EN; explicit Save preserves inheritance": [
+    "صفوف الخصائص المشتركة تدعم القراءة والتعديل بموافقة أو دونها والمنع في اللغات الثلاث وتحافظ على الوراثة",
+    "Gemeinsame Eigenschaftszeilen bieten Lesen, beide Bearbeitungsarten und Verbot dreisprachig mit Vererbung"
+  ],
+  "mixed legacy matrices do not show false permissions or change on opening, unchanged Save, or unrelated property edits": [
+    "الصلاحيات السابقة المختلطة تبقى دون إظهار أو حفظ صلاحيات غير حقيقية",
+    "Alte Mischrechte werden beim Öffnen, unveränderten Speichern und anderen Änderungen nicht erweitert"
+  ],
+  "mixed inherited policy cannot become whole-tree grant without explicit simple role; selecting one intentionally normalizes": [
+    "لا يتحول النطاق المختلط لكامل الشجرة دون اختيار صريح للصلاحية",
+    "Gemischte Richtlinien werden nur nach expliziter Rollenauswahl zu Vollbaumrechten"
+  ],
+  "property settings groups use the real schema ancestry and bulk role icons affect only value descendants": [
+    "تستخدم مجموعات الخصائص بنية المخطط الصحيحة وتؤثر الأيقونات المجمعة على قيم الأبناء فقط",
+    "Eigenschaftsgruppen folgen dem Schema und Sammelrollen wirken nur auf untergeordnete Werte"
+  ],
+  "permissions is one three-level outline with owner users and scope properties and a separate member editor": [
+    "شجرة الصلاحيات الواحدة بثلاث مستويات وخصائص المالك والمستخدمين والنطاق ومحرر الأعضاء",
+    "Berechtigungsbaum mit drei Ebenen und Eigentümer-, Benutzer- und Umfangsspalten sowie Mitgliedereditor"
+  ],
+  "my permissions dialog no longer loads or renders redundant incoming and outgoing summaries": [
+    "مربع الصلاحيات لا يحمّل ولا يعرض ملخصات الوارد والصادر المكررة",
+    "Berechtigungsdialog lädt und zeigt keine doppelten Übersichten eingehender und erteilter Rechte"
+  ],
+  "asset permission matrix opens directly and closes completely without an intermediate dialog": [
+    "فتح محرر الصلاحيات مباشرة وإغلاقه دون حوار وسيط",
+    "Berechtigungsmatrix direkt öffnen und vollständig schließen"
+  ],
+  "permission asset refresh preserves the current hierarchy and uses a single authorized request": [
+    "تحديث شجرة الصلاحيات بطلب واحد دون إخفاء العقد",
+    "Berechtigungsbaum mit einer Anfrage aktualisieren ohne Knoten auszublenden"
+  ],
+  "permission asset add and node operation forms use level constraints and owner-only commands": [
+    "إضافة عناصر شجرة الصلاحيات وعمليات العقد وفق المستوى والملكية",
+    "Elemente des Berechtigungsbaums und Knotenoperationen nach Ebene und Eigentümerschaft"
+  ],
+  "attach permission group tree is insert-only and cannot overwrite existing grants": [
+    "ربط الشجرة بالمجموعة دون استبدال الصلاحيات القائمة",
+    "Baum zur Gruppe hinzufügen ohne bestehende Berechtigungen zu überschreiben"
+  ],
+  "permissions asset maps folders groups and per-group tree occurrences without exposing member data": [
+    "إسقاط شجرة صلاحيات الأصول دون كشف عضوية المجموعات الواردة",
+    "Berechtigungsstammbaum ohne Offenlegung eingehender Gruppenmitgliedschaften"
+  ],
+  "incoming groups have private folder placement and self-leave revokes only their memberships": [
+    "تنظيم المجموعات الواردة في مجلدات خاصة ومغادرتها دون فقد صلاحيات المجموعات الأخرى",
+    "Private Ordner für empfangene Gruppen und eigenständiger Austritt ohne Verlust anderer Gruppenrechte"
+  ],
+  "recursive permissions folder deletion revokes owned groups and leaves placed incoming groups atomically": [
+    "حذف مجلد صلاحيات ومجلداته الفرعية ومغادرة المجموعات الواردة دون حذف الأشجار",
+    "Rekursives Löschen von Berechtigungsordnern und Austritt ohne Löschen von Bäumen"
+  ],
+  "permission tree indent and outdent use only legal viewer-local folder moves": [
+    "إدخال وإخراج عناصر شجرة الصلاحيات ضمن المجلدات المسموحة",
+    "Berechtigungselemente ausschließlich in zulässige eigene Ordner ein- und ausrücken"
+  ],
+  "single-tree ZIP packages only selected authorized attachment bytes and imports as a private tree": [
+    "تصدير عقد محددة مع المرفقات المسموحة واستيرادها كشجرة خاصة",
+    "Ausgewählte Knoten mit erlaubten Anhängen exportieren und als privaten Baum importieren"
+  ],
+  "large canonical ZIP supports 674 attachments in server roundtrip and 2240 in portable codec with safe restore limit": [
+    "أرشيفات كبيرة: 674 مرفقًا في دورة استعادة كاملة و2240 في الملف مع حد آمن للخادم",
+    "Große ZIP-Archive: 674 Anhänge im Server-Rundlauf und 2.240 im portablen Format mit sicherem Serverlimit"
+  ],
+  "ordinary users origin filters scan across bounded authorized account pages and resume without false totals": [
+    "تصفية شجرة المستخدمين المعتادة عبر صفحات مأذونة ومحدودة دون مجاميع مضللة",
+    "Benutzerbaumfilter durchsuchen begrenzte autorisierte Kontoseiten ohne falsche Gesamtzahlen"
+  ],
+  "user node operations render the ordinary accessible menu in three languages with protected and suspended guards": [
+    "عمليات عقدة المستخدم بقائمة عادية متاحة بثلاث لغات مع حماية الحسابات",
+    "Benutzerknotenaktionen als zugängliches dreisprachiges Menü mit Kontoschutz"
+  ],
+  "Google identity remains opt-in and rejects invalid origin, native browser and incomplete configuration": [
+    "تبقى مصادقة Google اختيارية وترفض المصدر غير الصحيح والمتصفح المضمّن والإعداد الناقص",
+    "Google-Identität bleibt optional und lehnt ungültigen Ursprung, eingebetteten Browser und unvollständige Einrichtung ab"
+  ],
+  "Google sign-in requires explicit account registration and validates browser binding, expiry and replay": [
+    "يتطلب تسجيل دخول Google إنشاءً صريحًا للحساب ويتحقق من ارتباط المتصفح والانتهاء ومنع الإعادة",
+    "Google-Anmeldung verlangt ausdrückliche Kontoerstellung und prüft Browserbindung, Ablauf und Wiederholung"
+  ],
+  "Google identity verifies issuer, signature, audience, freshness, nonce and authoritative verified email": [
+    "التحقق من مصدر Google والتوقيع والجمهور والحداثة والرمز العشوائي والبريد الموثوق",
+    "Google-Identität prüft Aussteller, Signatur, Zielgruppe, Aktualität, Nonce und bestätigte E-Mail"
+  ],
+  "Google registration creates one ordinary verified account, preserves explicit terms and never stores provider tokens": [
+    "ينشئ Google حسابًا عاديًا موثقًا دون قبول الشروط أو تخزين رموز المزود",
+    "Google-Registrierung erstellt ein normales bestätigtes Konto ohne automatische AGB-Zustimmung oder Token-Speicherung"
+  ],
+  "Google linking never trusts email alone and requires password, same verified address and a live session": [
+    "ربط Google لا يعتمد البريد وحده ويتطلب كلمة المرور والعنوان المطابق وجلسة حية",
+    "Google-Verknüpfung vertraut nie nur der E-Mail und erfordert Passwort, übereinstimmende Adresse und aktive Sitzung"
+  ],
+  "Google login and registration entry points render only configured providers with explicit separate actions": [
+    "تظهر إجراءات Google المنفصلة للدخول والإنشاء عند تهيئة المزود فقط",
+    "Google-Anmeldung und Registrierung zeigen nur eingerichtete Anbieter mit getrennten Aktionen"
+  ],
+  "type conversion choices stay stacked and export expression scopes avoid repeated spacing": [
+    "خيارات تغيير النوع تبقى عمودية وفراغات نطاق تعابير التصدير لا تتكرر",
+    "Optionen zum Typwechsel bleiben untereinander und die Exportausdrucksbereiche vermeiden wiederholte Abstände"
+  ],
+  "definition usage defaults to both, persists and rejects incompatible direct or indirect placement": [
+    "مكان استخدام التعريف يشمل الاثنين افتراضيًا ويحفظ الاختيار ويرفض الاستخدام المباشر أو غير المباشر غير المتوافق",
+    "Verwendung der Definition gilt standardmäßig für beide Bereiche, bleibt gespeichert und lehnt inkompatible direkte oder indirekte Verwendung ab"
+  ],
+  "definition manager saves usage and prevents invalid narrowing of cross-tree dependents": [
+    "مدير التعابير يحفظ مكان الاستخدام ويمنع تضييق النطاق بما يتعارض مع التعابير المعتمدة عليه في الأشجار الأخرى",
+    "Ausdrucksverwaltung speichert den Verwendungsbereich und verhindert unzulässige Einschränkungen baumübergreifender Abhängigkeiten"
+  ],
+  "Unicode accent folding is shared by literal search, regex literals, saved expressions, outline, shortcuts and help": [
+    "تجاهل علامات حروف يونيكود مشترك بين البحث الحرفي والأنماط البسيطة والتعابير المحفوظة والشجرة والاختصارات والمساعدة",
+    "Unicode-Akzentnormalisierung gilt gemeinsam für Literalsuche, Regex-Literale, gespeicherte Ausdrücke, Baumansicht, Verknüpfungen und Hilfe"
+  ],
+  "smart search ranks exact, word matches, inflections, typos and limited related tokens": [
+    "البحث الذكي يرتب التطابقات الدقيقة والكلمات والصيغ والأخطاء والكلمات ذات الصلة المحدودة",
+    "Intelligente Suche bewertet exakte Treffer, Wörter, Flexionen, Tippfehler und begrenzt verwandte Begriffe"
+  ],
+  "smart mode stays independent of column, typed, regex, negative and logical filters and persists through portable settings": [
+    "البحث الذكي مستقل عن فلاتر الأعمدة والأنواع والأنماط والاستبعاد والمنطق ويحفظ عند نقل الإعدادات",
+    "Intelligente Suche bleibt unabhängig von Spalten-, Typ-, Regex-, Negativ- und Logikfiltern und wird in portablen Einstellungen gespeichert"
+  ],
+  "bounded smart matching processes 12,000 synthetic nodes without external calls": [
+    "المطابقة الذكية المحدودة تفحص ١٢٠٠٠ عقدة تجريبية دون طلبات خارجية",
+    "Begrenzte intelligente Suche verarbeitet 12.000 synthetische Knoten ohne externe Aufrufe"
+  ],
+  "local semantic ranking rejects unrelated scores, keeps normalized cosine and prioritizes lexical exact hits": [
+    "البحث الدلالي المحلي يستبعد النتائج غير المرتبطة ويحتفظ بمقياس التشابه ويقدم التطابق النصي الدقيق",
+    "Lokale semantische Suche verwirft irrelevante Treffer, nutzt normalisierte Ähnlichkeit und priorisiert exakte Texttreffer"
+  ],
+  "semantic worker only starts explicitly, cancels stale queries, reuses local model and clears changed authorized index": [
+    "محرك البحث الدلالي يبدأ عند الطلب ويلغي الاستعلام القديم ويعيد استخدام النموذج ويمسح الفهرس عند تغير النطاق المصرح",
+    "Semantischer Worker startet nur ausdrücklich, bricht veraltete Anfragen ab, nutzt das Modell erneut und leert den geänderten berechtigten Index"
+  ],
+  "pagination moves a small branch prefix only within adjacent columns": [
+    "نقل بداية فرع صغيرة ضمن عمودين متجاورين فقط",
+    "Kleinen Zweiganfang nur in benachbarte Spalten verschieben"
+  ],
+  "pagination compacts consecutive siblings before the original break": [
+    "دمج الأشقاء المتتاليين قبل الفاصل الأصلي",
+    "Aufeinanderfolgende Geschwister vor dem ursprünglichen Umbruch zusammenfassen"
+  ],
+  "pagination extends pairs to triples only when required and fits the measured width": [
+    "توسيع الأزواج إلى ثلاثيات عند الضرورة وفي حدود العرض المقاس",
+    "Paare nur bei Bedarf und ausreichender gemessener Breite zu Dreiergruppen erweitern"
+  ],
+  "pagination does not merge across a parent or level or an oversized line": [
+    "منع دمج آباء أو مستويات مختلفة أو سطر عريض",
+    "Keine Zusammenfassung über Eltern, Ebenen oder überbreite Zeilen"
+  ],
+  "pagination rejects a move that would displace later columns or create a large gap": [
+    "رفض النقل الذي يزيح الأعمدة اللاحقة أو يترك فراغاً كبيراً",
+    "Verschiebung bei nachfolgenden Spalten oder großer Lücke ablehnen"
+  ],
+  "pagination leaves one-column documents and unsupported metrics unchanged": [
+    "إبقاء المستند القصير والقياسات غير المدعومة دون تغيير",
+    "Kurze Dokumente und nicht unterstützte Messwerte unverändert lassen"
+  ],
+  "document optimization uses explicit breaks and preserves exact exported text without empty paragraphs": [
+    "فواصل صريحة مع حفظ النص بدون فقرات فارغة",
+    "Explizite Umbrüche und vollständiger Text ohne leere Absätze"
+  ],
+  "pagination tolerates progressively larger gaps at higher level transitions": [
+    "توسيع الفراغ المقبول تدريجياً عند الانتقال بين مستويات متباعدة",
+    "Zulässigen Leerraum bei größeren Ebenenwechseln schrittweise erhöhen"
+  ],
+  "deep item to higher category prefers the new page over a mixed column": [
+    "حماية بداية الصنف الأعلى عند العودة من عنصر عميق إلى صفحة جديدة",
+    "Höhere Kategorie bei Rückkehr aus tiefer Ebene bevorzugt auf neuer Seite beginnen"
+  ],
+  "higher heading at the top of a page absorbs lower spill by merging earlier siblings": [
+    "استيعاب العناصر الأدنى بدمج الأشقاء السابقين لحماية بداية الصفحة",
+    "Tiefere Überhänge durch Zusammenfassen früherer Geschwister aufnehmen"
+  ],
+  "document merge preference is default on and remains separate from the layout opt in": [
+    "خيار الدمج مستقل عن تحسين التوزيع ومفعّل افتراضياً",
+    "Option zum Zusammenfassen unabhängig und standardmäßig aktiviert"
+  ],
+  "major page boundary may allow a shorter final column but no blank column": [
+    "السماح بعمود أخير أقصر قبل فرع رئيسي دون عمود فارغ",
+    "Kürzere letzte Spalte vor Hauptzweig ohne Leerspalten"
+  ],
+  "a small branch may start on the second column without forcing a fresh page": [
+    "السماح ببدء فرع صغير في العمود الثاني دون فرض صفحة جديدة",
+    "Kleinen Zweig in der zweiten Spalte ohne erzwungenen Seitenwechsel beginnen"
+  ],
+  "final sibling pass separates multi-column branches without increasing page count": [
+    "فصل الفروع الشقيقة الممتدة دون زيادة الصفحات",
+    "Mehrspaltige Geschwisterzweige ohne zusätzliche Seiten trennen"
+  ],
+  "final sibling pass does not grow the page budget or disturb unrelated columns": [
+    "حماية عدد الصفحات والأعمدة غير المرتبطة عند فصل الأشقاء",
+    "Seitenbudget und unbeteiligte Spalten bei Geschwistertrennung schützen"
+  ],
+  "final sibling pass keeps mixed columns if separation would require another page": [
+    "الإبقاء على الأعمدة المشتركة إذا تطلب الفصل صفحة إضافية",
+    "Gemeinsame Spalten beibehalten, wenn die Trennung eine weitere Seite benötigt"
+  ],
+  "early gap rules stay strict while final sibling separation may use whitespace on the same page": [
+    "ضوابط الفراغ المبكرة مع السماح بالفصل النهائي ضمن الصفحة نفسها",
+    "Strenge frühe Leerraumregeln, finale Trennung innerhalb derselben Seite"
+  ],
+  "page alignment moves a multi-column branch to the next page without requiring another page": [
+    "بدء الفرع الممتد في الصفحة التالية دون زيادة عدد الصفحات",
+    "Mehrspaltigen Zweig ohne zusätzliche Seite auf der Folgeseite beginnen"
+  ],
+  "page alignment leaves a later-column branch alone if moving it needs another page": [
+    "الإبقاء على الفرع عند احتياج نقله صفحة إضافية",
+    "Zweig beibehalten, wenn ein Seitenwechsel eine weitere Seite erfordert"
+  ],
+  "Word browser PDF and archive PDF honor page skips without empty text paragraphs": [
+    "احترام فواصل الصفحات في Word وPDF دون فقرات فارغة",
+    "Seitenumbrüche in Word und PDF ohne leere Absätze"
+  ],
+  "long branch can use the unused column on the same final page budget": [
+    "محاذاة فرع طويل ضمن عدد الصفحات نفسه",
+    "Langen Zweig innerhalb desselben Seitenbudgets ausrichten"
+  ],
+  "page cohesion prioritizes a whole higher branch over its descendant column breaks": [
+    "حماية فرع أعلى يتسع في صفحة من فواصل الفروع التابعة",
+    "Ein höherer Zweig auf einer Seite hat Vorrang vor Umbrüchen seiner Unterzweige"
+  ],
+  "page cohesion tries another legal break instead of splitting an item parent": [
+    "اختيار فاصل آخر لحماية العقدة الأب داخل الصفحة",
+    "Seitengruppierung sucht einen passenden Umbruch ohne Eltern-Kind-Trennung"
+  ],
+  "final column balancing repartitions only within each fixed page": [
+    "موازنة الأعمدة ضمن حدود الصفحة الثابتة",
+    "Spaltenausgleich nur innerhalb jeder festen Seite"
+  ],
+  "final page balance preserves intact sibling groups over minor height gains": [
+    "حماية مجموعات الأشقاء المتماسكة أمام تحسين طفيف",
+    "Intakte Geschwistergruppen haben Vorrang vor kleinen Höhengewinnen"
+  ],
+  "final balance keeps the highest fitting complete branch before equalizing column heights": [
+    "الموازنة النهائية تُبقي أعلى فرع كامل يتسع في عمود قبل مساواة ارتفاعات الأعمدة",
+    "Die abschließende Verteilung hält zuerst den höchsten passenden vollständigen Zweig zusammen"
+  ],
+  "final balance descends into fitting child groups when their ancestor exceeds a column": [
+    "الموازنة النهائية تنتقل إلى الفروع الفرعية التي تتسع عندما يتجاوز الفرع الأعلى سعة العمود",
+    "Die abschließende Verteilung berücksichtigt passende Unterzweige, wenn der übergeordnete Zweig eine Spalte überschreitet"
+  ],
+  "final hierarchy priority uses measured column capacity including the first-page title": [
+    "أولوية التسلسل الهرمي النهائي تستخدم سعة العمود المقاسة بما فيها عنوان الصفحة الأولى",
+    "Die abschließende Hierarchiepriorität berücksichtigt die gemessene Spaltenkapazität einschließlich des Titels"
+  ],
+  "final balance includes the title height and uses remaining columns on the same last page": [
+    "موازنة الأعمدة مع احتساب ارتفاع العنوان في الصفحة نفسها",
+    "Spaltenausgleich berücksichtigt die Titelhöhe auf derselben letzten Seite"
+  ],
+  "Word native bullet symbols cycle by structural depth in both text directions": [
+    "رموز التعداد الأصلية في وورد تتناوب حسب العمق البنيوي في اتجاهي النص",
+    "Native Word-Aufzählungszeichen wechseln nach Strukturstiefe in beiden Schreibrichtungen"
+  ],
+  "Word rich category expressions assign the heading to the first nonempty aligned paragraph": [
+    "تعابير الأصناف المنسّقة في Word تضع العنوان في أول فقرة غير فارغة",
+    "Word-Ausdrücke für Kategorien verwenden den ersten nicht leeren ausgerichteten Absatz als Überschrift"
+  ],
+  "Word entirely empty category expressions do not create blank headings or stray contents entries": [
+    "تعابير الأصناف الفارغة كلياً لا تُنشئ عناوين فارغة أو مدخلات زائدة في فهرس Word",
+    "Vollständig leere Kategorieausdrücke erzeugen keine leeren Word-Überschriften oder unnötigen Inhaltsverzeichniseinträge"
+  ],
+  "Presentation items-before-categories groups only included siblings and preserves complete subtrees": [
+    "ترتيب العناصر قبل الأصناف ضمن الأشقاء المدرجين فقط",
+    "Nur enthaltene Geschwisterelemente vor Kategorien anordnen"
+  ],
+  "Presentation items-before-categories matches DOCX PDF and XLSX while direct table and archive stay independent": [
+    "تطابق ترتيب العناصر في Word وPDF وExcel دون تغيير الجدول المباشر والأرشيف",
+    "Elementreihenfolge in Word, PDF und Excel stimmt überein; direkter Tabellenexport und Archiv bleiben unverändert"
+  ],
+  "bulk converts all selected nested categories against the final whole tree": [
+    "تحويل الأصناف المتداخلة المحددة جماعياً وفق الشجرة النهائية",
+    "Sammelumwandlung ausgewählter verschachtelter Kategorien anhand des endgültigen Baums"
+  ],
+  "incomplete or incompatible selection fails without changing any record": [
+    "فشل التحديد الناقص أو غير المتوافق دون تغيير أي سجل",
+    "Unvollständige oder unvereinbare Auswahl scheitert ohne Datenänderung"
+  ],
+  "same-role and cross-role custom levels still obey rank and role": [
+    "المستويات الخاصة تلتزم بالرتبة والدور عند التحويل",
+    "Benutzerdefinierte Ebenen beachten bei der Umwandlung weiterhin Rang und Rolle"
+  ],
+  "saved quiz rules and quiz questions cannot be discarded by representation changes": [
+    "تغيير التمثيل لا يحذف قواعد الاختبار والأسئلة المحفوظة",
+    "Darstellungsänderungen verwerfen keine gespeicherten Quizregeln oder Fragen"
+  ],
+  "library folder/tree rules remain unchanged": [
+    "تبقى قواعد مجلدات وأشجار المكتبة دون تغيير",
+    "Regeln für Bibliotheksordner und Bäume bleiben unverändert"
+  ],
+  "bulk rich description replacement is atomic and independently validated": [
+    "استبدال الوصف المنسق جماعياً يتم بصورة ذرية ويخضع للتحقق المستقل",
+    "Formatierte Beschreibungen werden atomar und unabhängig geprüft ersetzt"
+  ],
+  "late hierarchy arbitration restores a major page start over lower column grouping": [
+    "مراجعة التسلسل الهرمي تستعيد بداية صفحة لفرع أعلى على حساب تجميع أدنى",
+    "Hierarchieprüfung stellt einen wichtigen Seitenbeginn trotz niedrigerer Gruppierung wieder her"
+  ],
+  "late hierarchy arbitration keeps same-depth chapter starts while relaxing a lower one": [
+    "حماية بدايات الفروع المتساوية في المستوى عند إرخاء بداية فرع أدنى",
+    "Hierarchieprüfung erhält gleichrangige Kapitelanfänge und lockert einen untergeordneten Beginn"
+  ],
+  "numeric cell defaults center in Arabic and German without centering mixed text, identifiers or links": [
+    "تتوسط القيم الرقمية افتراضياً بالعربية والألمانية دون النصوص المختلطة أو المعرفات أو الروابط",
+    "Zahlenwerte sind auf Arabisch und Deutsch standardmäßig mittig, gemischter Text, Kennungen und Links nicht"
+  ],
+  "numeric default indicator in shared table controls stays derived and reset restores center": [
+    "تعرض أدوات الأعمدة المشتركة المحاذاة الوسطية الرقمية دون حفظها ويعيد التصفير الافتراضي",
+    "Gemeinsame Spaltensteuerung zeigt abgeleitete Zentrierung; Zurücksetzen stellt den Standard wieder her"
+  ],
+  "Excel numeric alignment matches rendered table defaults and preserves text typing and explicit alignments": [
+    "محاذاة إكسل تطابق الجدول وتحافظ على النص والمحاذاة المحددة صراحة",
+    "Excel-Zahlenausrichtung entspricht der Tabelle und bewahrt Texttypen und ausdrücklich gewählte Ausrichtung"
+  ],
+  "direct view exports reuse the displayed faces and full set of visible tree rows": [
+    "التصدير المباشر يعيد استخدام أوجه البطاقات وصفوف الشجرة المرئية كاملة",
+    "Direktexporte verwenden angezeigte Kartenflächen und alle sichtbaren Baumzeilen"
+  ],
+  "node position is an exact hierarchical ordinal path across scope, filtering, sorting and Excel": [
+    "ترتيب العقدة مسار هرمي دقيق عبر النطاق والفلترة والفرز وتصدير إكسل",
+    "Knotenposition ist ein exakter hierarchischer Ordnungspfad über Geltungsbereich, Filterung, Sortierung und Excel"
+  ],
+  "mobile table pinch zoom is bounded and does not change logical column widths": [
+    "تكبير الجدول باللمس ضمن حدود آمنة ولا يغيّر عروض الأعمدة المحفوظة",
+    "Die Tabellen-Zoomgeste bleibt begrenzt und verändert keine logischen Spaltenbreiten"
+  ],
+  "promotional video download uses Android file saving and rejects non-MP4 fallback responses": [
+    "تنزيل الفيديو الترويجي بحفظ الملفات الأصلي على أندرويد ورفض الردود غير المطابقة لصيغة MP4",
+    "Download des Werbevideos nutzt Android-Dateispeicherung und weist Antworten ohne MP4 zurück"
   ]
 }

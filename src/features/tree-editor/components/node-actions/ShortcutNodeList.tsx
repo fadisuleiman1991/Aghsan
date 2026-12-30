@@ -8,8 +8,6 @@ import {
   ChevronRight,
   Folder,
   Link2,
-  Search,
-  X,
 } from "lucide-react";
 import { nodePath, type Node } from "../../../../domain/trees/model";
 import {
@@ -23,6 +21,7 @@ import { messages as m } from "../../../../shared/i18n/translations";
 import { useWorkspace } from "../../../../workspace/context";
 import { usePreferences } from "../../../preferences/preferences";
 import ActionButton from "../../../../shared/ui/ActionButton";
+import SearchField from "../../../../shared/ui/SearchField";
 import KeyboardPopover from "../../../../shared/ui/KeyboardPopover";
 
 export function ShortcutSearch({
@@ -35,38 +34,10 @@ export function ShortcutSearch({
   onChange: (value: string) => void;
 }) {
   const { $tr } = useWorkspace();
-  const input = useRef<HTMLInputElement>(null);
-  const clear = $tr(m.clearNodeSearch);
   return (
     <div className="search-control shortcut-search">
-      <div className="workspace-search-field" data-has-value={!!query}>
-        <Search className="workspace-search-icon" size={15} aria-hidden="true" />
-        <input
-          ref={input}
-          type="search"
-          aria-label={label}
-          placeholder={label}
-          value={query}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
-          }}
-        />
-        {!!query && (
-          <button
-            type="button"
-            className="workspace-search-clear"
-            title={clear}
-            aria-label={clear}
-            onClick={() => {
-              onChange("");
-              input.current?.focus();
-            }}
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
-        )}
-      </div>
+      <SearchField value={query} label={label} onValueChange={onChange} clearLabel={$tr(m.clearNodeSearch)}
+        variant="workspace" type="search" preventSubmit />
     </div>
   );
 }

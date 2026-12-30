@@ -16,7 +16,7 @@ type AccountListProps = {
 };
 type AccountPartsProps = Omit<AccountListProps, "accounts" | "language"> & { account: Account };
 
-function accountName(account: Account, language: string) {
+export function accountName(account: Account, language: string) {
   return (language.split("-")[0] === "ar" && account.arabicName) || account.displayName;
 }
 
@@ -84,7 +84,7 @@ function AccountInfo({
   );
 }
 
-function AccountActions({ account, emailEnabled, busy, translate, onManage }: AccountPartsProps) {
+export function AccountActions({ account, emailEnabled, busy, translate, onManage }: AccountPartsProps) {
   const row = useRef<HTMLDivElement>(null);
   const recoveryLabel = translate(
     emailEnabled ? messages.adminRecoverySend : messages.adminRecoveryManualCreate,

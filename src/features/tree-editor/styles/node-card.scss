@@ -242,9 +242,8 @@
   margin-block: var(--ui-space-8);
 }
 .card-faces-editor {
-  border-block-start: 1px solid var(--border);
-  margin-block-start: var(--ui-space-12);
-  padding-block: var(--ui-space-12) var(--ui-space-8);
+  margin-block-start: 0;
+  padding-block: 0;
 
   & summary {
     cursor: pointer;
@@ -296,10 +295,26 @@
 .media-attachment :is(audio, .media-pdf) {
   inline-size: 100%;
 }
-.media-attachment :is(.media-pdf, .media-video) {
+.media-attachment .media-pdf {
   flex: 1 1 0;
   min-block-size: 0;
   inline-size: 100%;
+  border: 0;
+}
+.media-video-attachment {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  flex: none;
+}
+.media-attachment .media-video {
+  display: block;
+  flex: none;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  block-size: auto;
+  max-block-size: 65dvh;
+  min-block-size: 0;
+  object-fit: contain;
   border: 0;
 }
 .draft-image .draft-media-preview {
@@ -483,6 +498,9 @@
   object-fit: contain;
 }
 
+.quiz-exam-media.media-video-attachment { block-size: auto; }
+.quiz-exam-media .media-video { max-block-size: min(36dvh, 18rem); }
+
 .app-dialog.quiz-exam-active {
   block-size: min(42rem, calc(100dvh - var(--ui-space-24)));
 }
@@ -517,6 +535,9 @@
 
 .card-side-settings {
   min-inline-size: 0;
+  border:0;
+  padding:0;
+  margin:0;
 
   .card-face-title-choice {
     flex-wrap: wrap;
@@ -537,6 +558,9 @@
 }
 
 .card-template-editor {
+  border:0;
+  padding:0;
+  margin:0;
   display: grid;
   min-inline-size: 0;
   gap: var(--ui-space-12);
@@ -704,6 +728,24 @@
     flex-basis: 100%;
   }
   .property-outline-value .node-image { inline-size: 100%; block-size: auto; }
+}
+
+/* Full details are a document-style property outline, not the image studio.
+   Keep the desktop thumbnail small and undistorted; the same preview trigger
+   still opens the original image, and the phone layout is unchanged. */
+@media (min-width: 761px) {
+  .full-node-dialog .full-node-property-groups .media-image-preview-trigger {
+    inline-size: fit-content;
+    max-inline-size: min(100%, 14rem);
+    cursor: zoom-in;
+  }
+  .full-node-dialog .full-node-property-groups .media-image-preview-trigger > .node-image {
+    inline-size: auto;
+    block-size: auto;
+    max-inline-size: 100%;
+    max-block-size: min(11rem, 24dvh);
+    object-fit: contain;
+  }
 }
 
 .card-faces-editor[data-card-settings-read-only] {

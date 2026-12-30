@@ -2,6 +2,8 @@
 import { createContext, useContext } from "react";
 import type { useWorkspaceController } from "./controller";
 export type WorkspaceController = ReturnType<typeof useWorkspaceController> & {
+  /** Read-only synthetic workspace can offer checkboxes without generic edits. */
+  selectionOnly?: boolean;
   layoutHistory?: {
     canSave: boolean;
     canUndo: boolean;

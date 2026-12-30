@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { isForeignDialogTarget } from "../dialog-event-boundary";
 type Point = { clientX: number; clientY: number };
 type Callbacks = {
   start: (id: string, point: Point) => void;
@@ -18,10 +19,12 @@ export function useTouchPickup(
   externalSuppress?: RefObject<boolean>,
   {
     allowButtonAncestor = false,
+    captureStart = false,
     holdMs = 350,
     allowStart,
   }: {
     allowButtonAncestor?: boolean;
+    captureStart?: boolean;
     holdMs?: number;
     allowStart?: (target: EventTarget | null) => boolean;
   } = {},
@@ -61,7 +64,7 @@ export function useTouchPickup(
     const begin = (e: TouchEvent) => {
       reset(true);
       suppressClick.current = false;
-      if (e.touches.length !== 1) return;
+      if (e.touches.length !== 1 || isForeignDialogTarget(e.target, el)) return;
       const { allowStart } = latest.current;
       if (
         allowStart
@@ -128,8 +131,8 @@ export function useTouchPickup(
     const contextMenu = (e: Event) => {
       if (state) e.preventDefault();
     };
-    el.addEventListener("touchstart", begin, { passive: true });
-    el.addEventListener("contextmenu", contextMenu);
+    el.addEventListener("touchstart", begin, { passive: true, capture: captureStart });
+    el.addEventListener("contextmenu", contextMenu, captureStart);
     // Listen only for a gesture that began on this surface. On a quick swipe,
     // unregister on its first movement and leave scrolling to the browser.
     function attachTouch() {
@@ -147,10 +150,10 @@ export function useTouchPickup(
     return () => {
       clearTimer();
       if (state?.active) latest.current.callbacks.cancel();
-      el.removeEventListener("touchstart", begin);
-      el.removeEventListener("contextmenu", contextMenu);
+      el.removeEventListener("touchstart", begin, captureStart);
+      el.removeEventListener("contextmenu", contextMenu, captureStart);
       detachTouch();
     };
-  }, [enabled, surface, allowButtonAncestor, holdMs, suppressClick]);
+  }, [enabled, surface, allowButtonAncestor, captureStart, holdMs, suppressClick]);
   return { active, suppressClick };
 }

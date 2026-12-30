@@ -1,5 +1,6 @@
 import type { BulkEdits } from "../../../domain/trees/bulk-edits";
 import type { Node } from "../../../domain/trees/model";
+import type { RichText } from "../../../domain/trees/rich-text";
 import type { Quiz } from "../../../domain/trees/quiz";
 import type { TaskStatus } from "../../../domain/trees/tasks";
 
@@ -7,8 +8,9 @@ export type BulkEditValues = Partial<Record<string, string>>;
 
 interface BulkEditContext {
   values: BulkEditValues;
+  descriptionRichText?: RichText;
   renamePattern: boolean;
-  properties: ReadonlyMap<string, string>;
+  properties: ReadonlyMap<string, string|string[]>;
   isQuiz: boolean;
   meta: boolean;
   selectedItems: boolean;
@@ -17,6 +19,7 @@ interface BulkEditContext {
 
 export function buildBulkEditPatch({
   values,
+  descriptionRichText,
   renamePattern,
   properties,
   isQuiz,
@@ -41,6 +44,7 @@ export function buildBulkEditPatch({
     namePattern: renamePattern ? values.name : undefined,
     color: values.color,
     description: values.description,
+    ...(values.description !== undefined ? {descriptionRichText} : {}),
     kind: values.kind as Node["kind"] | undefined,
     status: values.status as TaskStatus | undefined,
     metaVisibility: values.visibility,

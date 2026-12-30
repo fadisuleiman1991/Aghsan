@@ -136,16 +136,17 @@ test('interface locale switches localized cards, quiz text, breadcrumbs and sear
     assert.equal(presentation.cell(choice, 'p:Select'), 'Blue');
     assert.equal(presentation.cell(choice, 'p:Nested'), 'Blue');
     await act(async () => presentation.setSearch('عقدة'));
-    assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), ['choice']);
+    assert.deepEqual([...presentation.filterContextIds], ['group']);
+    assert.deepEqual(presentation.visibleRows.filter(r=>!presentation.filterContextIds?.has(r.node.id)).map(({ node }) => node.id), ['choice']);
     await act(async () => presentation.setSearch('Card'));
-    assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), ['choice'], 'canonical general search still works');
+    assert.deepEqual(presentation.visibleRows.filter(r=>!presentation.filterContextIds?.has(r.node.id)).map(({ node }) => node.id), ['choice'], 'canonical general search still works');
     await act(async () => {
       presentation.clearFilters();
       presentation.setFilterRule('quizOptions', contains('أحمر'));
       presentation.setFilterRule('p:Number', { ...contains('2'), operator: 'equals' });
       presentation.setFilterRule('p:Select', { ...contains(''), operator: 'equals', values: ['Blue'] });
     });
-    assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), ['choice']);
+    assert.deepEqual(presentation.visibleRows.filter(r=>!presentation.filterContextIds?.has(r.node.id)).map(({ node }) => node.id), ['choice']);
     await act(async () => instance.update(harness({ inspector: true })));
     assert.deepEqual(classWithText(instance.root, 'description'), ['ملاحظة']);
     const readOnlyProperties = instance.root.findAllByProps({ className: 'properties' })[0];
@@ -238,9 +239,9 @@ test('private data dictionaries drive display, live filters and quiz scores with
     await act(async () => instance.update(harness({ node: value, cardFace: 'description' })));
     assert.equal(live().findByProps({ type: 'text' }).props.value, 'Paris privé');
     await act(async () => presentation.setSearch(secret));
-    assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), ['choice']);
+    assert.deepEqual(presentation.visibleRows.filter(r=>!presentation.filterContextIds?.has(r.node.id)).map(({ node }) => node.id), ['choice']);
     await act(async () => { preferences.setActiveLanguage('it'); });
-    assert.deepEqual(presentation.visibleRows.map(({ node }) => node.id), [], 'pack changes invalidate cached localized search');
+    assert.deepEqual(presentation.visibleRows.filter(r=>!presentation.filterContextIds?.has(r.node.id)).map(({ node }) => node.id), [], 'pack changes invalidate cached localized search');
     assert.equal(presentation.cell(value, 'quizGrade'), '3', 'an answer still counts when switching away from its installed pack');
     assert.equal(live().findByProps({ type: 'text' }).props.value, 'Paris', 'the key follows the active language, not its accepted alternatives');
     await act(async () => { presentation.clearFilters(); instance.update(harness()); });

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, type ComponentPropsWithoutRef, type DragEvent } from "react";
+import { isForeignDialogTarget } from "../../../../shared/ui/dialog-event-boundary";
 import { isRowDragOrigin } from "../../../../shared/ui/hooks/useRowPickup";
 import { useTouchPickup } from "../../../../shared/ui/hooks/useTouchPickup";
 import { useWorkspace } from "../../../../workspace/context";
@@ -71,6 +72,7 @@ export default function TableDragRow({
       {...props}
       ref={surface}
       onDragStart={(event) => {
+        if (isForeignDialogTarget(event.target, event.currentTarget)) return;
         props.onDragStart?.(event);
         if (
           !enabled ||
@@ -90,6 +92,7 @@ export default function TableDragRow({
       data-touch-drag-row={enabled || undefined}
       data-touch-row-pickup={(enabled && pickup.active) || undefined}
       onClickCapture={(event) => {
+        if (isForeignDialogTarget(event.target, event.currentTarget)) return;
         if (!pickup.suppressClick.current) return;
         pickup.suppressClick.current = false;
         if (event.detail === 0) return;

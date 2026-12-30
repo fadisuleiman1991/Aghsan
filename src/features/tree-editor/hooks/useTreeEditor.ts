@@ -1,7 +1,6 @@
 "use client";
 import {
   validatePropertyLevels,
-  validateRequiredPropertyChanges,
 } from "../../../domain/properties/property-applicability";
 import {
   restoreRemovedTaskStages,
@@ -23,15 +22,13 @@ import { messages } from "../../../shared/i18n/translations";
 import { collaboratorRole } from "../../collaboration/collaboration-ui-model";
 import { draftAuditChanges, type AuditActor } from "../../../domain/trees/node-audit";
 import type { Node, Tree } from "../../../domain/trees/model";
-import { isMetaTree, validateMetaNodes } from "../../../domain/meta/meta-tree";
-import { validateNodes } from "../../../domain/trees/model";
+import { isMetaTree, validateMetaNodes, validateMetaProperties } from "../../../domain/meta/meta-tree";
+import { validateTreeCandidate } from "../../../domain/trees/validate-tree-candidate";
 import type { User } from "../../../shared/accounts/user";
 import type { PropertyDefinition } from "../../../domain/properties/tree-properties";
 import {
   inferDefinitions,
-  normalizeProperties,
   projectProperties,
-  validateDefinitions,
 } from "../../../domain/properties/tree-properties";
 type TreeSnapshot = Pick<
   Tree,
@@ -66,14 +63,13 @@ export function useTreeEditor(
     nodes: Node[],
     definitions = tree?.propertyDefinitions || inferDefinitions(tree?.nodes || []),
     relationTypes = tree?.relationTypes,
+    nodeLevels = tree?.nodeLevels,
   ) {
     if (!canEdit || !tree) return false;
     try {
-      const propertyDefinitions = validateDefinitions(definitions, tree.propertyDefinitions),
-        clean = normalizeProperties(
-          isMetaTree(tree) ? validateMetaNodes(nodes) : validateNodes(nodes),
-          isMetaTree(tree) ? [] : propertyDefinitions,
-        );
+      const {propertyDefinitions, nodes: clean} = isMetaTree(tree)
+        ? validateMetaProperties(validateMetaNodes(nodes),definitions,tree.nodes,tree.propertyDefinitions)
+        : validateTreeCandidate({nodes, definitions, nodeLevels, relationTypes, baseline: tree.nodes, priorDefinitions: tree.propertyDefinitions, priorNodeLevels:tree.nodeLevels, priorRelationTypes:tree.relationTypes});
       if (isMetaTree(tree)) {
         const former = new Map(tree.nodes.map((n) => [n.id, n]));
         const current = new Map(nodes.map((n) => [n.id, n]));
@@ -86,6 +82,8 @@ export function useTreeEditor(
             node.metaType,
             node.metaVisibility,
             node.description,
+            node.descriptionRichText,
+            node.dataTranslations,
             node.image,
             node.props,
           ]);
@@ -101,14 +99,20 @@ export function useTreeEditor(
             (n.id.startsWith("shared:") && !former.has(n.id))
           )
             throw Error(messages.collabSharedLibraryRow);
+          // Counts come from the server projection, not editable fields.
+          // Copy operations use the existing source's real content count.
+          if(n.kind==="item"){
+            const source=former.get(n.id)??(n.metaSource?former.get(n.metaSource):undefined);
+            n.metaNodeCount=source?source.metaNodeCount:0;
+            if(former.has(n.id)) n.metaSummary=source?.metaSummary;
+            else if(source?.metaSummary){
+              const {metaTreeId,metaUpdated,metaVersion,metaOwnerName,...summary}=source.metaSummary;
+              n.metaSummary=summary;
+            }else n.metaSummary=undefined;
+          }
           n.metaPermissionGiven = former.get(n.id)?.metaPermissionGiven;
           n.metaPermissionReceived = former.get(n.id)?.metaPermissionReceived;
         }
-      } else {
-        validateRankedTree(clean, tree.nodeLevels);
-        validateNodeRelations(clean, relationTypes);
-        validatePropertyLevels(propertyDefinitions, tree.nodeLevels);
-        validateRequiredPropertyChanges(clean, tree.nodes, propertyDefinitions);
       }
       pushHistory(snapshot(tree));
       const draftNodeAudit = isMetaTree(tree)
@@ -121,7 +125,7 @@ export function useTreeEditor(
             Date.now(),
             actor,
           );
-      setTree({ ...tree, nodes: clean, propertyDefinitions, relationTypes, draftNodeAudit });
+      setTree({ ...tree, nodes: clean, propertyDefinitions, relationTypes, nodeLevels, draftNodeAudit });
       setDirty(true);
       return true;
     } catch (e) {
@@ -132,7 +136,7 @@ export function useTreeEditor(
   function commitTaskStages(input: TaskStages) {
     if (!canEdit || !tree || isMetaTree(tree)) return false;
     try {
-      const taskStages = validateTaskStages(input);
+      const taskStages = validateTaskStages(input,tree.taskStages);
       if (JSON.stringify(taskStages) === JSON.stringify(tree.taskStages)) return true;
       pushHistory(snapshot(tree));
       const nodes = restoreRemovedTaskStages(tree.nodes, tree.taskStages, taskStages);
@@ -157,7 +161,7 @@ export function useTreeEditor(
   function commitNodeLevels(input: NodeLevel[]) {
     if (!canEdit || !tree || isMetaTree(tree)) return false;
     try {
-      const nodeLevels = normalizeNodeLevels(input);
+      const nodeLevels = normalizeNodeLevels(input,tree.nodeLevels);
       validateRankedTree(tree.nodes, nodeLevels);
       validatePropertyLevels(tree.propertyDefinitions ?? [], nodeLevels);
       if (JSON.stringify(nodeLevels) === JSON.stringify(tree.nodeLevels)) return true;
@@ -173,7 +177,7 @@ export function useTreeEditor(
   function commitRelationTypes(input: RelationType[]) {
     if (!canEdit || !tree || isMetaTree(tree)) return false;
     try {
-      const relationTypes = normalizeRelationTypes(input);
+      const relationTypes = normalizeRelationTypes(input,tree.relationTypes);
       validateNodeRelations(tree.nodes, relationTypes);
       if (JSON.stringify(relationTypes) === JSON.stringify(tree.relationTypes)) return true;
       pushHistory(snapshot(tree));

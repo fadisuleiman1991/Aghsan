@@ -35,6 +35,7 @@ test("vertical handoff occurs on the same held touch; horizontal and pinch stay 
       Object.assign(this, props);
     }
     closest(selector) {
+      if (selector === "dialog[open]") return this.dialog;
       if (selector === ".canvas-scroll") return this.view;
       if (selector.includes(".grid-card-scroll")) return this;
       return null;
@@ -97,6 +98,11 @@ test("vertical handoff occurs on the same held touch; horizontal and pinch stay 
     dispatch("touchstart", 120, 200, { count: 2 });
     assert.equal(dispatch("touchmove", 121, 170, { count: 2 }), false);
     assert.deepEqual([card.scrollTop, view.scrollTop], [100, 60]);
+    card.dialog = { tagName:"DIALOG" };
+    dispatch("touchstart", 120, 200);
+    assert.equal(dispatch("touchmove",120,160),false,"nested PDF scroll stays native");
+    assert.deepEqual([card.scrollTop, view.scrollTop], [100, 60]);
+    delete card.dialog;
   } finally {
     if (component) await act(async () => component.unmount());
     Object.assign(globalThis, original);
@@ -153,6 +159,11 @@ test("grid pinch enters and leaves one branch without hijacking single touch or 
     fire("touchmove",[touch(1,0,leafTarget),touch(2,100,leafTarget)]);
     fire("touchend",[]);
     assert.equal(calls.length,2,"a leaf cannot enter a nonexistent branch");
+    const pdfTarget = {closest: selector => selector === "dialog[open]" ? {tagName:"DIALOG"} : target.closest(selector)};
+    assert.equal(fire("touchstart",[touch(1,0,pdfTarget),touch(2,80,pdfTarget)]),false,"two PDF touches never start grid branch zoom");
+    fire("touchmove",[touch(1,0,pdfTarget),touch(2,140,pdfTarget)]);
+    fire("touchend",[]);
+    assert.equal(calls.length,2);
     const control=makeTarget("branch",true);
     assert.equal(fire("touchstart",[touch(1,0,control),touch(2,80,target)]),false);
     fire("touchcancel",[]);
@@ -251,10 +262,10 @@ test("grid pinch enters and leaves one branch without hijacking single touch or 
     assert.equal(lastPlane().frames[0].transform,beforeCommit);
     assert.equal(lastIncoming().frames[0].transform,commitChild);assert.equal(lastIncoming().frames.at(-1).transform,"translate(0px, 0px) scale(1)");assert.equal(lastIncoming().frames[0].opacity,commitAlpha);assert.equal(lastIncoming().frames.at(-1).opacity,1);
     assert.equal(lastPlane().frames.at(-1).transform,"translate(140px, 230px) scale(4)");
-    assert.deepEqual(lastPlane().frames.slice(1).map(f=>f.opacity),[0,.5,0]);
-    const echo=lastPlane();
-    assert.equal(echo.frames[2].offset,echo.frames[1].offset,"instant 50%-opacity parent reappearance");
-    assert.equal(Math.round((1-echo.frames[2].offset)*echo.options.duration),1000,"parent fades out in exactly one second");
+    assert.equal(lastPlane().frames.length,2,"entry has only the live pose and final transparent parent");
+    assert.deepEqual(lastPlane().frames.map(f=>f.opacity),[1-commitAlpha,0],"the parent disappears once without an echo");
+    assert.equal(lastPlane().options.duration,lastIncoming().options.duration,"the outgoing parent and incoming children finish together");
+    assert(lastPlane().options.duration<=240,"no additional one-second fade delays entry completion");
     await finish();assert.equal(body.children.length,0);
     await act(async()=>instance.update(createElement(LiveProbe,{scope:"branch"})));
     emit("touchstart",[at(1,0,20,leafElement),at(2,100,20,leafElement)]);

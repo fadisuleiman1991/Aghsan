@@ -1,6 +1,5 @@
 "use client";
-import { useRef } from "react";
-import { Search, X } from "lucide-react";
+import SearchField from "../../../shared/ui/SearchField";
 import { messages } from "../../../shared/i18n/translations";
 
 export default function LibrarySearch({
@@ -9,7 +8,7 @@ export default function LibrarySearch({
   t,
   label,
   placeholder,
-  clearLabel: localizedClearLabel,
+  clearLabel,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -18,32 +17,8 @@ export default function LibrarySearch({
   placeholder?: string;
   clearLabel?: string;
 }) {
-  const field = useRef<HTMLInputElement>(null);
-  const clearLabel = localizedClearLabel ?? t(messages.clearLibrarySearch);
-  return (
-    <div className="library-search" data-has-value={!!value}>
-      <Search className="library-search-icon" size={15} aria-hidden="true" />
-      <input
-        ref={field}
-        aria-label={label ?? t(messages.searchLibrary)}
-        placeholder={placeholder ?? label ?? t(messages.searchTheLibrary)}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-      />
-      {value && (
-        <button
-          type="button"
-          className="library-search-clear"
-          aria-label={clearLabel}
-          title={clearLabel}
-          onClick={() => {
-            onValueChange("");
-            field.current?.focus();
-          }}
-        >
-          <X size={15} aria-hidden="true" />
-        </button>
-      )}
-    </div>
-  );
+  return <SearchField value={value} onValueChange={onValueChange}
+    label={label ?? t(messages.searchLibrary)}
+    placeholder={placeholder ?? label ?? t(messages.searchTheLibrary)}
+    clearLabel={clearLabel ?? t(messages.clearLibrarySearch)} />;
 }

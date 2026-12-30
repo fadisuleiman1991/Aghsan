@@ -8,6 +8,97 @@
     },
     "suites": [
       {
+        "id": "test-file-848eca2f2505f720fc27",
+        "title": {
+          "ar": "عمليات المساعد البنيوية",
+          "de": "Assistenten-Strukturoperationen",
+          "en": "Assistant structure operations"
+        },
+        "path": "tests/assistant-structure.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-dc7920002df69aa48762",
+            "title": {
+              "ar": "ينشئ المساعد المستويات ويعيد تسميتها ويسندها ويحذفها مع حفظ المعرفات والبيانات الأخرى",
+              "de": "Assistent erstellt, benennt um, weist zu und entfernt Ebenen ohne andere Daten zu ändern",
+              "en": "Assistant structure creates renames assigns and removes levels with stable IDs and untouched data"
+            }
+          },
+          {
+            "id": "test-case-3a21494f9f1f9c1233e2",
+            "title": {
+              "ar": "يرفض المساعد تعديل المستويات الأساسية أو حذف مستوى مستخدم أو تعييناً غير صالح",
+              "de": "Assistent schützt Basisebenen und lehnt verwendete oder ungültig zugewiesene Ebenen ab",
+              "en": "Assistant structure rejects built-in level changes used levels property dependencies and unsafe assignments"
+            }
+          },
+          {
+            "id": "test-case-d3ff6e259c2d82c0df5d",
+            "title": {
+              "ar": "ينشئ المساعد العلاقات المحددة النوع ويديرها ويمحوها والقوائم المسموحة صراحة",
+              "de": "Assistent erstellt, verwaltet und entfernt typisierte Beziehungen und erlaubte Listen explizit",
+              "en": "Assistant structure creates manages and clears typed parent relations and allowed lists explicitly"
+            }
+          },
+          {
+            "id": "test-case-c9df1c3fd90e7ba241c2",
+            "title": {
+              "ar": "يرفض المساعد قيود العلاقات المخالفة ولا يكتب خارج الفرع المحدد",
+              "de": "Assistent lehnt ungültige Beziehungsregeln ab und bleibt im ausgewählten Zweig",
+              "en": "Assistant structure refuses invalid relationship constraints and cannot write outside the selected branch"
+            }
+          },
+          {
+            "id": "test-case-5c8643a9aecf29586386",
+            "title": {
+              "ar": "يدير المساعد مراجع الاختصارات دون حذف العقد الأصلية أو استبدالها",
+              "de": "Assistent verwaltet Knotenreferenzen ohne Originale zu löschen oder zu überschreiben",
+              "en": "Assistant structure manages shortcut references without deleting or overwriting originals"
+            }
+          },
+          {
+            "id": "test-case-b5c34ce49ff0242c729e",
+            "title": {
+              "ar": "إضافة وتعديل وحذف المستويات والعلاقات والاختصارات بمعرفات مؤقتة دون كشف المعرفات الحقيقية",
+              "de": "Ebenen, Beziehungen und Verknüpfungen mit temporären Aliasen ohne echte IDs verwalten",
+              "en": "Assistant structured provider aliases add edit and delete levels relations and shortcuts without exposing real IDs"
+            }
+          },
+          {
+            "id": "test-case-b1bd52c1577720b053ea",
+            "title": {
+              "ar": "معاينة بنيوية وتأكيد تعديل محرر موحد مع رفض المراجعة القديمة",
+              "de": "Strukturvorschau mit atomarer Editoränderung und Ablehnung veralteter Revision",
+              "en": "Assistant structure preview confirms one combined editor commit and rejects stale structural revision"
+            }
+          },
+          {
+            "id": "test-case-7fbd29779972b030ed8d",
+            "title": {
+              "ar": "إنشاء خصائص الروابط باستخدام معرفات مؤقتة للروابط المدخلة وحفظ تسميات العرض",
+              "de": "URL-Eigenschaften nur mit anfragelokalen Aliasen und Anzeigetexten erstellen",
+              "en": "Assistant creates typed URL properties using only request-local address aliases and preserves display labels"
+            }
+          },
+          {
+            "id": "test-case-a06514add32261938aa1",
+            "title": {
+              "ar": "تعديل تعريفات الخصائص بالمعرفات الثابتة ورفض الأنواع والخيارات التي تفقد القيم",
+              "de": "Eigenschaftsdefinitionen mit stabilen Aliasen bearbeiten und wertvernichtende Typ- oder Optionsänderungen ablehnen",
+              "en": "Assistant edits existing property definitions using stable aliases and refuses type or option changes that lose existing values"
+            }
+          },
+          {
+            "id": "test-case-a1d92c1047af496c785c",
+            "title": {
+              "ar": "تعبئة رابط الصنف والعنصر بمعرف مؤقت ورفض الخطة الناقصة أو الملتبسة",
+              "de": "URL-Aliase für Kategorien und neue Elemente nutzen und unvollständige oder mehrdeutige Pläne ablehnen",
+              "en": "Assistant URL aliases populate category and new item links and reject incomplete or ambiguous model plans"
+            }
+          }
+        ]
+      },
+      {
         "id": "test-file-60ca59dd28c4fd6affd7",
         "title": {
           "ar": "عمليات العقد الجماعية",
@@ -19,6 +110,65 @@
           {
             "id": "test-suite-case-60ca59dd28c4fd6affd7",
             "title": null
+          }
+        ]
+      },
+      {
+        "id": "test-file-bc17a6b841f12257e689",
+        "title": {
+          "ar": "التمثيل والوصف الجماعي",
+          "de": "Sammelbearbeitung von Darstellung und Beschreibung",
+          "en": "Bulk representation and description"
+        },
+        "path": "tests/bulk-representation.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-35e0345aa75b7f0c080e",
+            "title": {
+              "ar": "تحويل الأصناف المتداخلة المحددة جماعياً وفق الشجرة النهائية",
+              "de": "Sammelumwandlung ausgewählter verschachtelter Kategorien anhand des endgültigen Baums",
+              "en": "bulk converts all selected nested categories against the final whole tree"
+            }
+          },
+          {
+            "id": "test-case-e5721fab6e6ff51a658a",
+            "title": {
+              "ar": "فشل التحديد الناقص أو غير المتوافق دون تغيير أي سجل",
+              "de": "Unvollständige oder unvereinbare Auswahl scheitert ohne Datenänderung",
+              "en": "incomplete or incompatible selection fails without changing any record"
+            }
+          },
+          {
+            "id": "test-case-7741c8ff1d2575905be4",
+            "title": {
+              "ar": "المستويات الخاصة تلتزم بالرتبة والدور عند التحويل",
+              "de": "Benutzerdefinierte Ebenen beachten bei der Umwandlung weiterhin Rang und Rolle",
+              "en": "same-role and cross-role custom levels still obey rank and role"
+            }
+          },
+          {
+            "id": "test-case-e018eed5094cde1284b9",
+            "title": {
+              "ar": "تغيير التمثيل لا يحذف قواعد الاختبار والأسئلة المحفوظة",
+              "de": "Darstellungsänderungen verwerfen keine gespeicherten Quizregeln oder Fragen",
+              "en": "saved quiz rules and quiz questions cannot be discarded by representation changes"
+            }
+          },
+          {
+            "id": "test-case-f9b438ee1ade31cc8e16",
+            "title": {
+              "ar": "تبقى قواعد مجلدات وأشجار المكتبة دون تغيير",
+              "de": "Regeln für Bibliotheksordner und Bäume bleiben unverändert",
+              "en": "library folder/tree rules remain unchanged"
+            }
+          },
+          {
+            "id": "test-case-7f509f26a1caa27f2142",
+            "title": {
+              "ar": "استبدال الوصف المنسق جماعياً يتم بصورة ذرية ويخضع للتحقق المستقل",
+              "de": "Formatierte Beschreibungen werden atomar und unabhängig geprüft ersetzt",
+              "en": "bulk rich description replacement is atomic and independently validated"
+            }
           }
         ]
       },
@@ -344,6 +494,14 @@
               "de": "Direkteingabe zeigt übersetzte Auswahltexte und speichert kanonische Werte",
               "en": "direct-entry select options use localized presentation labels and commit canonical values"
             }
+          },
+          {
+            "id": "test-case-90173a31a376ba280cfc",
+            "title": {
+              "ar": "لصق عدة أسطر كعقد مرتبة في عملية واحدة دون التأثير على الخصائص النصية",
+              "de": "Mehrzeilige Namen in einer Aktion als geordnete Knoten einfügen, ohne Texteigenschaften abzufangen",
+              "en": "multiline name paste adds ordered siblings atomically without intercepting text properties"
+            }
           }
         ]
       },
@@ -546,6 +704,210 @@
               "de": "Wurzeln von Verknüpfungsgruppen sortieren nach Originalnamen in natürlicher numerischer Textreihenfolge",
               "en": "shortcut-group roots sort by their original name and render natural numeric text order"
             }
+          },
+          {
+            "id": "test-case-a710f8878f104ae2c453",
+            "title": {
+              "ar": "الفلترة على وجود قيمة لكل الأنواع والقيم المتعددة دون شروط مقارنة قديمة",
+              "de": "Wertvorhandenheit für alle Filtertypen und Mehrfachwerte ohne veraltete Kriterien",
+              "en": "value presence works for every filter type and across multiple values, ignoring stale comparison criteria"
+            }
+          },
+          {
+            "id": "test-case-06b89d61fedb079f7f45",
+            "title": {
+              "ar": "تجاهل الحركات العربية في البحث والفلاتر والتعابير والمكتبة",
+              "de": "Arabische Vokalzeichen bei Knoten-, Eigenschafts-, Ausdrucks- und Bibliothekssuche ignorieren",
+              "en": "Arabic harakat are ignored in real node searches, property filters, expressions and library search"
+            }
+          },
+          {
+            "id": "test-case-1e5e83c75c4ddd95ec0b",
+            "title": {
+              "ar": "تجاهل علامات حروف يونيكود مشترك بين البحث الحرفي والأنماط البسيطة والتعابير المحفوظة والشجرة والاختصارات والمساعدة",
+              "de": "Unicode-Akzentnormalisierung gilt gemeinsam für Literalsuche, Regex-Literale, gespeicherte Ausdrücke, Baumansicht, Verknüpfungen und Hilfe",
+              "en": "Unicode accent folding is shared by literal search, regex literals, saved expressions, outline, shortcuts and help"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-5c69689835eeeb240047",
+        "title": {
+          "ar": "البحث الذكي",
+          "de": "Intelligente Suche",
+          "en": "Smart search"
+        },
+        "path": "tests/smart-search.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-f416f5e1700d18cfe4dd",
+            "title": {
+              "ar": "البحث الذكي يرتب التطابقات الدقيقة والكلمات والصيغ والأخطاء والكلمات ذات الصلة المحدودة",
+              "de": "Intelligente Suche bewertet exakte Treffer, Wörter, Flexionen, Tippfehler und begrenzt verwandte Begriffe",
+              "en": "smart search ranks exact, word matches, inflections, typos and limited related tokens"
+            }
+          },
+          {
+            "id": "test-case-b0f021f228ad2ef468ff",
+            "title": {
+              "ar": "البحث الذكي مستقل عن فلاتر الأعمدة والأنواع والأنماط والاستبعاد والمنطق ويحفظ عند نقل الإعدادات",
+              "de": "Intelligente Suche bleibt unabhängig von Spalten-, Typ-, Regex-, Negativ- und Logikfiltern und wird in portablen Einstellungen gespeichert",
+              "en": "smart mode stays independent of column, typed, regex, negative and logical filters and persists through portable settings"
+            }
+          },
+          {
+            "id": "test-case-ac72a6f98e4e58405868",
+            "title": {
+              "ar": "المطابقة الذكية المحدودة تفحص ١٢٠٠٠ عقدة تجريبية دون طلبات خارجية",
+              "de": "Begrenzte intelligente Suche verarbeitet 12.000 synthetische Knoten ohne externe Aufrufe",
+              "en": "bounded smart matching processes 12,000 synthetic nodes without external calls"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-a4fe7e412a0aaed58712",
+        "title": {
+          "ar": "البحث الدلالي المحلي",
+          "de": "Lokale semantische Suche",
+          "en": "Local semantic search"
+        },
+        "path": "tests/semantic-search.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-b19454b8050fb7ee9a16",
+            "title": {
+              "ar": "البحث الدلالي المحلي يستبعد النتائج غير المرتبطة ويحتفظ بمقياس التشابه ويقدم التطابق النصي الدقيق",
+              "de": "Lokale semantische Suche verwirft irrelevante Treffer, nutzt normalisierte Ähnlichkeit und priorisiert exakte Texttreffer",
+              "en": "local semantic ranking rejects unrelated scores, keeps normalized cosine and prioritizes lexical exact hits"
+            }
+          },
+          {
+            "id": "test-case-bcf3ea61921a18912fc7",
+            "title": {
+              "ar": "محرك البحث الدلالي يبدأ عند الطلب ويلغي الاستعلام القديم ويعيد استخدام النموذج ويمسح الفهرس عند تغير النطاق المصرح",
+              "de": "Semantischer Worker startet nur ausdrücklich, bricht veraltete Anfragen ab, nutzt das Modell erneut und leert den geänderten berechtigten Index",
+              "en": "semantic worker only starts explicitly, cancels stale queries, reuses local model and clears changed authorized index"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-eb7939b8cdb715e7766e",
+        "title": {
+          "ar": "استبدال النصوص",
+          "de": "Textersetzung",
+          "en": "Text replacement"
+        },
+        "path": "tests/text-replacement.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-d6cecb7feeb623906794",
+            "title": {
+              "ar": "الاستبدال المباشر يحترم الحالة والكلمات الكاملة وحدود النص",
+              "de": "Literales Ersetzen beachtet Großschreibung, Wortgrenzen und Unicode-Positionen",
+              "en": "literal replacement respects case, whole words, starts ends and Unicode offsets"
+            }
+          },
+          {
+            "id": "test-case-4bd8bd0e571c58bedfe8",
+            "title": {
+              "ar": "معاينة الاستبدال تحترم النطاق والقيم المقيدة ومفاتيح الإجابات",
+              "de": "Ersetzungsvorschau respektiert Bereich, typisierte Werte und Antwortschlüssel",
+              "en": "replacement candidate respects selected scope and retains immutable source typed values and answer keys"
+            }
+          },
+          {
+            "id": "test-case-f5f8d9eda109c27ad3f0",
+            "title": {
+              "ar": "استبدال الترجمة النشطة دون حذف اللغات الأخرى أو تغيير حقول خارج النطاق",
+              "de": "Ersetzung bearbeitet aktive Übersetzungen ohne andere Sprachen oder externe Felder zu verändern",
+              "en": "replacement edits active manual translations without erasing other languages or changing shared outside fields"
+            }
+          },
+          {
+            "id": "test-case-05bf50ed75911c46bd9f",
+            "title": {
+              "ar": "الفلتر يغلق للمعاينة مع تمييز النص والإلغاء والتراجع عن التأكيد",
+              "de": "Suchfilter schließt bei Vorschau, markiert Text und ermöglicht Abbruch und Rückgängig",
+              "en": "actual search filter closes on preview, highlights exact words, cancel preserves data and confirm is undoable"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-869fa52fc22c70bdd46d",
+        "title": {
+          "ar": "تحرير النص المنسق والروابط",
+          "de": "Formatierter Text und Links",
+          "en": "Rich text and links"
+        },
+        "path": "tests/rich-text.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-e5db6838a71cad3b9840",
+            "title": {
+              "ar": "تنسيق النص والرابط المحدد دون تغيير القيمة الأصلية",
+              "de": "Formatierung und Links getrennt vom Originaltext; nur die Auswahl wird verlinkt",
+              "en": "formatting and links are separate from original plain text; only selected substring becomes link"
+            }
+          },
+          {
+            "id": "test-case-98d14320c3c5538a9493",
+            "title": {
+              "ar": "رفض الروابط والتنسيقات غير الآمنة وتجاهل التنسيق القديم",
+              "de": "Unsichere URLs und Stile werden nicht angezeigt; veraltete Formatierung wird ignoriert",
+              "en": "unsafe URLs and style values never render; stale formatting is ignored"
+            }
+          },
+          {
+            "id": "test-case-77c30a5f6530c9cbb2fb",
+            "title": {
+              "ar": "حفظ التنسيق والقيم المتعددة في JSON دون تغيير النص",
+              "de": "JSON erhält Formatierung und Mehrfachwerte bei unverändertem Klartext",
+              "en": "native JSON export/validation retains text formatting and multiple values without altering plain fields"
+            }
+          },
+          {
+            "id": "test-case-32cdb3d7f5901dc647e7",
+            "title": {
+              "ar": "إزاحة التنسيق مع النص دون ربط النص المستبدل برابط قديم",
+              "de": "Textänderungen verschieben Formatierung ohne alte Links auf Ersatztext",
+              "en": "plain text edits remap untouched spans and don't apply a stale link to replacement text"
+            }
+          },
+          {
+            "id": "test-case-7c719eef69389076de51",
+            "title": {
+              "ar": "أيقونات المحاذاة الأفقية مشتركة في المحرر والحقول مع عكسها في العربية",
+              "de": "Gemeinsame Symbole für horizontale Ausrichtung mit RTL-Spiegelung",
+              "en": "rich editor and field controls share the horizontal alignment glyphs, mirrored by the shared RTL selector"
+            }
+          },
+          {
+            "id": "test-case-5ead2b1092966966ecf4",
+            "title": {
+              "ar": "تباعد مشترك لأزرار الحوار ومساحات تحرير مرنة ضمن الشاشة",
+              "de": "Gemeinsamer Dialogabstand und flexible Editorflächen im Ansichtsfenster",
+              "en": "rich editor uses shared dialog action gap and viewport-constrained flexible panes"
+            }
+          },
+          {
+            "id": "test-case-5bcb95f1a2202ef43ac3",
+            "title": {
+              "ar": "تنسيق القالب يتبع تغير قيم المراجع ويقص النطاقات ويتجاهل التنسيق القديم غير الآمن",
+              "de": "Vorlagenformatierung folgt geänderten Referenzwerten, begrenzt Textbereiche und ignoriert unsichere alte Markierungen",
+              "en": "template formatting follows changing reference values, clips literal ranges and ignores unsafe stale marks"
+            }
+          },
+          {
+            "id": "test-case-fe63dcf70f53b65634d7",
+            "title": {
+              "ar": "القوالب المنسقة والتصدير لكل مستوى يبقيان قابلين للنقل بعد إعادة تعيين معرفات الخصائص",
+              "de": "Rich-Text-Vorlagen und ebenenbezogener Export bleiben nach Zuordnung der Eigenschafts-IDs übertragbar",
+              "en": "rich templates and level-scoped export remain portable after property ID remap"
+            }
           }
         ]
       },
@@ -583,11 +945,126 @@
             }
           },
           {
+            "id": "test-case-62fd029d87dd0a5fb0bc",
+            "title": {
+              "ar": "المساعدة العامة بترتيب ثابت مستقل عن الشاشة وبحث بكل لغات الواجهة",
+              "de": "Allgemeine Hilfe hat eine feste ansichtsunabhängige Reihenfolge und Suche in allen Oberflächensprachen",
+              "en": "general help keeps a fixed topic order independent of the screen and searches in all interface languages"
+            }
+          },
+          {
+            "id": "test-case-b52db4fad8dca31b4455",
+            "title": {
+              "ar": "المساعدة السياقية توقف الحوار مؤقتاً دون استبدال النموذج أو إلغاء التعديلات غير المحفوظة",
+              "de": "Kontexthilfe hält den aufrufenden Dialog an, ohne Formulare oder ungespeicherte Änderungen zu verwerfen",
+              "en": "contextual help suspends its caller without replacing the form or discarding unsaved changes"
+            }
+          },
+          {
+            "id": "test-case-8fda36f8716d5aefd5a3",
+            "title": {
+              "ar": "معلومات إعدادات الحساب والأشخاص في أيقونة الحوار القياسية بكل لغات الواجهة",
+              "de": "Kontoeinstellungen und Personeninformationen im standardmäßigen Kopfdialog in allen Oberflächensprachen",
+              "en": "account settings and people information stay in the standard header dialog in all interface languages"
+            }
+          },
+          {
+            "id": "test-case-9295824446a61794e764",
+            "title": {
+              "ar": "مساعدة الحوار محددة حسب الإضافة والتعديل والنقل وتنسيق العرض والمساعدة العامة مستقلة",
+              "de": "Dialoghilfe ist spezifisch für Erstellen, Bearbeiten, Transfer und Ansichtsformatierung; allgemeine Hilfe bleibt separat",
+              "en": "dialog context is precise across create/edit, transfer modes and view formatting; generic help remains independent"
+            }
+          },
+          {
+            "id": "test-case-e901ce5fa05ff8b6bf7b",
+            "title": {
+              "ar": "معلومات النقل تجمع إرشادات الصيغ والمساعدة السياقية في نافذة واحدة",
+              "de": "Transferinformationen vereinen genaue Formatanleitungen und Kontexthilfe in einem Dialog",
+              "en": "real transfer information merges exact format instructions and context guide into one opening"
+            }
+          },
+          {
             "id": "test-case-2210a5ecb0d736e18a10",
             "title": {
               "ar": "تنزيل الدليل في مجلد تنزيلات أندرويد عند دعمه وإبقاء اختيار الملف بديلاً",
               "de": "Leitfaden nutzt Android Downloads, sofern unterstützt, und behält die frühere Dateiauswahl als Ersatz",
               "en": "the guide uses Android Downloads when supported and keeps the older file-picker fallback"
+            }
+          },
+          {
+            "id": "test-case-93cf8c0872b7383b5193",
+            "title": {
+              "ar": "تمييز الخصائص المحفوظة والسلوك الموقوف والتعابير المرتبطة بالنوع عند مراجعته",
+              "de": "Typwechsel unterscheidet erhaltene Eigenschaftsstruktur, ausgesetztes Verhalten und typgebundene Ausdrücke",
+              "en": "type change impact distinguishes retained schema, suspended behavior and type-scoped expression dependencies"
+            }
+          },
+          {
+            "id": "test-case-9d4d5e22a86e52ac9ec0",
+            "title": {
+              "ar": "إنشاء نسخة خاصة بالنوع الجديد مع إبقاء تعديلات الأصل غير المحفوظة",
+              "de": "Typprüfung erstellt private Kopie mit neuem Typ und erhält ungespeicherte Änderungen des Originals",
+              "en": "type review creates a new private copy with target type and keeps an unsaved source intact"
+            }
+          },
+          {
+            "id": "test-case-285ee272bca195fddc7f",
+            "title": {
+              "ar": "تنزيل الفيديو الترويجي بحفظ الملفات الأصلي على أندرويد ورفض الردود غير المطابقة لصيغة MP4",
+              "de": "Download des Werbevideos nutzt Android-Dateispeicherung und weist Antworten ohne MP4 zurück",
+              "en": "promotional video download uses Android file saving and rejects non-MP4 fallback responses"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-d572ecbbcae855fe6047",
+        "title": {
+          "ar": "الاختيار الشجري المشترك",
+          "de": "Gemeinsame hierarchische Auswahl",
+          "en": "Shared hierarchical selection"
+        },
+        "path": "tests/hierarchical-choice-ui.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-b547c1f4b815c2d37906",
+            "title": {
+              "ar": "قالب الاختيار يحفظ الأسماء والمعرفات ويتعامل مع الفروع الفارغة والدورات",
+              "de": "Auswahlvorlage erhält Namen und IDs, entfernt leere Zweige und behandelt Zyklen",
+              "en": "selection template preserves labels and IDs, prunes empty branches and safely handles cycles"
+            }
+          },
+          {
+            "id": "test-case-f4cfcb687471ca9a4de4",
+            "title": {
+              "ar": "قالب الأشجار يعتمد المجلدات والتسميات الفعلية",
+              "de": "Baumvorlage nutzt echte Ordner und Sprachbezeichnungen",
+              "en": "library tree template uses actual folders and language labels, not guessed path separators"
+            }
+          },
+          {
+            "id": "test-case-7e56c8af19ffcead7379",
+            "title": {
+              "ar": "قائمة المجموعة تعرض الأشجار المملوكة المسموحة في مجلداتها",
+              "de": "Gruppenauswahl zeigt nur zulässige eigene Bäume in ihrer Ordnerhierarchie",
+              "en": "permissions group entry offers only eligible owned trees in their real folder hierarchy"
+            }
+          },
+          {
+            "id": "test-case-9481316c395582153da5",
+            "title": {
+              "ar": "وجهة الاستيراد تستخدم القالب الشجري وتحافظ على قيود الأصناف",
+              "de": "Importziel verwendet dieselbe Zweigstruktur und behält Kategorienbeschränkungen",
+              "en": "actual import destination uses same branch scaffold and keeps category-only restrictions"
+            }
+          },
+          {
+            "id": "test-case-0b3bd82ad32a05d93337",
+            "title": {
+              "ar": "محاذاة أشجار الجذر ومجلداته في القائمة الشجرية المشتركة",
+              "de": "Hierarchische Auswahl richtet Wurzelbäume und Ordner mit denselben Markierungsplätzen aus",
+              "en": "hierarchical menu aligns root trees and folders using the same radio-mark and label slots"
             }
           }
         ]
@@ -602,6 +1079,127 @@
       "en": "Views and interface"
     },
     "suites": [
+      {
+        "id": "test-file-7a044301d0dd76f5be8a",
+        "title": {
+          "ar": "إعدادات التطبيق",
+          "de": "Anwendungseinstellungen",
+          "en": "Application settings"
+        },
+        "path": "tests/application-settings-ui.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-c55cb32a9ec1541dfd15",
+            "title": {
+              "ar": "تفتح قائمة إعدادات التطبيق ولا تستورد إلا ملفاً صالحاً مع تحديد طريقة الاستيراد",
+              "de": "Anwendungseinstellungen öffnen und nur gültige Dateien nach Modusauswahl importieren",
+              "en": "application settings menu opens and explicit import mode applies only valid application files"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-d4c898dd6140990811fb",
+        "title": {
+          "ar": "ملفات الإعدادات المحمولة",
+          "de": "Portable Einstellungen",
+          "en": "Portable settings"
+        },
+        "path": "tests/portable-settings.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-86f6c5873dc178db9ce1",
+            "title": {
+              "ar": "تستبعد الإعدادات المحمولة البيانات الشخصية وتفصل نطاق التطبيق عن الشجرة",
+              "de": "Portable Einstellungen schließen persönliche Daten aus und trennen Anwendung und Baum",
+              "en": "portable settings exclude personal data and keep application and tree scopes separate"
+            }
+          },
+          {
+            "id": "test-case-1a79fb6983604bedffc4",
+            "title": {
+              "ar": "الاستبدال والتكامل محصوران بالنطاق ولا يغيران محاولات الامتحان أو الأشجار الأخرى",
+              "de": "Ersetzen und Zusammenführen bleiben im Bereich und ändern weder Prüfungsversuche noch andere Bäume",
+              "en": "replace and merge are scoped and never overwrite exam attempts or other trees"
+            }
+          },
+          {
+            "id": "test-case-59cd8fa09bd161ee0c4e",
+            "title": {
+              "ar": "التحقق من ملفات الإعدادات يشمل البطاقات والأعمدة وقواعد الفلترة والقيم غير الصالحة",
+              "de": "Dateiprüfung umfasst Karten, Spalten, aktive Filter und ungültige Werte",
+              "en": "portable file validation covers cards columns live rules and malformed values"
+            }
+          },
+          {
+            "id": "test-case-7f6505a9b714185b01b1",
+            "title": {
+              "ar": "يستورد مخزن الإعدادات مرة واحدة ويعيد التحميل ويحفظ التفضيلات الأخرى المعلقة",
+              "de": "Einstellungsspeicher importiert einmal, lädt geräteübergreifend und bewahrt andere ausstehende Einstellungen",
+              "en": "settings store imports once, reloads across devices, and preserves unrelated pending preferences"
+            }
+          },
+          {
+            "id": "test-case-758976ba9b2df21acf52",
+            "title": {
+              "ar": "التحقق من العرض الافتراضي المشترك دون تجاوز الإعدادات الشخصية",
+              "de": "Gemeinsame Baumstandardansicht validieren und persönliche Einstellungen respektieren",
+              "en": "shared tree default is validated and initializes only missing personal presentation values"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-0bf8745c5288b6d8ec22",
+        "title": {
+          "ar": "نقل إعدادات الشجرة",
+          "de": "Baumeinstellungen übertragen",
+          "en": "Tree settings transfer"
+        },
+        "path": "tests/tree-settings-transfer.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-9a82d10af841cc67b196",
+            "title": {
+              "ar": "تصدير إعدادات الشجرة يحفظ معرّفات العقد والخصائص ويستبعد الملكية",
+              "de": "JSON-Export bewahrt Knoten- und Eigenschaftsidentität ohne Eigentümerdaten",
+              "en": "tree JSON settings exports preserve node and property identity and exclude ownership"
+            }
+          },
+          {
+            "id": "test-case-28f9601ee99c03edc08b",
+            "title": {
+              "ar": "تربط مراجع التفضيلات بالعقد والخصائص المنسوخة لا بالأشجار غير المرتبطة",
+              "de": "Einstellungsreferenzen werden kopierten Knoten und Eigenschaften statt fremden Bäumen zugeordnet",
+              "en": "tree preference references map to copied properties and nodes, never unrelated trees"
+            }
+          },
+          {
+            "id": "test-case-810a4413b38d5f729298",
+            "title": {
+              "ar": "استيراد الإعدادات فقط يستهدف الشجرة النشطة ولا يضيف عقداً",
+              "de": "Reiner Einstellungsimport nutzt den aktiven Zielbaum ohne neue Knoten einzufügen",
+              "en": "settings-only import uses the active destination and does not insert tree nodes"
+            }
+          },
+          {
+            "id": "test-case-fd0203f2ed91f701a864",
+            "title": {
+              "ar": "نقل العرض المحفوظ يحفظ معرّفات التعابير ومستوياتها والتنسيق وإعادة تعيين الخصائص",
+              "de": "Übertragbare gespeicherte Ansicht erhält Ausdrucks-IDs, Ebenen, Rich-Text-Definitionen und Eigenschaftszuordnung",
+              "en": "portable saved view keeps scoped card-expression IDs, associated rich definitions and property remapping"
+            }
+          },
+          {
+            "id": "test-case-7c3fc8a2d0ef742e7695",
+            "title": {
+              "ar": "تصدير العروض الشخصية القديمة يضيف التعريف المرتبط المفقود دون تغيير التفضيلات الأصلية",
+              "de": "Export älterer persönlicher Ansichten ergänzt fehlende Definitionen ohne Quelldaten zu ändern",
+              "en": "exporting old personal views enriches their missing associated definition without changing source preferences"
+            }
+          }
+        ]
+      },
       {
         "id": "test-file-61cbe921269e4918fd02",
         "title": {
@@ -711,6 +1309,97 @@
               "ar": "تنزيل ملف الاستديو ينقل البيانات الأصلية واسم الملف إلى جسر أندرويد",
               "de": "Studio-Dateidownload überträgt Originaldaten und Dateinamen an die Android-Brücke",
               "en": "studio file download hands original bytes and filename to the installed Android bridge"
+            }
+          },
+          {
+            "id": "test-case-68ea8c717d68a620d545",
+            "title": {
+              "ar": "ترحيل التعابير المشتركة مع الحفاظ على المعرفات واستخدام الأوجه المرتبطة والمستقلة",
+              "de": "Migration gemeinsamer Ausdrücke erhält IDs und unterscheidet verknüpfte und unabhängige Seiten",
+              "en": "shared expression migration reserves existing IDs and keeps linked/dormant face usage distinct"
+            }
+          },
+          {
+            "id": "test-case-3007b7091d93a47008b3",
+            "title": {
+              "ar": "ظهور أبناء البطاقة مستقل وفتح التفرعات يتم داخل الفرع المختار",
+              "de": "Unterknotenanzeige wird unabhängig gespeichert und klappt nur den gewählten Zweig auf",
+              "en": "card child visibility persists independently and its outline expands only the chosen branch"
+            }
+          },
+          {
+            "id": "test-case-1da4464cd5e0dfe78c95",
+            "title": {
+              "ar": "تنسيق الخصائص ومجموعات موضعها العمودي محفوظان خلال الترتيب والنسخ وربط العروض",
+              "de": "Feldformatierungen und vertikale Gruppen bleiben bei Sortierung, Kopieren und verknüpften Ansichten erhalten",
+              "en": "card field formats and vertical groups persist through ordering copying and linked views"
+            }
+          },
+          {
+            "id": "test-case-b760437a3575b795ea6c",
+            "title": {
+              "ar": "حفظ البطاقات يثبت نطاق مستويات التعبير ويحفظ التعريفات المرتبطة فقط",
+              "de": "Gespeicherte Karten fixieren die effektiven Ausdrucksebenen und behalten nur zugeordnete Definitionen",
+              "en": "saved cards freeze the effective expression level scopes and retain only associated definition fallbacks"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-6308e2bd6f499c93bbef",
+        "title": {
+          "ar": "معاينة الاستديو باللمس",
+          "de": "Studio-Vorschau per Touch",
+          "en": "Studio touch preview"
+        },
+        "path": "tests/studio-preview-touch.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-37120c3de1ad0bdab947",
+            "title": {
+              "ar": "فتح صورة الاستديو باللمس يتجاهل النقرة التابعة ويفسح للنقرة التالية إغلاقها",
+              "de": "Studio-Touch-Vorschau ignoriert den auslösenden Folge-Klick und lässt ein bewusstes Schließen zu",
+              "en": "studio touch preview ignores compatibility click from opener; next deliberate tap closes normally"
+            }
+          },
+          {
+            "id": "test-case-c38bc449f2d858260bd6",
+            "title": {
+              "ar": "معاينة المرفقات العادية تبقى قابلة للإغلاق فوراً بالضغط خارجها",
+              "de": "Normale Dateivorschau schließt unverändert sofort beim Klick auf den Hintergrund",
+              "en": "ordinary attachment previews retain original immediate backdrop dismissal"
+            }
+          },
+          {
+            "id": "test-case-05a6be7c8167713c8431",
+            "title": {
+              "ar": "عرض الاستديو يفتح الملف والتنزيل يحفظ اسم المرفق الأصلي",
+              "de": "Desktop-Studio zeigt die Datei und lädt sie unter ihrem Originalnamen herunter",
+              "en": "desktop studio view opens the file and download retains the original attachment name"
+            }
+          },
+          {
+            "id": "test-case-eb18ffc5dc00280e506e",
+            "title": {
+              "ar": "تعرض خلايا الصور والملفات مصغرات مؤجلة التحميل وتفتح الملف الأصلي عند الطلب",
+              "de": "Bild- und Dateispalten zeigen verzögert geladene Miniaturen und öffnen das Original auf Anfrage",
+              "en": "table images and file properties show compact lazy thumbnails and open the original media on demand"
+            }
+          },
+          {
+            "id": "test-case-da50dc8e84fdc9d7a81b",
+            "title": {
+              "ar": "تشغيل الفيديو في الاستديو بأدوات تحكم مستقلة وعمليات بطاقة منفصلة",
+              "de": "Studio-Video mit nativer Wiedergabe und unabhängigen Kartenaktionen",
+              "en": "studio video uses native playback and isolated controls with separate card operations"
+            }
+          },
+          {
+            "id": "test-case-33fd582461b9a47a5788",
+            "title": {
+              "ar": "مرفقات الفيديو تملأ العرض المتاح دون وراثة مقاس الصور المصغرة",
+              "de": "Videoanhänge füllen die verfügbare Breite ohne Bildminiaturgröße",
+              "en": "video attachments fill the available width without inheriting image thumbnail sizing"
             }
           }
         ]
@@ -862,6 +1551,14 @@
             }
           },
           {
+            "id": "test-case-eec6451796fb2f57320f",
+            "title": {
+              "ar": "يمكن توسيع مربعات الحوار المكتظة على الحاسوب فقط دون تغيير تنسيق الهاتف",
+              "de": "Dichte Dialoge können auf dem Desktop breiter sein, ohne das mobile Layout zu verändern",
+              "en": "dense dialogs can opt into desktop-only comfort widths without changing the mobile shell"
+            }
+          },
+          {
             "id": "test-case-bdadb93286ce78cc774b",
             "title": {
               "ar": "عدم إظهار مفتاح التوسيع في الحوار دون إعدادات متقدمة",
@@ -987,6 +1684,97 @@
               "ar": "عناصر إدراج التعبير في الفروع مضغوطة وبينها فواصل",
               "de": "Kompakte Ausdruckselemente mit Abstand in den Zweigen",
               "en": "expression reference branches have compact separated insertion buttons"
+            }
+          },
+          {
+            "id": "test-case-77d74c0941e74bd51e0b",
+            "title": {
+              "ar": "عدد البطاقات لا يوسع موضع أيقونة تنسيق الشبكات",
+              "de": "Rasteranzahl verbreitert den gemeinsamen Symbolplatz nicht",
+              "en": "grid format count cannot enlarge the shared toolbar icon slot"
+            }
+          },
+          {
+            "id": "test-case-8f1b40fee06e33c56043",
+            "title": {
+              "ar": "شريط تنسيق البطاقة يتجاوز شبكة العمودين دون التأثير على ظهور أعمدة الجدول",
+              "de": "Kartenformatierungsleiste überschreibt das Zweispaltenraster ohne die Tabellensichtbarkeit zu verändern",
+              "en": "card formatting toolbar overrides the shared two-column grid without affecting table visibility"
+            }
+          },
+          {
+            "id": "test-case-4ed0898b4322fc724349",
+            "title": {
+              "ar": "مناطق البطاقة تستخدم فراغات مرنة طبيعية وحداً أدنى للفصل دون تمرير إضافي",
+              "de": "Kartenbereiche nutzen flexible natürliche Abstände und einen Mindestabstand ohne weitere Scrollcontainer",
+              "en": "card position zones grow natural spacers and maintain minimum gaps without extra scroll containers"
+            }
+          },
+          {
+            "id": "test-case-e94a54fc06a2abd059d7",
+            "title": {
+              "ar": "تقريب سهم فتح المجلد من الاسم مع محاذاة علامات الاختيار",
+              "de": "Ordnerpfeil nahe am Namen und Auswahlmarkierungen ausgerichtet",
+              "en": "hierarchical tree picker places the disclosure close to the caption while checks stay aligned"
+            }
+          },
+          {
+            "id": "test-case-440a3c43292a873df279",
+            "title": {
+              "ar": "خيارات تغيير النوع تبقى عمودية وفراغات نطاق تعابير التصدير لا تتكرر",
+              "de": "Optionen zum Typwechsel bleiben untereinander und die Exportausdrucksbereiche vermeiden wiederholte Abstände",
+              "en": "type conversion choices stay stacked and export expression scopes avoid repeated spacing"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-526107175f8c1504bad4",
+        "title": {
+          "ar": "معاينة أيقونات الواجهة",
+          "de": "Vorschau der Oberflächensymbole",
+          "en": "Interface icon previews"
+        },
+        "path": "tests/interface-icon-previews.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-7df53fe9be847642d353",
+            "title": {
+              "ar": "معرفات الأيقونات ورسومها تطابق العمليات الفعلية بكل لغة",
+              "de": "Symbolkennungen und SVG-Vorschauen entsprechen den Bedienelementen in allen Sprachen",
+              "en": "interface icon identifiers and SVG previews match real controls in each language"
+            }
+          },
+          {
+            "id": "test-case-7bf87d6f83998d937b25",
+            "title": {
+              "ar": "بيانات أيقونة الواجهة تتبع موقعها بما فيه الاختصارات",
+              "de": "Symbolmetadaten gehören zum jeweiligen Vorkommen einschließlich Verknüpfungen",
+              "en": "interface icon metadata belongs to its occurrence, including shortcut rows"
+            }
+          },
+          {
+            "id": "test-case-7f372a86a49fef873b3a",
+            "title": {
+              "ar": "الشجرة والجدول والتفاصيل تعرض رمز الواجهة دون تكراره",
+              "de": "Baum, Tabelle und Details zeigen das Oberflächensymbol ohne doppelte Symbole",
+              "en": "outline, table and full details render interface icon SVG without duplicate name glyphs"
+            }
+          },
+          {
+            "id": "test-case-2d0f961f146eebadfc1e",
+            "title": {
+              "ar": "وجها بطاقات الشبكات والشرائح يعرضان معاينات حقول الأيقونات",
+              "de": "Konfigurierte Karten- und Folienseiten zeigen Symbolfeldvorschauen",
+              "en": "configured grid and slide card faces render icon field previews"
+            }
+          },
+          {
+            "id": "test-case-a3505249ed664ab4d7ed",
+            "title": {
+              "ar": "اللصق متعدد الأسطر من لوحة مفاتيح الجوال في الشجرة والجدول الفعليين",
+              "de": "Mehrzeilige mobile Eingabe in echter Baumansicht und mobiler Tabelle",
+              "en": "mobile input-only multiline clipboard creates nodes in the actual outline and mobile table"
             }
           }
         ]
@@ -1129,6 +1917,97 @@
               "de": "Spaltenanpassung misst nur bei Inhaltsänderungen und verwendet Textmessungen erneut",
               "en": "column fitting scans once per content change and reuses measured text"
             }
+          },
+          {
+            "id": "test-case-553b8a6a6f11f3b6b40c",
+            "title": {
+              "ar": "تكبير الجدول باللمس ضمن حدود آمنة ولا يغيّر عروض الأعمدة المحفوظة",
+              "de": "Die Tabellen-Zoomgeste bleibt begrenzt und verändert keine logischen Spaltenbreiten",
+              "en": "mobile table pinch zoom is bounded and does not change logical column widths"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-aa728dc3742d33f130ad",
+        "title": {
+          "ar": "تنسيق أعمدة الجدول",
+          "de": "Formatierung von Tabellenspalten",
+          "en": "Table column formatting"
+        },
+        "path": "tests/table-column-format.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-82cd57e147509d139aa8",
+            "title": {
+              "ar": "حوار ظهور الجدول يستخدم أدوات البطاقات ويحفظ تنسيق الأعمدة دون تغيير التثبيت والترتيب والظهور باللغات الثلاث",
+              "de": "Der Dialog zur Tabellensichtbarkeit nutzt Kartenformatierung, speichert Spalten separat und lässt Fixierung, Reihenfolge und Sichtbarkeit in drei Sprachen unverändert",
+              "en": "actual Table Visibility dialog reuses card formatting controls, separately persists columns and leaves pinning/order/hidden unchanged in all three languages"
+            }
+          },
+          {
+            "id": "test-case-503cb09a72a8061aa9a2",
+            "title": {
+              "ar": "تنسيق نص جدول العمليات مستقل ولا يطبق على عناصر العمليات وحدها",
+              "de": "Die Operationstabelle hat unabhängige Textstile und formatiert keine reinen Aktionssteuerelemente",
+              "en": "operations table visibility uses its independent text styles and never styles action-only controls"
+            }
+          },
+          {
+            "id": "test-case-bb6d69148598f269a910",
+            "title": {
+              "ar": "الجدول ينسق خلايا الاسم والخاصية والوصف دون الرأس أو العمليات الثابتة",
+              "de": "Tabellenansicht formatiert Namens-, Eigenschafts- und Beschreibungszellen, nicht Kopfzeilen oder feste Aktionen",
+              "en": "actual TableView styles name/property/description cells but not headers or fixed actions"
+            }
+          },
+          {
+            "id": "test-case-73a53a38363a38cb3e9c",
+            "title": {
+              "ar": "تنسيقات الأعمدة تبقى بعد التطبيع والإخفاء ونقل الإعدادات والتحقق من العروض",
+              "de": "Formate bleiben bei Normalisierung, Ausblenden, übertragbaren Einstellungen, Zuordnung und Prüfung gespeicherter Ansichten erhalten",
+              "en": "formats survive column normalization, hidden fields, portable settings, remapping and saved view validation"
+            }
+          },
+          {
+            "id": "test-case-526d3ea32db0be8839e6",
+            "title": {
+              "ar": "شجرة الواجهات تسرد أدوات التنسيق المشتركة تحت ظهور الأعمدة باللغات الثلاث",
+              "de": "Oberflächenbaum führt die gemeinsamen Formatierungsoptionen unter Spaltensichtbarkeit in drei Sprachen auf",
+              "en": "interface tree lists the shared formatting controls under column visibility in Arabic English and German"
+            }
+          },
+          {
+            "id": "test-case-7f742e6922092f2727cf",
+            "title": {
+              "ar": "عرض القوائم يحافظ على النقاط الوسطية ويفصل القيم والأسطر دون تغيير العرض الافتراضي",
+              "de": "Listendarstellung bewahrt Mittelpunkte und trennt echte Werte und Zeilen ohne Änderung des Standardtexts",
+              "en": "list presentation preserves literal middle dots and separates true values and line breaks without changing default text"
+            }
+          },
+          {
+            "id": "test-case-386066df30d94d61cc72",
+            "title": {
+              "ar": "تتوسط القيم الرقمية افتراضياً بالعربية والألمانية دون النصوص المختلطة أو المعرفات أو الروابط",
+              "de": "Zahlenwerte sind auf Arabisch und Deutsch standardmäßig mittig, gemischter Text, Kennungen und Links nicht",
+              "en": "numeric cell defaults center in Arabic and German without centering mixed text, identifiers or links"
+            }
+          },
+          {
+            "id": "test-case-a4555a2e157ef8d1053d",
+            "title": {
+              "ar": "تعرض أدوات الأعمدة المشتركة المحاذاة الوسطية الرقمية دون حفظها ويعيد التصفير الافتراضي",
+              "de": "Gemeinsame Spaltensteuerung zeigt abgeleitete Zentrierung; Zurücksetzen stellt den Standard wieder her",
+              "en": "numeric default indicator in shared table controls stays derived and reset restores center"
+            }
+          },
+          {
+            "id": "test-case-7da188a2d33799a74a26",
+            "title": {
+              "ar": "محاذاة إكسل تطابق الجدول وتحافظ على النص والمحاذاة المحددة صراحة",
+              "de": "Excel-Zahlenausrichtung entspricht der Tabelle und bewahrt Texttypen und ausdrücklich gewählte Ausrichtung",
+              "en": "Excel numeric alignment matches rendered table defaults and preserves text typing and explicit alignments"
+            }
           }
         ]
       },
@@ -1220,19 +2099,19 @@
             }
           },
           {
-            "id": "test-case-4bf24794e34d227713bb",
+            "id": "test-case-aa40b2162bc7f8169c33",
             "title": {
-              "ar": "محرران لإعدادات البطاقات المتقدمة ولوحة واحدة للإدراج عند المؤشر النشط",
-              "de": "Erweiterte Karteneinstellungen haben zwei Editoren und eine Palette zum Einfügen an der aktiven Schreibmarke",
-              "en": "advanced card settings have two editors and a single palette inserts at the active caret"
+              "ar": "مكتبة تعابير واحدة مع اختيار مستقل لكل وجه من البطاقات",
+              "de": "Gemeinsame Ausdrucksbibliothek bei unabhängiger Auswahl für jede Kartenseite",
+              "en": "named card expressions share one library while every face selects independently"
             }
           },
           {
-            "id": "test-case-a5311bb6acea8ce7551c",
+            "id": "test-case-42bc8db65a2b85beaba1",
             "title": {
-              "ar": "فتح حوار إعدادات واحد بالضغط المطول أو النقر المزدوج أو Alt+Enter",
-              "de": "Ansichtsreiter öffnen genau einen Einstellungsdialog durch Halten, Doppelklick oder Alt+Enter",
-              "en": "view tabs open exactly one settings dialog on hold, double-click or Alt+Enter"
+              "ar": "ألسنة العرض تبدّل العرض فورًا دون فتح الإعدادات بالضغط المطوّل أو النقر المزدوج أو Alt+Enter",
+              "de": "Ansichtsreiter wechseln sofort, ohne Einstellungen durch langes Drücken, Doppelklick oder Alt+Enter zu öffnen",
+              "en": "view tabs switch immediately without opening settings on hold, double-click or Alt+Enter"
             }
           },
           {
@@ -1265,6 +2144,215 @@
               "ar": "تحافظ أشجار حقول الاستيراد والتصدير على ربط الحقول واختيار الخصائص المجمعة",
               "de": "Import- und Exportfeldbäume erhalten Zuordnungen und die Sammelauswahl von Eigenschaften",
               "en": "import and export field trees keep mapping and aggregate property selection semantics"
+            }
+          },
+          {
+            "id": "test-case-a3b37a594e3224594b70",
+            "title": {
+              "ar": "حفظ عرض افتراضي من حوار العروض مع إبقاء العروض الشخصية خاصة",
+              "de": "Baumstandard im Dialog speichern und persönliche Ansichten privat halten",
+              "en": "owner can save a default from the saved views dialog while ordinary personal saves stay private"
+            }
+          },
+          {
+            "id": "test-case-d5f2d989e1c02d67b446",
+            "title": {
+              "ar": "يجمع تنسيق الشجرة العمليات الأربع الحالية بأيقونات وعناصر تحكم مدمجة يسهل الوصول إليها",
+              "de": "Baumformatierung gruppiert die vier vorhandenen Aktionen mit Symbolen und barrierearmen kompakten Steuerelementen",
+              "en": "outline formatting groups the four icon-led operations with accessible compact controls"
+            }
+          },
+          {
+            "id": "test-case-86a7f70e12547bcf65dc",
+            "title": {
+              "ar": "نطاق مستويات تعريف التعبير للقراءة فقط ويطبّق على جميع أوجه البطاقات",
+              "de": "Ausdrucksebenen sind schreibgeschützt und gelten einheitlich für alle Kartenseiten",
+              "en": "card expression definition scopes are read-only and apply consistently to all card faces"
+            }
+          },
+          {
+            "id": "test-case-660f5e48382e46f42428",
+            "title": {
+              "ar": "حفظ العرض واستعادته يحفظ ارتباط التعابير دون استبدال التعريفات الحالية",
+              "de": "Speichern und Wiederherstellen einer Ansicht erhält Ausdruckszuordnungen ohne aktuelle Definitionen zu überschreiben",
+              "en": "saving and restoring a real view preserves expression associations without overwriting current definitions"
+            }
+          },
+          {
+            "id": "test-case-3c9aa5da110550be35d2",
+            "title": {
+              "ar": "مدير تعابير البطاقة يبدأ بالقائمة ويفتح نموذجاً مشتركاً ويعود عند الإلغاء أو الحفظ",
+              "de": "Karten-Ausdrucksverwaltung beginnt mit der Liste, öffnet ein gemeinsames Formular und kehrt nach Abbruch oder Speichern zurück",
+              "en": "card expression manager is list-first, opens one shared child form, and returns to list on cancel or save"
+            }
+          },
+          {
+            "id": "test-case-870c4757b80ea16629d5",
+            "title": {
+              "ar": "خيار الفرز الشجري محفوظ ومتاح فقط في فرز الأعمدة والفلترة",
+              "de": "Gespeicherte Baumsortierung nur in den Spaltenfiltereinstellungen",
+              "en": "only table filter settings contain the persisted hierarchy sort control"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-e4f38dbf9128db09d5d0",
+        "title": {
+          "ar": "حفظ عروض التعابير الغنية",
+          "de": "Gespeicherte Ausdrucksansichten",
+          "en": "Rich-expression saved views"
+        },
+        "path": "tests/rich-expression-views.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-59db09bc2d15e48bab2f",
+            "title": {
+              "ar": "العروض المشتركة تحفظ التعابير المختارة واعتمادياتها فقط",
+              "de": "Geteilte Ausdrucksansichten speichern nur ausgewählte Definitionen und deren Abhängigkeiten",
+              "en": "shared rich expression views keep only selected definitions and their dependency closure"
+            }
+          },
+          {
+            "id": "test-case-1784ae53c29e15e959f6",
+            "title": {
+              "ar": "استعادة العرض تتبع مستويات التعريف الحالي دون إعادة التعابير المحذوفة",
+              "de": "Wiederherstellung folgt dem aktuellen Geltungsbereich ohne gelöschte Definitionen wiederherzustellen",
+              "en": "restoring a rich expression view follows current scope without restoring removed definitions"
+            }
+          },
+          {
+            "id": "test-case-ec4031ef386def97ba40",
+            "title": {
+              "ar": "تهيئة العرض المشترك لا تستبدل التعابير العامة أو الخاصة الموجودة",
+              "de": "Geteilte Standardansicht überschreibt weder allgemeine noch bestehende private Ausdrücke",
+              "en": "shared default initialization never overwrites general or existing private expressions"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-31f5300a31a2f9bf8c04",
+        "title": {
+          "ar": "إدارة مكتبات التعابير",
+          "de": "Ausdrucksbibliotheken verwalten",
+          "en": "Expression library management"
+        },
+        "path": "tests/rich-expression-manager.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-336143106935f7e7dbfd",
+            "title": {
+              "ar": "مدير التعابير العامة يبدأ بالحقول المشتركة ويحدد النوع وتقاطع المستويات في المحرر",
+              "de": "Allgemeine Ausdrucksverwaltung beginnt mit universellen Feldern und wählt Typ und Ebenenschnittmenge im Editor",
+              "en": "general manager starts with universal fields, selects type and intersects levels in editor only"
+            }
+          },
+          {
+            "id": "test-case-6c794bbcea8fa7ddf351",
+            "title": {
+              "ar": "مدير التعابير الخاصة يعرض حقوله ومراجع التعابير العامة المتوافقة",
+              "de": "Private Ausdrucksverwaltung enthält eigene Felder und kompatible allgemeine Verweise",
+              "en": "private manager includes its own fields and compatible general references"
+            }
+          },
+          {
+            "id": "test-case-fdca83f26dc6b0b6f320",
+            "title": {
+              "ar": "تغيير نطاق النوع أو المستوى لا يكسر تعاريف الأشجار الأخرى مع السماح بتحرير النص",
+              "de": "Typ- oder Ebenenänderung darf Definitionen anderer Bäume nicht beschädigen; Textbearbeitung bleibt möglich",
+              "en": "changing type or level scope cannot break definitions in other trees, while editing text is allowed"
+            }
+          },
+          {
+            "id": "test-case-ce4c378a824c49b8a8dd",
+            "title": {
+              "ar": "أزرار العمليات تفتح حوارات فرعية حسب النطاق والتعابير العامة تعمل دون شجرة",
+              "de": "Aktionsschaltflächen öffnen bereichsspezifische Unterdialoge; allgemeine Ausdrücke sind ohne Baum nutzbar",
+              "en": "operation buttons open normal scope-specific child routes and general is usable without a tree"
+            }
+          },
+          {
+            "id": "test-case-ff6707a3ab9175245442",
+            "title": {
+              "ar": "عمليات الشجرة وإعدادات التطبيق تعرض مديراً واحداً لكل نطاق قرب النقل",
+              "de": "Tatsächliche Baumoperationen und Anwendungseinstellungen zeigen jeweils eine Ausdrucksverwaltung neben Transferaktionen",
+              "en": "real tree operations and application settings show one scope manager beside transfer actions"
+            }
+          },
+          {
+            "id": "test-case-f368154463cdb0bd23fc",
+            "title": {
+              "ar": "مدير التعابير يحفظ مكان الاستخدام ويمنع تضييق النطاق بما يتعارض مع التعابير المعتمدة عليه في الأشجار الأخرى",
+              "de": "Ausdrucksverwaltung speichert den Verwendungsbereich und verhindert unzulässige Einschränkungen baumübergreifender Abhängigkeiten",
+              "en": "definition manager saves usage and prevents invalid narrowing of cross-tree dependents"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-58342d832f639fff072f",
+        "title": {
+          "ar": "مكتبة التعابير العامة والخاصة",
+          "de": "Allgemeine und private Ausdrucksbibliothek",
+          "en": "General and private expression library"
+        },
+        "path": "tests/rich-expression-library.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-a66df3b11ada4e49fc36",
+            "title": {
+              "ar": "منتقي التعابير يراعي النوع ومخطط الشجرة الخاص وتقاطع مستويات جميع الآباء",
+              "de": "Ausdrucksauswahl berücksichtigt Typ, privates Schema und Ebenenschnittmenge aller Vorfahren",
+              "en": "rich expression picker uses type scope, actual private schema and intersection of every ancestor's selected levels"
+            }
+          },
+          {
+            "id": "test-case-d2da21569a5b36af3217",
+            "title": {
+              "ar": "تركيب التعابير بمعرفات مستقرة يمنع الدورات وتعارض النوع والمستويات ويعرض التنسيق والمراجع المتداخلة",
+              "de": "Ausdruckskomposition nutzt stabile IDs, verhindert Zyklen sowie Typ- und Ebenenkonflikte und rendert verschachtelte Formatierung und Datenverweise",
+              "en": "rich composition uses stable separate IDs, blocks cycles, type and level mismatches and renders nested marks/data tokens"
+            }
+          },
+          {
+            "id": "test-case-9c69f6d29569abcb8e05",
+            "title": {
+              "ar": "مكتبات البطاقات القديمة تُرحَّل بمعرفات وتنسيق ثابت حتى تفعيل التخزين الخاص",
+              "de": "Alte Kartenbibliotheken behalten stabile formatierte IDs bis eine maßgebliche private Bibliothek gespeichert wird",
+              "en": "legacy card libraries migrate stable formatted IDs only until authoritative private storage exists"
+            }
+          },
+          {
+            "id": "test-case-8e74acffd1ac6dcb3a7e",
+            "title": {
+              "ar": "تحقق إعدادات المكتبة من نطاق المالك والمعرفات والتنسيق والتركيب والمراجع بين النطاقات",
+              "de": "Bibliothekseinstellungen prüfen Eigentümerbereich, IDs, Formatierung, Komposition und bereichsübergreifende Referenzen",
+              "en": "rich library preferences validate owner-scope keys, bounded IDs, marks, composition and cross-scope references"
+            }
+          },
+          {
+            "id": "test-case-de1043a22598b11ced77",
+            "title": {
+              "ar": "نقل مكتبة التعابير يحمل الاعتماديات العامة المرتبطة فقط دون تعريفات قديمة محذوفة",
+              "de": "Portable Ausdrucksbibliothek enthält nur zugehörige allgemeine Abhängigkeiten und keine veralteten Definitionen",
+              "en": "portable scoped expression library carries only associated general closure and never stale historical definitions"
+            }
+          },
+          {
+            "id": "test-case-e299a5561996caf810d5",
+            "title": {
+              "ar": "حذف التعبير الرقمي يحمي التعابير المنسقة المعتمدة وإعادة الضبط تمسح المحدد فقط",
+              "de": "Löschen numerischer Ausdrücke schützt maßgebliche formatierte Definitionen; Zurücksetzen betrifft nur ausgewählte Einstellungen",
+              "en": "numeric expression deletion blocks authoritative formatted definitions and reset clears only selected expression preferences"
+            }
+          },
+          {
+            "id": "test-case-6955dfb7bfe2c99eeb25",
+            "title": {
+              "ar": "مكان استخدام التعريف يشمل الاثنين افتراضيًا ويحفظ الاختيار ويرفض الاستخدام المباشر أو غير المباشر غير المتوافق",
+              "de": "Verwendung der Definition gilt standardmäßig für beide Bereiche, bleibt gespeichert und lehnt inkompatible direkte oder indirekte Verwendung ab",
+              "en": "definition usage defaults to both, persists and rejects incompatible direct or indirect placement"
             }
           }
         ]
@@ -1327,6 +2415,22 @@
               "de": "Zählwerte in den Ansichten normaler Bäume und Verwaltungsbäume",
               "en": "the actual workspace presentation hooks expose counts for both ordinary and management trees"
             }
+          },
+          {
+            "id": "test-case-31a2e8c5f790c5d650c9",
+            "title": {
+              "ar": "العمق رقمي يبدأ من صفر ويستقل عن العرض ويُعاد حسابه عند النقل",
+              "de": "Die absolute Tiefe ist numerisch, beginnt bei null, bleibt unabhängig von der Ansicht und wird beim Verschieben neu berechnet",
+              "en": "absolute depth is numeric, root-zero, scoped independently of display, and recomputed after moving"
+            }
+          },
+          {
+            "id": "test-case-3c6ed85fd659dff19937",
+            "title": {
+              "ar": "ترتيب العقدة مسار هرمي دقيق عبر النطاق والفلترة والفرز وتصدير إكسل",
+              "de": "Knotenposition ist ein exakter hierarchischer Ordnungspfad über Geltungsbereich, Filterung, Sortierung und Excel",
+              "en": "node position is an exact hierarchical ordinal path across scope, filtering, sorting and Excel"
+            }
           }
         ]
       },
@@ -1342,6 +2446,368 @@
           {
             "id": "test-suite-case-ca0955458fd3cec2fb26",
             "title": null
+          }
+        ]
+      },
+      {
+        "id": "test-file-9557163341c7a4ab112b",
+        "title": {
+          "ar": "أسماء التعبيرات الفريدة",
+          "de": "Eindeutige Ausdrucksnamen",
+          "en": "Unique expression names"
+        },
+        "path": "tests/unique-expression-names.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-da9455cde5b5fb6ca49e",
+            "title": {
+              "ar": "رفض أسماء التعبيرات المكررة والأسماء المترجمة مع حفظ المراجع",
+              "de": "Doppelte Ausdrucksnamen einschließlich Übersetzungen ohne Änderung der Referenzen ablehnen",
+              "en": "named expression libraries reject canonical and localized collisions without altering reference identities"
+            }
+          },
+          {
+            "id": "test-case-5b9a7c52d9a853991e04",
+            "title": {
+              "ar": "إظهار خطأ التكرار فوراً عند إنشاء تعبير البطاقة أو إعادة تسميته",
+              "de": "Doppelte Kartenausdrucksnamen vor dem Speichern anzeigen",
+              "en": "card expression creation and rename show duplicate errors before any persisted edit"
+            }
+          },
+          {
+            "id": "test-case-96e4c270c546a2dfe26e",
+            "title": {
+              "ar": "رفض تكرار أسماء التعبيرات المنطقية الأصلية والمترجمة فوراً مع حفظ المراجع",
+              "de": "Doppelte Logikausdrucksnamen einschließlich Übersetzungen sofort ablehnen",
+              "en": "logical expression editor rejects duplicate source or translated names immediately while preserving aliases"
+            }
+          },
+          {
+            "id": "test-case-ac0419282c400693ef18",
+            "title": {
+              "ar": "حذف تعبير مكرر قديم دون حذف الاسم الباقي أو المراجع التابعة",
+              "de": "Ein altes doppeltes Alias löschen und den verbleibenden Ausdruck samt Referenzen erhalten",
+              "en": "removing a legacy duplicate logical alias keeps the surviving record and its dependent references"
+            }
+          },
+          {
+            "id": "test-case-d1f7d1bea0421b589d55",
+            "title": {
+              "ar": "رفض دمج أسماء تعبيرات مكررة قبل تطبيق عرض محفوظ قديم",
+              "de": "Alte Ansichten mit kollidierenden Ausdrucksnamen vor der Anwendung ablehnen",
+              "en": "restoring legacy saved layouts refuses new expression-name collisions before changing any view state"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-b7c63ee3b0959dc2f821",
+        "title": {
+          "ar": "تكرار عرض القيم المتعددة",
+          "de": "Mehrwertige Anzeigeprojektion",
+          "en": "Multiple-property projection"
+        },
+        "path": "tests/multiple-property-projection.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-69f31ae6c87b7b8d8441",
+            "title": {
+              "ar": "إظهار تكرارات الفرز بهويات مستقلة دون تكرار العقد الحقيقية",
+              "de": "Sortierwiederholungen mit eigenen Anzeigeidentitäten bei unveränderten Knoten und Hierarchie",
+              "en": "multi-valued sorting projects distinct occurrence identities while preserving real nodes and hierarchy"
+            }
+          },
+          {
+            "id": "test-case-50a451af9697e33298a6",
+            "title": {
+              "ar": "تطابق أي قيمة وتطبيق الاستبعاد على الخاصية كلها",
+              "de": "Beliebigen Wert filtern und Ausschluss auf die gesamte Eigenschaft anwenden",
+              "en": "multi-valued filters match any value and exclusions apply to the whole property"
+            }
+          },
+          {
+            "id": "test-case-3dcffb7d2af569a57d03",
+            "title": {
+              "ar": "ترجمة مؤشر تكرار العقدة وإظهار قيمة الفرز",
+              "de": "Wiederholungssymbol lokalisiert und zeigt sortierten Wert",
+              "en": "repeat indicator is localized and identifies the sorted value"
+            }
+          },
+          {
+            "id": "test-case-3922c707010b09ddf6cd",
+            "title": {
+              "ar": "البحث العام في الخصائص متعددة القيم وإيجاد جميع القيم",
+              "de": "Globale Suche nach typisierten Mehrfachwerten einschließlich späterer Werte",
+              "en": "global search selects typed multi-valued fields and matches later values"
+            }
+          },
+          {
+            "id": "test-case-0f841d56d65e4c6eded1",
+            "title": {
+              "ar": "مربعات اختيار البحث المدمجة مع بقاء أسماء القيم ظاهرة",
+              "de": "Kompakte Suchauswahl mit sichtbaren Wertbeschriftungen außerhalb der Suchleistenfeldgrößen",
+              "en": "search popup checkboxes stay compact with visible labels outside toolbar input sizing"
+            }
+          },
+          {
+            "id": "test-case-83099659ccd1cc55630d",
+            "title": {
+              "ar": "اختيار القيم النصية المدخلة في الفلتر العام والجدول باللغات الثلاث",
+              "de": "Eingegebene Textwerte in der allgemeinen Suche und Tabellenfiltern in allen Sprachen einzeln auswählen",
+              "en": "mixed text choices in general and table filters are individually selectable in every language"
+            }
+          },
+          {
+            "id": "test-case-ab6e4c571c5fc4b546e7",
+            "title": {
+              "ar": "عرض المزيد من القيم النصية مع الحفاظ على القيم المحددة سابقًا",
+              "de": "Weitere freie Textwerte anzeigen und wiederhergestellte Auswahl behalten",
+              "en": "large mixed choice lists reveal more values without dropping restored selections"
+            }
+          },
+          {
+            "id": "test-case-c60d29dccd1d880e4825",
+            "title": {
+              "ar": "قوائم الخصائص تستخدم فروع المخطط وتحافظ على مفاتيح البحث والاستيراد",
+              "de": "Eigenschaftsauswahl verwendet Schemazweige und erhält Such- und Importzuordnungen",
+              "en": "property pickers use shared schema branches and retain exact search and source mapping keys"
+            }
+          },
+          {
+            "id": "test-case-31fe6fd26c75f3fc8ed4",
+            "title": {
+              "ar": "الفرز داخل مجموعات الأشقاء في الجدول والشجرة والفلترة والتصدير",
+              "de": "Sortierung kanonischer Geschwistergruppen in Tabelle, Baum, Filtern und Export",
+              "en": "sort within the tree orders only canonical sibling sets in table outline filters and exports"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-d2f1325946f4532fc618",
+        "title": {
+          "ar": "إغلاق فلتر القيم المتعددة",
+          "de": "Mehrfachfilter schließen",
+          "en": "Multiple-choice filter dismissal"
+        },
+        "path": "tests/multi-filter-dismiss.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-8d9ef6be1131119186de",
+            "title": {
+              "ar": "إغلاق فلتر القيم بالضغط خارجه دون إعادة فتحه",
+              "de": "Mehrfachauswahl durch Klick außerhalb schließen ohne erneutes Öffnen",
+              "en": "multi-select: standalone backdrop dismisses without reopening"
+            }
+          },
+          {
+            "id": "test-case-c8af3aaa7b6b1126e227",
+            "title": {
+              "ar": "إغلاق فلتر القيم المتداخل دون إعادة فتحه أو إغلاق الحوار الأب",
+              "de": "Verschachtelte Mehrfachauswahl schließen ohne erneutes Öffnen oder Schließen des übergeordneten Dialogs",
+              "en": "multi-select: nested backdrop dismisses without reopening or closing parent"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-14b81fe51e224aec5384",
+        "title": {
+          "ar": "بنية القيم المتعددة",
+          "de": "Mehrfachwertstruktur",
+          "en": "Multiple property value model"
+        },
+        "path": "tests/multiple-property-values.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-c23a847087c5b42f4d04",
+            "title": {
+              "ar": "حفظ القيم المتعددة المرتبة والأنواع مع توافق القيم المفردة القديمة",
+              "de": "Geordnete typisierte Mehrfachwerte und ältere Einzelwerte erhalten",
+              "en": "multiple property values preserve ordered typed data and old scalar compatibility"
+            }
+          },
+          {
+            "id": "test-case-2a5a4dcccfeba78e4244",
+            "title": {
+              "ar": "رفض مصفوفات وقيم متعددة غير صالحة لكل نوع",
+              "de": "Ungültige Mehrfachwertfelder und typisierte Einzelwerte ablehnen",
+              "en": "multiple property validation rejects malformed arrays and each invalid typed value"
+            }
+          },
+          {
+            "id": "test-case-4e8bb53b53e4e5282a52",
+            "title": {
+              "ar": "تعديل الخصائص دون فقدان القيم المتعددة والمتداخلة",
+              "de": "Schemaänderungen ohne Verlust von Mehrfachwerten und verschachtelten Werten",
+              "en": "schema edits disable multiplicity only after reducing values and preserve nested values"
+            }
+          },
+          {
+            "id": "test-case-107c540cb6f5cedc2412",
+            "title": {
+              "ar": "ترجمة كل قيمة نصية متعددة مستقلة",
+              "de": "Jeden Text-Mehrfachwert separat übersetzen",
+              "en": "each multiple textual value is translatable without copying another value translation"
+            }
+          },
+          {
+            "id": "test-case-9f7db2e94fb0ec06a34b",
+            "title": {
+              "ar": "منع تكرار القيم المعيارية داخل الخاصية وإصلاح تكرارات البيانات القديمة دون فقدان القيم المختلفة",
+              "de": "Kanonische Duplikate je Eigenschaft ablehnen und alte Wiederholungen verlustfrei korrigieren",
+              "en": "canonical duplicate values are rejected per property and legacy repetitions are repaired losslessly"
+            }
+          },
+          {
+            "id": "test-case-9d294cf0838ffbbe8176",
+            "title": {
+              "ar": "خاصية بقيمة أصلية فارغة تعرض معاني اللغات وتقبل البحث فيها دون قيمة ألمانية",
+              "de": "Leere kanonische Eigenschaft zeigt und durchsucht sprachspezifische Bedeutungen ohne deutschen Wert",
+              "en": "a blank canonical property can display and search language-specific meanings without a German value"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-aea4d7500644046d3629",
+        "title": {
+          "ar": "التاريخ والملف",
+          "de": "Datum und Datei",
+          "en": "Date and file properties"
+        },
+        "path": "tests/typed-property-values.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-03122e7693837221a2a1",
+            "title": {
+              "ar": "تجميع أنواع الخصائص وترتيبها دون تكرار باللغات الثلاث",
+              "de": "Einheitliche, eindeutige Eigenschaftsgruppen in drei Sprachen",
+              "en": "property types share one distinct ordered grouping in all three languages"
+            }
+          },
+          {
+            "id": "test-case-e902416a926ae7bf8a7e",
+            "title": {
+              "ar": "التحقق من التاريخ والملف دون تغيير المنطقة الزمنية أو قبول روابط خارجية",
+              "de": "Datum und Datei ohne Zeitzonenverschiebung oder beliebige URLs prüfen",
+              "en": "date and file values validate without timezone shifts or arbitrary URLs"
+            }
+          },
+          {
+            "id": "test-case-b29ba558fba50070aa2e",
+            "title": {
+              "ar": "تصفية التواريخ بحدود شاملة واختيارية ودقة الدقائق",
+              "de": "Datumsbereiche mit ganzen Grenztagen, optionalen Grenzen und Minuten",
+              "en": "date ranges include whole boundary days, partial bounds and precise minutes"
+            }
+          },
+          {
+            "id": "test-case-a4850823199bcee42aba",
+            "title": {
+              "ar": "حقول محرر الخصائص والتصفية للتاريخ والوقت الاختياري",
+              "de": "Eigenschaftseditor und Datumsfilter mit Kalender und optionaler Uhrzeit",
+              "en": "real property editor and date filter render calendar and optional minute controls"
+            }
+          },
+          {
+            "id": "test-case-7c0d4e79e8f4f1a82833",
+            "title": {
+              "ar": "تعبئة الخاصية الخاصة تعرض الاسم وعلامة الإلزام والنوع دون تغيير تنسيقه في صف واحد",
+              "de": "Benutzerdefinierte Eigenschaften zeigen Name, Pflichtmarkierung und unveränderten Typ in einer logischen Zeile",
+              "en": "custom property filling puts the name, required marker and unchanged type in one logical row"
+            }
+          },
+          {
+            "id": "test-case-d43566eb237d5881f96a",
+            "title": {
+              "ar": "جعل مدى التواريخ بسطر مستقل دون تغيير تنسيق مدى الأرقام",
+              "de": "Kompakte Datumsgrenzen in einer Zeile ohne Änderung der Zahlenfilter",
+              "en": "compact date range has isolated one-row sizing and preserves numeric range layout"
+            }
+          },
+          {
+            "id": "test-case-28f9b5d28fa05f1d2f5e",
+            "title": {
+              "ar": "تصفية سجلات الإنشاء والتعديل بالتاريخ المحلي وترتيبها بالتوقيت الأصلي",
+              "de": "Erstellungs- und Änderungsdaten nach lokalem Datum filtern und exakt zeitlich sortieren",
+              "en": "audit timestamps filter by visible local date and sort by exact immutable time"
+            }
+          },
+          {
+            "id": "test-case-ee4d79c2f85697281ee7",
+            "title": {
+              "ar": "حفظ مرفقات الخصائص في الأرشيف وإعادة ربطها عند الاستيراد",
+              "de": "Bibliotheksarchiv erhält Dateiinhalte und ordnet Dateiverweise neu zu",
+              "en": "library archive preserves attachment bytes and remaps nested file references"
+            }
+          },
+          {
+            "id": "test-case-51de9cf222f53bbfef12",
+            "title": {
+              "ar": "أزرار وجود القيمة تظهر بوضوح في كل أنواع الفلاتر واللغات الثلاث",
+              "de": "Explizite Wertvorhandenheits-Schaltflächen für alle Filtertypen in drei Sprachen",
+              "en": "presence buttons render explicit labels on all filter types in Arabic English and German"
+            }
+          },
+          {
+            "id": "test-case-d5ad78354509ba160b7a",
+            "title": {
+              "ar": "نمط الرابط يحفظ نص العرض والعنوان الآمن ويرفض الروابط غير الآمنة والمكررة",
+              "de": "Linktyp speichert Anzeigetext und sichere URL und weist unsichere oder doppelte Ziele ab",
+              "en": "link type stores an optional caption separately from the safe URL and rejects unsafe or duplicate targets"
+            }
+          },
+          {
+            "id": "test-case-a22d133efe1983181cf0",
+            "title": {
+              "ar": "حفظ الروابط في JSON والتصدير وظهورها كروابط حقيقية في Excel",
+              "de": "Linkwerte bleiben in JSON und Export erhalten und erscheinen als echte Excel-Hyperlinks",
+              "en": "link values survive native JSON and localized export and appear as real hyperlinks in Excel"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-981b2d23e3c3172b8d3d",
+        "title": {
+          "ar": "تحرير القيم المتعددة",
+          "de": "Mehrfachwerte bearbeiten",
+          "en": "Multiple property value editing"
+        },
+        "path": "tests/multiple-property-ui.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-ee6ed8fccdf3bc1444d6",
+            "title": {
+              "ar": "تحرير القيم المتعددة بالترتيب وحذفها دون تغيير الحقول المفردة",
+              "de": "Mehrfachwerte geordnet bearbeiten und entfernen; Einzelfelder bleiben unverändert",
+              "en": "multiple property editor preserves ordered values, row removal, and old scalar fields"
+            }
+          },
+          {
+            "id": "test-case-68eef8b15ddd799a5a27",
+            "title": {
+              "ar": "حقول التاريخ والملف المتكررة دون تغيير تنسيق الحقول المفردة",
+              "de": "Native Datums- und Dateifelder für Mehrfachwerte ohne Änderung der Einzelfelder",
+              "en": "typed repeated rows use native date and file inputs without changing scalar layout"
+            }
+          },
+          {
+            "id": "test-case-619fa7742ef74d86a34b",
+            "title": {
+              "ar": "استبدال القيم المتعددة في التعديل المباشر والجماعي دون تغيير الخصائص الأخرى",
+              "de": "Mehrfachwerte direkt oder gesammelt bearbeiten; andere Eigenschaften erhalten",
+              "en": "inline and bulk list edits replace only the requested values and preserve sibling properties"
+            }
+          },
+          {
+            "id": "test-case-3d532fc8d343af8ee389",
+            "title": {
+              "ar": "التحقق المباشر من القيم المكررة أثناء التحرير والحفاظ على الأسطر الفارغة",
+              "de": "Doppelte Entwurfswerte sofort anzeigen und leere Zeilen erhalten",
+              "en": "duplicate draft rows immediately show validation and can be corrected without losing blanks"
+            }
           }
         ]
       },
@@ -1416,6 +2882,46 @@
               "ar": "تعرض أشجار الخصائص المتقدمة التعريفات المحمية وإعدادات العرض الافتراضية المشتركة",
               "de": "Erweiterte Eigenschaftsbäume zeigen geschützte Definitionen und gemeinsame Anzeigevorgaben",
               "en": "advanced property projections expose protected schemas and canonical presentation defaults"
+            }
+          },
+          {
+            "id": "test-case-fc79087429134ce0f2a4",
+            "title": {
+              "ar": "أشجار خصائص الأنواع تعرض خصائص النوع المحمية مع إمكانية تعديل الخصائص المضافة",
+              "de": "Baumtypschemata zeigen geschützte Eigenschaften und erlauben eigene Definitionen",
+              "en": "type schemas reuse protected property projections and expose semantics while keeping custom definitions editable"
+            }
+          },
+          {
+            "id": "test-case-c6fd542df7a43894a2a8",
+            "title": {
+              "ar": "يعرض حوار الخاصية الجديدة قابلية الترجمة بعد تعدد القيم ويطوي إعدادات العرض دون فقد التغييرات",
+              "de": "Der Dialog für neue Eigenschaften zeigt Übersetzbarkeit nach Mehrfachwerten und klappt Anzeigeeinstellungen ohne Datenverlust ein",
+              "en": "new property dialog keeps translation beside multiple values and folds display settings without losing changes"
+            }
+          },
+          {
+            "id": "test-case-92399d213ee361dea72f",
+            "title": {
+              "ar": "تستخدم بيانات الخصائص التسميات القصيرة المترجمة وتستعيد المسودات القديمة دون تغيير القيم",
+              "de": "Eigenschaftsmetadaten verwenden kurze übersetzte Beschriftungen und stellen alte Entwürfe ohne Wertänderungen wieder her",
+              "en": "property metadata uses short localized captions and restores legacy drafts without changing values"
+            }
+          },
+          {
+            "id": "test-case-d44056710294ff9bd47e",
+            "title": {
+              "ar": "تنسيق جدول المصدر وأوجه البطاقات الأربعة مستقلاً من جدول العمليات",
+              "de": "Operationen formatieren Quelltabelle und vier Kartenflächen unabhängig",
+              "en": "operation groups format the source table and four card faces independently using shared controls"
+            }
+          },
+          {
+            "id": "test-case-50e8f801be5cce64c712",
+            "title": {
+              "ar": "حفظ خاصية رابط اختيارية فارغة والتحقق عند إدخال قيمة فقط",
+              "de": "Optionale Link-Eigenschaft ohne Adresse speichern und nur eingegebene Werte prüfen",
+              "en": "new standalone link property saves without requiring an address until a value is supplied"
             }
           }
         ]
@@ -1600,6 +3106,97 @@
             }
           }
         ]
+      },
+      {
+        "id": "test-file-ece2c0d3fabaffc6db58",
+        "title": {
+          "ar": "ربط الصور بالعقد",
+          "de": "Sammelbildzuordnung",
+          "en": "Bulk image assignment"
+        },
+        "path": "tests/bulk-image-attachments.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-a25162156c6fbc74e0e5",
+            "title": {
+              "ar": "مطابقة الصور بمسارات عقد فريدة واستثناء الاختصارات",
+              "de": "Bildzuordnung über eindeutige Knotenpfade ohne Verknüpfungen",
+              "en": "bulk image matching requires unique existing node paths and excludes shortcuts"
+            }
+          },
+          {
+            "id": "test-case-27a5cdf83d82cbbe21a4",
+            "title": {
+              "ar": "ربط الصور مع الحفاظ على الهوية والترتيب والقيم وإضافة الصور الاختيارية",
+              "de": "Bildzuordnung erhält Identitäten, Reihenfolge und Werte mit optionalen Zusatzbildern",
+              "en": "bulk image application keeps node identities order and all existing values with optional extra images"
+            }
+          },
+          {
+            "id": "test-case-a92cfbee4f6daabf3633",
+            "title": {
+              "ar": "معاينة المطابقة وعدم اعتماد الصور إلا بعد نجاح جميع عمليات الرفع",
+              "de": "Bildzuordnungsvorschau und Übernahme erst nach erfolgreichem Upload aller Dateien",
+              "en": "bulk image dialog previews matches and commits only after every upload succeeds"
+            }
+          },
+          {
+            "id": "test-case-a989c1d013df75cf0a21",
+            "title": {
+              "ar": "تحديث الخصائص بالمسار الكامل فقط مع حفظ القيم غير المذكورة",
+              "de": "Eigenschaften nur anhand vollständiger Pfade aktualisieren und fehlende Werte erhalten",
+              "en": "bulk property updates match full paths only and preserve omitted values"
+            }
+          },
+          {
+            "id": "test-case-913560ebae529cb0f4f5",
+            "title": {
+              "ar": "مصادر تحديث الخصائص تحفظ الخلايا الفارغة والمحذوفة دون التخمين",
+              "de": "JSON CSV und TSV erhalten leere und ausgelassene Zellen ohne zu raten",
+              "en": "bulk property sources preserve empty and omitted cells in JSON CSV and TSV without guessing"
+            }
+          },
+          {
+            "id": "test-case-9bb8cf80a9feb1c1fd72",
+            "title": {
+              "ar": "معاينة قيم الخصائص وتأكيدها الصريح قبل الاعتماد",
+              "de": "Eigenschaftsvorschau und ausdrückliche Bestätigung vor Übernahme",
+              "en": "bulk value dialog requires explicit approval after preview before committing mapped data"
+            }
+          },
+          {
+            "id": "test-case-be3abc1f06b3dc18f28e",
+            "title": {
+              "ar": "منع أسماء العقد الشقيقة المكررة الجديدة مع إبقاء المجموعات القديمة دون تغيير",
+              "de": "Neue Geschwister-Namenskonflikte verhindern und bestehende unverändert zulassen",
+              "en": "path uniqueness prevents new sibling collisions and allows unchanged legacy groups"
+            }
+          },
+          {
+            "id": "test-case-c5eac30ec45258fdff3c",
+            "title": {
+              "ar": "الاستبدال والتكامل يحفظان القيم غير المذكورة ما لم يُطلب مسحها",
+              "de": "Ersetzen und Zusammenführen erhalten fehlende Werte ohne ausdrückliches Löschen",
+              "en": "bulk replace and merge scope preserve omitted properties unless explicitly cleared"
+            }
+          },
+          {
+            "id": "test-case-5ad5cb967568d49ee877",
+            "title": {
+              "ar": "تصحيح نص السؤال وخياراته جماعياً يحفظ مواقع الإجابات والتقييم والملفات في كلا الوضعين",
+              "de": "Quiz-Massenkorrektur erhält Antwortpositionen, Bewertung und Medien in beiden Modi",
+              "en": "bulk quiz correction preserves answer slots grading and media in both update modes"
+            }
+          },
+          {
+            "id": "test-case-682a0196d610190d69b3",
+            "title": {
+              "ar": "استيراد الترجمات يحفظ نص السؤال والتقييم واللغات الأخرى ويرفض النصوص غير المطابقة",
+              "de": "Übersetzungsimport erhält Quelltexte, Bewertung und andere Sprachen und weist falsche Quelltexte ab",
+              "en": "bulk translations preserve source questions grading and unrelated languages and reject stale source text"
+            }
+          }
+        ]
       }
     ]
   },
@@ -1669,6 +3266,717 @@
         ]
       },
       {
+        "id": "test-file-e9e5f2b6d6c1a1781f73",
+        "title": {
+          "ar": "تحسين توزيع المستندات",
+          "de": "Dokumentpaginierung",
+          "en": "Document pagination"
+        },
+        "path": "tests/document-pagination.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-b81f21f9f0972237a2fe",
+            "title": {
+              "ar": "نقل بداية فرع صغيرة ضمن عمودين متجاورين فقط",
+              "de": "Kleinen Zweiganfang nur in benachbarte Spalten verschieben",
+              "en": "pagination moves a small branch prefix only within adjacent columns"
+            }
+          },
+          {
+            "id": "test-case-40e919ba903c49d2b75c",
+            "title": {
+              "ar": "دمج الأشقاء المتتاليين قبل الفاصل الأصلي",
+              "de": "Aufeinanderfolgende Geschwister vor dem ursprünglichen Umbruch zusammenfassen",
+              "en": "pagination compacts consecutive siblings before the original break"
+            }
+          },
+          {
+            "id": "test-case-d9761e338205842e2593",
+            "title": {
+              "ar": "توسيع الأزواج إلى ثلاثيات عند الضرورة وفي حدود العرض المقاس",
+              "de": "Paare nur bei Bedarf und ausreichender gemessener Breite zu Dreiergruppen erweitern",
+              "en": "pagination extends pairs to triples only when required and fits the measured width"
+            }
+          },
+          {
+            "id": "test-case-4651a632c1083d2f5786",
+            "title": {
+              "ar": "منع دمج آباء أو مستويات مختلفة أو سطر عريض",
+              "de": "Keine Zusammenfassung über Eltern, Ebenen oder überbreite Zeilen",
+              "en": "pagination does not merge across a parent or level or an oversized line"
+            }
+          },
+          {
+            "id": "test-case-346c642271f1387f5336",
+            "title": {
+              "ar": "رفض النقل الذي يزيح الأعمدة اللاحقة أو يترك فراغاً كبيراً",
+              "de": "Verschiebung bei nachfolgenden Spalten oder großer Lücke ablehnen",
+              "en": "pagination rejects a move that would displace later columns or create a large gap"
+            }
+          },
+          {
+            "id": "test-case-3be202aa70beabb7fc56",
+            "title": {
+              "ar": "إبقاء المستند القصير والقياسات غير المدعومة دون تغيير",
+              "de": "Kurze Dokumente und nicht unterstützte Messwerte unverändert lassen",
+              "en": "pagination leaves one-column documents and unsupported metrics unchanged"
+            }
+          },
+          {
+            "id": "test-case-d6941ea2dcc03b54c85a",
+            "title": {
+              "ar": "فواصل صريحة مع حفظ النص بدون فقرات فارغة",
+              "de": "Explizite Umbrüche und vollständiger Text ohne leere Absätze",
+              "en": "document optimization uses explicit breaks and preserves exact exported text without empty paragraphs"
+            }
+          },
+          {
+            "id": "test-case-87ee0baabf4ce408d53c",
+            "title": {
+              "ar": "توسيع الفراغ المقبول تدريجياً عند الانتقال بين مستويات متباعدة",
+              "de": "Zulässigen Leerraum bei größeren Ebenenwechseln schrittweise erhöhen",
+              "en": "pagination tolerates progressively larger gaps at higher level transitions"
+            }
+          },
+          {
+            "id": "test-case-01c10cc1ae7f6330802a",
+            "title": {
+              "ar": "حماية بداية الصنف الأعلى عند العودة من عنصر عميق إلى صفحة جديدة",
+              "de": "Höhere Kategorie bei Rückkehr aus tiefer Ebene bevorzugt auf neuer Seite beginnen",
+              "en": "deep item to higher category prefers the new page over a mixed column"
+            }
+          },
+          {
+            "id": "test-case-18153d6ee319d606cea1",
+            "title": {
+              "ar": "استيعاب العناصر الأدنى بدمج الأشقاء السابقين لحماية بداية الصفحة",
+              "de": "Tiefere Überhänge durch Zusammenfassen früherer Geschwister aufnehmen",
+              "en": "higher heading at the top of a page absorbs lower spill by merging earlier siblings"
+            }
+          },
+          {
+            "id": "test-case-50bca62bda74c6d81936",
+            "title": {
+              "ar": "ضوابط الفراغ المبكرة مع السماح بالفصل النهائي ضمن الصفحة نفسها",
+              "de": "Strenge frühe Leerraumregeln, finale Trennung innerhalb derselben Seite",
+              "en": "early gap rules stay strict while final sibling separation may use whitespace on the same page"
+            }
+          },
+          {
+            "id": "test-case-b87dbf0d3152c88429a3",
+            "title": {
+              "ar": "خيار الدمج مستقل عن تحسين التوزيع ومفعّل افتراضياً",
+              "de": "Option zum Zusammenfassen unabhängig und standardmäßig aktiviert",
+              "en": "document merge preference is default on and remains separate from the layout opt in"
+            }
+          },
+          {
+            "id": "test-case-2b86d56d71b7550723cd",
+            "title": {
+              "ar": "السماح بعمود أخير أقصر قبل فرع رئيسي دون عمود فارغ",
+              "de": "Kürzere letzte Spalte vor Hauptzweig ohne Leerspalten",
+              "en": "major page boundary may allow a shorter final column but no blank column"
+            }
+          },
+          {
+            "id": "test-case-00e85bb1e69f3e4a1597",
+            "title": {
+              "ar": "السماح ببدء فرع صغير في العمود الثاني دون فرض صفحة جديدة",
+              "de": "Kleinen Zweig in der zweiten Spalte ohne erzwungenen Seitenwechsel beginnen",
+              "en": "a small branch may start on the second column without forcing a fresh page"
+            }
+          },
+          {
+            "id": "test-case-275bc62d2715f9f18f7b",
+            "title": {
+              "ar": "فصل الفروع الشقيقة الممتدة دون زيادة الصفحات",
+              "de": "Mehrspaltige Geschwisterzweige ohne zusätzliche Seiten trennen",
+              "en": "final sibling pass separates multi-column branches without increasing page count"
+            }
+          },
+          {
+            "id": "test-case-0afddc63c5298f2027a0",
+            "title": {
+              "ar": "حماية عدد الصفحات والأعمدة غير المرتبطة عند فصل الأشقاء",
+              "de": "Seitenbudget und unbeteiligte Spalten bei Geschwistertrennung schützen",
+              "en": "final sibling pass does not grow the page budget or disturb unrelated columns"
+            }
+          },
+          {
+            "id": "test-case-1385c986ccc2b1048842",
+            "title": {
+              "ar": "الإبقاء على الأعمدة المشتركة إذا تطلب الفصل صفحة إضافية",
+              "de": "Gemeinsame Spalten beibehalten, wenn die Trennung eine weitere Seite benötigt",
+              "en": "final sibling pass keeps mixed columns if separation would require another page"
+            }
+          },
+          {
+            "id": "test-case-52006c796e46b7ddcd71",
+            "title": {
+              "ar": "بدء الفرع الممتد في الصفحة التالية دون زيادة عدد الصفحات",
+              "de": "Mehrspaltigen Zweig ohne zusätzliche Seite auf der Folgeseite beginnen",
+              "en": "page alignment moves a multi-column branch to the next page without requiring another page"
+            }
+          },
+          {
+            "id": "test-case-cb996d2e20d0d001f8b7",
+            "title": {
+              "ar": "الإبقاء على الفرع عند احتياج نقله صفحة إضافية",
+              "de": "Zweig beibehalten, wenn ein Seitenwechsel eine weitere Seite erfordert",
+              "en": "page alignment leaves a later-column branch alone if moving it needs another page"
+            }
+          },
+          {
+            "id": "test-case-cb918c253a99ee6760b4",
+            "title": {
+              "ar": "احترام فواصل الصفحات في Word وPDF دون فقرات فارغة",
+              "de": "Seitenumbrüche in Word und PDF ohne leere Absätze",
+              "en": "Word browser PDF and archive PDF honor page skips without empty text paragraphs"
+            }
+          },
+          {
+            "id": "test-case-d40bef0c0ef3b8ae1c7b",
+            "title": {
+              "ar": "محاذاة فرع طويل ضمن عدد الصفحات نفسه",
+              "de": "Langen Zweig innerhalb desselben Seitenbudgets ausrichten",
+              "en": "long branch can use the unused column on the same final page budget"
+            }
+          },
+          {
+            "id": "test-case-e4957409c7dcd83107a4",
+            "title": {
+              "ar": "حماية فرع أعلى يتسع في صفحة من فواصل الفروع التابعة",
+              "de": "Ein höherer Zweig auf einer Seite hat Vorrang vor Umbrüchen seiner Unterzweige",
+              "en": "page cohesion prioritizes a whole higher branch over its descendant column breaks"
+            }
+          },
+          {
+            "id": "test-case-20a3e04ba840ddd726ce",
+            "title": {
+              "ar": "اختيار فاصل آخر لحماية العقدة الأب داخل الصفحة",
+              "de": "Seitengruppierung sucht einen passenden Umbruch ohne Eltern-Kind-Trennung",
+              "en": "page cohesion tries another legal break instead of splitting an item parent"
+            }
+          },
+          {
+            "id": "test-case-16a5af35cd485bcad6cd",
+            "title": {
+              "ar": "موازنة الأعمدة ضمن حدود الصفحة الثابتة",
+              "de": "Spaltenausgleich nur innerhalb jeder festen Seite",
+              "en": "final column balancing repartitions only within each fixed page"
+            }
+          },
+          {
+            "id": "test-case-b0cf5f7a272a627c4dfc",
+            "title": {
+              "ar": "حماية مجموعات الأشقاء المتماسكة أمام تحسين طفيف",
+              "de": "Intakte Geschwistergruppen haben Vorrang vor kleinen Höhengewinnen",
+              "en": "final page balance preserves intact sibling groups over minor height gains"
+            }
+          },
+          {
+            "id": "test-case-a26d16bc73778f62737f",
+            "title": {
+              "ar": "الموازنة النهائية تُبقي أعلى فرع كامل يتسع في عمود قبل مساواة ارتفاعات الأعمدة",
+              "de": "Die abschließende Verteilung hält zuerst den höchsten passenden vollständigen Zweig zusammen",
+              "en": "final balance keeps the highest fitting complete branch before equalizing column heights"
+            }
+          },
+          {
+            "id": "test-case-939fc8f7e5ab58810e31",
+            "title": {
+              "ar": "الموازنة النهائية تنتقل إلى الفروع الفرعية التي تتسع عندما يتجاوز الفرع الأعلى سعة العمود",
+              "de": "Die abschließende Verteilung berücksichtigt passende Unterzweige, wenn der übergeordnete Zweig eine Spalte überschreitet",
+              "en": "final balance descends into fitting child groups when their ancestor exceeds a column"
+            }
+          },
+          {
+            "id": "test-case-5e94aa37112496fc3ba2",
+            "title": {
+              "ar": "أولوية التسلسل الهرمي النهائي تستخدم سعة العمود المقاسة بما فيها عنوان الصفحة الأولى",
+              "de": "Die abschließende Hierarchiepriorität berücksichtigt die gemessene Spaltenkapazität einschließlich des Titels",
+              "en": "final hierarchy priority uses measured column capacity including the first-page title"
+            }
+          },
+          {
+            "id": "test-case-9bcc41f10d9ec8037e93",
+            "title": {
+              "ar": "موازنة الأعمدة مع احتساب ارتفاع العنوان في الصفحة نفسها",
+              "de": "Spaltenausgleich berücksichtigt die Titelhöhe auf derselben letzten Seite",
+              "en": "final balance includes the title height and uses remaining columns on the same last page"
+            }
+          },
+          {
+            "id": "test-case-95209a3abc9d95309fbb",
+            "title": {
+              "ar": "رموز التعداد الأصلية في وورد تتناوب حسب العمق البنيوي في اتجاهي النص",
+              "de": "Native Word-Aufzählungszeichen wechseln nach Strukturstiefe in beiden Schreibrichtungen",
+              "en": "Word native bullet symbols cycle by structural depth in both text directions"
+            }
+          },
+          {
+            "id": "test-case-ba2aea225fea3ce1b976",
+            "title": {
+              "ar": "تعابير الأصناف المنسّقة في Word تضع العنوان في أول فقرة غير فارغة",
+              "de": "Word-Ausdrücke für Kategorien verwenden den ersten nicht leeren ausgerichteten Absatz als Überschrift",
+              "en": "Word rich category expressions assign the heading to the first nonempty aligned paragraph"
+            }
+          },
+          {
+            "id": "test-case-39f9734e5dab12d78918",
+            "title": {
+              "ar": "تعابير الأصناف الفارغة كلياً لا تُنشئ عناوين فارغة أو مدخلات زائدة في فهرس Word",
+              "de": "Vollständig leere Kategorieausdrücke erzeugen keine leeren Word-Überschriften oder unnötigen Inhaltsverzeichniseinträge",
+              "en": "Word entirely empty category expressions do not create blank headings or stray contents entries"
+            }
+          },
+          {
+            "id": "test-case-a66e261e9910190f7e26",
+            "title": {
+              "ar": "ترتيب العناصر قبل الأصناف ضمن الأشقاء المدرجين فقط",
+              "de": "Nur enthaltene Geschwisterelemente vor Kategorien anordnen",
+              "en": "Presentation items-before-categories groups only included siblings and preserves complete subtrees"
+            }
+          },
+          {
+            "id": "test-case-f59103a5b3aca50001d4",
+            "title": {
+              "ar": "تطابق ترتيب العناصر في Word وPDF وExcel دون تغيير الجدول المباشر والأرشيف",
+              "de": "Elementreihenfolge in Word, PDF und Excel stimmt überein; direkter Tabellenexport und Archiv bleiben unverändert",
+              "en": "Presentation items-before-categories matches DOCX PDF and XLSX while direct table and archive stay independent"
+            }
+          },
+          {
+            "id": "test-case-27d4c2174cd50e316f1c",
+            "title": {
+              "ar": "مراجعة التسلسل الهرمي تستعيد بداية صفحة لفرع أعلى على حساب تجميع أدنى",
+              "de": "Hierarchieprüfung stellt einen wichtigen Seitenbeginn trotz niedrigerer Gruppierung wieder her",
+              "en": "late hierarchy arbitration restores a major page start over lower column grouping"
+            }
+          },
+          {
+            "id": "test-case-6d85487de14ab2305d27",
+            "title": {
+              "ar": "حماية بدايات الفروع المتساوية في المستوى عند إرخاء بداية فرع أدنى",
+              "de": "Hierarchieprüfung erhält gleichrangige Kapitelanfänge und lockert einen untergeordneten Beginn",
+              "en": "late hierarchy arbitration keeps same-depth chapter starts while relaxing a lower one"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-ef0d305db401473fcbce",
+        "title": {
+          "ar": "الروابط الخارجية",
+          "de": "Externe Links",
+          "en": "External links"
+        },
+        "path": "tests/external-links.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-4889109e0f5fa2a070d7",
+            "title": {
+              "ar": "منع تكرار الروابط المكافئة وحفظ الروابط العامة",
+              "de": "Externe Linkidentitäten deduplizieren und allgemeine Links erhalten",
+              "en": "external links deduplicate provider identities and preserve arbitrary links"
+            }
+          },
+          {
+            "id": "test-case-b4cbc1d306fd9d15539a",
+            "title": {
+              "ar": "العنوان اليدوي والوصف الاختياري مستقلان عن معلومات المزود",
+              "de": "Manueller Titel und optionale Beschreibung bleiben unabhängig von Anbietermetadaten",
+              "en": "Manual title and optional description remain independent from provider metadata"
+            }
+          },
+          {
+            "id": "test-case-a03c61a1d1bf9c3c71de",
+            "title": {
+              "ar": "حصر جلب المعلومات بالمزودات الثابتة وتنقية النص",
+              "de": "Metadatenabruf nur über festgelegte Anbieter und bereinigten Text",
+              "en": "metadata retrieval is limited to fixed provider endpoints and sanitized text"
+            }
+          },
+          {
+            "id": "test-case-dcd7d0f6410a71dfb0f8",
+            "title": {
+              "ar": "استيراد الروابط بفحص السلامة وتجاوز الروابط الموجودة",
+              "de": "Externe Links sicher importieren und vorhandene Links unverändert lassen",
+              "en": "external links use the normal validated import and skip existing links without changing data"
+            }
+          },
+          {
+            "id": "test-case-279915925031cc307f4b",
+            "title": {
+              "ar": "تصنيف الروابط حسب الموضوع بعدة لغات وعزل المجهول",
+              "de": "Mehrsprachige Linkkategorisierung und unbekannte Links",
+              "en": "automatic link classification matches multilingual topics and preserves unknown links"
+            }
+          },
+          {
+            "id": "test-case-c7e183f8c7464bbc9e49",
+            "title": {
+              "ar": "إعادة استخدام الصنف القائم الأكثر تحديداً دون تعديله",
+              "de": "Genaueste vorhandene Kategorie ohne Änderungen wiederverwenden",
+              "en": "automatic classification reuses the most specific existing category without editing its contents"
+            }
+          },
+          {
+            "id": "test-case-e01f1a33eb09b83ce3c1",
+            "title": {
+              "ar": "معاينة إعادة تصنيف الروابط المستوردة غير المصنفة وإنشاء أصناف للمجموعات فقط",
+              "de": "Vorschau nur für importierte nicht kategorisierte Links und Kategorien für gemeinsame Themen",
+              "en": "progressive classification previews only imported unclassified links and creates categories for shared topics"
+            }
+          },
+          {
+            "id": "test-case-f4a4a245369f16030183",
+            "title": {
+              "ar": "رفض المعاينات المعدلة والإبقاء على الروابط المتعارضة والمؤرشفة والمنفردة",
+              "de": "Manipulierte Vorschauen ablehnen und Konflikte, archivierte und einzelne Links unverändert lassen",
+              "en": "progressive classification rejects tampered previews and leaves conflicting, archived or singleton groups unchanged"
+            }
+          },
+          {
+            "id": "test-case-35876d9bad5b334ed39a",
+            "title": {
+              "ar": "معاينة مسارات التصنيف باللغات الثلاث والتأكيد الصريح في خطوة منفصلة",
+              "de": "Lokalisierte Pfadvorschau und explizite Bestätigung in einem getrennten Schritt",
+              "en": "progressive classification shows explicit localized path preview and only confirms on a separate action"
+            }
+          },
+          {
+            "id": "test-case-8700087d5eca7e4853d4",
+            "title": {
+              "ar": "استيراد معرفات فيديوهات القوائم الموثقة ومنع تكرار الروابط",
+              "de": "Playlist-Export mit dokumentierten Video-IDs und Duplikatschutz",
+              "en": "User playlist exports accept only documented video IDs and deduplicate existing links"
+            }
+          },
+          {
+            "id": "test-case-e041eb1244e7a3d02711",
+            "title": {
+              "ar": "عزل إعجابات ومفضّلات تيك توك ورفض السجلات الغريبة والملتبسة",
+              "de": "TikTok-Export isoliert Likes und Favoriten und lehnt fremde oder mehrdeutige Einträge ab",
+              "en": "TikTok exports isolate only likes and favourites and fail closed for foreign or ambiguous records"
+            }
+          },
+          {
+            "id": "test-case-ec30d96a90617510a0a6",
+            "title": {
+              "ar": "منع الملفات الكبيرة أو الصيغ غير المدعومة وتطبيق حدود الروابط",
+              "de": "Datei- und Linkgrenzen für Quellenexporte durchsetzen",
+              "en": "User source export limits reject oversized unsupported or overfull files without reading them"
+            }
+          },
+          {
+            "id": "test-case-892c0a100a3c936e389e",
+            "title": {
+              "ar": "معاينة الروابط المستخرجة فقط بشكل خاص باللغات الثلاث",
+              "de": "Nur extrahierte kanonische Links privat in drei Sprachen prüfen",
+              "en": "User source export UI previews only parsed canonical links privately in three languages"
+            }
+          },
+          {
+            "id": "test-case-dbf6b57870381ade7b96",
+            "title": {
+              "ar": "مطابقة الروابط الدقيقة مع الأرشيف ونقل النسخ المختارة فقط",
+              "de": "Exakte Linkduplikate einschließlich Archivpfade erkennen und nur ausgewählte Blätter verschieben",
+              "en": "Duplicate archive scans exact identities including archived paths and moves only explicitly selected leaves"
+            }
+          },
+          {
+            "id": "test-case-1dae4b8882d596ca050f",
+            "title": {
+              "ar": "إنشاء أرشيف مترجم عند اعتماد المعاينة فقط ورفض الطلبات المتغيرة أو الخارجية",
+              "de": "Lokales Archiv nur nach Bestätigung erstellen und veraltete, manipulierte oder fremde Aktionen ablehnen",
+              "en": "Duplicate archive creates a localized root only on confirmed preview and rejects stale tampered or foreign actions"
+            }
+          },
+          {
+            "id": "test-case-94a3762c54a001dfec89",
+            "title": {
+              "ar": "رفض تعارض الأرشيف وحماية العناصر متعددة الروابط والحفاظ على معرّف الرابط العام",
+              "de": "Archivkonflikte abweisen, Mehrfachlinks schützen und generische URL-Identität beibehalten",
+              "en": "Duplicate archive blocks conflicting destinations, keeps multi-link items and never rounds generic URL identity"
+            }
+          },
+          {
+            "id": "test-case-07b67317846c38534a81",
+            "title": {
+              "ar": "تحديد الأصل ومعاينة ثم تطبيق محلي باللغات الثلاث",
+              "de": "Originalauswahl, Vorschau und lokale Übernahme getrennt in drei Sprachen",
+              "en": "Duplicate archive panel requires separate keeper selection, preview and local commit in three languages"
+            }
+          },
+          {
+            "id": "test-case-1e4d62efa7738b327f10",
+            "title": {
+              "ar": "استنتاج صنف مخصص من ملاحظات رابطين مستقلين دون التخمين من رابط واحد",
+              "de": "Eigene Kategorie aus zwei unabhängigen lokalen Notizen ableiten, nicht aus einer",
+              "en": "progressive classification learns a custom category from two independent local notes and doesn't guess from one"
+            }
+          },
+          {
+            "id": "test-case-19686e64a7412cc0fbc7",
+            "title": {
+              "ar": "إنشاء صنف فرعي عند اشتراك عدة روابط جديدة في الموضوع",
+              "de": "Unterkategorie nur bei mehreren neuen Links mit gemeinsamem Thema",
+              "en": "progressive classification grows a nested topic only when multiple new links share it"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-5ed57cbee19b847d9ffc",
+        "title": {
+          "ar": "مكتبة الروابط حسب المصدر",
+          "de": "Linkbibliothek nach Quelle",
+          "en": "External source library"
+        },
+        "path": "tests/external-source-library.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-0c2d3e6f2f5cce408276",
+            "title": {
+              "ar": "معاينة المصادر دون تعديل واعتماد المجلد المحلي ومنع تكرار الأشجار الخاصة",
+              "de": "Quellenvorschau ohne Änderungen, eigenen Ordner übernehmen und private Quellbäume nicht duplizieren",
+              "en": "source library preview is read only, adopts own localized folder, creates private source trees and avoids repeats"
+            }
+          },
+          {
+            "id": "test-case-53c184d0ab9b49bda722",
+            "title": {
+              "ar": "إضافة روابط مع حفظ المعرفات ورفض المعاينة القديمة أو موافقة مالك آخر",
+              "de": "Links hinzufügen, IDs erhalten und veraltete Vorschau oder fremdes Token ablehnen",
+              "en": "source library append preserves IDs and fails closed on stale preview or another owner's token"
+            }
+          },
+          {
+            "id": "test-case-de2936584e18ed6f5feb",
+            "title": {
+              "ar": "اختيار صريح للمجلد عند تشابه الأسماء دون إنشاء أي بيانات عند التعارض",
+              "de": "Bei Namenskonflikten explizite Ordnerauswahl erzwingen und keine Daten anlegen",
+              "en": "source library requires explicit folder choice when names collide and creates nothing on conflict"
+            }
+          },
+          {
+            "id": "test-case-c722a288f6fba92d890a",
+            "title": {
+              "ar": "تشكيل مجلد مترجم بعد التأكيد فقط وتجميع روابط المضيف نفسه",
+              "de": "Übersetzten Ordner erst nach Bestätigung erstellen und Hostvarianten gruppieren",
+              "en": "source library creates a localized folder only on confirmation and groups generic host aliases"
+            }
+          },
+          {
+            "id": "test-case-80e9e8d28726984458c4",
+            "title": {
+              "ar": "معاينة وإضافة بيانات Google الخاصة دون دمج المجلدات المتشابهة أو تعديل البيانات القديمة",
+              "de": "Private Google-Metadaten vorprüfen und ergänzen ohne gleichnamige Ordner zusammenzuführen oder alte Inhalte zu verändern",
+              "en": "Google metadata selection previews and appends privately without merging homonymous folders or altering previous items"
+            }
+          },
+          {
+            "id": "test-case-f89ebca97c955299caaf",
+            "title": {
+              "ar": "توقف نقطة جلب المعلومات العامة دون جاهزية صريحة منفصلة",
+              "de": "Öffentliche Metadaten-Endstelle bleibt ohne ausdrückliche separate Freigabe gesperrt",
+              "en": "Public metadata endpoint fails closed without separate explicit readiness"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-3815ed539caef54ae09e",
+        "title": {
+          "ar": "التصنيف الذكي للروابط الخارجية",
+          "de": "Intelligente Kategorisierung externer Links",
+          "en": "Semantic external-link classification"
+        },
+        "path": "tests/semantic-classification.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-f1a49feb812e42bcb2f0",
+            "title": {
+              "ar": "التصنيف التجريبي يتطلب مديراً وموافقة صريحة جديدة ولا يفعّل المفتاح خدمات مدفوعة أخرى",
+              "de": "Testkategorisierung erfordert Administrator und neue ausdrückliche Zustimmung; der Schlüssel aktiviert keine anderen kostenpflichtigen KI-Funktionen",
+              "en": "classification trial requires administrator and fresh explicit consent; key alone enables no other paid AI"
+            }
+          },
+          {
+            "id": "test-case-bcb1461420e8547c3864",
+            "title": {
+              "ar": "قارئ JSON المشترك يحافظ على حدود البايتات والتحقق الصارم من UTF-8 والإلغاء والتصدير السابق",
+              "de": "Gemeinsamer JSON-Leser bewahrt Bytegrenzen, striktes UTF-8, Abbruch und bisherigen Export",
+              "en": "shared bounded JSON reader preserves byte limits, strict UTF-8, cancellation and legacy export"
+            }
+          },
+          {
+            "id": "test-case-82569988c69ff5f96f05",
+            "title": {
+              "ar": "المساعد يفرض حد حجم الطلب الحالي بعد المصادقة ويحافظ على الخطط المحلية الكبيرة",
+              "de": "Assistent erzwingt die bestehende Anfragengröße nach Authentifizierung und erhält große lokale Pläne",
+              "en": "assistant enforces the existing transport size after authentication and preserves large local plans"
+            }
+          },
+          {
+            "id": "test-case-d85827df288556cdf59a",
+            "title": {
+              "ar": "طلب التصنيف يقتصر على البيانات الوصفية المحدودة ويفحص المسارات المفهرسة والرفض",
+              "de": "Kategorisierungsanfrage enthält nur begrenzte Metadaten und prüft indizierte Pfade sowie Ablehnungen",
+              "en": "semantic provider payload is bounded metadata only and validates indexed category paths and refusal"
+            }
+          },
+          {
+            "id": "test-case-5e46e32bf47a576a0211",
+            "title": {
+              "ar": "التصنيف يحجز الميزانية التجريبية العامة ذرياً ويفرض الحد الساعي للحساب",
+              "de": "Kategorisierung reserviert das globale Testbudget atomar und erzwingt das stündliche Kontolimit",
+              "en": "classification reserves the global trial budget atomically and enforces the hourly account limit"
+            }
+          },
+          {
+            "id": "test-case-63117d0489ab2f2468e1",
+            "title": {
+              "ar": "مسارات التصنيف تختار الأصناف النسبية غير الملتبسة وتحفظ محتوى الشجرة وتمنع الروابط المكررة",
+              "de": "Semantische Pfade wählen eindeutige relative Kategorien, bewahren Bauminhalte und deduplizieren Links",
+              "en": "semantic paths select relative unambiguous categories and preserve existing tree contents and deduplicate links"
+            }
+          },
+          {
+            "id": "test-case-adf03a205d3369d4f575",
+            "title": {
+              "ar": "معاينة التصنيف ترجع إلى الطريقة المحلية بعد تعذر الاستجابة أو فسادها دون تكرار الطلبات المدفوعة",
+              "de": "Semantische Vorschau fällt bei nicht verfügbarer oder fehlerhafter Antwort lokal zurück, ohne kostenpflichtige Wiederholungen",
+              "en": "semantic preview falls back locally after an unavailable or malformed response without repeated paid requests"
+            }
+          },
+          {
+            "id": "test-case-b2b8354d41c907ced168",
+            "title": {
+              "ar": "حوار الاستيراد الفعلي يطلب اختيار التصنيف الذكي في كل مرة وبكل اللغات",
+              "de": "Der tatsächliche Importdialog verlangt die Zustimmung zur intelligenten Kategorisierung jedes Mal in allen Sprachen",
+              "en": "actual import dialog makes semantic classification opt in each time in all supported languages"
+            }
+          },
+          {
+            "id": "test-case-e12d4820a9c18a08bc93",
+            "title": {
+              "ar": "مسار الاستيراد الحالي يعاين اقتراحات الذكاء الاصطناعي قبل الإدراج أو الحفظ",
+              "de": "Bestehender Importablauf zeigt KI-Vorschläge vor dem Einfügen oder Speichern als Vorschau",
+              "en": "existing import workflow previews AI proposals before any insertion or save"
+            }
+          },
+          {
+            "id": "test-case-f96e7e0dd2ee4721d45c",
+            "title": {
+              "ar": "يشترك المساعد والتصنيف في ميزانية ذرية وحد طلبات موحد مع مقترحات محددة بالفرع",
+              "de": "KI-Assistent und Kategorisierung teilen atomares Budget und Anfragelimit; Vorschläge bleiben im Zweig",
+              "en": "AI assistant and classification share one atomic budget and hourly gate; assistant only returns scoped proposals"
+            }
+          },
+          {
+            "id": "test-case-b6678d4f40f47727c0da",
+            "title": {
+              "ar": "موافقة جديدة ومعاينة مؤكدة للمساعد دون تعديل عند الطلب أو الإلغاء",
+              "de": "Neue Zustimmung und explizite Vorschaufreigabe ohne Änderung bei Anfrage oder Abbruch",
+              "en": "AI assistant requires fresh consent and explicit preview confirmation without committing on request or cancel"
+            }
+          },
+          {
+            "id": "test-case-d2e2ad42365b0f89601a",
+            "title": {
+              "ar": "يعرض المساعد الموافقة المحلية ويمنع المعاينة قبل الموافقة",
+              "de": "KI-Assistent zeigt lokalisierte Zustimmung und blockiert Vorschau bis zur Freigabe",
+              "en": "AI assistant shows localized trial consent and blocks preview until opted in"
+            }
+          },
+          {
+            "id": "test-case-b36490576f2d16d0b146",
+            "title": {
+              "ar": "إنشاء عقد الجذر وأبنائها باستخدام معرفات مؤقتة محجوزة والتحقق من ترتيبها",
+              "de": "KI-Assistent erstellt Wurzelknoten und Kindhierarchien nur mit reservierten Aliasen",
+              "en": "AI assistant creates root nodes and earlier-add child hierarchies using only reserved aliases"
+            }
+          },
+          {
+            "id": "test-case-150c4af18b6518f987f8",
+            "title": {
+              "ar": "إنشاء خصائص معرفة النوع وترجمات منفصلة دون تغيير الأسماء والبيانات السابقة",
+              "de": "KI-Assistent erstellt typisierte Eigenschaften und separate AR EN DE Varianten ohne bestehende Daten zu ändern",
+              "en": "AI assistant creates typed property fields and separate AR EN DE variants without modifying names or existing data"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-604ed732a9cdc1caaf27",
+        "title": {
+          "ar": "مطابقة وأرشفة المصادر الخارجية",
+          "de": "Abgleich und Archivierung externer Quellen",
+          "en": "External source reconciliation and archive"
+        },
+        "path": "tests/external-source-reconciliation.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-b5cf7d1a63b67145b129",
+            "title": {
+              "ar": "مطابقة المعرفات ومنع تكرار الروابط مع حفظ الاستعلامات والأجزاء الأصلية",
+              "de": "Exakte Identitäten und Links ohne Verlust von Abfrage oder Fragment deduplizieren",
+              "en": "external reconciliation deduplicates canonical identity and preserves exact arbitrary URL query and fragment"
+            }
+          },
+          {
+            "id": "test-case-f7da15aa29b15fa4621f",
+            "title": {
+              "ar": "عدم أرشفة العناصر الغائبة أو نتائج الفحص الناقصة أو الفاشلة أو غير المؤكدة",
+              "de": "Keine Archivierung bei fehlenden Einträgen, Teilabfragen, Lesefehlern oder unbelegtem Status",
+              "en": "external reconciliation never archives missing items, partial results, failed reads or unsupported tombstones"
+            }
+          },
+          {
+            "id": "test-case-9eca8e98e34dd894035a",
+            "title": {
+              "ar": "لا أرشفة إلا ضمن المصدر الصحيح وعقدة مرتبطة سليمة لا بالعنوان أو الرابط اليدوي",
+              "de": "Archivierung nur bei passender Quelle und intakter Zuordnung, nicht nach Titel oder manuellem Link",
+              "en": "external archive requires current source scope and intact managed node rather than a manual link or title"
+            }
+          },
+          {
+            "id": "test-case-2b6306a9b22d8eda322f",
+            "title": {
+              "ar": "معاينة الأرشفة ونقل قابل للتراجع مع حفظ التعديلات اليدوية ومنع التكرار",
+              "de": "Archivvorschau und umkehrbare Knotenverschiebung ohne Verlust manueller Werte oder Duplikate",
+              "en": "external archive is a preview and reversible exact node movement, preserving manually edited values and deduplication"
+            }
+          },
+          {
+            "id": "test-case-8ea9ae5f9bbc471c287c",
+            "title": {
+              "ar": "رفض الأرشفة عند التباس الربط أو تعارض الاسم أو عدم وجود الأرشيف أو أبناء العقدة",
+              "de": "Keine Archivierung bei mehrdeutiger Zuordnung, Namenskonflikten, fehlendem Archiv oder Unterknoten",
+              "en": "external archive refuses ambiguous duplicate bindings, name collisions, missing archive and nonleaf nodes"
+            }
+          },
+          {
+            "id": "test-case-f6ee3e795c574f22f459",
+            "title": {
+              "ar": "رفض المعاينات المعدلة واللقطات المتعارضة",
+              "de": "Manipulierte Vorschauen und widersprüchliche Momentaufnahmen ablehnen",
+              "en": "reconciliation rejects locally modified previews and inconsistent complete snapshots"
+            }
+          },
+          {
+            "id": "test-case-b70e9873281d7588db49",
+            "title": {
+              "ar": "إزالة تكرار سجلات صفحات Google المصرح بها دون استنتاج التعطيل من الغياب",
+              "de": "Exakte Datensätze autorisierter Google-Seiten ohne abgeleitete Inaktivität deduplizieren",
+              "en": "authorized Google page snapshots deduplicate exact records and never infer inactivity"
+            }
+          }
+        ]
+      },
+      {
         "id": "test-file-12c9cd12e9bb21e79f55",
         "title": {
           "ar": "الاستيراد إلى شجرة",
@@ -1680,6 +3988,231 @@
           {
             "id": "test-suite-case-12c9cd12e9bb21e79f55",
             "title": null
+          }
+        ]
+      },
+      {
+        "id": "test-file-7c118d830386c215f2ca",
+        "title": {
+          "ar": "طرق الاستيراد والملفات المرتبطة",
+          "de": "Importmodi und verknüpfte Dateien",
+          "en": "Import modes and referenced files"
+        },
+        "path": "tests/import-modes.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-f227b609ea464e71ae09",
+            "title": {
+              "ar": "تكامل واستبدال ملف واحد بالمسار مع الحفاظ على معرفات العقد والفروع الأخرى",
+              "de": "Zusammenführen und Ersetzen einer Datei nach Pfad erhält IDs und andere Zweige",
+              "en": "merge/replace a single data file by full path, preserve original IDs and unrelated sibling branches"
+            }
+          },
+          {
+            "id": "test-case-ee1047ca9360fc642603",
+            "title": {
+              "ar": "القيم الغائبة والفارغة لا تمسح البيانات؛ null يمسح في الاستبدال",
+              "de": "Fehlende und leere Werte erhalten Daten; explizites null löscht beim Ersetzen",
+              "en": "omitted and empty values preserve old data; explicit JSON null clears in replace"
+            }
+          },
+          {
+            "id": "test-case-5617c5c7c23d571b9be0",
+            "title": {
+              "ar": "المسار الملتبس أو المكرر يمنع العملية دون المطابقة بالمعرف",
+              "de": "Mehrdeutige und doppelte Pfade verhindern den Vorgang ohne ID-Abgleich",
+              "en": "ambiguous and duplicate paths block the entire operation, never use source IDs to match"
+            }
+          },
+          {
+            "id": "test-case-d6eb30f5f03d6afcb4d9",
+            "title": {
+              "ar": "حزمة ZIP تحوي بيانات واحدة وملفات مرتبطة؛ الرفع وإعادة الربط قبل الاعتماد",
+              "de": "ZIP mit einer Datendatei und verknüpften Dateien; Upload und Zuordnung vor Bestätigung",
+              "en": "ZIP holds a single manifest and referenced primary plus property files; uploads are staged and remapped before returning candidate"
+            }
+          },
+          {
+            "id": "test-case-dce484120de7f0d6cb31",
+            "title": {
+              "ar": "واجهة الاستيراد تعرض الطرق الثلاث وتخفي موضع الإدراج عند المطابقة",
+              "de": "Importdialog zeigt drei Modi und blendet Einfügeposition bei Abgleich aus",
+              "en": "actual ImportDestination exposes all three modes; matched modes hide sibling insertion position"
+            }
+          },
+          {
+            "id": "test-case-5116b3782db63507e098",
+            "title": {
+              "ar": "معاينة الاستيراد قبل الاعتماد وفشل رفع ZIP لا يغيّر الشجرة",
+              "de": "Importvorschau vor Übernahme; ZIP-Uploadfehler ändert Baum nicht",
+              "en": "real import workflow previews before committing matching modes and ZIP never mutates on upload failure"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-8d9a82f0d442273a6212",
+        "title": {
+          "ar": "الاستيراد الموحّد بالمسار",
+          "de": "Einheitlicher Import nach Pfad",
+          "en": "Unified path import"
+        },
+        "path": "tests/unified-import-path.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-5c91acc225cb63d23677",
+            "title": {
+              "ar": "تحديث JSON بالمسار يحافظ على تقييم الأسئلة والنص الأصلي",
+              "de": "JSON-Pfadaktualisierung erhält Quizbewertung und Quelltext",
+              "en": "reviewed legacy {rows} JSON is a matched update, preserves quiz grading and exact source text"
+            }
+          },
+          {
+            "id": "test-case-ee626fb5b905db23f44d",
+            "title": {
+              "ar": "تحديث نص الأسئلة عبر CSV أو TSV أو TXT يحافظ على ترتيب الإجابات والتقييم",
+              "de": "CSV-, TSV- und TXT-Pfade korrigieren Quiztexte ohne Änderung der Bewertung oder Reihenfolge",
+              "en": "flat CSV/TSV/TXT path rows can correct quiz text without replacing grading or slots"
+            }
+          },
+          {
+            "id": "test-case-08293bc6024031f77512",
+            "title": {
+              "ar": "ZIP يدعم صفوف البيانات وCSV ويحافظ على الترجمات ومراجع الملفات",
+              "de": "ZIP unterstützt Datensätze und CSV mit Übersetzungen und Dateireferenzen",
+              "en": "regular ZIP accepts legacy rows and CSV manifests, preserving translation payload and media filename references"
+            }
+          },
+          {
+            "id": "test-case-d1d7ccd31e0e633010cf",
+            "title": {
+              "ar": "الاستيراد العادي يدمج الملف المراجع من جذر الشجرة حتى داخل فرع",
+              "de": "Normaler Import führt geprüfte Datei vom Baumstamm aus zusammen, auch aus einem Zweig",
+              "en": "normal import workflow opens reviewed file as merge at tree root, even from a nested scope"
+            }
+          },
+          {
+            "id": "test-case-f71951f96a435ef52c19",
+            "title": {
+              "ar": "مربع الاستيراد يدعم جدول المسارات والملفات بأسمائها باللغات الثلاث دون عملية منفصلة",
+              "de": "Importdialog unterstützt Pfadtabelle und Pfaddateien in drei Sprachen ohne getrennte Aktion",
+              "en": "the actual Import dialog contains path table and path-named media as source types in all three languages; no standalone operation catalog remains"
+            }
+          },
+          {
+            "id": "test-case-67b59e1c949c16ccb64f",
+            "title": {
+              "ar": "المعاينة تعدّ العقد المعدلة الفعلية دون أسلاف المسار",
+              "de": "Vorschau zählt tatsächlich geänderte Ziele ohne Pfadvorfahren",
+              "en": "preview counts changed explicit targets rather than path ancestors"
+            }
+          },
+          {
+            "id": "test-case-31d67a6d1d959cd5224e",
+            "title": {
+              "ar": "الاحتفاظ بملفات الوسائط المشاركة الأصلية واستيرادها بعد التأكيد",
+              "de": "Geteilte Originalmedien behalten und erst nach Bestätigung importieren",
+              "en": "native shared media retains original bytes and uses the existing confirmed import pipeline"
+            }
+          },
+          {
+            "id": "test-case-e3836aa1d92cf81387c8",
+            "title": {
+              "ar": "المشاركة تفتح الاستيراد المعتاد دون جلب أو رفع، وتقرأ الملف فقط عند المعاينة",
+              "de": "Teilen öffnet normalen Import ohne Abruf oder Upload; Datei erst in Vorschau lesen",
+              "en": "native sharing opens the normal import dialog without fetching; a shared file is read only on preview"
+            }
+          },
+          {
+            "id": "test-case-d57d17ce2724fff9c227",
+            "title": {
+              "ar": "معالجة ملفات الوسائط دفعة واحدة، مع فصل مستندات البيانات وحفظ البايتات والحدود دون رفع مبكر",
+              "de": "Medien gemeinsam prüfen, Datendokumente getrennt verarbeiten; Originalbytes und Grenzen vor dem Upload erhalten",
+              "en": "native media batches route mixed documents separately, preserve selected bytes and enforce limits before upload"
+            }
+          },
+          {
+            "id": "test-case-58b80ba890ed511cc427",
+            "title": {
+              "ar": "تظهر صور أندرويد المشاركة في حوار واحد مع تخطي وتسمية وتأكيد إدراج واحد",
+              "de": "Geteilte Android-Bilder im gemeinsamen Dialog überspringen, umbenennen und einmalig einfügen",
+              "en": "shared Android images appear together in the actual import dialog; skip and rename before one confirmed insertion"
+            }
+          },
+          {
+            "id": "test-case-cf7b1dd79ac216c61595",
+            "title": {
+              "ar": "تسمح المشاركة بمعاينة تسجيل الدخول الأول ولا تعبر حدود الحسابات",
+              "de": "Native Freigabe erlaubt Vorschau nach Erstanmeldung, aber keinen Kontowechsel",
+              "en": "native share permits first-login preview but never crosses an authenticated account boundary"
+            }
+          },
+          {
+            "id": "test-case-1c6338e7bda1c44ba656",
+            "title": {
+              "ar": "استيراد ZIP صور كامل: مطابقة 2240 عقدة مع قراءة محدودة دون تغيير حدود الاستيراد العام",
+              "de": "Vollständiges Bild-ZIP: 2240 exakte Ziele, begrenzte Dateiausschnitte, unveränderte allgemeine Limits",
+              "en": "complete stored image path ZIP: 2,240 exact targets, bounded slices, no generic limit change"
+            }
+          },
+          {
+            "id": "test-case-c255326d7fa92e25af87",
+            "title": {
+              "ar": "رفض ZIP الصور عند وجود مسارات غير صالحة أو عقد غير مطابقة أو ملفات تالفة",
+              "de": "Bild-ZIP lehnt ungültige Pfade, nicht zugeordnete Knoten und beschädigte oder bildfremde Dateien ab",
+              "en": "stored image path ZIP fails closed on malformed paths, unmatched nodes and corrupt or nonimage bytes"
+            }
+          },
+          {
+            "id": "test-case-102fbd2065d4c13d037b",
+            "title": {
+              "ar": "معاينة مسارات الصور في نافذة الاستيراد الفعلية بوضع التكامل فقط واعتماد النتائج بعد التأكيد",
+              "de": "Importdialog zeigt Bildpfade nur beim Zusammenführen und übernimmt nach Bestätigung alle Ergebnisse",
+              "en": "actual import dialog previews stored image paths in merge only and adopts all results after confirmation"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-55911f8d16dcf1360353",
+        "title": {
+          "ar": "سلامة الاستيراد",
+          "de": "Import-Sicherheit",
+          "en": "Import safety"
+        },
+        "path": "tests/import-safety.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-49692a4f90fa4aee4d9a",
+            "title": {
+              "ar": "منع الاستيراد الأصلي غير الصالح دون استنتاج عام",
+              "de": "Ungültige Originalimporte ohne generischen Rückfall blockieren",
+              "en": "invalid native imports are blocked without generic fallback"
+            }
+          },
+          {
+            "id": "test-case-11d4ce9dff967bf23760",
+            "title": {
+              "ar": "موافقة صريحة على الاستيراد الجزئي والسجلات المتجاهلة",
+              "de": "Teildaten und ausgelassene Zeilen ausdrücklich bestätigen",
+              "en": "partial imports and skipped records require explicit approval"
+            }
+          },
+          {
+            "id": "test-case-b3698983be351f771943",
+            "title": {
+              "ar": "تقرير السلامة يعرض القيم الأصلية والمقترحة والموافقة",
+              "de": "Prüfbericht gruppiert ursprüngliche und vorgeschlagene Werte sowie Freigabe",
+              "en": "safety report exposes grouped original and proposed values and approval"
+            }
+          },
+          {
+            "id": "test-case-63a306fb5bee8c95e868",
+            "title": {
+              "ar": "فحص ZIP يسرد الملفات المتجاهلة ويرفض الأشجار الأصلية غير الصالحة",
+              "de": "ZIP-Prüfung listet ausgelassene Dateien und lehnt ungültige Originalbäume ab",
+              "en": "ZIP review lists skipped files and refuses invalid native trees"
+            }
           }
         ]
       },
@@ -1748,11 +4281,11 @@
             }
           },
           {
-            "id": "test-case-f1ef4defdace85d911dc",
+            "id": "test-case-f10bc9c49701b46ec981",
             "title": {
-              "ar": "التصدير والقيم الافتراضية المحسوبة تستخدم نفس شجرة المراجع وتحافظ على قواعد التعبيرات",
-              "de": "Export und berechnete Standardwerte nutzen denselben Referenzbaum und bewahren die Ausdruckssyntax",
-              "en": "export and computed defaults use the same nested reference tree and preserve expression grammar"
+              "ar": "التصدير يحفظ النص القديم دون تعديل والقيم الافتراضية المحسوبة تحافظ على شجرة المراجع",
+              "de": "Export hält alte Vorlagen schreibgeschützt; berechnete Standardwerte bewahren den Referenzbaum",
+              "en": "export keeps legacy text read-only while computed defaults preserve the nested reference grammar"
             }
           }
         ]
@@ -1812,6 +4345,30 @@
               "ar": "تحضير الاستيراد يبقي المعاينة ويعيد محاولة الصور الناقصة فقط ويحمي الوجهة بعد الرفع",
               "de": "Importvorbereitung lässt Vorschau unverändert, wiederholt nur fehlende Bilder und schützt Ziel nach Upload",
               "en": "import preparation leaves preview untouched, retries only missing images, and guards the destination after upload"
+            }
+          },
+          {
+            "id": "test-case-31dc8160c335a44082ee",
+            "title": {
+              "ar": "محرر الترجمة المشترك يفتح دون نص ويحترم قيود التحرير فقط",
+              "de": "Gemeinsamer Übersetzungseditor öffnet ohne Text und berücksichtigt nur Bearbeitungssperren",
+              "en": "the shared translation editor opens empty data and respects only external edit locks"
+            }
+          },
+          {
+            "id": "test-case-65b932c782cb3f5f1011",
+            "title": {
+              "ar": "ترجمة القيم المسموحة في حقل واحد مع التحقق من عدد الأسطر وترتيبها",
+              "de": "Erlaubte Werte gemeinsam übersetzen und Anzahl sowie Reihenfolge der Zeilen prüfen",
+              "en": "allowed values translate together with exact positional line validation"
+            }
+          },
+          {
+            "id": "test-case-0a0d74f854a023944880",
+            "title": {
+              "ar": "حقل الروابط بعرض الحوار ونقل الشرح إلى معلومات الاستيراد",
+              "de": "Linkfeld in Dialogbreite; Hinweise in Importinformationen",
+              "en": "external links use a full-width stacked text field and move help into import information"
             }
           }
         ]
@@ -1895,6 +4452,22 @@
               "de": "Geordnete Knotenebenen bleiben bei Speicherung und ZIP-Import erhalten; ungültige Abstammung ablehnen",
               "en": "ordered node levels survive storage and ZIP import, and invalid ancestry is rejected before save"
             }
+          },
+          {
+            "id": "test-case-58802c509790e8900704",
+            "title": {
+              "ar": "تصدير عقد محددة مع المرفقات المسموحة واستيرادها كشجرة خاصة",
+              "de": "Ausgewählte Knoten mit erlaubten Anhängen exportieren und als privaten Baum importieren",
+              "en": "single-tree ZIP packages only selected authorized attachment bytes and imports as a private tree"
+            }
+          },
+          {
+            "id": "test-case-ba9ce59aa268aa37b6d1",
+            "title": {
+              "ar": "أرشيفات كبيرة: 674 مرفقًا في دورة استعادة كاملة و2240 في الملف مع حد آمن للخادم",
+              "de": "Große ZIP-Archive: 674 Anhänge im Server-Rundlauf und 2.240 im portablen Format mit sicherem Serverlimit",
+              "en": "large canonical ZIP supports 674 attachments in server roundtrip and 2240 in portable codec with safe restore limit"
+            }
           }
         ]
       },
@@ -1921,6 +4494,14 @@
               "ar": "حزمة خاصة توفر نص العرض وتحافظ على النص عند غياب الترجمة",
               "de": "Private Sprachpakete liefern Anzeigetext und belassen fehlende Übersetzungen unverändert",
               "en": "a private pack can provide display text and keeps an absent translation unchanged"
+            }
+          },
+          {
+            "id": "test-case-fe666840673e4651913f",
+            "title": {
+              "ar": "حماية القيم الأصلية المختلفة عند تطابق ترجماتها في التصدير",
+              "de": "Unterschiedliche Quellwerte bei kollidierenden Exportübersetzungen erhalten",
+              "en": "localized export retains distinct source identities if translated multi values collide"
             }
           }
         ]
@@ -2023,6 +4604,239 @@
           {
             "id": "test-suite-case-2de4f76794bfe5552095",
             "title": null
+          }
+        ]
+      },
+      {
+        "id": "test-file-f35a9032332388a55210",
+        "title": {
+          "ar": "ربط Google للقراءة فقط",
+          "de": "Schreibgeschützte Google-Verbindung",
+          "en": "Read-only Google source connection"
+        },
+        "path": "tests/google-source-oauth.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-5528a6297b07ff24fdfa",
+            "title": {
+              "ar": "الربط معطل دون إعداد كامل وصلاحيات محدودة مع PKCE",
+              "de": "Google-Verbindung ohne vollständige Konfiguration deaktiviert; begrenzte Rechte mit PKCE",
+              "en": "Google source connection is disabled without complete configuration and uses restricted scopes with PKCE"
+            }
+          },
+          {
+            "id": "test-case-a578a6153b4ab1f6b944",
+            "title": {
+              "ar": "تشفير رمز التجديد وربطه بالمالك والغرض",
+              "de": "Aktualisierungstoken verschlüsselt und an Eigentümer und Zweck gebunden",
+              "en": "Google refresh tokens are encrypted and bound to the owner and purpose"
+            }
+          },
+          {
+            "id": "test-case-782184355987dbb50795",
+            "title": {
+              "ar": "رفض وإبطال صلاحيات Google غير المتوقعة",
+              "de": "Unerwartete Google-Berechtigungen ablehnen und widerrufen",
+              "en": "Google OAuth rejects and revokes an unexpected scope grant"
+            }
+          },
+          {
+            "id": "test-case-be48e83a308a3f2f9dae",
+            "title": {
+              "ar": "معاينة بيانات Google الوصفية فقط وحفظ علاقات المجلدات",
+              "de": "Google-Vorschau nur mit erlaubten Metadaten und Ordnerbeziehungen",
+              "en": "Google read-only previews fetch only whitelisted metadata and preserve folder relationships"
+            }
+          },
+          {
+            "id": "test-case-9efc01f4a4efc770c1bd",
+            "title": {
+              "ar": "استيراد عناصر Google المحددة فقط مع الروابط الأصلية ومسار المجلد المعروف",
+              "de": "Nur ausgewählte Google-Elemente mit exakten URLs und bekanntem Ordnerpfad importieren",
+              "en": "Google selected import is positive-only with exact URLs and a known folder path"
+            }
+          },
+          {
+            "id": "test-case-3e36fbed2bd63c521245",
+            "title": {
+              "ar": "يتطلب حوار مصادر Google تحديد العناصر صراحة قبل معاينة الاستيراد المحلي",
+              "de": "Der Google-Quellendialog verlangt eine explizite Auswahl vor der lokalen Importvorschau",
+              "en": "Google sources dialog requires explicit row selection before local import preview"
+            }
+          },
+          {
+            "id": "test-case-a30c803969842f094649",
+            "title": {
+              "ar": "تستخدم روابط Google المجهزة مسار المعاينة والتأكيد المشترك مع استيراد محلي خاص فقط",
+              "de": "Vorbereitete Google-Links nutzen gemeinsame Vorschau und Bestätigung nur für private lokale Importe",
+              "en": "Prepared Google links use the shared preview and confirmation flow with private-only local imports"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-0edb454cf27e42057398",
+        "title": {
+          "ar": "ملفات تحديث مصادر Google",
+          "de": "Google-Quellenaktualisierungsprofile",
+          "en": "Google source refresh profiles"
+        },
+        "path": "tests/google-sync-profiles.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-e642b9b96c7ed85503e1",
+            "title": {
+              "ar": "يربط ملف تحديث Google شجرة خاصة محددة ويعاين فقط سجلات المصدر الموجودة صراحة",
+              "de": "Google-Aktualisierungsprofile binden einen konkreten privaten Baum und prüfen nur bestätigte vorhandene Quelldaten",
+              "en": "Google sync profiles bind an exact private source tree and refresh only explicit provider-positive previews"
+            }
+          },
+          {
+            "id": "test-case-42d5747efe9a5903929d",
+            "title": {
+              "ar": "يرفض تحديث Google المعاينات المتوقفة أو القديمة أو المشتركة أو المنتهية أو المتعارضة دون فقد العقد",
+              "de": "Google-Aktualisierung lehnt pausierte, veraltete, geteilte, abgelaufene und konkurrierende Vorschauen ohne Knotenverlust ab",
+              "en": "Google sync rejects paused stale shared expired and raced previews without losing nodes"
+            }
+          },
+          {
+            "id": "test-case-f04605c05d45e18772b3",
+            "title": {
+              "ar": "لا يعيد ربط Google الملفات السابقة تلقائياً ولا يعد فشل المزود دليلاً على الحذف",
+              "de": "Google-Neuverbindung bindet alte Profile nie automatisch um; Anbieterfehler sind kein Löschbeleg",
+              "en": "Google reconnect never silently rebinds previous profiles and provider failure is not deletion evidence"
+            }
+          },
+          {
+            "id": "test-case-bcc4763feb5de7f1301c",
+            "title": {
+              "ar": "يحفظ ترحيل Google الاتصالات السابقة لتعيين هوية ثابتة عند أول استخدام",
+              "de": "Google-Schemamigration erhält bestehende Verbindungen für die spätere einmalige Generationszuweisung",
+              "en": "Google sync schema migration preserves legacy connections for lazy generation assignment"
+            }
+          },
+          {
+            "id": "test-case-ed75df1f48502ddc98df",
+            "title": {
+              "ar": "يعرض حوار Google التفعيل والإيقاف والتحديث اليدوي مع تأكيد منفصل بثلاث لغات",
+              "de": "Google-Dialog zeigt Aktivieren, Pausieren und manuelle Aktualisierung mit separater Bestätigung in drei Sprachen",
+              "en": "Google sync dialog exposes enable pause and manual refresh with a separate confirmation in three languages"
+            }
+          },
+          {
+            "id": "test-case-393acec890f1efb77d94",
+            "title": {
+              "ar": "يتطلب فحص Google المجدول موافقة المالك ويحتفظ بمعاينة خاصة واحدة حتى مراجعتها",
+              "de": "Geplante Google-Prüfungen erfordern die ausdrückliche Zustimmung des Eigentümers und behalten eine private Vorschau bis zur Prüfung",
+              "en": "Owner-only scheduled Google checks require explicit opt-in and retain one private pending preview until review"
+            }
+          },
+          {
+            "id": "test-case-f567e2f8c5c78b56966c",
+            "title": {
+              "ar": "يمنع قفل فحص Google المجدول التزامن ويلغي إيقاف الجدولة نتيجة القراءة المتأخرة",
+              "de": "Sperre verhindert gleichzeitige Google-Prüfungen; Abschalten des Plans macht verspätetes Ergebnis ungültig",
+              "en": "Scheduled Google lease blocks concurrent calls and stopping the schedule invalidates a late read"
+            }
+          },
+          {
+            "id": "test-case-3a36e361872726edaf9a",
+            "title": {
+              "ar": "يتعامل فحص Google المجدول مع انتهاء المعاينات وفشل المزود دون حذف العقد",
+              "de": "Geplante Google-Prüfungen verwerfen abgelaufene Vorschauen und Anbieterfehler ohne Knoten zu löschen",
+              "en": "Scheduled Google checks discard expired previews and provider failures without deleting tree nodes"
+            }
+          },
+          {
+            "id": "test-case-cddc741ad9706b901b39",
+            "title": {
+              "ar": "يترك ترحيل جدولة Google ملفات التحديث الحالية غير مفعلة دون تعبئة سابقة",
+              "de": "Google-Zeitplanmigration lässt bestehende Profile ohne Nachbefüllung deaktiviert",
+              "en": "Google schedule migration leaves existing profiles opted out without backfill"
+            }
+          },
+          {
+            "id": "test-case-ef507ee167817cad5a90",
+            "title": {
+              "ar": "إيقاف Google افتراضياً حتى مع بيانات الاعتماد مع إمكان إلغاء الربط",
+              "de": "Google bleibt trotz Zugangsdaten gesperrt; Aufräumen bleibt möglich",
+              "en": "Google compliance gate defaults closed despite credentials and preserves cleanup"
+            }
+          },
+          {
+            "id": "test-case-98bdddcfe87cf9055f34",
+            "title": {
+              "ar": "معاينة الإعجابات الشخصية لمرة واحدة متوقفة افتراضياً ومقيدة بالمالك والجلسة مع إلغاء الإذن قبل العرض",
+              "de": "Einmalige persönliche Like-Vorschau standardmäßig aus, an Eigentümer und Sitzung gebunden, Widerruf vor Anzeige",
+              "en": "Personal Mode one-shot likes preview is default-off, owner/session scoped, bounded and revoked before display"
+            }
+          },
+          {
+            "id": "test-case-0d67828f9b1ce5d999eb",
+            "title": {
+              "ar": "المعاينة الشخصية تستخدم إذناً آنياً فقط ولا تعرض البيانات عند تعذر إلغاء الإذن",
+              "de": "Persönliche Vorschau verwendet nur Online-Token und zeigt bei unklarem Widerruf keine Metadaten",
+              "en": "Personal preview uses online tokens only and errors cannot disclose metadata before revocation"
+            }
+          },
+          {
+            "id": "test-case-707fc3cef6a435984c35",
+            "title": {
+              "ar": "المعاينة الشخصية تبدأ بطلب صريح فقط مع إيقاف المزامنة ومنع متصفح التطبيق المضمن",
+              "de": "Persönliche Vorschau startet nur nach ausdrücklichem Klick bei pausierter Synchronisation und sperrt eingebettete WebViews",
+              "en": "Personal preview UI starts only on explicit click while sync is paused, and blocks native webviews"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-51f6e6d966f91bd1b0a7",
+        "title": {
+          "ar": "إدارة البيانات بأمان",
+          "de": "Sichere Datenverwaltung",
+          "en": "Safe assistant data management"
+        },
+        "path": "tests/assistant-management.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-0c477559580cc587cf48",
+            "title": {
+              "ar": "حذف محتويات الشجرة أو الفرع بطلب صريح مع إبقاء تعريفات الخصائص",
+              "de": "Baum- oder Zweiginhalte nur im ausdrücklich gewählten Bereich löschen",
+              "en": "assistant management clears whole tree contents or branch descendants only with explicit scope and preserves definitions"
+            }
+          },
+          {
+            "id": "test-case-134be7c801ec7f4d8e96",
+            "title": {
+              "ar": "حذف تعريفات الخصائص ومسح القيم مع حماية البيانات والتبعيات",
+              "de": "Eigenschaftsdefinitionen und Werte unter Schutz der Abhängigkeiten löschen",
+              "en": "assistant management uses ordinary schema deletion and safely clears values without corrupting unrelated data or dependencies"
+            }
+          },
+          {
+            "id": "test-case-a6d34e7612c73aa55c41",
+            "title": {
+              "ar": "فحص ملكية ونية الحذف دون إرسال طلب ذكاء وبدون تعديل الخادم",
+              "de": "Eigentum und Absicht prüfen; kein KI-Aufruf oder Serveränderung",
+              "en": "assistant management server verifies ownership and intent, sends no provider request, and returns a read-only proposal"
+            }
+          },
+          {
+            "id": "test-case-e1a37cbe9cd9d276e56c",
+            "title": {
+              "ar": "معاينة حذف شجرة كبيرة دون إرسال العقد ورفض الإلغاء والمعاينات القديمة",
+              "de": "Vorschau großer Baumlöschung ohne Knotendaten; Abbruch und veraltete Vorschau bleiben ohne Änderung",
+              "en": "assistant management preview permits large-tree clear without sending node data; cancel and stale confirmation never commit"
+            }
+          },
+          {
+            "id": "test-case-5370c47228ea631d1ff3",
+            "title": {
+              "ar": "معاينة حذف صريحة ومترجمة مع الأعداد وتأكيد منفصل",
+              "de": "Explizite lokalisierte Löschvorschau mit Anzahl und getrennter Bestätigung",
+              "en": "assistant destructive preview is explicit and localized with counts and separate confirmation"
+            }
           }
         ]
       }
@@ -2149,6 +4963,614 @@
             "title": null
           }
         ]
+      },
+      {
+        "id": "test-file-e59c57dbde5f0aa719c1",
+        "title": {
+          "ar": "مربع حوار صلاحيات الشجرة",
+          "de": "Dialog für Baumberechtigungen",
+          "en": "Tree permissions dialog"
+        },
+        "path": "tests/tree-permissions-dialog.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-61151172314c771f36e7",
+            "title": {
+              "ar": "توجيه المالك إلى المجموعات دون منح فردي",
+              "de": "Eigentümer zu Gruppen statt Einzelberechtigungen leiten",
+              "en": "tree permissions directs owner to permission groups, never individual grant editing"
+            }
+          },
+          {
+            "id": "test-case-08c347df67ac6a3bdae9",
+            "title": {
+              "ar": "تحديث شجرة الصلاحيات بطلب واحد دون إخفاء العقد",
+              "de": "Berechtigungsbaum mit einer Anfrage aktualisieren ohne Knoten auszublenden",
+              "en": "permission asset refresh preserves the current hierarchy and uses a single authorized request"
+            }
+          },
+          {
+            "id": "test-case-1b02a37903e04632611b",
+            "title": {
+              "ar": "إسقاط شجرة صلاحيات الأصول دون كشف عضوية المجموعات الواردة",
+              "de": "Berechtigungsstammbaum ohne Offenlegung eingehender Gruppenmitgliedschaften",
+              "en": "permissions asset maps folders groups and per-group tree occurrences without exposing member data"
+            }
+          },
+          {
+            "id": "test-case-b3dd8dc7ab6d0ad875d4",
+            "title": {
+              "ar": "إضافة عناصر شجرة الصلاحيات وعمليات العقد وفق المستوى والملكية",
+              "de": "Elemente des Berechtigungsbaums und Knotenoperationen nach Ebene und Eigentümerschaft",
+              "en": "permission asset add and node operation forms use level constraints and owner-only commands"
+            }
+          },
+          {
+            "id": "test-case-82079042902d076c9d08",
+            "title": {
+              "ar": "إدخال وإخراج عناصر شجرة الصلاحيات ضمن المجلدات المسموحة",
+              "de": "Berechtigungselemente ausschließlich in zulässige eigene Ordner ein- und ausrücken",
+              "en": "permission tree indent and outdent use only legal viewer-local folder moves"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-006826c39dff1038226a",
+        "title": {
+          "ar": "مجموعات الصلاحيات",
+          "de": "Berechtigungsgruppen",
+          "en": "Permission groups"
+        },
+        "path": "tests/permission-groups.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-011c81ee77291dad4354",
+            "title": {
+              "ar": "إدارة المجموعة للمالك وعزل قائمة الأعضاء",
+              "de": "Gruppenverwaltung nur für Eigentümer und private Mitgliederliste",
+              "en": "real authenticated route: owner-only group administration and no incoming member roster"
+            }
+          },
+          {
+            "id": "test-case-566ed9cdb6dea340a3af",
+            "title": {
+              "ar": "ربط الشجرة بالمجموعة دون استبدال الصلاحيات القائمة",
+              "de": "Baum zur Gruppe hinzufügen ohne bestehende Berechtigungen zu überschreiben",
+              "en": "attach permission group tree is insert-only and cannot overwrite existing grants"
+            }
+          },
+          {
+            "id": "test-case-8d9caa0bb99da2d94d3f",
+            "title": {
+              "ar": "رفض انتحال الهوية والطلبات المخالفة",
+              "de": "Abwehr gefälschter Akteure, CSRF und ungültiger Anfragen",
+              "en": "route rejects spoofed actors, CSRF, oversized and invalid payloads"
+            }
+          },
+          {
+            "id": "test-case-e08edbca2f207f8841b9",
+            "title": {
+              "ar": "إزالة منح الخاصية المحذوفة ذرياً",
+              "de": "Atomare Entfernung veralteter Eigenschaftsrechte",
+              "en": "schema deletion atomically removes scoped field grants; reusing the ID does not revive them"
+            }
+          },
+          {
+            "id": "test-case-c3aee656579907778cb2",
+            "title": {
+              "ar": "الصلاحيات البنيوية تتطلب اختيار كامل الشجرة",
+              "de": "Strukturrechte erfordern expliziten Gesamtbaum-Modus",
+              "en": "structural rights require explicit whole mode; field creation and deletion cannot silently restore them"
+            }
+          },
+          {
+            "id": "test-case-b9da03aa2803b7b51caf",
+            "title": {
+              "ar": "صفحات الأشجار والأعضاء تحمي الخصوصية",
+              "de": "Seitennavigation schützt Bäume und Mitgliederlisten",
+              "en": "paginated group tree/member lists follow the same privacy policy; all-denied tree hidden"
+            }
+          },
+          {
+            "id": "test-case-f720084bf042f8cae266",
+            "title": {
+              "ar": "قراءة الخصائص المسموحة دون تسريب البيانات",
+              "de": "Eingeschränkte Leseansicht schützt verborgene Daten",
+              "en": "scoped read returns only positive fields, does not expose hidden media, schema, translations, or dependent computed values"
+            }
+          },
+          {
+            "id": "test-case-c27ffd00d23ee2df5c5f",
+            "title": {
+              "ar": "تعديل الخصائص يحفظ البيانات المخفية ويرفض التزوير",
+              "de": "Eigenschaftsänderung schützt verborgene Daten und blockiert Fälschung",
+              "en": "scoped HTTP edit preserves hidden fields and rejects media forgery, stale revision, revocation and route spoof"
+            }
+          },
+          {
+            "id": "test-case-a34f3ff95e483a1e1df3",
+            "title": {
+              "ar": "مراجعة التعديلات المقيّدة مع إعادة تحقق الصلاحيات",
+              "de": "Prüfung eingeschränkter Vorschläge mit erneuter Rechteprüfung",
+              "en": "scoped propose/review roundtrip is owner-only and rechecks author policy on approval"
+            }
+          },
+          {
+            "id": "test-case-bde4070b15a0c43fd920",
+            "title": {
+              "ar": "صلاحيات المجموعة الكامل دون كشف القائمة أو توسيع المنح",
+              "de": "Gesamtgruppenrecht ohne Offenlegung oder unzulässige Ausweitung",
+              "en": "whole group access joins direct precedence without exposing group roster or broadening a scoped grant"
+            }
+          },
+          {
+            "id": "test-case-bdcc3519108a50779879",
+            "title": {
+              "ar": "حماية أعضاء المجموعات وصلاحيات إسناد المهام",
+              "de": "Schutz der Gruppenlisten und Aufgaben-Zuweisungsrechte",
+              "en": "whole group task access keeps other group rosters hidden and read-only member cannot mutate assignments"
+            }
+          },
+          {
+            "id": "test-case-88f71e212ff875ea4105",
+            "title": {
+              "ar": "مصفوفة العمليات تمنع الحفظ الخام وتعيد التحقق الذري",
+              "de": "Vorgangsmatrix sperrt Rohspeicherung und prüft Rechte atomar",
+              "en": "operation matrix applies exact operations, denies raw save and rechecks policy during atomic patch"
+            }
+          },
+          {
+            "id": "test-case-66ab8b4169d50582295a",
+            "title": {
+              "ar": "طلبات القراءة لا تكشف المحتوى وعند سحبها لا تعود تلقائياً",
+              "de": "Leseanfragen schützen Inhalte; Widerruf bleibt wirksam",
+              "en": "read consent requests reveal no title/content; owner approves exact policy; revoke and readd cannot reactivate"
+            }
+          },
+          {
+            "id": "test-case-5633df6a53390c73924b",
+            "title": {
+              "ar": "العمليات البنيوية المختلطة والموافقة الذرية على المقترحات",
+              "de": "Gemischte Strukturänderungen und atomare Genehmigung",
+              "en": "mixed whole-tree structural patches use exact operation modes; proposals revalidate and approve atomically"
+            }
+          },
+          {
+            "id": "test-case-57e46cf7d5a58d17b4b1",
+            "title": {
+              "ar": "ترقيم صفحات الاستثناءات ومنع عودة صلاحيات التعريفات المحذوفة",
+              "de": "Paginierte Feldregeln; gelöschte Definitionen erhalten keine alten Rechte",
+              "en": "matrix property overrides are paginated and retired definitions cannot regain a positive grant"
+            }
+          },
+          {
+            "id": "test-case-e48945a2e54e6a438705",
+            "title": {
+              "ar": "سجل ذري مرة لكل شجرة متأثرة دون بيانات الأعضاء",
+              "de": "Atomare Rechteprotokollierung pro geändertem Baum ohne Mitgliederdetails",
+              "en": "group permission mutations log atomically once per changed tree, with no roster details"
+            }
+          },
+          {
+            "id": "test-case-54ad4d52bfc7716153cc",
+            "title": {
+              "ar": "الأدوار المبسطة تبقى مطابقة والحقوق القديمة المختلطة تُمثّل دون توسيع",
+              "de": "Vereinfachte Rollen bleiben erhalten, alte Mischrechte werden konservativ dargestellt",
+              "en": "simplified permission roles faithfully round-trip, and historic mixed/read-gated policies summarize conservatively"
+            }
+          },
+          {
+            "id": "test-case-94fdbeba96a797902b81",
+            "title": {
+              "ar": "شجرة الصلاحيات تعرض اسم المالك والنطاق المسموح دون كشف أعضاء الآخرين أو عددهم",
+              "de": "Berechtigungsbaum zeigt Eigentümername und zulässigen Umfang, nie fremde Mitglieder oder Anzahl",
+              "en": "permission tree metadata shows owner display name and authorized tree scope, never another group roster or count"
+            }
+          },
+          {
+            "id": "test-case-fe34294cbc9cebe077c4",
+            "title": {
+              "ar": "تعديل الخصائص المقيّد يسمح بتغيير القيم وإضافتها ومسحها مع حفظ القيود السابقة",
+              "de": "Eingeschränkte Bearbeitung erlaubt Wertänderungen bei Erhalt früherer Einschränkungen",
+              "en": "simple scoped edits permit changing, adding and clearing values only, preserve unrelated historic restrictions on save"
+            }
+          },
+          {
+            "id": "test-case-7cf45b81feb4665565bb",
+            "title": {
+              "ar": "تنظيم المجموعات الواردة في مجلدات خاصة ومغادرتها دون فقد صلاحيات المجموعات الأخرى",
+              "de": "Private Ordner für empfangene Gruppen und eigenständiger Austritt ohne Verlust anderer Gruppenrechte",
+              "en": "incoming groups have private folder placement and self-leave revokes only their memberships"
+            }
+          },
+          {
+            "id": "test-case-ba319e3ae4136f907605",
+            "title": {
+              "ar": "حذف مجلد صلاحيات ومجلداته الفرعية ومغادرة المجموعات الواردة دون حذف الأشجار",
+              "de": "Rekursives Löschen von Berechtigungsordnern und Austritt ohne Löschen von Bäumen",
+              "en": "recursive permissions folder deletion revokes owned groups and leaves placed incoming groups atomically"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-c8191fe9cd9e985ffb1d",
+        "title": {
+          "ar": "واجهة شجرة الصلاحيات",
+          "de": "Berechtigungsbaum-Oberfläche",
+          "en": "Permission tree UI"
+        },
+        "path": "tests/permission-groups-ui.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-ab01943c9fe70739169c",
+            "title": {
+              "ar": "المجموعات الواردة لا تعرض الأعضاء أو أدوات المالك",
+              "de": "Eingehende Gruppen zeigen keine Mitgliederlisten oder Eigentümersteuerung",
+              "en": "permission tree incoming groups expose no roster or owner controls, scope opens separate projection"
+            }
+          },
+          {
+            "id": "test-case-c1cb03028fc7199acebb",
+            "title": {
+              "ar": "العروض الأربعة ترسل تعديل الخاصية المحددة فقط",
+              "de": "Vier Ansichten senden nur die gewählte Eigenschaftsänderung",
+              "en": "scoped editor supports four projections and sends only the selected typed field patch"
+            }
+          },
+          {
+            "id": "test-case-d3ff7c37136eb7f5f953",
+            "title": {
+              "ar": "عدم جلب محتوى الشجرة المعلقة وطلب القراءة الصريح",
+              "de": "Geschützte Inhalte bleiben gesperrt; Leseanfrage nur durch Klick",
+              "en": "incoming pending tree cannot open or fetch protected content; requests read only by explicit click"
+            }
+          },
+          {
+            "id": "test-case-829a3e25d0a759a5ea06",
+            "title": {
+              "ar": "فتح المالك حوار المصفوفة وحفظ العمليات عبر المجموعة",
+              "de": "Eigentümer öffnet getrennte Matrix und speichert Vorgangsrechte über Gruppe",
+              "en": "owner opens separate operation matrix and saves all dimensions through group endpoint"
+            }
+          },
+          {
+            "id": "test-case-4cc7f6b958b36e4e4549",
+            "title": {
+              "ar": "شجرة الصلاحيات الواحدة بثلاث مستويات وخصائص المالك والمستخدمين والنطاق ومحرر الأعضاء",
+              "de": "Berechtigungsbaum mit drei Ebenen und Eigentümer-, Benutzer- und Umfangsspalten sowie Mitgliedereditor",
+              "en": "permissions is one three-level outline with owner users and scope properties and a separate member editor"
+            }
+          },
+          {
+            "id": "test-case-da925df569bf46c11c91",
+            "title": {
+              "ar": "مربع الصلاحيات لا يحمّل ولا يعرض ملخصات الوارد والصادر المكررة",
+              "de": "Berechtigungsdialog lädt und zeigt keine doppelten Übersichten eingehender und erteilter Rechte",
+              "en": "my permissions dialog no longer loads or renders redundant incoming and outgoing summaries"
+            }
+          },
+          {
+            "id": "test-case-173566ecfb1c82b8223d",
+            "title": {
+              "ar": "فتح محرر الصلاحيات مباشرة وإغلاقه دون حوار وسيط",
+              "de": "Berechtigungsmatrix direkt öffnen und vollständig schließen",
+              "en": "asset permission matrix opens directly and closes completely without an intermediate dialog"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-ead9fa84dca8f6d933db",
+        "title": {
+          "ar": "تعديل الخصائص المقيّد",
+          "de": "Eingeschränkte Eigenschaftsänderungen",
+          "en": "Scoped property patches"
+        },
+        "path": "tests/scoped-property-patches.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-ff82e485be8afdcd822d",
+            "title": {
+              "ar": "تحديث القيم يحفظ البيانات المخفية وهوية الشجرة",
+              "de": "Typisierte Änderungen bewahren verborgene Werte und Baumidentität",
+              "en": "typed patches preserve hidden values and tree identity, handle missing nested fields and collect exact file reference"
+            }
+          },
+          {
+            "id": "test-case-cf53fde2b671e267f19a",
+            "title": {
+              "ar": "رفض التعديلات غير المسموحة والقيم المخالفة",
+              "de": "Abwehr unzulässiger Änderungen und ungültiger Werte",
+              "en": "rejects unauthorized writes, forgery, duplicates, invalid typed values, required clearing and computed changes"
+            }
+          },
+          {
+            "id": "test-case-da2e4eaa1704a75a6b54",
+            "title": {
+              "ar": "تعديل الحقول المدمجة مع حماية البنية والحقول المترابطة",
+              "de": "Integrierte Felder schützen Struktur und verknüpfte Rechte",
+              "en": "builtin writes reject structural/unknown fields and require coupled task permission"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-e55816f4c599229b8519",
+        "title": {
+          "ar": "ترحيل المنح إلى المجموعات",
+          "de": "Überführung der Freigaben in Gruppen",
+          "en": "Group-only grant migration"
+        },
+        "path": "tests/legacy-grants-in-groups.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-e5889468adf069e96b84",
+            "title": {
+              "ar": "حفظ الصلاحيات القديمة والدعوات المعلقة وغير الموثقة",
+              "de": "Alte Rechte und ausstehende E-Mail-Einladungen bleiben erhalten",
+              "en": "exact old effective roles retained, pending and unverified invitations retain dynamic semantics"
+            }
+          },
+          {
+            "id": "test-case-56c7ad0886805c54b94a",
+            "title": {
+              "ar": "تقييد المجموعة المرحّلة لا يعيد تفعيل المنح الواسعة أو البريد",
+              "de": "Eingeschränkte migrierte Gruppe reaktiviert keine alten Vollrechte oder E-Mail-Freigaben",
+              "en": "changing a migrated bound group to a scoped matrix cannot revive old broad grants or email fallback"
+            }
+          },
+          {
+            "id": "test-case-4a92baf953ead7b13eed",
+            "title": {
+              "ar": "إدارة المجموعات الموثقة تحمي الهوية وخصوصية الأعضاء",
+              "de": "Authentifizierte Gruppenverwaltung schützt Identität und Mitgliederdaten",
+              "en": "authenticated group management preserves account matching and hides other members/private emails"
+            }
+          },
+          {
+            "id": "test-case-1a6da32b16acfe2b9971",
+            "title": {
+              "ar": "رفض الترحيل الجزئي لمنح الشجر المحمي",
+              "de": "Geschützte alte Freigabe verhindert eine Teilmigration",
+              "en": "protected historical grant fails atomically rather than partially migrating"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-2854f951cab4d162247a",
+        "title": {
+          "ar": "مصفوفة صلاحيات العمليات",
+          "de": "Vorgangsberechtigungsmatrix",
+          "en": "Operation permissions UI"
+        },
+        "path": "tests/permission-operation-matrix-ui.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-785bc2a9d92a29febcc0",
+            "title": {
+              "ar": "صفوف الخصائص المشتركة تدعم القراءة والتعديل بموافقة أو دونها والمنع في اللغات الثلاث وتحافظ على الوراثة",
+              "de": "Gemeinsame Eigenschaftszeilen bieten Lesen, beide Bearbeitungsarten und Verbot dreisprachig mit Vererbung",
+              "en": "shared property permission rows offer only read and two edit modes plus no access in AR/DE/EN; explicit Save preserves inheritance"
+            }
+          },
+          {
+            "id": "test-case-4ef152072406d253b59a",
+            "title": {
+              "ar": "وضع كامل الشجرة يعطل الاستثناءات والرجوع قبل الحفظ يصون المسودة",
+              "de": "Vollbaummodus deaktiviert Ausnahmen; Wechsel vor Speichern erhält Entwurf",
+              "en": "whole mode disables row controls and omits overrides; switching back before save preserves draft"
+            }
+          },
+          {
+            "id": "test-case-02624491c7917275a3ba",
+            "title": {
+              "ar": "فشل الحفظ يصون المسودة والإلغاء لا يرسل",
+              "de": "Fehlgeschlagene Speicherung erhält Entwurf; Abbruch sendet nichts",
+              "en": "failed Save leaves dialog open with draft; Cancel does not submit"
+            }
+          },
+          {
+            "id": "test-case-ca7829532fab76c658aa",
+            "title": {
+              "ar": "الصلاحيات السابقة المختلطة تبقى دون إظهار أو حفظ صلاحيات غير حقيقية",
+              "de": "Alte Mischrechte werden beim Öffnen, unveränderten Speichern und anderen Änderungen nicht erweitert",
+              "en": "mixed legacy matrices do not show false permissions or change on opening, unchanged Save, or unrelated property edits"
+            }
+          },
+          {
+            "id": "test-case-d7ddfc0d23e2c164800f",
+            "title": {
+              "ar": "لا يتحول النطاق المختلط لكامل الشجرة دون اختيار صريح للصلاحية",
+              "de": "Gemischte Richtlinien werden nur nach expliziter Rollenauswahl zu Vollbaumrechten",
+              "en": "mixed inherited policy cannot become whole-tree grant without explicit simple role; selecting one intentionally normalizes"
+            }
+          },
+          {
+            "id": "test-case-6869a299fd6f0ed789f7",
+            "title": {
+              "ar": "تستخدم مجموعات الخصائص بنية المخطط الصحيحة وتؤثر الأيقونات المجمعة على قيم الأبناء فقط",
+              "de": "Eigenschaftsgruppen folgen dem Schema und Sammelrollen wirken nur auf untergeordnete Werte",
+              "en": "property settings groups use the real schema ancestry and bulk role icons affect only value descendants"
+            }
+          },
+          {
+            "id": "test-case-9a557c7d3a8fc847dd0b",
+            "title": {
+              "ar": "طلب القراءة دون كشف المحتوى ومنع الضغط المكرر",
+              "de": "Leseanfrage ohne Inhaltsfreigabe und Doppelklick",
+              "en": "member read request reveals no protected identity or content; sends only group and tree IDs, denies duplicate click"
+            }
+          },
+          {
+            "id": "test-case-67b8ef28d3b859e68400",
+            "title": {
+              "ar": "المالك يراجع الطلبات ويوافق أو يسحب الموافقة",
+              "de": "Eigentümer genehmigt und widerruft ausgewählte Leseanfragen",
+              "en": "owner sees filtered requests, approves pending and revokes approved explicitly"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-b8f708d8575b1ff0b280",
+        "title": {
+          "ar": "صلاحيات العمليات البنيوية",
+          "de": "Berechtigungen für Strukturänderungen",
+          "en": "Structural permissions"
+        },
+        "path": "tests/permission-structural-patch.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-80e52f2e7b7acdf93f3b",
+            "title": {
+              "ar": "صلاحيات الإضافة والنقل والحذف منفصلة",
+              "de": "Unabhängige Rechte zum Hinzufügen, Verschieben und Löschen",
+              "en": "whole operation modes gate independent direct adds, moves and deletes"
+            }
+          },
+          {
+            "id": "test-case-41743495cfb1cfd6bf6d",
+            "title": {
+              "ar": "عمليات مختلطة تتطلب جميع المنح وتحفظ الأصل",
+              "de": "Gemischte Vorgänge erfordern alle Rechte und erhalten den Ausgangsstand",
+              "en": "explicit mixed operations require all grants and leave original snapshot unchanged"
+            }
+          },
+          {
+            "id": "test-case-7c95d69baba8d153b4a9",
+            "title": {
+              "ar": "صلاحية جزئية أو قراءة غير معتمدة لا تسمح بتغيير البنية",
+              "de": "Teilrechte oder nicht genehmigter Lesezugriff erlauben keine Strukturänderung",
+              "en": "a scoped grant or an unapproved whole read cannot grant structural writes"
+            }
+          },
+          {
+            "id": "test-case-855f97ddd6430ecbd1a2",
+            "title": {
+              "ar": "حفظ الأبناء ما لم يعتمد حذفهم أو نقلهم صراحة",
+              "de": "Unterknoten bleiben ohne explizites Löschen oder Verschieben erhalten",
+              "en": "deletion preserves descendants unless explicitly deleted or moved by an authorized edit"
+            }
+          },
+          {
+            "id": "test-case-d1ff4eb348edc649c342",
+            "title": {
+              "ar": "منع اختصارات لأهداف محذوفة والنسخ الضمني للمحتوى",
+              "de": "Keine Verknüpfungen zu gelöschten Zielen oder impliziten Kopien",
+              "en": "no surviving shortcuts to deleted targets and no automatic copying of their contents"
+            }
+          },
+          {
+            "id": "test-case-3667333977f7d2f75424",
+            "title": {
+              "ar": "رفض العمليات والحقول والمعرفات والمواضع والدورات المخالفة",
+              "de": "Ungültige Vorgänge, Felder, IDs, Positionen und Zyklen ablehnen",
+              "en": "rejects unknown operation, fields, replayed IDs, duplicates, malformed positions and cycles"
+            }
+          },
+          {
+            "id": "test-case-de52a89ab4addbd28353",
+            "title": {
+              "ar": "الإضافة وإعادة الترتيب دون تعديل خصائص العقد",
+              "de": "Hinzufügen und Sortieren ohne Änderung der Knoteneigenschaften",
+              "en": "add and reorder within existing branch use displayed order, without changing node properties"
+            }
+          },
+          {
+            "id": "test-case-a98e9b7c84c63b90efcc",
+            "title": {
+              "ar": "رفض تكرار الأشقاء والأب المخالف وتجاوز الموافقة",
+              "de": "Doppelte Geschwisternamen, ungültige Eltern und Genehmigungsumgehung ablehnen",
+              "en": "rejects duplicate sibling names, invalid category parent and mixed proposal direct bypass"
+            }
+          },
+          {
+            "id": "test-case-1648d961489b2dc69223",
+            "title": {
+              "ar": "عدم تغيير الخصائص الحالية ضمنياً",
+              "de": "Vorhandene Felder nicht implizit ändern",
+              "en": "does not silently alter existing custom or builtin fields"
+            }
+          },
+          {
+            "id": "test-case-609686f90057294d893b",
+            "title": {
+              "ar": "صلاحية الإضافة أو الحذف لا تعيد ترتيب الأشقاء تلقائياً",
+              "de": "Nur Hinzufügen oder Löschen erlaubt keine Neusortierung",
+              "en": "add-only or delete-only cannot reorder surviving mixed-kind siblings"
+            }
+          },
+          {
+            "id": "test-case-ad87c4ab40597c7ae680",
+            "title": {
+              "ar": "عدم تخويل النتائج المحسوبة ضمنياً عبر العمليات البنيوية",
+              "de": "Strukturvorgänge erlauben keine impliziten Aggregatänderungen",
+              "en": "computed aggregate changes are not silently authorized by a structural operation"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-23246b14f82803eec25c",
+        "title": {
+          "ar": "واجهة الصلاحيات البنيوية",
+          "de": "Oberfläche der Strukturrechte",
+          "en": "Structural permissions UI"
+        },
+        "path": "tests/permission-structural-ui.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-6698dd0814dede678546",
+            "title": {
+              "ar": "اختيار الآباء والحذف يقتصر على العقد الظاهرة ويرفض الدورات",
+              "de": "Eltern- und Löschauswahl beschränkt sich auf sichtbare Knoten",
+              "en": "parent and deletion helpers include only visible nodes, reject implicit descendants and cycles"
+            }
+          },
+          {
+            "id": "test-case-a2f35f07d981cc320903",
+            "title": {
+              "ar": "تأكيد صريح لكل ابن قبل طلب الحذف",
+              "de": "Löschvorschlag erfordert explizite Auswahl aller Nachfolger",
+              "en": "member deletion UI needs explicit every-descendant check, submits exact proposal endpoint"
+            }
+          },
+          {
+            "id": "test-case-7184c266a664866bd55e",
+            "title": {
+              "ar": "إضافة مباشرة ببيانات محددة ولا عمليات دون قراءة",
+              "de": "Minimales direktes Hinzufügen; ohne Leserecht keine Aktionen",
+              "en": "add-only control sends minimal direct add without a full tree body; no read means no actions"
+            }
+          },
+          {
+            "id": "test-case-5e9927fafbc49ff244a0",
+            "title": {
+              "ar": "تحديد الإضافة والتعديل والحذف من القيم الأصلية",
+              "de": "Art der Feldänderung aus kanonischen Werten ableiten",
+              "en": "matrix field changes derive exact add/edit/delete intent from canonical values"
+            }
+          },
+          {
+            "id": "test-case-d4aa06b34bba786fa00d",
+            "title": {
+              "ar": "تغييرات المهام المترابطة تتطلب حقوق كل حقل متأثر",
+              "de": "Verknüpfte Aufgabenfelder erfordern Rechte für alle betroffenen Felder",
+              "en": "linked task operations require the mode of every known affected field"
+            }
+          },
+          {
+            "id": "test-case-e73ca4dbd3b0eea5c058",
+            "title": {
+              "ar": "منع الحذف غير المسموح وإرسال التعديل للموافقة وإضافة بنيوية مستقلة",
+              "de": "Nicht erlaubtes Löschen sperren, Änderung vorschlagen und getrennt hinzufügen",
+              "en": "matrix member field workflow blocks denied delete, proposes edits, then performs independent direct structural add"
+            }
+          }
+        ]
       }
     ]
   },
@@ -2207,6 +5629,14 @@
               "ar": "وجه الاستديو يعرض الوسيطة فقط أو سطحاً فارغاً ويستعيد الأدوات بالوجه العادي",
               "de": "Studio-Seiten zeigen nur Medien oder eine leere Fläche und stellen normale Kartenaktionen beim Umdrehen wieder her",
               "en": "studio faces mount only media or an empty surface and restore regular card controls on flip"
+            }
+          },
+          {
+            "id": "test-case-534abaf98e27f70b6984",
+            "title": {
+              "ar": "استديو سطح المكتب يدخل الفرع ويعرض العرض والتنزيل والمفضلة أسفل الوسائط",
+              "de": "Desktop-Studio öffnet den Zweig und zeigt Anzeigen, Download und Favorit unter dem Medium",
+              "en": "desktop studio enters the branch and exposes view download and favorite below media"
             }
           }
         ]
@@ -2605,6 +6035,41 @@
     },
     "suites": [
       {
+        "id": "test-file-88f7bec03a4df091080f",
+        "title": {
+          "ar": "حوارات الأسماء الفريدة",
+          "de": "Dialoge für eindeutige Namen",
+          "en": "Unique name dialogs"
+        },
+        "path": "tests/unique-label-dialogs.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-a8d87971627d59cb2029",
+            "title": {
+              "ar": "منع تكرار أسماء المستويات والروابط فوراً مع الحفاظ على المعرّفات القديمة",
+              "de": "Doppelte Ebenen- und Beziehungsnamen sofort ablehnen; alte IDs erhalten",
+              "en": "level and relation dialogs reject newly repeated names immediately and keep legacy IDs"
+            }
+          },
+          {
+            "id": "test-case-52cf9284802585c92f65",
+            "title": {
+              "ar": "منع تكرار اسم رابط مترجم حتى إصلاحه",
+              "de": "Doppelte übersetzte Beziehungsnamen bis zur Korrektur sperren",
+              "en": "relation label translation child blocks adding a duplicate localized label until repaired"
+            }
+          },
+          {
+            "id": "test-case-62ae15324cdacf12f564",
+            "title": {
+              "ar": "منع تكرار اسم مرحلة مخصصة أو أساسية دون تغيير المعرّفات",
+              "de": "Doppelte benutzerdefinierte oder integrierte Phasennamen ohne Änderung der IDs ablehnen",
+              "en": "task stage format refuses a duplicate custom or built-in display name without modifying stage IDs"
+            }
+          }
+        ]
+      },
+      {
         "id": "test-file-a32b9759e6ea4fb77288",
         "title": {
           "ar": "ترجمة التسميات الخاصة",
@@ -2643,6 +6108,14 @@
               "ar": "بقاء أنواع المهام القديمة بعد الترحيل وحفظ الترجمة منفصلة عن الاسم الأصلي",
               "de": "Bestehende Aufgabentypen bei Migration erhalten; Übersetzungen getrennt speichern",
               "en": "existing task types survive the additive migration; translations persist separately from original names"
+            }
+          },
+          {
+            "id": "test-case-8c91548c35bb1b667075",
+            "title": {
+              "ar": "منع تكرار أسماء التعريفات الأصلية والمترجمة مع الحفاظ على المعرّفات القديمة",
+              "de": "Doppelte originale und übersetzte Baumdefinitionen ohne Verlust alter IDs ablehnen",
+              "en": "named tree definitions reject canonical and localized duplicates without losing legacy identities"
             }
           }
         ]
@@ -2724,6 +6197,68 @@
           {
             "id": "test-suite-case-02a1c34dbc73cdf6f765",
             "title": null
+          }
+        ]
+      },
+      {
+        "id": "test-file-3097dce67f6e79bf45b5",
+        "title": {
+          "ar": "دورة حياة المسودات",
+          "de": "Lebenszyklus der Entwürfe",
+          "en": "Draft lifecycle"
+        },
+        "path": "tests/draft-lifecycle.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-c4b80c44cdd2c0d81328",
+            "title": {
+              "ar": "تمييز أرشفة الشجرة أو مجلدها القابلة للاستعادة عن حذفها النهائي",
+              "de": "Baum- und übergeordnete Ordnerarchivierung vom endgültigen Löschen unterscheiden",
+              "en": "draft lifecycle distinguishes reversible tree and ancestor-folder archive from deletion"
+            }
+          },
+          {
+            "id": "test-case-7797233671eee1fe9fb2",
+            "title": {
+              "ar": "إثبات الحذف النهائي الناجح للمالك فقط بما فيه تعديل شجرة الإدارة",
+              "de": "Dauerhafter Beleg nur bei erfolgreicher endgültiger Löschung durch den Eigentümer, auch im Verwaltungsbaum",
+              "en": "only successful owner hard deletion records durable receipts, including meta-tree changes"
+            }
+          },
+          {
+            "id": "test-case-ce8569aece06dbaed80d",
+            "title": {
+              "ar": "طلبات حالة المسودات محدودة ومقيّدة بالمالك؛ الإسقاطات تتبع مصدرها",
+              "de": "Begrenzte Entwurfsstatusabfragen nur für den Eigentümer; Projektionen folgen ihrer Quelle",
+              "en": "draft status requests are bounded and strictly owner-scoped; projections use their source"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-fadd82ea8c922b3eb717",
+        "title": {
+          "ar": "إعادة ضبط التفضيلات الانتقائية",
+          "de": "Selektives Zurücksetzen der Einstellungen",
+          "en": "Selective preference reset"
+        },
+        "path": "tests/preference-reset-selection.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-a0b9a5604eb09626e928",
+            "title": {
+              "ar": "إعادة الضبط الانتقائية لا تمس أي بيانات محمية أو خيارات غير محددة",
+              "de": "Selektives Zurücksetzen schützt nicht ausgewählte und geschützte Werte",
+              "en": "selected preference groups cannot reset any protected or unselected values"
+            }
+          },
+          {
+            "id": "test-case-baa3ad3eac0b2f312acb",
+            "title": {
+              "ar": "استعادة تنسيق البطاقة تحفظ التعابير وحذفها يزيل المراجع دون حذف العروض",
+              "de": "Kartenlayout zurücksetzen behält Ausdrücke; Löschen entfernt Verweise ohne gespeicherte Ansichten zu löschen",
+              "en": "card layout reset preserves expression library; expression reset removes references without deleting saved layouts"
+            }
           }
         ]
       },
@@ -2854,6 +6389,21 @@
     },
     "suites": [
       {
+        "id": "test-file-095db828093ee8e0d90e",
+        "title": {
+          "ar": "حذف الحساب وبياناته",
+          "de": "Konto- und Datenlöschung",
+          "en": "Account and data erasure"
+        },
+        "path": "tests/account-erasure.test.mjs",
+        "tests": [
+          {
+            "id": "test-suite-case-095db828093ee8e0d90e",
+            "title": null
+          }
+        ]
+      },
+      {
         "id": "test-file-d983698b255b3db1bcd4",
         "title": {
           "ar": "جدول المستخدمين",
@@ -2879,6 +6429,80 @@
         "tests": [
           {
             "id": "test-suite-case-927ed59af7737f30131c",
+            "title": null
+          }
+        ]
+      },
+      {
+        "id": "test-file-cf14e2e6aa9808605cbb",
+        "title": {
+          "ar": "المصادقة الخارجية وتسجيل الدخول",
+          "de": "Externe Authentifizierung und Anmeldung",
+          "en": "External identity sign-in"
+        },
+        "path": "tests/external-signin.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-f435af1900dd87c1133d",
+            "title": {
+              "ar": "تبقى مصادقة Google اختيارية وترفض المصدر غير الصحيح والمتصفح المضمّن والإعداد الناقص",
+              "de": "Google-Identität bleibt optional und lehnt ungültigen Ursprung, eingebetteten Browser und unvollständige Einrichtung ab",
+              "en": "Google identity remains opt-in and rejects invalid origin, native browser and incomplete configuration"
+            }
+          },
+          {
+            "id": "test-case-645b732819a8ba76d460",
+            "title": {
+              "ar": "يتطلب تسجيل دخول Google إنشاءً صريحًا للحساب ويتحقق من ارتباط المتصفح والانتهاء ومنع الإعادة",
+              "de": "Google-Anmeldung verlangt ausdrückliche Kontoerstellung und prüft Browserbindung, Ablauf und Wiederholung",
+              "en": "Google sign-in requires explicit account registration and validates browser binding, expiry and replay"
+            }
+          },
+          {
+            "id": "test-case-dac73318313d08a5bba5",
+            "title": {
+              "ar": "التحقق من مصدر Google والتوقيع والجمهور والحداثة والرمز العشوائي والبريد الموثوق",
+              "de": "Google-Identität prüft Aussteller, Signatur, Zielgruppe, Aktualität, Nonce und bestätigte E-Mail",
+              "en": "Google identity verifies issuer, signature, audience, freshness, nonce and authoritative verified email"
+            }
+          },
+          {
+            "id": "test-case-215399ea3ac3c3463b4b",
+            "title": {
+              "ar": "ينشئ Google حسابًا عاديًا موثقًا دون قبول الشروط أو تخزين رموز المزود",
+              "de": "Google-Registrierung erstellt ein normales bestätigtes Konto ohne automatische AGB-Zustimmung oder Token-Speicherung",
+              "en": "Google registration creates one ordinary verified account, preserves explicit terms and never stores provider tokens"
+            }
+          },
+          {
+            "id": "test-case-e1ba059e914955effcc0",
+            "title": {
+              "ar": "ربط Google لا يعتمد البريد وحده ويتطلب كلمة المرور والعنوان المطابق وجلسة حية",
+              "de": "Google-Verknüpfung vertraut nie nur der E-Mail und erfordert Passwort, übereinstimmende Adresse und aktive Sitzung",
+              "en": "Google linking never trusts email alone and requires password, same verified address and a live session"
+            }
+          },
+          {
+            "id": "test-case-785f344bad0c6eaf2569",
+            "title": {
+              "ar": "تظهر إجراءات Google المنفصلة للدخول والإنشاء عند تهيئة المزود فقط",
+              "de": "Google-Anmeldung und Registrierung zeigen nur eingerichtete Anbieter mit getrennten Aktionen",
+              "en": "Google login and registration entry points render only configured providers with explicit separate actions"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-460a18130b9199ed306c",
+        "title": {
+          "ar": "استعادة كلمة المرور عبر البريد",
+          "de": "Passwortwiederherstellung per E-Mail",
+          "en": "Email password recovery flow"
+        },
+        "path": "tests/password-recovery-flow.test.mjs",
+        "tests": [
+          {
+            "id": "test-suite-case-460a18130b9199ed306c",
             "title": null
           }
         ]
@@ -3158,7 +6782,7 @@
             "id": "test-case-3e6c6466c3c2ac459c3d",
             "title": {
               "ar": "أشجار الأصول المولّدة تستخدم نوع الأصول مع الحفاظ على معرفات الوصول",
-              "de": "Erzeugte Stammbäume nutzen den Stammtyp ohne geänderte Ziel-IDs",
+              "de": "Erzeugte Grundlagenbäume nutzen den Grundlagentyp ohne geänderte Ziel-IDs",
               "en": "generated origin trees use the stem type without changing destination IDs"
             }
           }
@@ -3333,6 +6957,25 @@
         ]
       },
       {
+        "id": "test-file-9ce9bb0b2e3b74ddcc79",
+        "title": {
+          "ar": "اختيار فيديو نمو الشجرة",
+          "de": "Auswahl des Baumwachstumsvideos",
+          "en": "Tree-growth video selection"
+        },
+        "path": "tests/promo-video.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-8f314d6fdbeb0282e41b",
+            "title": {
+              "ar": "فيديو نمو الشجرة يختار اللغة واتجاه الجهاز المناسبين",
+              "de": "Baumwachstumsvideo wählt passende Sprache und Geräteausrichtung",
+              "en": "growth video selects appropriate language and device orientation"
+            }
+          }
+        ]
+      },
+      {
         "id": "test-file-0e023c0b3452f484ac91",
         "title": {
           "ar": "مكان العمل",
@@ -3342,8 +6985,47 @@
         "path": "tests/workspace.test.mjs",
         "tests": [
           {
-            "id": "test-suite-case-0e023c0b3452f484ac91",
-            "title": null
+            "id": "test-case-2455aa766cf6659e1af6",
+            "title": {
+              "ar": "حجم خط تصدير المستند يسمح بالمسح وإعادة الكتابة مع حفظ رقم ضمن النطاق فقط",
+              "de": "Schriftgröße beim Dokumentexport kann geleert und neu eingegeben werden; Aktionen erhalten einen gültigen Bereichswert",
+              "en": "Document export font size allows clearing and retyping while actions receive only a bounded number"
+            }
+          },
+          {
+            "id": "test-case-b688e2437d6c37d6f25f",
+            "title": {
+              "ar": "التصدير المباشر يعيد استخدام أوجه البطاقات وصفوف الشجرة المرئية كاملة",
+              "de": "Direktexporte verwenden angezeigte Kartenflächen und alle sichtbaren Baumzeilen",
+              "en": "direct view exports reuse the displayed faces and full set of visible tree rows"
+            }
+          }
+        ]
+      },
+      {
+        "id": "test-file-320961052dbe5e996a8d",
+        "title": {
+          "ar": "تصفية وعمليات شجرة المستخدمين",
+          "de": "Filter und Aktionen des Benutzerbaums",
+          "en": "Users origin filters and operations"
+        },
+        "path": "tests/users-origin-filter.test.mjs",
+        "tests": [
+          {
+            "id": "test-case-c5d76c3be263c4e2d229",
+            "title": {
+              "ar": "تصفية شجرة المستخدمين المعتادة عبر صفحات مأذونة ومحدودة دون مجاميع مضللة",
+              "de": "Benutzerbaumfilter durchsuchen begrenzte autorisierte Kontoseiten ohne falsche Gesamtzahlen",
+              "en": "ordinary users origin filters scan across bounded authorized account pages and resume without false totals"
+            }
+          },
+          {
+            "id": "test-case-1623abb4221b38ee8ab1",
+            "title": {
+              "ar": "عمليات عقدة المستخدم بقائمة عادية متاحة بثلاث لغات مع حماية الحسابات",
+              "de": "Benutzerknotenaktionen als zugängliches dreisprachiges Menü mit Kontoschutz",
+              "en": "user node operations render the ordinary accessible menu in three languages with protected and suspended guards"
+            }
           }
         ]
       }

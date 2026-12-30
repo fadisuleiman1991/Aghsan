@@ -1,4 +1,11 @@
 "use client";
+import { isForeignDialogTarget } from "../../../../shared/ui/dialog-event-boundary";
+import {MultiSortRepeat} from "../MultiSortRepeat";
+import {propertyValues} from "../../../../domain/properties/multiple-property-values";
+import type {MultiOccurrenceRow} from "../../multi-sort-occurrences";
+import {LinkPropertyValues} from "../fields/LinkPropertyInput";
+import {FilePropertyValue} from "../fields/FilePropertyInput";
+import { isChoiceFilter } from "../../../../domain/filtering/filtering";
 import { useCallback } from "react";
 import {
   allowedParentRelationsColumn,
@@ -6,29 +13,33 @@ import {
   parentRelationColumn,
 } from "../../../../domain/trees/node-relations";
 import { shortcutOriginalColumn } from "../../../../domain/trees/node-shortcuts";
-import { isInterfaceConditionColumn, interfaceVisibilityProperty } from "../../../app-management/interface-condition-keys";
+import { isInterfaceConditionColumn, isInterfaceIconColumn, interfaceVisibilityProperty } from "../../../app-management/interface-condition-keys";
 import { messages } from "../../../../shared/i18n/translations";
 import { translatedTreeText } from "../../../../domain/trees/translated-tree-text";
 import BranchMovement from "../node-actions/BranchMovement";
 import NodeSelection from "../NodeSelection";
 import ColumnResizeHandle from "./ColumnResizeHandle";
-import PropertyViewTableCell from "../../property-management/PropertyViewTableCell";
-import { isPropertyViewToggleColumn } from "../../property-management/PropertyViewToggle";
+
+import { PropertyOperationsProvider, PropertyOperationsCell, propertyOperationColumnLabel } from "../../property-management/PropertyOperationsTable";
 import TableDragRow from "./TableDragRow";
+import { useTablePinchZoom } from "../../hooks/useTablePinchZoom";
 import { useTableColumnLayout } from "../../hooks/useTableColumnLayout";
-import { contentColumnWidths, fullColumnHeaderMinWidth } from "../../table-columns";
+import {fieldRichText} from "../field-rich-text";
+import FieldValueText from "../FieldValueText";
+import {fieldTextStyle} from "../../../../domain/trees/card-faces";
+import { contentColumnWidths, fullColumnHeaderMinWidth, tableValueFormat } from "../../table-columns";
 import { getLocale } from "../../../../shared/i18n/locales";
 import { usePreferences } from "../../../preferences/preferences";
-import { isQuizColumn, quizAnswerColumns } from "../../../../domain/trees/quiz-columns";
-import { ChevronDown, ChevronLeft } from "lucide-react";
+import { quizOptionValues, isQuizColumn, quizAnswerColumns } from "../../../../domain/trees/quiz-columns";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, Pin, PinOff } from "lucide-react";
 import { useColumnHeaderDrag } from "../../hooks/useColumnHeaderDrag";
 import type { Node } from "../../../../domain/trees/model";
-import { findNodeProperty } from "../../../../domain/properties/localized-tree-properties";
+import { findNodeProperty, localizedPropertyValues } from "../../../../domain/properties/localized-tree-properties";
 import { definitionColumns } from "../../../../domain/properties/tree-properties";
 import { quizChoiceIndices } from "../../../../domain/trees/quiz";
 import { children } from "../../../../domain/trees/model";
 import { useTranslationAudit } from "../../../../workspace/components/WorkspaceTranslationAudit";
-import { useSystemNodeContext } from "../../../app-management/SystemNodeContext";
+import { SystemIconValue, useSystemNodeContext } from "../../../app-management/SystemNodeContext";
 import { useWorkspace } from "../../../../workspace/context";
 import { FilterValueInput } from "../toolbar/FilterControl";
 import ColumnFilterOptions from "./ColumnFilterOptions";
@@ -44,14 +55,27 @@ import { isNodeCountColumn } from "../../../../domain/trees/node-count-columns";
 import { temporaryLevelColumn } from "../../../../domain/trees/presentation-columns";
 import { EntryBlankDisclosure, EntryCell, EntryInactiveControls, entryRowId, useDirectEntry } from "../DirectEntry";
 
-export default function TableView() {
+export default function TableView({ desktop = false }: { desktop?: boolean } = {}) {
+  const { propertySource, tableColumns } = useWorkspace();
+  const entry = useDirectEntry();
+  const operations = !!propertySource && !!tableColumns.operationsTable && !entry?.active;
+  return operations ? <PropertyOperationsProvider><TableContents operations desktop={desktop} /></PropertyOperationsProvider> : <TableContents desktop={desktop} />;
+}
+
+function TableContents({ operations = false, desktop }: { operations?: boolean; desktop: boolean }) {
   const {
-    tableColumns: savedColumns,
+    tableColumns: regularColumns, propertyOperationsColumns,textReplacement,
     view,
     $tr,
     visibleRows,
+    tableOccurrenceRows,
+    repeatedSortKey,
     displayLimit,
     sortActive,
+    projectedFilteredHierarchy,
+    filterContextIds,
+    filterBranchIds,
+    filterExpanded,
     setSort,
     label,
     sort,
@@ -71,7 +95,7 @@ export default function TableView() {
     nodeDragOver,
     nodeDropTarget,
     finishNodeDrag,
-    canEdit,
+    canEdit,selectionOnly,
     clipboard,
     clipboardIds,
     selected,
@@ -80,6 +104,7 @@ export default function TableView() {
     toggleBranchForNode,
     expanded,
     setSelected,
+    markNavigation,
     cell,
     definitions,
     appliesTo,
@@ -98,6 +123,7 @@ export default function TableView() {
   function missingCell(node: Node, key: string) {
     if (
       key === temporaryLevelColumn ||
+      key === "nodePosition" ||
       isNodeCountColumn(key) ||
       key === taskAssigneeColumn ||
       key === shortcutOriginalColumn ||
@@ -109,9 +135,10 @@ export default function TableView() {
     )
       return undefined;
     const definition = columnDefinitions?.get(key);
-    if (definition?.type === "select") {
+    if (definition && (definition.type === "select" || definition.type === "selectText")) {
       const value = findNodeProperty(node.props, definition.id)?.value;
-      return (value && audit.definitionMissing(definition.id, value)) || undefined;
+      if (definition.type === "select" || (value && definition.options.includes(value)))
+        return (value && audit.definitionMissing(definition.id, value)) || undefined;
     }
     if (key === "quizOptions") return audit.nodeMissingFields(node, "quiz.choice.") || undefined;
     if (key === "quizCorrect" && node.quiz && node.quiz.kind !== "value")
@@ -136,8 +163,11 @@ export default function TableView() {
       .map(({ node }) => [node.levelId ?? node.kind, node]),
   );
   const hasApplicableRow = (key: string) =>
-    !key.startsWith("p:") || [...levelsInRows.values()].some((node) => appliesTo(node, key));
-  const columns = {
+    !key.startsWith("p:") ||
+    (isInterfaceIconColumn(tree?.id, key) && visibleRows.some(({node}) => appliesTo(node, key))) ||
+    [...levelsInRows.values()].some((node) => appliesTo(node, key));
+  const savedColumns = operations ? propertyOperationsColumns : regularColumns;
+  const columns = operations ? savedColumns : {
     ...savedColumns,
     ordered: (entry?.active && !savedColumns.ordered.includes("name")
       ? ["name", ...savedColumns.ordered]
@@ -145,29 +175,35 @@ export default function TableView() {
     ).filter(hasApplicableRow),
     pinned: savedColumns.pinned.filter(hasApplicableRow),
   };
+  const iconColumnVisible = columns.ordered.some(key => isInterfaceIconColumn(tree?.id,key));
   const contentKeys = JSON.stringify(columns.ordered);
-  const contentRows = entry?.active ? entry.rows : visibleRows;
+  const contentRows = entry?.active ? entry.rows : (repeatedSortKey&&tableOccurrenceRows?tableOccurrenceRows:visibleRows);
   const entryActive = !!entry?.active;
-  const hasPropertySource = !!propertySource;
   // Keep the scanner stable across layout-only renders and resize previews.
-  const measureContent = useCallback((measure: (text: string) => number) =>
+  const measureContent = useCallback((measure: (text: string,key?:string) => number) =>
     contentColumnWidths(JSON.parse(contentKeys) as string[], contentRows, ({node, depth}, key) => {
       const base = 14; // cell padding and edge
-      if (key === "image") return { text: "", extra: node.image ? 36 + base : base };
-      if (hasPropertySource && isPropertyViewToggleColumn(key)) return { text: "", extra: 35 + base };
+      if (key.startsWith("ops:")) return {text:"",extra:key==="ops:filter" ? 250 : key==="ops:sort" ? 90 : 300};
+      if (key === "image") return { text: "", extra: node.image ? 30 + base : base };
+      if (columnDefinitions.get(key)?.type === "file") {
+        const count = propertyValues(findNodeProperty(node.props,key.slice(2))).length;
+        return {text:"",extra:base+Math.min(count,4)*34};
+      }
       const text = key === "name" ? translatedTreeText(node, node.name, activeLanguage, dataDictionary) : String(cell(node, key) ?? "");
       if (key === "name") {
-        const indent = !groupedShortcutView && (sortActive || searchActive) ? 0 : depth * 14;
-        const disclosure = groupedShortcutView || (!sortActive && !searchActive && !favoritesOnly && !flatShortcutView) ? 34 : 0;
-        const selection = canEdit || system?.movable?.(node.id) ? 24 : 0;
-        const movement = !entryActive && !favoritesOnly && !flatShortcutView ? 36 : 0;
-        const icon = node.shortcutTo || system?.iconFor?.(node.id) ? 20 : 0;
-        return { text, extra: base + indent + disclosure + selection + movement + icon + 16 + Math.ceil(measure(text) * .06) + (entryActive ? 38 : 0) };
+        const indent = !groupedShortcutView && (sortActive || searchActive) && !projectedFilteredHierarchy ? 0 : depth * 14;
+        const disclosure = projectedFilteredHierarchy || groupedShortcutView || (!sortActive && !searchActive && !favoritesOnly && !flatShortcutView) ? 34 : 0;
+        const selection = canEdit || selectionOnly || system?.movable?.(node.id) ? 24 : 0;
+        const movement = !projectedFilteredHierarchy && !entryActive && !favoritesOnly && !flatShortcutView ? 36 : 0;
+        const icon = (node.shortcutTo ? 20 : 0) +
+          (!iconColumnVisible && system?.iconFor?.(node.id) ? 20 : 0);
+        return { text, extra: base + indent + disclosure + selection + movement + icon + 16 + Math.ceil(measure(text,key) * .06) + (entryActive ? 38 : 0) };
       }
-      return { text, extra: base + (key === "color" ? 20 : key === "status" ? 34 : 0) };
-    }, measure), [contentKeys, contentRows, hasPropertySource, entryActive, activeLanguage,
-    dataDictionary, cell, groupedShortcutView, sortActive, searchActive, favoritesOnly,
-    flatShortcutView, canEdit, system]);
+      const listed=!!columns.formats?.[key]?.listStyle;
+      return { text:listed?(listValues(node,key)?.join("\n")??text):text, extra: base + (listed?20:0) + (key === "color" || isInterfaceIconColumn(tree?.id,key) ? 20 : key === "status" ? 34 : 0) };
+    }, measure), [contentKeys, contentRows, entryActive, activeLanguage,
+    dataDictionary, cell, groupedShortcutView, sortActive, searchActive, projectedFilteredHierarchy, favoritesOnly,
+    flatShortcutView, canEdit, selectionOnly, system, tree?.id, iconColumnVisible,columns.formats,definitions]);
   const {
     tableRef,
     actionsWidth,
@@ -179,6 +215,7 @@ export default function TableView() {
     handleWidth,
     tableWidth,
   } = useTableColumnLayout(columns, view, tree?.id, showRowActions, measureContent);
+  useTablePinchZoom(tableRef,view==="table"&&!desktop,tree?.id);
   const headerDrag = useColumnHeaderDrag(
     tableRef,
     columns.ordered.filter((key) => savedColumns.ordered.includes(key)),
@@ -193,9 +230,52 @@ export default function TableView() {
       "data-column-held": preview?.held || undefined,
     };
   };
+  // Header geometry/sort/pinning controls remain unformatted. Only table
+  // values receive the same text style as a card field.
+  const columnTypes=new Map(columns.ordered.map(key=>[key,columnDefinitions.get(key)?.type??fieldInfo(key).type]));
+  const valueFormats=new Map(columns.ordered.map(key=>[key,key.startsWith("ops:")?undefined:fieldTextStyle(tableValueFormat(columns.formats?.[key],key,columnTypes.get(key)))]));
+  function textStyle(key:string){return valueFormats.get(key);}
+  function formattedCell(key:string,node:Node,occurrence?:string) {
+    const drag=dragCell(key),base=textStyle(key);
+    // Numeric text is inferred per cell only in actual free-text properties.
+    const type=columnDefinitions.get(key)?.type;
+    const format=!base?.textAlign&&type==="text"
+      ?fieldTextStyle(tableValueFormat(columns.formats?.[key],key,type,occurrence??String(cell(node,key)??"")))
+      :base;
+    if(key.startsWith("ops:"))return drag;
+    if(!format)return {...drag,"data-column-text":true};
+    return {...drag,"data-column-text":true,style:{...drag.style,...format},
+      "data-column-align":format.textAlign,
+      "data-column-format-color":format.color!==undefined||undefined,
+      "data-column-format-size":format.fontSize!==undefined||undefined,
+      "data-column-format-weight":format.fontWeight!==undefined||undefined,
+      "data-column-format-italic":format.fontStyle!==undefined||undefined,
+      "data-column-format-decoration":format.textDecorationLine!==undefined||undefined};
+  }
+  function listValues(n:Node,key:string){
+    if(key==="quizOptions")return quizOptionValues(n,source=>translatedTreeText(n,source,activeLanguage,dataDictionary));
+    const definition=columnDefinitions.get(key),property=key.startsWith("p:")?findNodeProperty(n.props,key.slice(2)):undefined;
+    return definition?.multiple&&property?localizedPropertyValues(n,property,activeLanguage,definition.type,dataDictionary,definition):undefined;
+  }
+  function headerPin(key: string, name: string) {
+    if (!desktop) return null;
+    const active = pinned.has(key);
+    const pinLabel = $tr(active ? messages.unpinColumn : messages.pinColumn) + " " + name;
+    return (
+      <button type="button" className="column-pin"
+        data-column-pin={key} aria-pressed={active} aria-label={pinLabel} title={pinLabel}
+        disabled={!savedColumns.ordered.includes(key)}
+        onClick={(event) => {
+          event.stopPropagation();
+          savedColumns.togglePin(key);
+        }}>
+        {active ? <PinOff size={15} aria-hidden="true" /> : <Pin size={15} aria-hidden="true" />}
+      </button>
+    );
+  }
   const entryColumns = columns.ordered;
   const canDragRows =
-    !entry?.active &&
+    !operations && !entry?.active &&
     canEdit &&
     !sortActive &&
     !searchActive &&
@@ -209,13 +289,14 @@ export default function TableView() {
   return (
     view === "table" && (
       <>
-        <div className="data-table-wrap">
+        <div className="data-table-wrap" data-table-pinch={!desktop||undefined}>
           <table
             ref={tableRef}
-            className="data-table"
+            className={"data-table" + (operations ? " property-operations-table" : "")}
             data-column-preview={headerDrag.previewing || undefined}
+            data-desktop-header-pins={desktop || undefined}
             data-fixed-widths={tableWidth !== undefined || undefined}
-            data-fit-content={columns.fitContent || undefined}
+            data-fit-content={Object.keys(columns.widths).length > 0 || undefined}
             style={tableWidth !== undefined ? { width: tableWidth } : undefined}
           >
             {tableWidth !== undefined && (
@@ -230,9 +311,28 @@ export default function TableView() {
               <tr>
                 {showRowActions && <th className="table-pinned table-actions" />}
                 {columns.ordered.map((k) => {
+                  if (operations) return (
+                    <th key={k} data-column-key={k}
+                      data-property-operation-group={propertyOperationColumnLabel(k) ? k : undefined}
+                      className={pinned.has(k) ? "table-pinned" : undefined}
+                      {...dragCell(k)} data-column-drop={headerDrag.item(k).edge}>
+                      <div className="column-operation-header">
+                        <button type="button" className="column-title column-title-simple" {...headerDrag.grip(k)}><bdi>{propertyOperationColumnLabel(k) ? $tr(propertyOperationColumnLabel(k)!) : label(k)}</bdi></button>
+                        {headerPin(k, propertyOperationColumnLabel(k) ? $tr(propertyOperationColumnLabel(k)!) : label(k))}
+                      </div>
+                      <ColumnResizeHandle label={$tr(messages.resizeTableColumn, propertyOperationColumnLabel(k) ? $tr(propertyOperationColumnLabel(k)!) : label(k))}
+                        width={handleWidth(k)} direction={direction}
+                        onPreview={width=>previewWidth(k,width)} onCommit={width=>adjustWidth(k,width)} />
+                    </th>
+                  );
                   const field = fieldInfo(k);
-                  const columnSort = sortForColumn(k, field.type === "select" && !field.swatches);
-                  const compact = !!columns.simpleHeader || handleWidth(k) < fullColumnHeaderMinWidth;
+                  const alignFilterPin = desktop && !isChoiceFilter(field.type);
+                  const filterOptions = !isChoiceFilter(field.type) && (
+                    <ColumnFilterOptions rule={filterRule(k)} {...field} label={label(k)}
+                      onChange={(r) => setFilterRule(k, r)} />
+                  );
+                  const columnSort = sortForColumn(k, isChoiceFilter(field.type) && !field.swatches);
+                  const compact = !!columns.simpleHeader || handleWidth(k) < fullColumnHeaderMinWidth + (desktop ? 21 : 0);
                   const title = audit?.definitionMissing(
                     k.startsWith("p:") ? k.slice(2) : "",
                     columnDefinitions.get(k)?.name || "",
@@ -259,10 +359,16 @@ export default function TableView() {
                             aria-label={$tr(messages.sortColumnBy, label(k))}
                             onClick={columnSort.simpleCycle}
                             {...(savedColumns.ordered.includes(k) ? headerDrag.grip(k) : {})}>
-                            {title}
+                            <span className="column-title-simple-label">{title}</span>
+                            <span className="column-title-simple-sort" aria-hidden="true">
+                              {columnSort.criterion && (columnSort.criterion.dir > 0
+                                ? <ArrowUp size={14} />
+                                : <ArrowDown size={14} />)}
+                            </span>
                           </button>
+                          {headerPin(k, label(k))}
                         </div>
-                      ) : (<>
+                      ) : (<div className={"column-header-layout" + (alignFilterPin ? " column-header-aligned" : "")}>
                       <div className="column-header">
                         {savedColumns.ordered.includes(k) ? (
                           <button
@@ -287,11 +393,14 @@ export default function TableView() {
                           priority={columnSort.priority}
                           count={pinnedCount}
                           onClick={columnSort.cycle}
-                          onReorder={columnSort.reorder}
+                          onReorder={columnSort.reorder} onCancel={columnSort.cancel}
                         />
-                        <ColumnFilterJoin column={k} />
+                        {headerPin(k, label(k))}
+                        {!desktop && <ColumnFilterJoin column={k} firstVisible={columns.ordered[0] === k} />}
                       </div>
+                      <div className="column-filter-row">
                       <div className="column-filter">
+                        {desktop && <ColumnFilterJoin column={k} firstVisible={columns.ordered[0] === k} />}
                         <FilterValueInput
                           rule={filterRule(k)}
                           {...field}
@@ -299,16 +408,11 @@ export default function TableView() {
                           label={$tr(messages.filter) + label(k)}
                           onChange={(r) => setFilterRule(k, r)}
                         />
-                        {field.type !== "select" && (
-                          <ColumnFilterOptions
-                            rule={filterRule(k)}
-                            {...field}
-                            label={label(k)}
-                            onChange={(r) => setFilterRule(k, r)}
-                          />
-                        )}
+                        {!alignFilterPin && filterOptions}
                       </div>
-                      </>)}
+                      {alignFilterPin && filterOptions}
+                      </div>
+                      </div>)}
                       <ColumnResizeHandle
                         label={$tr(messages.resizeTableColumn, label(k))}
                         width={handleWidth(k)}
@@ -322,7 +426,7 @@ export default function TableView() {
               </tr>
             </thead>
             <tbody>
-              {(entry?.rows ?? visibleRows)
+              {(entry?.active ? entry.rows : (repeatedSortKey&&tableOccurrenceRows?tableOccurrenceRows:visibleRows))
                 .slice(0, displayLimit)
                 .map(({ node: n, depth: d, parentId, ...row }) => {
                   if ("draft" in row && row.draft && entry)
@@ -340,7 +444,7 @@ export default function TableView() {
                           <td
                             key={key}
                             className={pinned.has(key) ? "table-pinned" : undefined}
-                            {...dragCell(key)}
+                            {...formattedCell(key,n)}
                           >
                             <div
                               className={key === "name" ? "table-node" : undefined}
@@ -361,24 +465,30 @@ export default function TableView() {
                         ))}
                       </tr>
                     );
+                  const occurrence=(row as MultiOccurrenceRow).occurrence;
+                  const rowKey=occurrence?.id??n.id;
                   const original = n.shortcutTo ? shortcutTarget(n) : undefined;
                   const groupParent = groupedShortcutView && shortcutGroupParents?.has(n.id);
                   const groupOpen = groupParent && !closedShortcutGroups?.has(n.id);
+                  const contextOnly=!!filterContextIds?.has(n.id);
+                  const hasBranch=projectedFilteredHierarchy?!!filterBranchIds?.has(n.id):!!(entry?.pending?entry.draftParents.has(n.id):children(tree.nodes,n.id).length);
+                  const branchOpen=projectedFilteredHierarchy?!!filterExpanded?.has(n.id):expanded.has(n.id);
                   const systemMovable = !!system?.movable?.(n.id);
-                  const draggable = canDragRows || (systemMovable && !!system?.canDragLayout);
-                  const acceptsDrop = canDragRows || !!system?.canDragLayout;
+                  const draggable = !projectedFilteredHierarchy && !repeatedSortKey && (canDragRows || (systemMovable && !!system?.canDragLayout));
+                  const acceptsDrop = !projectedFilteredHierarchy && !repeatedSortKey && (canDragRows || !!system?.canDragLayout);
                   return (
                     <TableDragRow
-                      key={n.id}
+                      key={rowKey}
                       nodeId={n.id}
                       tabIndex={-1}
-                      enabled={canDragRows}
+                      enabled={canDragRows && !projectedFilteredHierarchy && !contextOnly}
                       data-node-id={n.id}
+                      data-filter-context={contextOnly||undefined}
                       data-entry-row-id={entry?.active ? n.id : undefined}
                       data-shortcut-group-parent={
                         groupedShortcutView && parentId ? parentId : undefined
                       }
-                      data-motion-key={"node:" + tree.id + ":" + n.id}
+                      data-motion-key={"node:" + tree.id + ":" + rowKey}
                       data-motion-item
                       data-motion-parent={n.parentId || ""}
                       data-motion-cut={
@@ -392,13 +502,14 @@ export default function TableView() {
                         undefined
                       }
                       data-motion-content={n.name + ":" + n.color + ":" + (n.status ?? !!n.done)}
-                      draggable={canDragRows}
+                      draggable={draggable}
                       data-layout-draggable={(systemMovable && draggable) || undefined}
                       onPointerDownCapture={(e) => {
-                        e.currentTarget.draggable = canDragRows && e.pointerType === "mouse";
+                        if (isForeignDialogTarget(e.target, e.currentTarget)) return;
+                        e.currentTarget.draggable = draggable && e.pointerType === "mouse";
                       }}
                       onClick={(event) => {
-                        if (event.defaultPrevented) return;
+                        if (event.defaultPrevented||contextOnly) return;
                         const target = event.target as Element;
                         // Existing controls, including keyboard selection by name, handle their own clicks.
                         if (
@@ -407,11 +518,12 @@ export default function TableView() {
                           )
                         )
                           return;
+                        if(selected!==n.id) markNavigation?.();
                         setSelected(n.id);
                       }}
                       onDragStart={(e) => {
                         e.stopPropagation();
-                        if (!canDragRows) {
+                        if (!draggable) {
                           e.preventDefault();
                           return;
                         }
@@ -437,7 +549,7 @@ export default function TableView() {
                       }
                       style={
                         {
-                          "--ui-node-indent": (sortActive || searchActive ? 0 : d * 14) + "px",
+                          "--ui-node-indent": ((sortActive || searchActive) && !projectedFilteredHierarchy ? 0 : d * 14) + "px",
                           "--ui-drop-indent":
                             nodeDropTarget?.id === n.id && nodeDropTarget.depth !== undefined
                               ? nodeDropTarget.depth * 14 + "px"
@@ -445,39 +557,42 @@ export default function TableView() {
                         } as React.CSSProperties
                       }
                       className={
-                        (selected === n.id ? "selected" : "") +
-                        (multiIds.has(n.id) ? " multi-selected" : "")
+                        (!contextOnly && selected === n.id ? "selected" : "") +
+                        (!contextOnly&&multiIds.has(n.id) ? " multi-selected" : "")
                       }
                     >
                       {showRowActions && (
-                        <td className="table-pinned table-actions"><NodeActions node={n} /></td>
+                        <td className="table-pinned table-actions"><NodeActions node={n} disabled={contextOnly} />{occurrence&&!contextOnly&&!columns.ordered.includes(occurrence.key)&&<MultiSortRepeat occurrence={occurrence} label={label(occurrence.key)} t={$tr} file={columnDefinitions.get(occurrence.key)?.type==="file"} link={columnDefinitions.get(occurrence.key)?.type==="link"} showValue iconOnly/>}</td>
                       )}
                       {columns.ordered.map((k) => (
                         <td
                           key={k}
                           data-column-key={k}
-                          tabIndex={k !== "name" && k !== "status" ? -1 : undefined}
-                          data-arrow-stop={k !== "name" && k !== "status" ? "" : undefined}
-                          data-motion-key={"cell:" + tree.id + ":" + n.id + ":" + k}
+                          tabIndex={!contextOnly && k !== "name" && k !== "status" ? -1 : undefined}
+                          data-arrow-stop={!contextOnly && k !== "name" && k !== "status" ? "" : undefined}
+                          data-motion-key={"cell:" + tree.id + ":" + rowKey + ":" + k}
                           className={[
                             pinned.has(k) ? "table-pinned" : "",
-                            emptyCell(n, k) ? "table-empty" : "",
+                            (!operations || !propertyOperationColumnLabel(k)) && emptyCell(n, k) ? "table-empty" : "",
                           ]
                             .filter(Boolean)
                             .join(" ")}
-                          {...dragCell(k)}
+                          {...formattedCell(k,n,occurrence?.key===k?occurrence.display:undefined)}
                         >
-                          {propertySource && isPropertyViewToggleColumn(k) ? (
-                            <PropertyViewTableCell node={n} column={k} editing={entry?.active} />
+                          {contextOnly && k !== "name" ? <span className="filtered-context-value">{String(cell(n,k)||"—")}</span> : operations && propertyOperationColumnLabel(k) ? (
+                            <PropertyOperationsCell node={n} column={k} />
                           ) : entry?.active &&
                           k !== "name" &&
                           (k === "description" || k.startsWith("p:")) ? (
                             <EntryCell node={n} column={k} columns={entryColumns} label={label(k)}>
                               {appliesTo(n, k) ? String(cell(n, k) || "—") : "—"}
                             </EntryCell>
+                          ) : occurrence?.key===k ? (
+                            <MultiSortRepeat occurrence={occurrence} label={label(k)} t={$tr} file={columnDefinitions.get(k)?.type==="file"} link={columnDefinitions.get(k)?.type==="link"} showValue iconOnly/>
                           ) : emptyCell(n, k) ? (
                             <span
                               className="table-empty-value"
+                              style={textStyle(k)}
                               aria-label={$tr(
                                 appliesTo(n, k)
                                   ? messages.noValue2
@@ -491,13 +606,14 @@ export default function TableView() {
                               className="table-node"
                               style={{
                                 paddingInlineStart:
-                                  !groupedShortcutView && (sortActive || searchActive) ? 0
+                                  !groupedShortcutView && (sortActive || searchActive) && !projectedFilteredHierarchy ? 0
                                     : entry?.active ? `min(${d * 14}px, 42%)` : d * 14,
                               }}
                             >
                               <EntryInactiveControls>
-                                  {(canEdit || systemMovable) && (
+                                  {(canEdit || selectionOnly || systemMovable) && (
                                     <NodeSelection
+                                      disabled={contextOnly}
                                       includeBranch={!systemMovable && !flatShortcutView}
                                       id={n.id}
                                       name={translatedTreeText(
@@ -527,8 +643,7 @@ export default function TableView() {
                                   )}
                                 </button>
                               )}
-                              {!sortActive &&
-                                !searchActive &&
+                              {(projectedFilteredHierarchy||(!sortActive && !searchActive)) &&
                                 !favoritesOnly &&
                                 !flatShortcutView && (
                                   <button
@@ -538,14 +653,12 @@ export default function TableView() {
                                       translatedTreeText(n, n.name, activeLanguage, dataDictionary)
                                     }
                                     aria-expanded={
-                                      (entry?.pending ? entry.draftParents.has(n.id) : children(tree.nodes, n.id).length)
-                                        ? expanded.has(n.id)
-                                        : undefined
+                                      hasBranch ? branchOpen : undefined
                                     }
-                                    disabled={!(entry?.pending ? entry.draftParents.has(n.id) : children(tree.nodes, n.id).length)}
+                                    disabled={!hasBranch}
                                     onClick={() => toggleBranchForNode(n.id)}
                                   >
-                                    {expanded.has(n.id) ? (
+                                    {branchOpen ? (
                                       <ChevronDown size={14} />
                                     ) : (
                                       <ChevronLeft size={14} />
@@ -554,14 +667,14 @@ export default function TableView() {
                                 )}
                               <EntryInactiveControls>
                                   {!favoritesOnly &&
-                                    !flatShortcutView &&
-                                    (system?.movable ? (
-                                      system.branchActions?.(n.id)
+                                    !flatShortcutView && !repeatedSortKey && !projectedFilteredHierarchy &&
+                                    (system?.movable || selectionOnly ? (
+                                      system?.branchActions?.(n.id)
                                     ) : (
                                       <BranchMovement id={n.id} />
                                     ))}
                               </EntryInactiveControls>
-                              {entry?.active ? (
+                              {entry?.active && !contextOnly ? (
                                 <EntryCell
                                   node={n}
                                   column={k}
@@ -573,6 +686,8 @@ export default function TableView() {
                               ) : (
                                 <button
                                   className="node-name"
+                                  disabled={contextOnly}
+                                  style={{...textStyle(k),...(columns.formats?.[k]?.lineSpacing!==undefined?{lineHeight:columns.formats[k].lineSpacing}:{})}}
                                   data-drag-row-trigger
                                   data-translation-missing={missingCell(n, k)}
                                   title={
@@ -585,10 +700,10 @@ export default function TableView() {
                                       : undefined
                                   }
                                   onClick={() => {
-                                    if (!n.shortcutTo || !openNodeShortcut(n)) setSelected(n.id);
+                                    if (!contextOnly&&(!n.shortcutTo || !openNodeShortcut(n))) {if(selected!==n.id) markNavigation?.();setSelected(n.id);}
                                   }}
                                 >
-                                  <StyledNodeName node={n} />
+                                  <StyledNodeName node={n} showSystemIcon={!iconColumnVisible} />
                                   {system?.hidden?.(n.id) && (
                                     <small className="system-hidden-tag">
                                       {$tr(messages.systemLayoutHiddenControl)}
@@ -602,6 +717,7 @@ export default function TableView() {
                               <button
                                 type="button"
                                 className="original-node-cell"
+                                style={textStyle(k)}
                                 aria-label={$tr(messages.nodeShortcutOpen) + ": " + cell(n, k)}
                                 onClick={() => openNodeShortcut(n)}
                               >
@@ -610,12 +726,13 @@ export default function TableView() {
                             ) : (
                               <span className="muted">{cell(n, k)}</span>
                             )
-                          ) : k === "status" ? (
+                          ) : isInterfaceIconColumn(tree.id,k) ? (
+                            <SystemIconValue node={n} value={String(cell(n,k) ?? "")} />
+                          ) : columnDefinitions?.get(k)?.type === "link" ? <LinkPropertyValues values={propertyValues(findNodeProperty(n.props,k.slice(2)))}/> : columnDefinitions?.get(k)?.type === "file" ? (columnDefinitions.get(k)?.multiple?<>{propertyValues(findNodeProperty(n.props,k.slice(2))).map((value,index)=><FilePropertyValue key={index} label={label(k)} value={value} compact iconOnly/>)}</>:<FilePropertyValue label={label(k)} value={cell(n,k)} compact iconOnly/>) : k === "status" ? (
                             <TaskStatusField node={n} />
                           ) : k === "image" ? (
                             n.image ? (
                               <MediaPreview
-                                className="table-image"
                                 src={n.image}
                                 label={translatedTreeText(
                                   n,
@@ -624,12 +741,13 @@ export default function TableView() {
                                   dataDictionary,
                                 )}
                                 compact
+                                iconOnly
                               />
                             ) : (
                               "—"
                             )
                           ) : k === "color" ? (
-                            <span className="color-value">
+                            <span className="color-value" style={textStyle(k)}>
                               <i style={{ background: n.color }} />
                               {n.color}
                             </span>
@@ -647,12 +765,11 @@ export default function TableView() {
                                     : undefined
                               }
                             >
-                              <bdi
-                                dir={quizAnswerColumns.has(k) ? direction : undefined}
-                                data-translation-missing={missingCell(n, k)}
-                              >
-                                {appliesTo(n, k) ? String(cell(n, k) ?? "") : "—"}
-                              </bdi>
+                              <FieldValueText dir={k==="nodePosition"?"ltr":quizAnswerColumns.has(k) ? direction : undefined}
+                                missing={missingCell(n,k)} format={columns.formats?.[k]} richText={fieldRichText(n,k,String(cell(n,k)??""))}
+                                nodeId={textReplacement?n.id:undefined} field={k}
+                                values={columns.formats?.[k]?.listStyle||textReplacement?listValues(n,k):undefined}
+                                text={appliesTo(n,k)?String(cell(n,k)??""):"—"}/>
                             </span>
                           )}
                         </td>

@@ -7,13 +7,18 @@ import { iconData } from "../../infrastructure/browser/export-image";
 import type { ExportSettings as Options } from "./export-data";
 
 import type { Tree } from "../../domain/trees/model";
-import { exportRows } from "./export-scope";
-import { formatNode, imageUrl } from "./export-data";
+import { presentationExportRows } from "./export-scope";
+import { formatNodeRich,exportTemplateFor,imageUrl, exportedLinkProperties } from "./export-data";
+
+import {richTextRuns,normalizeRichText,type TextMark} from "../../domain/trees/rich-text";
+import {measureDocumentPlan,headingFactors} from "./document-format-plan";
+import {paginationSeparator} from "./document-pagination";
+import {sliceRichText} from "../../domain/trees/rich-template";
 
 export async function createWord(tree: Tree, o: Options) {
   const d = await import("docx");
   const color = o.color.replace("#", "");
-  const run = (text: string, heading = false) =>
+  const run = (text: string, heading = false, style:Omit<TextMark,"start"|"end">={}) =>
     new d.TextRun({
       children: text
         .split(/\r?\n/)
@@ -23,10 +28,21 @@ export async function createWord(tree: Tree, o: Options) {
         : o.headingColor
           ? { color: o.headingColor.replace("#", "") }
           : {}),
+      ...(style.bold!==undefined?{bold:style.bold}:{}),
+      ...(style.italic!==undefined?{italics:style.italic}:{}),
+      ...(style.strike!==undefined?{strike:style.strike}:{}),
+      ...(style.underline!==undefined?{underline:{type:style.underline?d.UnderlineType.SINGLE:d.UnderlineType.NONE}}:{}),
+      ...(style.color?{color:style.color.slice(1)}:{}),
+      ...(style.background?{shading:{fill:style.background.slice(1),type:d.ShadingType.CLEAR}}:{}),
+      ...(style.size?{size:Math.round(style.size*1.5)}:{}),
+      ...(style.font?{font:({"sans-serif":"Arial","serif":"Times New Roman","monospace":"Courier New"})[style.font]}:{}),
       rightToLeft: o.rtl,
     });
   const blocks: any[] = [];
-  const rows = exportRows(tree.nodes, o.orderedRows);
+  const linkProperties=exportedLinkProperties(tree);
+  const rows = presentationExportRows(tree.nodes, o.orderedRows, o.wordItemsBeforeCategories===true);
+  const plan=measureDocumentPlan(tree,o,"word");
+  const byId=new Map(rows.map(row=>[row.node.id,row.node]));
   const originals = new Set(rows.filter(({ node }) => !node.shortcutTo).map(({ node }) => node.id));
   const bookmarks = new Map<string, string>();
   for (const { node } of rows)
@@ -39,72 +55,79 @@ export async function createWord(tree: Tree, o: Options) {
   const nameToken = "\0aghsan-node-name\0";
   let firstHeading = true;
   for (const { node: n, depth } of rows) {
-    const embedded = o.imageMode === "icon" && /\{\{\s*image\s*\}\}/.test(o.template) && n.image;
+    if(plan?.omitted.has(n.id))continue;
+    const planned=plan?.lines.get(n.id);
+    const template=exportTemplateFor(n,o).template;
+    const embedded = o.imageMode === "icon" && /\{\{\s*image\s*\}\}/.test(template) && n.image;
     const anchor = n.shortcutTo ? bookmarks.get(n.shortcutTo) : undefined;
     const heading = n.kind === "category";
-    let text = formatNode(
-      n,
-      o.template,
-      depth,
-      window.location.origin,
-      embedded ? "" : undefined,
-      anchor ? nameToken : undefined,
-    );
-    if (anchor && !text.includes(nameToken)) text = nameToken + (text ? "\n" + text : "");
-    if (n.shortcutTo && !anchor) text += (text ? " " : "") + "(" + unavailable + ")";
-    const imageLink = o.imageMode === "link" && n.image ? imageUrl(n.image, window.location.origin) : "";
-    const parts = (value: string) =>
-      imageLink
-        ? value
-            .split(imageLink)
-            .flatMap((part, i) =>
-              i
-                ? [
-                    new d.ExternalHyperlink({ link: imageLink, children: [run(imageLink, heading)] }),
-                    run(part, heading),
-                  ]
-                : [run(part, heading)],
-            )
-        : [run(value, heading)];
-    const inline = anchor
-      ? text.split(nameToken).flatMap((part, i) =>
-          i
-            ? [
-                new d.InternalHyperlink({
-                  anchor,
-                  children: [
-                    new d.TextRun({
-                      text: n.name,
-                      style: "Hyperlink",
-                      rightToLeft: o.rtl,
-                    }),
-                  ],
-                }),
-                ...parts(part),
-              ]
-            : parts(part),
-        )
-      : parts(text);
-    const bookmark = bookmarks.get(n.id);
-    blocks.push(
-      new d.Paragraph({
-        children: bookmark ? [new d.Bookmark({ id: bookmark, children: inline })] : inline,
-        bidirectional: o.rtl,
-        spacing: {
-          before: n.kind === "category" ? (firstHeading ? 0 : 240) : 0,
-          after: 100,
-        },
-        ...(n.kind === "category"
-          ? { heading: ("Heading" + Math.min(depth + 1, 9)) as any }
-          : {
-              numbering: {
-                reference: "tree-bullets",
-                level: Math.min(depth, 8),
-              },
-            }),
-      }),
-    );
-    if (n.kind === "category") firstHeading = false;
+    let doc=formatNodeRich(n,o,depth,window.location.origin,embedded?"":undefined,anchor?nameToken:undefined,o.savedExpressionContext,linkProperties);
+    if(planned&&planned.ids.length>1){
+      for(const id of planned.ids.slice(1)){
+        const sibling=byId.get(id)!;
+        const next=formatNodeRich(sibling,o,depth,window.location.origin,undefined,undefined,o.savedExpressionContext,linkProperties);
+        const offset=doc.text.length+paginationSeparator.length;
+        doc={text:doc.text+paginationSeparator+next.text,marks:[...doc.marks,...next.marks.map(m=>({...m,start:m.start+offset,end:m.end+offset}))]};
+      }
+    }
+    if(anchor&&!doc.text.includes(nameToken)){const prefix=nameToken+(doc.text?"\n":"");doc={text:prefix+doc.text,marks:doc.marks.map(m=>({...m,start:m.start+prefix.length,end:m.end+prefix.length}))};}
+    if(n.shortcutTo&&!anchor)doc={...doc,text:doc.text+(doc.text?" ":"")+"("+unavailable+")"};
+    const imageLink=o.imageMode==="link"&&n.image?imageUrl(n.image,window.location.origin):"";
+    const valid=normalizeRichText(doc,doc.text);
+    const text=doc.text;
+    const tokens=[...(anchor?[{text:nameToken,anchor}]:[]),...(imageLink?[{text:imageLink,anchor:undefined}]:[])];
+    function styled(start:number,end:number,link?:string){
+      const segment=sliceRichText(valid,start,end)??{text:text.slice(start,end),marks:[]};
+      const runs=richTextRuns(segment);
+      if(link)return [new d.ExternalHyperlink({link,children:runs.map(r=>run(r.text,heading,r.style))})];
+      return runs.map(r=>r.style.href?new d.ExternalHyperlink({link:r.style.href,children:[run(r.text,heading,r.style)]}):run(r.text,heading,r.style));
+    }
+    function inlineFor(from:number,to:number){
+      const inline:any[]=[];
+      for(let offset=from;offset<to;){
+        const match=tokens.map(token=>({...token,index:text.indexOf(token.text,offset)})).filter(t=>t.index>=0&&t.index+t.text.length<=to).sort((a,b)=>a.index-b.index)[0];
+        if(!match){inline.push(...styled(offset,to));break;}
+        if(match.index>offset)inline.push(...styled(offset,match.index));
+        const end=match.index+match.text.length;
+        if(match.anchor){const style=sliceRichText(valid,match.index,end)?.marks[0]??{};inline.push(new d.InternalHyperlink({anchor:match.anchor,children:[valid?run(n.name,heading,style):new d.TextRun({text:n.name,style:"Hyperlink",rightToLeft:o.rtl})]}));}
+        else inline.push(...styled(match.index,end,match.text));
+        offset=end;
+      }
+      return inline.length?inline:[run("",heading)];
+    }
+    const bookmark=bookmarks.get(n.id);
+    // Word applies alignment to paragraphs rather than runs. Preserve ordinary
+    // carriage returns unless the user assigned explicit line-level alignment.
+    const ranges:{start:number;end:number}[]=[];
+    if(valid?.marks.some(m=>m.align)){
+      let offset=0;
+      for(const line of text.split("\n")){ranges.push({start:offset,end:offset+line.length});offset+=line.length+1;}
+    }else ranges.push({start:0,end:text.length});
+    // A rich expression may start with a missing/blank property before
+    // an explicitly aligned name. Word must outline the first paragraph
+    // that actually contains a title, not the empty prefix. Keep subsequent
+    // paragraphs as content so one category produces at most one TOC entry.
+    const headingIndex=heading?ranges.findIndex(range=>text.slice(range.start,range.end).trim().length>0):-1;
+    const bookmarkIndex=headingIndex>=0?headingIndex:0;
+    for(const [index,range] of ranges.entries()){
+      const inline=inlineFor(range.start,range.end);
+      // The author's reference documents place the explicit column break
+      // before the first text run of the target paragraph, not in an
+      // empty paragraph or at the end of the previous list item.
+      if(planned?.before==="column"&&index===0)inline.unshift(new d.ColumnBreak());
+      const alignment=sliceRichText(valid,range.start,range.end)?.marks.find(m=>m.align)?.align;
+      blocks.push(new d.Paragraph({
+        children:index===bookmarkIndex&&bookmark?[new d.Bookmark({id:bookmark,children:inline})]:inline,
+        bidirectional:o.rtl,
+        ...(alignment?{alignment:({start:o.rtl?d.AlignmentType.RIGHT:d.AlignmentType.LEFT,center:d.AlignmentType.CENTER,end:o.rtl?d.AlignmentType.LEFT:d.AlignmentType.RIGHT,justify:d.AlignmentType.JUSTIFIED})[alignment]}:{}),
+        spacing:{before:index===0&&headingIndex>=0&&!firstHeading?240:0,after:index===ranges.length-1?100:0},
+        ...(planned?.before==="page"&&index===0?{pageBreakBefore:true}:{}),
+        ...(index===headingIndex?{heading:("Heading"+Math.min(depth+1,9)) as any}:
+          !heading&&index===0?{numbering:{reference:"tree-bullets",level:Math.min(depth,8)}}:
+          {indent:{start:heading?0:240*(Math.min(depth,8)+1)}}),
+      }));
+    }
+    if (headingIndex >= 0) firstHeading = false;
     if (embedded) {
       const png = await iconData(n.image);
       blocks.push(
@@ -123,7 +146,6 @@ export async function createWord(tree: Tree, o: Options) {
     }
   }
   const margin = o.compact ? 720 : 1440;
-  const headingFactors = [1.67, 1.5, 1.33, 1.17, 1.08, 1, 0.92, 0.83, 0.75];
   const headingStyles = headingFactors.map((factor, i) => ({
     id: "Heading" + (i + 1),
     name: "heading " + (i + 1),
@@ -220,7 +242,7 @@ export async function createWord(tree: Tree, o: Options) {
           levels: Array.from({ length: 9 }, (_, i) => ({
             level: i,
             format: d.LevelFormat.BULLET,
-            text: "•",
+            text: ["•", "○", "▪"][i % 3],
             alignment: o.rtl ? d.AlignmentType.RIGHT : d.AlignmentType.LEFT,
             style: {
               paragraph: { indent: { start: 240 * (i + 1), hanging: 120 } },

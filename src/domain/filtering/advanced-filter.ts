@@ -1,10 +1,15 @@
+import {foldSearchText} from "./search-text";
+import { canonicalListName, newDuplicateLocalizedListName } from "../trees/unique-list-name";
+import { validPropertyDate } from "../properties/typed-property-values";
+import type { LocalizedLibraryName } from "../library/localized-library-name";
 import type { FilterRule } from "./filtering";
 
+export type SavedExpression = { name: string; expression: string; localizedName?:LocalizedLibraryName };
 export type LogicFilter = {
-  expressions: { name: string; expression: string }[];
+  expressions: SavedExpression[];
   result: string;
 };
-export type GlobalFilterOptions = FilterRule & { field: string; logic?: LogicFilter };
+export type GlobalFilterOptions = FilterRule & { field: string; logic?: LogicFilter; smart?:boolean };
 export const maxLogicExpressions = 24;
 export const maxLogicExpressionLength = 2000;
 export const maxLogicNameLength = 64;
@@ -20,7 +25,31 @@ type ErrorCode = "syntax" | "name" | "duplicate" | "reference" | "boolean" | "nu
 export type LogicFilterError = { code: ErrorCode; row: number | null; reference?: string };
 const identifier = /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u;
 const bindingName = /^[\p{L}_][\p{L}\p{M}\p{N}_ ]*$/u;
-const canonical = (name: string) => name.trim().normalize("NFC").toLowerCase();
+export const canonicalLogicName = canonicalListName;
+const namedExpressions=(items:readonly SavedExpression[])=>{
+  const counts=new Map<string,number>();
+  return items.map(item=>{
+    const alias=canonicalLogicName(item.name),count=counts.get(alias)??0;
+    counts.set(alias,count+1);
+    return {id:JSON.stringify([alias,count]),name:item.name,localizedName:item.localizedName};
+  });
+};
+/** Logic aliases retain their source name because it is their reference identity.
+ * Check new names and every effective translated display label without
+ * rewriting any existing alias or allowing a field key to be shadowed. */
+export function logicExpressionNameConflict(items:readonly SavedExpression[],fields:readonly string[],candidate:SavedExpression,index:number):"field"|"duplicate"|undefined {
+  const name=candidate.name.trim();
+  if(!name)return;
+  if(fields.some(field=>canonicalLogicName(field)===canonicalLogicName(name)))return "field";
+  const before=namedExpressions(items);
+  const next=index<0?[...items,candidate]:items.map((item,i)=>i===index?candidate:item);
+  if(newDuplicateLocalizedListName(namedExpressions(next),before))return "duplicate";
+}
+/** Migrating names from a legacy self-contained view must not introduce new
+ * ambiguity in the saved expression library. */
+export function logicExpressionLibraryConflict(next:readonly SavedExpression[],prior:readonly SavedExpression[]):boolean {
+  return !!newDuplicateLocalizedListName(namedExpressions(next),namedExpressions(prior));
+}
 const keywords: Readonly<Record<string, string>> = {
   and: "and",
   or: "or",
@@ -28,13 +57,15 @@ const keywords: Readonly<Record<string, string>> = {
   contains: "contains",
   true: "true",
   false: "false",
+  // Legacy Arabic spelling remains parseable for existing saved expressions.
+  // The help and examples expose only the canonical English keywords.
   و: "and",
   أو: "or",
   ليس: "not",
   يحتوي: "contains",
 };
 const keyword = (token: string) =>
-  Object.hasOwn(keywords, canonical(token)) ? keywords[canonical(token)] : "";
+  Object.hasOwn(keywords, canonicalLogicName(token)) ? keywords[canonicalLogicName(token)] : "";
 const comparator = new Set(["=", "==", "!=", "<", ">", "<=", ">=", "contains"]);
 const decimalPattern = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 function readNumber(value: Value) {
@@ -60,7 +91,7 @@ const fail = (code: ErrorCode, reference?: string): never => {
   throw new ExpressionError(code, reference);
 };
 
-function parse(source: string, resolve: (name: string) => Expression) {
+export function logicTokens(source: string) {
   if (typeof source !== "string" || source.length > maxLogicExpressionLength) fail("limit");
   const text = source.trim();
   const tokens: string[] = [];
@@ -74,6 +105,10 @@ function parse(source: string, resolve: (name: string) => Expression) {
     tokens.push(token[1]);
     cursor = tokenPattern.lastIndex;
   }
+  return tokens;
+}
+function parse(source: string, resolve: (name: string) => Expression) {
+  const tokens=logicTokens(source);
   let index = 0;
   const next = () => tokens[index] ?? "";
   const bool = (expression: Expression) => {
@@ -187,8 +222,8 @@ function parse(source: string, resolve: (name: string) => Expression) {
       read: (scope) => {
         const a = left.read(scope),
           b = right.read(scope);
-        const sa = String(a).normalize("NFC").toLowerCase(),
-          sb = String(b).normalize("NFC").toLowerCase();
+        const sa = foldSearchText(String(a)),
+          sb = foldSearchText(String(b));
         if (
           (left.kind === "number" && !Number.isFinite(a)) ||
           (right.kind === "number" && !Number.isFinite(b))
@@ -200,6 +235,21 @@ function parse(source: string, resolve: (name: string) => Expression) {
         if (equality && left.kind !== "number" && right.kind !== "number")
           return op === "!=" ? sa !== sb : sa === sb;
         if (!sa.trim() || !sb.trim()) return false;
+        // Civil ISO calendar strings can be compared without converting them
+        // to timestamps. Date-only bounds include the whole calendar day.
+        if (!equality && typeof a === "string" && typeof b === "string" &&
+            validPropertyDate(a) && validPropertyDate(b)) {
+          const value = a.length === 10 ? a + "T00:00" : a;
+          const bound = b.length === 10
+            ? b + (op === ">" || op === "<=" ? "T23:59" : "T00:00")
+            : b;
+          switch (op) {
+            case ">": return value > bound;
+            case ">=": return value >= bound;
+            case "<": return value < bound;
+            case "<=": return value <= bound;
+          }
+        }
         const n = Number.isFinite(Number(a)) ? Number(a) : readNumber(a),
           m = Number.isFinite(Number(b)) ? Number(b) : readNumber(b);
         if (!Number.isFinite(n) || !Number.isFinite(m)) return false;
@@ -262,10 +312,10 @@ export function compileLogicFilter(rule: LogicFilter, keys: readonly string[]) {
   try {
     if (!Array.isArray(rule?.expressions) || rule.expressions.length > maxLogicExpressions)
       fail("limit");
-    const fields = new Map(keys.map((key) => [canonical(key), key]));
+    const fields = new Map(keys.map((key) => [canonicalLogicName(key), key]));
     const bindings = new Map<string, { index: number; kind: Expression["kind"] }>();
     const resolve = (name: string): Expression => {
-      const key = canonical(name);
+      const key = canonicalLogicName(name);
       const alias = bindings.get(key);
       if (alias !== undefined)
         return { kind: alias.kind, read: (scope) => scope.alias(alias.index) };
@@ -276,7 +326,7 @@ export function compileLogicFilter(rule: LogicFilter, keys: readonly string[]) {
     const compiled = rule.expressions.map((binding, index) => {
       row = index;
       if (!binding || typeof binding.name !== "string") return fail("name");
-      const name = canonical(binding.name);
+      const name = canonicalLogicName(binding.name);
       if (name.length > maxLogicNameLength || !bindingName.test(name) || keyword(name))
         fail("name");
       if (bindings.has(name) || fields.has(name)) fail("duplicate", binding.name);
@@ -288,20 +338,18 @@ export function compileLogicFilter(rule: LogicFilter, keys: readonly string[]) {
     row = null;
     const result = parse(rule.result, resolve);
     if (result.kind !== "boolean") fail("boolean");
+    function evaluate(field: Scope["field"], read:(scope:Scope)=>Value){
+      const values: Value[] = [];
+      let invalid=false;
+      const scope:Scope={field,alias:index=>(values[index]??=compiled[index].read(scope)),invalidNumber:()=>{invalid=true;}};
+      const value=read(scope);
+      return invalid||(typeof value==="number"&&!Number.isFinite(value))?undefined:value;
+    }
     return {
-      error: null,
-      test(field: Scope["field"]) {
-        const values: Value[] = [];
-        let invalid = false;
-        const scope: Scope = {
-          field,
-          alias: (index) => (values[index] ??= compiled[index].read(scope)),
-          invalidNumber: () => {
-            invalid = true;
-          },
-        };
-        return result.read(scope) === true && !invalid;
-      },
+      error:null,
+      test(field:Scope["field"]){return evaluate(field,scope=>result.read(scope))===true;},
+      bindingKind(name:string){return bindings.get(canonicalLogicName(name))?.kind;},
+      readBinding(name:string,field:Scope["field"]){const binding=bindings.get(canonicalLogicName(name));return binding?evaluate(field,scope=>scope.alias(binding.index)):undefined;},
     };
   } catch (error) {
     const detail: LogicFilterError =

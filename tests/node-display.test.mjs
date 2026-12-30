@@ -21,9 +21,11 @@ await act(async()=>{instance=create(React.createElement(Harness))});
 assert.equal(instance.root.findByProps({className:'grid-view'}).props.style.gridTemplateColumns,undefined);
 assert.equal(instance.root.findByProps({className:'grid-view'}).props.style['--ui-grid-card-count'],3);
 const gridTrigger=()=>instance.root.findAllByType('button').find(button=>button.props.className==='icon-button grid-columns-control');
-assert.equal(gridTrigger().props['data-count'],3,'automatic layout shows resolved columns');
+assert.match(gridTrigger().props['aria-label'], /3/,'automatic count remains accessible');
+assert.equal(gridTrigger().findAllByType('span').length,0,'no visible count badge');
 await act(async()=>chooseColumns(4));
-assert.equal(gridTrigger().props['data-count'],4,'exact layout shows chosen columns');
+assert.match(gridTrigger().props['aria-label'], /4/,'chosen count remains accessible');
+assert.equal(gridTrigger().findAllByType('span').length,0,'no visible count badge');
 assert.equal(columns,4);assert.equal(instance.root.findByProps({className:'grid-view'}).props.style.gridTemplateColumns,'repeat(4, minmax(0, 1fr))');
 assert.equal(instance.root.findByProps({className:'grid-view'}).props.style['--ui-grid-card-count'],4);
 await act(async()=>chooseColumns(0));
@@ -36,10 +38,10 @@ console.log('PASS grid count switches between exact columns and automatic layout
 const nodes = ['parent', 'match', 'hidden', 'unloaded'].map(id => ({id, parentId:null}));
 let selection = new Set(['hidden']);
 let selectionContext;
-function SelectionHarness({view, limit = 2, slide = 0, grouped = false}) {
+function SelectionHarness({view, limit = 2, slide = 0, grouped = false, selectionOnly = false}) {
   const [ids, setIds] = React.useState(selection);
   selection = ids;
-  selectionContext = {view, owned:true, tree:{nodes}, multiIds:ids, setMultiIds:setIds,
+  selectionContext = {view, owned:!selectionOnly,selectionOnly, tree:{nodes}, multiIds:ids, setMultiIds:setIds,
     flatShortcutView:grouped, groupedShortcutView:grouped, shortcutGroupParents:new Set(), closedShortcutGroups:new Set(),
     expanded:new Set(), outlineRows:nodes.slice(0,2).map(node=>({node})),
     visibleRows:[{node:nodes[1]}, {node:nodes[3]}],
@@ -71,3 +73,15 @@ for (const view of ["tree","table","grid","slides"]) {
   await act(async()=>instance.unmount());
 }
 console.log("PASS select all in grouped shortcut views retains only projected row IDs");
+
+for(const view of ["tree","table","grid","slides"]){
+ selection=new Set();
+ await act(async()=>{instance=create(React.createElement(SelectionHarness,{view,selectionOnly:true}));});
+ const selectAll=instance.root.findByProps({"data-tree-select-all":true});
+ assert.equal(selectAll.props.disabled,false);
+ await act(async()=>selectAll.props.onChange());
+ assert.deepEqual([...selection],view==="tree"?["parent","match"]:["match","unloaded"]);
+ assert.equal(selectionContext.owned,false);
+ await act(async()=>instance.unmount());
+}
+console.log("PASS permission selection uses standard select-all in four views without content edit ownership");

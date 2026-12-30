@@ -1,3 +1,5 @@
+import { isMetaTree } from "../../../domain/meta/meta-tree";
+import { libraryDefaultHiddenColumns } from "../../../domain/meta/library-tree-metadata";
 import {
   propertyRowKey,
   propertyPresentationPreference,
@@ -5,7 +7,6 @@ import {
   propertyViewMeta as m,
   propertyViewIds,
 } from "../../../domain/properties/property-tree";
-import { isMetaTree } from "../../../domain/meta/meta-tree";
 import { messages } from "../../../shared/i18n/translations";
 import { type Tree, type Node } from "../../../domain/trees/model";
 import {
@@ -13,7 +14,7 @@ import {
   cardFacesPreferenceKey,
   defaultCardFacesForTree,
   linkedCardView,
-  studioFace,
+  studioFace, cardFacesWithSharedExpressions, normalizeSharedCardExpressions,
   updateCardFacesForView,
   type CardFacesSettings,
   type CardSide,
@@ -63,13 +64,14 @@ function cardSettings(
 ): CardFacesSettings {
   return (
     (propertyPresentationPreference(values, cardFacesPreferenceKey(original.id)) as CardFacesSettings | undefined) ??
-    defaultCardFacesForTree(quiz)
+    defaultCardFacesForTree(quiz,isMetaTree(original))
   );
 }
 function tableSettings(original: Tree, keys: string[], values: Record<string, unknown>) {
   const state = normalizeColumns(propertyPresentationPreference(values, tablePreferenceKey(original.id)), keys, nodeAuditColumns, [
-    "temporaryLevel",
+    "temporaryLevel", "depth", "nodePosition",
     ...nodeCountColumns,
+    ...(isMetaTree(original)?libraryDefaultHiddenColumns(keys, !!propertyPresentationPreference(values,tablePreferenceKey(original.id))):[]),
   ]);
   if (!state.quizVisibilityVersion && keys.some(isQuizColumn)) {
     state.hidden = state.hidden.filter((key) => !isQuizColumn(key));
@@ -85,8 +87,7 @@ export function addPropertyViewValues(
   quiz: boolean,
   mobile: boolean,
 ): Tree {
-  const keys = projected.nodes.flatMap((n) => propertyRowKey(n) ?? [])
-    .filter((key) => !isMetaTree(original) || !["description","image"].includes(key));
+  const keys = projected.nodes.flatMap((n) => propertyRowKey(n) ?? []);
   const state = tableSettings(original, keys, values);
   const regions = columnRegions({ ...state, hidden: [] }, keys, mobile);
   const order = [...regions.pinned, ...regions.free];
@@ -101,7 +102,7 @@ export function addPropertyViewValues(
       [m.tableOrder]: keys.includes(key) ? String(order.indexOf(key) + 1) : "",
     };
     for (const v of variants) {
-      const face = cardFacesForView(cards, v.view);
+      const face = cardFacesWithSharedExpressions(cards, v.view);
       const f = face[v.side].find((p) => p.key === key);
       fields[v.visible] = flags(
         key === "name"
@@ -150,8 +151,7 @@ export function propertyViewChanges(
   quiz: boolean,
   mobile: boolean,
 ): Record<string, unknown> {
-  const keys = projected.nodes.flatMap((n) => propertyRowKey(n) ?? [])
-    .filter((key) => !isMetaTree(original) || !["description","image"].includes(key));
+  const keys = projected.nodes.flatMap((n) => propertyRowKey(n) ?? []);
   const baseline = projected.propertyViewBaseline ?? {};
   const changes = projected.nodes.flatMap((n) => {
     const key = propertyRowKey(n);
@@ -184,23 +184,42 @@ export function propertyViewChanges(
     table = bulkColumnPinning(table, [row.key], mobile, row.changed[m.tablePinned] === "yes");
     tableDirty = true;
   }
-  for (const row of changed(m.tableOrder)) {
-    const index = Number(row.changed[m.tableOrder]);
-    if (!Number.isInteger(index) || index < 1) continue;
+  const tableOrderChanges = changed(m.tableOrder);
+  if (tableOrderChanges.length) {
     const regions = columnRegions({ ...table, hidden: [] }, keys, mobile);
-    const pinned = regions.pinned.includes(row.key);
-    const region = pinned ? regions.pinned : regions.free;
-    const offset = pinned ? 0 : regions.pinned.length;
-    const target = region[Math.max(0, Math.min(region.length - 1, index - 1 - offset))];
-    if (target && target !== row.key) {
-      // The order editor includes hidden properties too. Move the column in
-      // the complete region, then restore its visibility unchanged.
-      const hidden = table.hidden;
-      table = { ...moveColumn({ ...table, hidden: [] }, row.key, target, keys, mobile), hidden };
+    const requested = new Map(projected.nodes.flatMap(row => {
+      const key = propertyRowKey(row);
+      const value = Number(row.props.find(p=>p.id===m.tableOrder)?.value);
+      return key && Number.isInteger(value) && value > 0 ? [[key, value] as const] : [];
+    }));
+    const orderedRegions = [regions.pinned, regions.free].map((region,index)=>{
+      const offset = index ? regions.pinned.length : 0;
+      const ranks = region.map(key=>requested.get(key) ?? 0);
+      if (new Set(ranks).size !== ranks.length || ranks.some(rank=>rank<=offset||rank>offset+region.length))
+        return undefined;
+      return [...region].sort((a,b)=>requested.get(a)!-requested.get(b)!);
+    });
+    if (orderedRegions.every(Boolean)) {
+      // A grouped-operation edit has already resolved all shifted siblings.
+      table = { ...table, pinnedOrder: orderedRegions[0]!, freeOrder: orderedRegions[1]! };
       tableDirty = true;
+    } else for (const row of tableOrderChanges) {
+      // A single ordinary property-cell edit may still have duplicate ranks.
+      const index = Number(row.changed[m.tableOrder]);
+      if (!Number.isInteger(index) || index < 1) continue;
+      const regions = columnRegions({ ...table, hidden: [] }, keys, mobile);
+      const pinned = regions.pinned.includes(row.key);
+      const region = pinned ? regions.pinned : regions.free;
+      const offset = pinned ? 0 : regions.pinned.length;
+      const target = region[Math.max(0, Math.min(region.length - 1, index - 1 - offset))];
+      if (target && target !== row.key) {
+        const hidden = table.hidden;
+        table = { ...moveColumn({ ...table, hidden: [] }, row.key, target, keys, mobile), hidden };
+        tableDirty = true;
+      }
     }
   }
-  let cards = cardSettings(original, values, quiz),
+  let cards = normalizeSharedCardExpressions(cardSettings(original, values, quiz)),
     cardDirty = false;
   for (const v of variants) {
     const list = changes.filter((c) =>
@@ -209,7 +228,8 @@ export function propertyViewChanges(
     if (!list.length) continue;
     if (propertyViewLocked(original, values, quiz, v.view, v.side))
       throw Error(messages.propertyViewLocked);
-    cards = updateCardFacesForView(cards, v.view, (face) => {
+    cards = updateCardFacesForView(cards, v.view, (rawFace) => {
+      const face=rawFace;
       let fields = face[v.side].map((f) => ({ ...f }));
       let updated = { ...face };
       for (const row of list) {
@@ -241,6 +261,15 @@ export function propertyViewChanges(
           }
         }
       }
+      if (list.some(row=>Object.hasOwn(row.changed,v.order))) {
+        const requested = new Map(projected.nodes.flatMap(row=>{
+          const key=propertyRowKey(row), rank=Number(row.props.find(p=>p.id===v.order)?.value);
+          return key && Number.isInteger(rank)&&rank>0 ? [[key,rank] as const] : [];
+        }));
+        const ranks=fields.map(f=>requested.get(f.key)??0);
+        if(new Set(ranks).size===fields.length&&ranks.every(rank=>rank>0&&rank<=fields.length))
+          fields.sort((a,b)=>requested.get(a.key)!-requested.get(b.key)!);
+      }
       return { ...updated, [v.side]: fields };
     });
     cardDirty = true;
@@ -258,8 +287,7 @@ export function propertyPresentationFieldDisabled(
   const key = propertyRowKey(row);
   if (!key) return true;
   if (id === m.tableVisible || id === m.tablePinned || id === m.tableOrder) {
-    return (id === m.tableVisible && key === "name") ||
-      (isMetaTree(original) && (key === "description" || key === "image"));
+    return id === m.tableVisible && key === "name";
   }
   const face = variants.find(v => id === v.visible || id === v.name || id === v.order);
   if (!face) return true;
@@ -273,4 +301,31 @@ export function updatePropertyPresentationField(row: Node, id: string, value: st
     ...row.props.filter(p => p.id !== id),
     { id, name: propertyViewNames[id], value, children: [] },
   ] };
+}
+
+
+/** Resolve one operation against the already-staged layout, then show its exact
+ * new ranks and visibility without changing the saved baseline. */
+export function stagePropertyOperation(projected: Tree, original: Tree, values: Record<string, unknown>, quiz: boolean,
+  mobile: boolean, nodeId: string, id: string, value: string): Node[] {
+  const prior = propertyViewChanges(projected, original, values, quiz, mobile);
+  const stagedSettings = { ...values, ...prior };
+  const current = addPropertyViewValues(projected, original, stagedSettings, quiz, mobile);
+  const edited = { ...current, nodes: current.nodes.map(n => n.id===nodeId ? updatePropertyPresentationField(n,id,value) : n) };
+  const delta = propertyViewChanges(edited, original, stagedSettings, quiz, mobile);
+  const resolved = addPropertyViewValues(edited, original, { ...stagedSettings, ...delta }, quiz, mobile);
+  // A linked face is derived from its editable counterpart; never stage an
+  // explicit edit on that locked face when reprojecting the active group.
+  const tableIds = [m.tableVisible,m.tablePinned,m.tableOrder] as string[];
+  const face = variants.find(v=>id===v.visible||id===v.name||id===v.order);
+  const affected = new Set(tableIds.includes(id) ? tableIds : face ? [face.visible,face.name,face.order] : []);
+  const byId = new Map(resolved.nodes.map(n=>[n.id,n]));
+  return projected.nodes.map(row=>{
+    if (!propertyRowKey(row)) return row;
+    const next = byId.get(row.id);
+    return next ? { ...row, props: [
+      ...row.props.filter(p=>!affected.has(p.id)),
+      ...next.props.filter(p=>affected.has(p.id)),
+    ] } : row;
+  });
 }

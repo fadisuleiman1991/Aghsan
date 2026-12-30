@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type RefObject } from "react";
+import { isForeignDialogTarget } from "../../../shared/ui/dialog-event-boundary";
 
 type VerticalScroll = Pick<HTMLElement, "clientHeight" | "scrollHeight" | "scrollTop">;
 
@@ -63,7 +64,7 @@ export function useCardTouchScroll(surface: RefObject<HTMLElement | null>, enabl
       reset();
       const target = event.target as Element | null;
       if (event.touches.length !== 1 || !target?.closest) return;
-      if (target.closest(NATIVE_TARGET)) return;
+      if (isForeignDialogTarget(target, element) || target.closest(NATIVE_TARGET)) return;
       const body = target.closest<HTMLElement>(BODY);
       if (!body || !element.contains(body) || body.scrollHeight <= body.clientHeight) return;
       const outer = outerScrollports(body);

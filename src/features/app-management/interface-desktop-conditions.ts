@@ -20,7 +20,7 @@ const appVisible = visible("app", "قوائم التطبيق متاحة", "Appli
 const normal = visible("normal", "ليست شجرة نظام", "Not a system tree", "Kein Systembaum", "!system");
 const activeNormal = visible("ordinary-tree", "شجرة عادية مفتوحة، ليست شجرة مكتبة أو نظام", "An ordinary tree is open, not a library or system tree", "Ein regulärer Baum ist geöffnet, kein Bibliotheks- oder Systembaum", "!system", "active", "!meta");
 const administration = visible("administration", "قوائم التطبيق والإدارة مفعلة", "Application and administration menus are enabled", "Anwendungs- und Verwaltungsmenüs aktiviert", "showAppMenus", 'shows("administration")');
-const adminOnly = visible("admin", "قوائم التطبيق والإدارة مفعلة وحساب مدير غير ملزم بتغيير كلمة المرور", "Application and administration menus are enabled, and an administrator account does not require a password change", "Anwendungs- und Verwaltungsmenüs aktiviert, Administratorkonto ohne erforderlichen Passwortwechsel", "showAppMenus", 'shows("administration")', 'canManageAccount && w.user?.role === "admin"', "!!w.user && !w.user.must_change");
+const adminOnly = visible("admin", "قوائم التطبيق والإدارة مفعلة وحساب مدير غير ملزم بتغيير كلمة المرور", "Application and administration menus are enabled, and an administrator account does not require a password change", "Anwendungs- und Verwaltungsmenüs aktiviert, Administratorkonto ohne erforderlichen Passwortwechsel", "showAppMenus", 'shows("administration")', 'canAccessCodeTree(w.user)', "!!w.user && !w.user.must_change");
 const notBusy = enable("idle", "التطبيق غير مشغول", "Workspace is not busy", "Arbeitsbereich ist nicht beschäftigt", "w.busy");
 const appNotBusy = enable("app-idle", "التطبيق غير مشغول", "Application is not busy", "Anwendung ist nicht beschäftigt", "app.busy");
 const isActive = enable("active", "شجرة مفتوحة", "A tree is open", "Ein Baum ist geöffnet", "!active");
@@ -38,6 +38,10 @@ const editMenuVisible = visible("operation-context", "شجرة عادية أو �
 const saveVisible = visible("save", "الشجرة قابلة للتحرير أو هناك تعديلات على هيكل واجهة النظام", "Tree is editable or system layout history is available", "Baum bearbeitbar oder Verlauf des Systemlayouts verfügbar", "editable || w.layoutHistory");
 const advancedBranch = visible("advanced-branch", "قوائم التطبيق والإدارة متاحة ووجهة القائمة متصلة بالتطبيق", "Application and administration menus are available with application routes", "Anwendungs- und Verwaltungsmenüs mit Anwendungsrouten verfügbar", "showAppMenus", 'shows("administration")', "application");
 
+const advancedCode = visible("advanced-code", "قوائم الإدارة متاحة وحساب مدير فعّال", "Administration menus available with an active administrator account", "Verwaltungsmenüs bei aktivem Administratorkonto verfügbar", "showAppMenus", 'shows("administration")', "application", "visibleSystemTreeOptions(canAccessCodeTree(app.user), !!app.user && !app.user.must_change)");
+
+const advancedPermissions=visible("advanced-permissions", "قوائم الإدارة متاحة وحساب مستخدم فعّال", "Administration menus available with an active user account", "Verwaltungsmenüs bei aktivem Benutzerkonto verfügbar", "showAppMenus", 'shows("administration")', "application", "visibleSystemTreeOptions(canAccessCodeTree(app.user), !!app.user && !app.user.must_change)");
+
 export const desktopConditions = {
   "interface-desktop-menu": [desktop, noDisable],
   "desktop-menu-file": [desktop, noDisable],
@@ -49,11 +53,16 @@ export const desktopConditions = {
   "menu-file-open": [visible("picker", "مسارات التطبيق متاحة", "Application routes available", "Anwendungsrouten verfügbar", "application"), appNotBusy],
   "menu-file-new-tree": [appVisible, appNotBusy],
   "menu-file-new-folder": [appVisible, appNotBusy],
+  "menu-file-refresh-libraries": [appVisible,enable("refresh-libraries","لا يوجد تحميل أو تحديث مكتبات جارٍ","No loading or library refresh in progress","Kein Lade- oder Bibliotheksaktualisierungsvorgang", "app.busy||app.loading||app.libraryRefreshing")],
+  "menu-file-folder-operations": [visible("folders","قوائم التطبيق متاحة وحساب المستخدم فعّال","Application menus available and active user account","Anwendungsmenüs verfügbar und aktives Benutzerkonto","showAppMenus","app.user&&!app.user.must_change"),enable("folders","يوجد مجلد متاح ولا توجد عملية جارية","An available folder and no busy operation","Ein verfügbarer Ordner und keine laufende Operation","app.busy||!manageableFolders.length")],
   "menu-file-save": [saveVisible, enable("save", "سجل هيكل قابل للحفظ، أو شجرة قابلة للتحرير بتغييرات غير محفوظة؛ التطبيق غير مشغول", "Savable layout history or editable tree with unsaved changes; workspace not busy", "Speicherbarer Layoutverlauf oder bearbeitbarer Baum mit ungespeicherten Änderungen; Arbeitsbereich nicht beschäftigt", "layoutHistory ? busy || !layoutHistory.canSave : !canEdit || busy || !dirty", actions)],
   "menu-file-private-copy": [activeNormal, notBusy],
   "menu-file-filtered-copy": [activeNormal, notBusy],
   "menu-file-export": [visible("export", "النقل مفعل وليست شجرة نظام", "Transfer enabled, not a system tree", "Transfer aktiviert, kein Systembaum", 'shows("transfer")', "!system"),
     rule("desktop-export-availability", "في المكتبة حسب خيارات نطاق التصدير، وخارجها شجرة مفتوحة وغير مشغولة", "In the library, depends on export scope; otherwise an open tree and workspace not busy", "In der Bibliothek abhängig vom Exportumfang, sonst Baum geöffnet und Arbeitsbereich nicht beschäftigt", [[menu, "meta && exportScope"], [menu, "w.busy"], [menu, "w.busy || !active"], [menu, "disabled"]])],
+  "menu-file-export-current-view": [visible("current-view-export", "تصدير العرض الحالي متاح وليست شجرة نظام", "Current view export available outside the system trees", "Ansichtsexport außerhalb der Systembäume verfügbar", "!system", "directExport.available"),
+    enable("current-view-export", "التصدير غير مشغول، والجدول يحوي أعمدة ظاهرة", "Export not busy; table has visible columns", "Export nicht beschäftigt; Tabelle hat sichtbare Spalten", "directExport.disabled")],
+  "menu-file-library-tree-movement": [visible("library-tree-movement", "شجرة حالية متاحة في المكتبة وحساب مستخدم فعّال", "Current library tree available to an active user", "Aktueller Bibliotheksbaum für aktiven Benutzer verfügbar", "!system", "currentLibraryTreeMovementAvailable(w)"),notBusy],
   "menu-file-share": [visible("share", "شجرة عادية مفتوحة ولها عنوان صالح", "Ordinary tree open with a valid address", "Regulärer Baum mit gültiger Adresse geöffnet", "active", "!system", "!meta", "validTreeAddressId(w.tree!.id)"), noDisable],
   "menu-file-publication": [visible("publication", "شجرة مملوكة للمستخدم وليست مكتبة أو نظام", "Tree owned by the user, not library or system", "Eigener Baum, kein Bibliotheks- oder Systembaum", "w.owned", "!system", "!meta"),
     enable("publication", "غير مشغول ولا يوجد طلب نشر معلق", "Not busy and no pending publication request", "Nicht beschäftigt und kein offener Veröffentlichungsantrag", "w.busy || !!w.tree?.pending")],
@@ -65,7 +74,7 @@ export const desktopConditions = {
   "menu-edit-copy": [normal, enable("copy", "شجرة وعقدة نشطة، وغير مشغول", "Tree and active node, not busy", "Baum und aktiver Knoten, nicht beschäftigt", "!tree || !anchor || busy", clipboard)],
   "menu-edit-paste": [normal, enable("paste", "شجرة قابلة للتحرير وحافظة ممتلئة، وغير مشغول", "Editable tree, clipboard available, not busy", "Bearbeitbarer Baum, Zwischenablage vorhanden, nicht beschäftigt", "!tree || !canEdit || !clipboard || busy", clipboard)],
   "menu-edit-duplicate": [normal, enable("duplicate", "شجرة قابلة للتحرير وعقدة نشطة، وغير مشغول", "Editable tree and active node, not busy", "Bearbeitbarer Baum und aktiver Knoten, nicht beschäftigt", "!tree || !anchor || !canEdit || busy", clipboard)],
-  "menu-edit-direct-entry": [visible("direct", "شجرة عادية قابلة للتحرير مفتوحة بنمط شجرة أو جدول", "Editable ordinary tree open in tree or table view", "Bearbeitbarer regulärer Baum in Baum- oder Tabellenansicht geöffnet", "!system", "active", "w.canEdit", "!meta", 'w.view === "tree" || w.view === "table"'), notBusy],
+  "menu-edit-direct-entry": [visible("direct", "شجرة عادية قابلة للتحرير بنمط شجرة أو جدول والتعديل المباشر مفعل أو جارٍ", "Editable ordinary tree in tree or table view and inline editing enabled or active", "Bearbeitbarer regulärer Baum in Baum-/Tabellenansicht und Direkteingabe aktiviert oder aktiv", "!system", "active", "w.canEdit", "!meta", 'shows("inlineEditing")||directButton?.getAttribute("aria-pressed")==="true"', 'w.view === "tree" || w.view === "table"'), enable("direct-control","التعديل المباشر متاح والتطبيق غير مشغول","Direct edit control available and not busy","Direkteingabe verfügbar und nicht beschäftigt","w.busy || !!directButton?.disabled || readingEditControls&&!directButton")],
   "menu-edit-add": [normal, enable("add", "الشجرة قابلة للتحرير وغير مشغولة", "Tree editable and workspace not busy", "Baum bearbeitbar, Arbeitsbereich nicht beschäftigt", "!canEdit || busy", actions)],
   "menu-edit-add-child": [normal, editTarget],
   "menu-edit-add-sibling": [normal, editTarget],
@@ -76,9 +85,9 @@ export const desktopConditions = {
   "menu-edit-relations": [schema, schemaEdit],
   "menu-edit-rename": [normal, enable("rename", "شجرة مملوكة وليست مكتبة، والتطبيق غير مشغول", "Owned non-library tree and workspace not busy", "Eigener Nicht-Bibliotheksbaum, Arbeitsbereich nicht beschäftigt", "!w.owned || meta || w.busy")],
   "menu-edit-tree-settings": [normal, enable("tree-settings", "شجرة مفتوحة وغير مشغولة", "Tree open and workspace not busy", "Baum geöffnet, Arbeitsbereich nicht beschäftigt", "!active || w.busy")],
-  "menu-edit-node-operations": [editMenuVisible, enable("node-operations", "عقدة مستهدفة والتطبيق غير مشغول", "Target node and workspace not busy", "Zielknoten und Arbeitsbereich nicht beschäftigt", "!target || w.busy")],
-  "menu-edit-select-all": [visible("select-all", "الشجرة العادية قابلة للتحرير", "Ordinary tree editable", "Regulärer Baum bearbeitbar", "!system || w.layoutHistory", "w.canEdit && !system", "editable"), enable("tree-settings", "شجرة مفتوحة وغير مشغولة", "Tree open and workspace not busy", "Baum geöffnet, Arbeitsbereich nicht beschäftigt", "!active || w.busy")],
-  "menu-edit-clear-selection": [editMenuVisible, enable("clear-selection", "شجرة مفتوحة وعقد محددة والتطبيق غير مشغول", "Tree open, checked nodes and workspace not busy", "Baum geöffnet, Knoten ausgewählt, Arbeitsbereich nicht beschäftigt", "!active || !w.multiIds?.size || w.busy")],
+  "menu-edit-node-operations": [editMenuVisible, enable("node-operations", "عقدة مستهدفة والتطبيق غير مشغول", "Target node and workspace not busy", "Zielknoten und Arbeitsbereich nicht beschäftigt", "!target||busy",actions)],
+  "menu-view-select-all": [visible("select-all", "الشجرة العادية قابلة للتحرير", "Ordinary tree editable", "Regulärer Baum bearbeitbar", "!system || w.layoutHistory", "w.canEdit && !system", "editable"), enable("select-control","التحديد متاح وشجرة غير مشغولة","Selection control available and tree not busy","Auswahl verfügbar und Baum nicht beschäftigt","!active || w.busy || !!selectionButton?.disabled || readingViewControls&&!selectionButton")],
+  "menu-view-clear-selection": [editMenuVisible, enable("clear-selection", "شجرة مفتوحة وعقد محددة والتطبيق غير مشغول", "Tree open, checked nodes and workspace not busy", "Baum geöffnet, Knoten ausgewählt, Arbeitsbereich nicht beschäftigt", '!active || !w.multiIds?.size || w.busy || directButton?.getAttribute("aria-pressed")==="true"')],
   "menu-edit-layout-positions": [visible("layout-positions", "معالج تعديل مواضع الواجهة متاح", "Layout position handler provided", "Layoutpositionsfunktion verfügbar", "onLayoutOptions"), noDisable],
   "menu-view-tree": [viewTab, isActive],
   "menu-view-table": [viewTab, isActive],
@@ -99,9 +108,11 @@ export const desktopConditions = {
   "menu-tools-system-library": [advancedBranch, enable("system-library", "التطبيق غير مشغول وشجرة المكتبة ليست مفتوحة", "Workspace not busy and library tree not already open", "Arbeitsbereich nicht beschäftigt und Bibliotheksbaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
   "menu-tools-system-interface": [advancedBranch, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
   "menu-tools-system-operations": [advancedBranch, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
-  "menu-tools-system-code": [advancedBranch, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
+  "menu-tools-system-code": [advancedCode, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
+  "menu-tools-system-users": [advancedCode, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
   "menu-tools-system-tests": [advancedBranch, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
   "menu-tools-system-properties": [advancedBranch, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
+  "menu-tools-system-permissions": [advancedPermissions, enable("system-other", "التطبيق غير مشغول والشجرة المطلوبة ليست مفتوحة", "Workspace not busy and selected system tree not already open", "Arbeitsbereich nicht beschäftigt und gewählter Systembaum nicht bereits geöffnet", 'w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id)')],
   "menu-tools-types": [visible("types", "قوائم التطبيق وإعدادات البنية مفعلة", "Application menus and schema controls enabled", "Anwendungsmenüs und Schemasteuerung aktiviert", "showAppMenus", 'shows("schema")'), noDisable],
   "menu-tools-publication": [adminOnly, noDisable],
   "menu-tools-backups": [adminOnly, noDisable],
@@ -113,13 +124,16 @@ export const desktopConditions = {
   "menu-settings-shortcuts": [administration, noDisable],
   "menu-settings-interface-mode": [appVisible, noDisable],
   "menu-settings-drafts": [appVisible, notBusy],
-  "menu-settings-restore-defaults": [appVisible, enable("restore", "التطبيق غير مشغول والتفضيلات جاهزة", "Application not busy and preferences ready", "Anwendung nicht beschäftigt und Einstellungen bereit", "app.busy || !app.preferences?.ready")],
+  "menu-settings-application-settings": [appVisible, enable("restore", "التطبيق غير مشغول والتفضيلات جاهزة", "Application not busy and preferences ready", "Anwendung nicht beschäftigt und Einstellungen bereit", "app.busy || !app.preferences?.ready")],
   "menu-settings-account": [visible("signed-in", "قوائم التطبيق متاحة والمستخدم مسجل", "Application menus available and user signed in", "Anwendungsmenüs verfügbar und Benutzer angemeldet", "showAppMenus", "w.user"), noDisable],
   "menu-settings-users": [adminOnly, noDisable],
   "menu-settings-logout": [visible("signed-in", "قوائم التطبيق متاحة والمستخدم مسجل", "Application menus available and user signed in", "Anwendungsmenüs verfügbar und Benutzer angemeldet", "showAppMenus", "w.user"), noDisable],
   "menu-settings-login": [visible("guest", "قوائم التطبيق متاحة والمستخدم غير مسجل", "Application menus available and user signed out", "Anwendungsmenüs verfügbar und Benutzer nicht angemeldet", "showAppMenus", "w.user"), noDisable],
   "menu-help-training": [visible("training", "قوائم التطبيق ومساراته متاحة", "Application menus and routes available", "Anwendungsmenüs und Routen verfügbar", "showAppMenus", "application"), noDisable],
+  "menu-help-features": [appVisible, noDisable],
+  "menu-help-uses": [appVisible, noDisable],
   "menu-help-guide": [appVisible, noDisable],
+  "menu-help-download": [appVisible, noDisable],
   "menu-help-privacy": [appVisible, noDisable],
   "menu-help-account-deletion": [appVisible, noDisable],
 } satisfies Record<string, readonly [InterfaceCondition, InterfaceCondition]>;

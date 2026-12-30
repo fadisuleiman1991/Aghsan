@@ -1,10 +1,12 @@
 "use client";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import { nodePath } from "../../../../domain/trees/model";
 import { levelIdFor } from "../../../../domain/trees/node-levels";
 import { translatedTreeText } from "../../../../domain/trees/translated-tree-text";
 import { messages } from "../../../../shared/i18n/translations";
 import ConfirmationContent from "../../../../shared/ui/ConfirmationContent";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
+import {hasDuplicatePropertyValues} from "../../../../domain/properties/multiple-property-values";
 import { PropertyValueFields } from "../fields/properties";
 import type { BulkOperationModel } from "./useBulkOperations";
 
@@ -136,17 +138,15 @@ export default function BulkOperationPanels({
       {(screen === "child" || screen === "sibling") && (
         <form onSubmit={applyStructure}>
           <fieldset className="bulk-edit-fields" disabled={fieldsetDisabled}>
-            <label>
-              {$tr(messages.name)}
+            <CompactField label={$tr(messages.name)}>
               <input
                 required
                 maxLength={200}
                 value={draft.name}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
-            </label>
-            <label>
-              {$tr(messages.representation)}
+            </CompactField>
+            <CompactField label={$tr(meta?messages.type:messages.representation)}>
               <FieldMenu
                 value={levelIdFor(draft)}
                 onValueChange={(levelId) => {
@@ -165,9 +165,8 @@ export default function BulkOperationPanels({
                   </option>
                 ))}
               </FieldMenu>
-            </label>
-            {!meta && (
-              <label>
+            </CompactField>
+            <label>
                 {$tr(messages.description)}
                 <textarea
                   rows={3}
@@ -176,8 +175,7 @@ export default function BulkOperationPanels({
                   onChange={(event) => setDraft({ ...draft, description: event.target.value })}
                 />
               </label>
-            )}
-            {!meta && addDefinitions.length > 0 && (
+            {addDefinitions.length > 0 && (
               <PropertyValueFields
                 definitions={addDefinitions}
                 value={newProperties}
@@ -187,11 +185,8 @@ export default function BulkOperationPanels({
           </fieldset>
           {error && <p role="alert">{$tr(error)}</p>}
           <div className="inline">
-            <button type="submit" className="button accent" disabled={fieldsetDisabled}>
+            <button type="submit" className="button accent" disabled={fieldsetDisabled||hasDuplicatePropertyValues(newProperties,addDefinitions)}>
               {$tr(messages.apply)}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={back}>
-              {$tr(messages.backToPreviousForm)}
             </button>
           </div>
         </form>

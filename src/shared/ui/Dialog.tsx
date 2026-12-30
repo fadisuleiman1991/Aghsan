@@ -22,10 +22,13 @@ import {
   trackDialogFilePickers,
 } from "./dialog-file-picker";
 
+export type DialogDesktopWidth = "comfortable" | "spacious";
+
 type Props = Omit<ComponentPropsWithoutRef<"dialog">, "title" | "open"> & {
   ref?: Ref<HTMLDialogElement>;
   title: ReactNode;
   headingActions?: ReactNode;
+  desktopWidth?: DialogDesktopWidth;
   footer?: ReactNode;
   open?: boolean;
   navigationKey?: string;
@@ -124,8 +127,8 @@ export function DialogAdvanced({
 
 const suspenders = new WeakMap<HTMLDialogElement, () => () => void>();
 
-export function suspendCallerDialog(doc: Document) {
-  const parent = doc.activeElement?.closest<HTMLDialogElement>("dialog[open]");
+export function suspendCallerDialog(doc: Document, caller?: HTMLElement) {
+  const parent = (caller ?? doc.activeElement)?.closest<HTMLDialogElement>("dialog[open]");
   return parent ? suspenders.get(parent)?.() : undefined;
 }
 
@@ -134,6 +137,7 @@ export default function Dialog({
   ref,
   title,
   headingActions,
+  desktopWidth,
   footer,
   open,
   navigationKey,
@@ -305,6 +309,7 @@ export default function Dialog({
       <dialog
         {...props}
         ref={bind}
+        data-dialog-desktop-width={desktopWidth}
         data-motion-key={"dialog:" + titleId}
         data-motion-content={typeof title === "string" ? title : undefined}
         role="dialog"

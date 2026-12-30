@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 registerHooks({resolve(specifier,context,next){if(specifier==='cloudflare:workers')return {url:'data:text/javascript,export const env=globalThis.__env',shortCircuit:true};if(specifier.startsWith('.')&&!/\.[a-z]+$/i.test(specifier)){const resolved=new URL(specifier+'.ts',context.parentURL);if(existsSync(fileURLToPath(resolved)))return {url:resolved.href,shortCircuit:true};}return next(specifier,context)}});
 const sqlite=new DatabaseSync(':memory:');
 for(const file of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())sqlite.exec(readFileSync('drizzle/'+file,'utf8'));
+// Unrelated route fixtures represent users who have already accepted the current conduct terms.
+const {termsVersion:fixtureTermsVersion}=await import("../src/shared/accounts/moderation.ts");
+sqlite.exec(`CREATE TRIGGER test_fixture_accept_terms AFTER INSERT ON users BEGIN INSERT OR IGNORE INTO accepted_terms(user_id,version,accepted_at) VALUES (NEW.id,'${fixtureTermsVersion}',0); END`);
 class Statement{constructor(sql,args=[]){this.sql=sql;this.args=args}bind(...args){return new Statement(this.sql,args)}async run(){if(/^SELECT/i.test(this.sql))return {results:sqlite.prepare(this.sql).all(...this.args),success:true,meta:{changes:0}};const r=sqlite.prepare(this.sql).run(...this.args);return {success:true,meta:{changes:Number(r.changes)}}}async first(){return sqlite.prepare(this.sql).get(...this.args)||null}async all(){return {results:sqlite.prepare(this.sql).all(...this.args)}}}
 const DB={prepare(sql){return new Statement(sql)},async batch(statements){sqlite.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sqlite.exec('COMMIT');return results}catch(e){sqlite.exec('ROLLBACK');throw e}}};
 globalThis.__env={DB,ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD_SALT:'test-salt',AUTH_PEPPER:'local-test-pepper'};
@@ -42,7 +45,49 @@ assert.equal((await request(space,'GET',null,user2)).body.types.some(type=>type.
 assert.equal((await request(space,'POST',{...customType,name:'Invalid translated type',nameVariants:{de:7}},user1)).status,400);
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM tree_types WHERE name='Invalid translated type'").get().n,0);
 console.log('PASS custom type localized name: stored atomically, shown by language, owner-scoped, rejected invalid payload');
+const typeTemplate=[{id:'type-size', name:'Size', type:'number', options:[], children:[]}];
+const beforeTemplate=await request(trees,'POST',{name:'Before template',type:customTypeId,nodes:[]},user1);
+assert.equal(beforeTemplate.status,201);
+const changeTemplate={action:'typeProperties',id:customTypeId,version:0,propertyDefinitions:typeTemplate};
+assert.equal((await request(space,'POST',changeTemplate,user2)).status,403);
+assert.equal((await request(space,'POST',{...changeTemplate,id:'tasks'},user1)).status,403);
+assert.equal((await request(space,'POST',{...changeTemplate,propertyDefinitions:[{...typeTemplate[0],type:'bad'}]},user1)).status,400);
+const typeSaved=await request(space,'POST',changeTemplate,user1);
+assert.equal(typeSaved.status,200);assert.equal(typeSaved.body.version,1);
+assert.equal((await request(space,'POST',changeTemplate,user1)).status,409);
+const readTemplate=(await request(space,'GET',null,user1)).body.types.find(t=>t.id===customTypeId);
+assert.deepEqual(readTemplate.propertyDefinitions,typeTemplate);assert.equal(readTemplate.schemaVersion,1);
+assert.equal('property_schema' in readTemplate,false);
+assert.deepEqual((await request(trees,'GET',null,user1,'?id='+beforeTemplate.body.id)).body.propertyDefinitions,[]);
+const afterTemplate=await request(trees,'POST',{name:'After template',type:customTypeId,nodes:[],propertyDefinitions:[],useTypeDefaults:true},user1);
+assert.equal(afterTemplate.status,201);
+assert.deepEqual((await request(trees,'GET',null,user1,'?id='+afterTemplate.body.id)).body.propertyDefinitions,typeTemplate);
+const copiedTree=await request(trees,'POST',{name:'Old private copy',type:customTypeId,nodes:[],propertyDefinitions:[]},user1);
+assert.equal(copiedTree.status,201);
+assert.deepEqual((await request(trees,'GET',null,user1,'?id='+copiedTree.body.id)).body.propertyDefinitions,[]);
+const deleteType={action:'deleteType',id:customTypeId};
+assert.equal((await request(space,'POST',deleteType,user2)).status,403);
+assert.equal((await request(space,'POST',{...deleteType,id:'tasks'},user1)).status,403);
+assert.equal((await request(space,'POST',deleteType,user1)).status,409);
+assert((await request(space,'GET',null,user1)).body.types.some(t=>t.id===customTypeId));
+const disposable=(await request(space,'POST',{...customType,name:'Disposable'},user1)).body.id;
+assert.equal((await request(space,'POST',{...deleteType,id:disposable},user1)).status,200);
+assert(!(await request(space,'GET',null,user1)).body.types.some(t=>t.id===disposable));
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM user_preferences WHERE key=?").get("library-name:type:"+disposable).n,0);
+for(const entry of [beforeTemplate,afterTemplate,copiedTree]) assert.equal((await request(trees,'DELETE',{id:entry.body.id},user1)).status,200);
+console.log('PASS custom type property template: validates, protects owners and base types, detects stale version, copies to new tree only');
+
 const node=(id,parentId,kind='item')=>({id,parentId,kind,name:id,color:'#73dcc5',image:'',description:'',props:[],order:0});
+const duplicateCreate=await request(trees,'POST',{name:'Duplicate path fixture',type:'content',nodes:[node('root-a',null),{...node('root-b',null),name:'ROOT-A'}]},user1);
+assert.equal(duplicateCreate.status,400);
+const legacyPathNodes=[node('legacy-a',null),{...node('legacy-b',null),name:'legacy-a'}];
+sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,updated) VALUES ('legacy-path-fixture',(SELECT id FROM users WHERE email='user1@example.test'),'Legacy paths','content',?,1)").run(JSON.stringify(legacyPathNodes));
+const legacyPath=(await request(trees,'GET',null,user1,'?id=legacy-path-fixture')).body;
+const unchangedLegacy=await request(trees,'PUT',{...legacyPath,nodes:legacyPath.nodes.map(n=>({...n,description:'safe update'}))},user1);
+assert.equal(unchangedLegacy.status,200);
+const legacyPathAgain=(await request(trees,'GET',null,user1,'?id=legacy-path-fixture')).body;
+assert.equal((await request(trees,'PUT',{...legacyPathAgain,nodes:[...legacyPathAgain.nodes,{...node('legacy-c',null),name:'legacy-a'}]},user1)).status,400);
+assert.equal((await request(trees,'DELETE',{id:'legacy-path-fixture'},user1)).status,200);
 
 const auditId=(await request(trees,'POST',{name:'Audit fixture',type:'content',nodes:[
   {...node('tracked',null),_audit:{createdAt:1,createdBy:{primaryName:'Forged'}}},
@@ -131,7 +176,8 @@ r=await request(trees,'DELETE',{id},user2);assert.equal(r.status,403);
 const {initialQuizNodes}=await import('../src/domain/trees/quiz-example.ts');
 const {baseTypes}=await import('../src/domain/trees/model.ts');
 const {translateText}=await import('../src/shared/i18n/i18n.ts');
-const seed=initialQuizNodes(true,'quiz',baseTypes,(key,...values)=>translateText(key,'de',...values));
+const seed=initialQuizNodes(true,'quiz',baseTypes,(key,...values)=>translateText(key,'de',values));
+assert.equal(new Set(seed.map(n=>n.name)).size,seed.length,'numbered quiz example nodes have distinct names');
 r=await request(trees,'POST',{name:'Quiz example',type:'quiz',folder,nodes:seed},user1);
 assert.equal(r.status,201);const quizExampleId=r.body.id;
 r=await request(trees,'GET',null,user1,'?id='+quizExampleId);
@@ -146,7 +192,7 @@ console.log('PASS private quiz example creation: persisted eighteen questions, l
 const {initialTreeExample}=await import('../src/domain/trees/tree-example.ts');
 const {messages:exampleMessages}=await import('../src/shared/i18n/translations.ts');
 for(const type of ['content','tasks','knowledge','properties']){
-  const payload=initialTreeExample(true,type,baseTypes,(key,...values)=>translateText(key,'de',...values));
+  const payload=initialTreeExample(true,type,baseTypes,(key,...values)=>translateText(key,'de',values));
   assert.equal(payload.nodes.length,20);
   r=await request(trees,'POST',{name:type+' example',type,folder,...payload},user1);
   assert.equal(r.status,201,JSON.stringify(r.body));const exampleId=r.body.id;
@@ -211,11 +257,13 @@ console.log('PASS configurable 1,000-node sample persists with its properties, l
 
 const imageMediaId = crypto.randomUUID(), pdfMediaId = crypto.randomUUID(), unknownMediaId = crypto.randomUUID();
 const addMedia = sqlite.prepare("INSERT INTO media(id,owner,mime) VALUES (?,?,?)");
-addMedia.run(imageMediaId,"owner-only-fixture","image/png");
-addMedia.run(pdfMediaId,"owner-only-fixture","application/pdf");
+const attachmentOwner = sqlite.prepare("SELECT id FROM users WHERE email='user1@example.test'").get().id;
+addMedia.run(imageMediaId,attachmentOwner,"image/png");
+addMedia.run(pdfMediaId,attachmentOwner,"application/pdf");
+addMedia.run(unknownMediaId,attachmentOwner,"application/octet-stream");
 const mediaLink = id => "/api/media?id=" + id;
 r = await request(trees,'POST',{name:'Image hints',type:'content',nodes:[imageMediaId, pdfMediaId, unknownMediaId]
-  .map((id, i) => ({...seed.find(node => node.kind === 'item'), id: 'media-' + i, parentId:null, image:mediaLink(id)}))},user1);
+  .map((id, i) => ({...seed.find(node => node.kind === 'item'), id: 'media-' + i, name: 'Media '+i, parentId:null, image:mediaLink(id)}))},user1);
 assert.equal(r.status,201);
 const mediaTreeId = r.body.id;
 r = await request(trees,'GET',null,user1,'?id='+mediaTreeId);
@@ -225,6 +273,128 @@ assert.equal(r.status,404);
 assert.equal(r.body.imageAttachments,undefined);
 r = await request(trees,'DELETE',{id:mediaTreeId},user1);
 assert.equal(r.status,200);
+// A file property may only reference media accessible to the submitting account.
+const privateFile=crypto.randomUUID();
+const otherOwner=sqlite.prepare("SELECT id FROM users WHERE email='user2@example.test'").get().id;
+addMedia.run(privateFile,otherOwner,"application/pdf");
+const fileSchema=[{id:'attachment',name:'Attachment',type:'file',options:[],children:[]}];
+const fileNode=(media)=>({...seed.find(node=>node.kind==='item'),id:'file-node',parentId:null,image:'',props:[{id:'attachment',name:'Attachment',value:mediaLink(media),children:[]}]});
+assert.equal((await request(trees,'POST',{name:'Forged',type:'content',nodes:[fileNode(privateFile)],propertyDefinitions:fileSchema},user1)).status,403);
+assert.equal((await request(trees,'POST',{name:'Forged image',type:'content',nodes:[{...fileNode(pdfMediaId),image:mediaLink(privateFile)}],propertyDefinitions:fileSchema},user1)).status,403);
+const typedFile=await request(trees,'POST',{name:'Legitimate file',type:'content',nodes:[fileNode(pdfMediaId)],propertyDefinitions:fileSchema},user1);
+assert.equal(typedFile.status,201);
+const storedFile=await request(trees,'GET',null,user1,'?id='+typedFile.body.id);
+assert.equal(storedFile.body.nodes[0].props[0].value,mediaLink(pdfMediaId));
+assert(sqlite.prepare("SELECT media_refs FROM trees WHERE id=?").get(typedFile.body.id).media_refs.includes(pdfMediaId));
+assert.equal((await request(trees,'GET',null,user2,'?id='+typedFile.body.id)).status,404);
+const multiFileSchema=[{...fileSchema[0],multiple:true}];
+const multiAttachment=ids=>({...fileNode(ids[0]),props:[{...fileNode(ids[0]).props[0],values:ids.map(mediaLink)}]});
+assert.equal((await request(trees,'POST',{name:'Forged second attachment',type:'content',nodes:[multiAttachment([pdfMediaId,privateFile])],propertyDefinitions:multiFileSchema},user1)).status,403);
+const duplicateFile=await request(trees,'POST',{name:'Duplicate attachments',type:'content',nodes:[multiAttachment([pdfMediaId,pdfMediaId])],propertyDefinitions:multiFileSchema},user1);
+assert.equal(duplicateFile.status,400);
+const allFile=await request(trees,'POST',{name:'Legitimate multiple files',type:'content',nodes:[multiAttachment([pdfMediaId,imageMediaId])],propertyDefinitions:multiFileSchema},user1);
+assert.equal(allFile.status,201);
+const allStored=await request(trees,'GET',null,user1,'?id='+allFile.body.id);
+assert.deepEqual(allStored.body.nodes[0].props[0].values,[mediaLink(pdfMediaId),mediaLink(imageMediaId)]);
+const refs=JSON.parse(sqlite.prepare("SELECT media_refs FROM trees WHERE id=?").get(allFile.body.id).media_refs);
+assert(refs.includes(pdfMediaId)&&refs.includes(imageMediaId));
+// Safety preflight is an authenticated read-only operation with the same
+// candidate validation as the final create or save.
+{
+ const {messages}=await import('../src/shared/i18n/translations.ts');
+ const requiredSchema=[{id:'required',name:'Required',type:'number',required:true,options:[],children:[]}];
+ const candidate={name:'Import candidate',type:'content',nodes:[node('new',null)],propertyDefinitions:requiredSchema};
+ const preflight=b=>request(trees,'POST',{...b,action:'validateImport'},user1);
+ const snapshot=()=>JSON.stringify(['trees','tree_chunks','tree_activity','media'].map(table=>sqlite.prepare('SELECT * FROM '+table+' ORDER BY rowid').all()));
+ const before=snapshot();
+ assert.equal((await request(trees,'POST',{...candidate,action:'validateImport'})).status,401);
+ let result=await preflight(candidate);assert.equal(result.status,400);assert.equal(result.body.error,messages.requiredPropertiesMissing);
+ assert.equal((await request(trees,'POST',candidate,user1)).status,400,'final create rejects required omission independently');
+ const valid={...candidate,nodes:[{...node('new',null),props:[{id:'required',name:'Required',value:'0',children:[]}]}]};
+ assert.deepEqual(await preflight(valid),{status:200,body:{ok:true},cookie:undefined});
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],parentId:'missing'}]})).status,400);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],parentId:'new'}]})).status,400);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],props:[{...valid.nodes[0].props[0],value:'x'}]}]})).status,400);
+ assert.equal((await preflight({...valid,nodes:[valid.nodes[0],valid.nodes[0]]})).status,400);
+ assert.equal((await preflight({...valid,propertyDefinitions:[{...requiredSchema[0],levelIds:['unknown']}]})).status,400);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],relationTypeId:'unknown'}]})).status,400);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],levelId:'unknown'}]})).status,400);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],image:mediaLink(privateFile)}]})).status,403);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],image:mediaLink(crypto.randomUUID())}]})).status,403);
+ assert.equal((await preflight({...valid,nodes:[{...valid.nodes[0],image:mediaLink(imageMediaId)}]})).status,200);
+ assert.equal(snapshot(),before,'preflight never writes nodes, activity, chunks or media');
+ const created=await request(trees,'POST',valid,user1);assert.equal(created.status,201);
+ const saved=(await request(trees,'GET',null,user1,'?id='+created.body.id)).body;
+ const update={...saved,targetId:saved.id,nodes:[...saved.nodes,node('another',null)]};
+ const priorUpdate=snapshot();
+ assert.equal((await preflight(update)).status,400,'required is checked for inserted rows');
+ assert.equal((await preflight({...update,nodes:saved.nodes,version:saved.version-1})).status,409);
+ assert.equal((await preflight({...update,nodes:saved.nodes})).status,200);
+ assert.equal((await preflight({...update,targetId:crypto.randomUUID(),nodes:saved.nodes})).status,403);
+ assert.equal((await request(trees,'POST',{...update,action:'validateImport'},user2)).status,403);
+ assert.equal((await request(trees,'PUT',update,user1)).status,400);
+ assert.equal(snapshot(),priorUpdate,'invalid or successful preflight leaves target byte-identical');
+ // Existing incomplete rows are grandfathered when a schema is adopted;
+ // imports cannot introduce another row with the same missing value.
+ const legacy=await request(trees,'POST',{name:'Legacy incomplete',type:'content',nodes:[node('old',null)]},user1);
+ const old=(await request(trees,'GET',null,user1,'?id='+legacy.body.id)).body;
+ const adopt={...old,propertyDefinitions:requiredSchema};
+ assert.equal((await request(trees,'PUT',adopt,user1)).status,200);
+ const migrated=(await request(trees,'GET',null,user1,'?id='+legacy.body.id)).body;
+ assert.equal((await preflight({...migrated,targetId:migrated.id})).status,200);
+ assert.equal((await preflight({...migrated,targetId:migrated.id,nodes:[...migrated.nodes,node('new-gap',null)]})).status,400);
+ // An already referenced file from a public source can later be retained
+ // only in the exact destination; a new private reference is forbidden.
+ const source=await request(trees,'POST',{name:'Public attachment source',type:'content',nodes:[fileNode(privateFile)],propertyDefinitions:fileSchema},user2);
+ assert.equal(source.status,201);
+ sqlite.prepare("UPDATE trees SET visibility='public' WHERE id=?").run(source.body.id);
+ const granted=await request(trees,'POST',{name:'Granted attachment target',type:'content',nodes:[fileNode(privateFile)],propertyDefinitions:fileSchema},user1);
+ assert.equal(granted.status,201);
+ sqlite.prepare("UPDATE trees SET visibility='private' WHERE id=?").run(source.body.id);
+ const target=(await request(trees,'GET',null,user1,'?id='+granted.body.id)).body;
+ const grantsSnapshot=snapshot();
+ assert.equal((await preflight({...target,targetId:target.id})).status,200);
+ assert.equal((await preflight({name:'Other tree',type:'content',nodes:target.nodes,propertyDefinitions:fileSchema})).status,403);
+ assert.equal((await preflight({...target,targetId:saved.id,version:saved.version})).status,403);
+ assert.equal(snapshot(),grantsSnapshot);
+}
+console.log('PASS import safety preflight: authoritative required/type/structure/media checks, exact destination grants, read-only snapshot and version guards');
+// New tree creation, import preflight, and edits enforce the same scoped
+// level/relation/stage labels while preserving legacy IDs for repair.
+{
+ const {messages}=await import('../src/shared/i18n/translations.ts');
+ const levels=[{id:'category',label:'Group'},{id:'sub',label:'GROUP'},{id:'item'}];
+ const relations=[{id:'a',label:'Café'},{id:'b',label:'CAFE\u0301'}];
+ const first='stage-11111111-1111-1111-1111-111111111111',second='stage-22222222-2222-2222-2222-222222222222';
+ const stages={labels:{},before:[{id:first,name:'Review'}],after:[{id:second,name:'REVIEW'}]};
+ const candidate={name:'Unique list fixture',type:'content',nodes:[]};
+ for(const [fields,error] of [[{nodeLevels:levels},messages.duplicateNamedEntry],[{relationTypes:relations},messages.duplicateRelationType],[{taskStages:stages},messages.duplicateNamedEntry]]){
+  for(const action of [undefined,'validateImport']){
+   const response=await request(trees,'POST',{...candidate,...fields,action},user1);
+   assert.equal(response.status,400);assert.equal(response.body.error,error);
+  }
+ }
+ const original=await request(trees,'POST',candidate,user1);assert.equal(original.status,201);
+ const stored=await server.storeNodes(original.body.id,[],levels,relations);
+ sqlite.prepare('UPDATE trees SET data=?,media_refs=?,task_stages=? WHERE id=?').run(stored.data,stored.mediaRefs,JSON.stringify(stages),original.body.id);
+ let legacy=(await request(trees,'GET',null,user1,'?id='+original.body.id)).body;
+ assert.deepEqual(legacy.nodeLevels,levels);assert.deepEqual(legacy.relationTypes,relations);
+ assert.deepEqual(legacy.taskStages.before,stages.before);assert.deepEqual(legacy.taskStages.after,stages.after);
+ const unchanged=await request(trees,'PUT',{...legacy,name:'Other edit'},user1);assert.equal(unchanged.status,200);
+ legacy=(await request(trees,'GET',null,user1,'?id='+original.body.id)).body;
+ assert.equal((await request(trees,'POST',{...legacy,action:'validateImport',targetId:legacy.id},user1)).status,200);
+ assert.equal((await request(trees,'PUT',{...legacy,taskStages:{...stages,labels:{done:'Review'}}},user1)).status,400);
+ assert.equal((await request(trees,'PUT',{...legacy,nodeLevels:[...levels,{id:'extra',label:'GROUP'}]},user1)).status,400);
+ assert.equal((await request(trees,'PUT',{...legacy,relationTypes:[...relations,{id:'extra',label:'café'}]},user1)).status,400);
+ assert.equal((await request(trees,'GET',null,user1,'?id='+original.body.id)).body.version,legacy.version);
+ const repaired=await request(trees,'PUT',{...legacy,nodeLevels:[levels[0],{...levels[1],label:'Subgroup'},levels[2]],relationTypes:[relations[0],{...relations[1],label:'Other'}],taskStages:{...stages,after:[{id:second,name:'Approved'}]}},user1);
+ assert.equal(repaired.status,200);
+ const read=(await request(trees,'GET',null,user1,'?id='+original.body.id)).body;
+ assert.deepEqual(read.nodeLevels.map(x=>x.id),levels.map(x=>x.id));assert.deepEqual(read.relationTypes.map(x=>x.id),relations.map(x=>x.id));assert.equal(read.taskStages.after[0].id,second);
+ // Full path matching now requires distinct sibling names for newly created nodes.
+ assert.equal((await request(trees,'POST',{...candidate,nodes:[{...node('first',null),name:'Same'},{...node('second',null),name:'Same'}]},user1)).status,400);
+}
+console.log('PASS tree list names: create/preflight/save parity; unchanged legacy names remain readable and repairable without changing IDs');
 r=await request(auth,'POST',{action:'logout'},user1);assert.equal(r.status,200);
 r=await request(auth,'GET',null,user1);assert.equal(r.body.user,null);
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name='names'").get().n,0);
@@ -250,6 +420,57 @@ r=await request(auth,'GET',null,activeUser1);assert.equal(r.body.user,null);
 r=await request(accounts,'POST',{action:'reset',token:reset,password:'another-replacement-password'});assert.equal(r.status,410);
 r=await request(auth,'POST',{action:'login',email:'user1@example.test',password:'user-one-test-password'});assert.equal(r.status,401);
 r=await request(auth,'POST',{action:'login',email:'user1@example.test',password:'replacement-user-one-password'});assert.equal(r.status,200);const upgradedUser=r.cookie;
+// Exercise each provider adapter without an external request, and keep the original
+// mocked Resend recovery scenario above as an independent end-to-end regression.
+{
+ const {sendAccountEmail,accountMailReady}=await import('../src/infrastructure/email/send-account-email.ts');
+ const {issueToken}=await import('../src/application/accounts/account.ts');
+ const {messages}=await import('../src/shared/i18n/translations.ts');
+ const successfulResendMock=globalThis.fetch;
+ const outbound=[];
+ let responseStatus=201, networkFailure=false;
+ globalThis.fetch=async(url,options)=>{
+   outbound.push({url,method:options.method,redirect:options.redirect,headers:options.headers,body:JSON.parse(options.body)});
+   if(networkFailure)throw Error('simulated provider internal secret');
+   return new Response('{"messageId":"synthetic-delivery"}',{status:responseStatus});
+ };
+ const env=globalThis.__env;
+ const recipient='recipient@example.test', sender='noreply@example.test';
+ const subject='تحقق von Aghsan', body='Bitte E-Mail bestätigen\nhttps://local.example.test/#verify=synthetic-token';
+ for(const provider of ['brevo','sendgrid','resend']){
+   env.EMAIL_PROVIDER=provider;
+   env.MAIL_FROM=sender;
+   assert.equal(accountMailReady(),true);
+   assert.equal((await sendAccountEmail(recipient,subject,body,'synthetic-hash')).ok,true);
+ }
+ assert.deepEqual(outbound[0],{url:'https://api.brevo.com/v3/smtp/email',method:'POST',redirect:'error',headers:{'api-key':env.MAIL_API_KEY,Accept:'application/json','Content-Type':'application/json'},body:{sender:{name:'Aghsan',email:sender},to:[{email:recipient}],subject,textContent:body}});
+ assert.deepEqual(outbound[1],{url:'https://api.sendgrid.com/v3/mail/send',method:'POST',redirect:'error',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json'},body:{personalizations:[{to:[{email:recipient}]}],from:{email:sender},subject,content:[{type:'text/plain',value:body}]}});
+ assert.deepEqual(outbound[2],{url:'https://api.resend.com/emails',method:'POST',redirect:'error',headers:{Authorization:'Bearer '+env.MAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'synthetic-hash'},body:{from:sender,to:[recipient],subject,text:body}});
+ env.EMAIL_PROVIDER='brevo';env.MAIL_FROM='أغصان <noreply@example.test>';
+ await sendAccountEmail(recipient,subject,body,'synthetic-hash');
+ assert.deepEqual(outbound.at(-1).body.sender,{email:sender,name:'أغصان'});
+ const owner=sqlite.prepare('SELECT id,email FROM users WHERE email=?').get('user1@example.test');
+ const before=sqlite.prepare("SELECT COUNT(*) AS count FROM account_tokens WHERE user_id=? AND purpose='verify'").get(owner.id).count;
+ responseStatus=429;
+ await assert.rejects(issueToken(owner,'verify',base,'de'),{message:messages.emailSendFailed});
+ assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM account_tokens WHERE user_id=? AND purpose='verify'").get(owner.id).count,before);
+ networkFailure=true;
+ await assert.rejects(sendAccountEmail(recipient,subject,body,'synthetic-hash'),{message:messages.emailSendFailed});
+ const attempts=outbound.length;
+ for(const invalid of [{EMAIL_PROVIDER:'unknown'}, {MAIL_API_KEY:''}, {MAIL_API_KEY:'invalid\nkey'}, {MAIL_FROM:'invalid sender'}, {MAIL_FROM:'valid@example.test\nX-Header: forbidden'}]){
+   Object.assign(env,{EMAIL_PROVIDER:'brevo',MAIL_API_KEY:'test-only-mail-key',MAIL_FROM:sender},invalid);
+   assert.equal(accountMailReady(),false);
+   assert.equal((await request(accounts,'GET',null,upgradedUser)).body.emailEnabled,false);
+   await assert.rejects(sendAccountEmail(recipient,subject,body,'synthetic-hash'),{message:messages.emailDeliveryIsNotConfiguredConnectAn});
+ }
+ assert.equal(outbound.length,attempts,'no outbound request with unknown provider or missing/invalid configuration');
+ delete env.EMAIL_PROVIDER;
+ env.MAIL_FROM=sender;
+ env.MAIL_API_KEY='test-only-mail-key';
+ assert.equal(accountMailReady(),true);
+ globalThis.fetch=successfulResendMock;
+}
+console.log('PASS transactional provider dispatch: exact Brevo payload and provider compatibility, failed delivery rollback and invalid configuration');
 delete globalThis.__env.MAIL_API_KEY;
 r=await request(accounts,'POST',{action:'forgotPassword',email:'user1@example.test'});assert.equal(r.status,200);assert.equal(delivered.length,3,'no email is attempted without a configured provider');
 const large=Array.from({length:12000},(_,i)=>({...node('n'+i,null),name:'عقدة متعددة اللغات '+i,description:'نص عربي آمن UTF-8'}));
@@ -269,6 +490,13 @@ r=await request(trees,'POST',{name:'Typed',type:'content',propertyDefinitions:de
 r=await request(trees,'GET',null,upgradedUser,'?id='+typedId);assert.deepEqual(r.body.propertyDefinitions,canonicalDefs);assert.equal(r.body.nodes[0].props[2].value,"Parent value");assert.equal(r.body.nodes[0].props[2].children[0].value,'0');
 for(const value of ['not-a-number','Infinity']){r=await request(trees,'POST',{name:'Bad',type:'content',propertyDefinitions:definitions,nodes:[{...typedNode,props:[{id:'cost',name:'Cost',value,children:[]}]}]},upgradedUser);assert.equal(r.status,400);}
 r=await request(trees,'POST',{name:'Bad enum',type:'content',propertyDefinitions:definitions,nodes:[{...typedNode,props:[{id:'state',name:'State',value:'Other',children:[]}]}]},upgradedUser);assert.equal(r.status,400);
+const hybridDef={...definitions[1],type:'selectText'};
+const hybridNode={...typedNode,props:[{id:'state',name:'State',value:'Other',children:[]}]};
+r=await request(trees,'POST',{name:'Hybrid',type:'content',propertyDefinitions:[hybridDef],nodes:[hybridNode]},upgradedUser);assert.equal(r.status,201);const hybridId=r.body.id;
+r=await request(trees,'GET',null,upgradedUser,'?id='+hybridId);assert.deepEqual(r.body.propertyDefinitions,[hybridDef]);assert.equal(r.body.nodes[0].props[0].value,'Other');
+r=await request(trees,'PUT',{id:hybridId,name:'Hybrid',version:1,nodes:[hybridNode],propertyDefinitions:[definitions[1]]},upgradedUser);assert.equal(r.status,400);
+r=await request(trees,'GET',null,upgradedUser,'?id='+hybridId);assert.equal(r.body.nodes[0].props[0].value,'Other');
+assert.equal((await request(trees,'DELETE',{id:hybridId},upgradedUser)).status,200);
 r=await request(trees,'POST',{name:'Unknown field',type:'content',propertyDefinitions:definitions,nodes:[{...typedNode,props:[{id:'unknown',name:'Unknown',value:'x',children:[]}]}]},upgradedUser);assert.equal(r.status,400);
 r=await request(trees,'POST',{name:'Missing choices',type:'content',propertyDefinitions:[{...definitions[1],options:[]}],nodes:[]},upgradedUser);assert.equal(r.status,400);
 const renamed=definitions.map(d=>d.id==='cost'?{...d,name:'Price'}:d);
@@ -349,6 +577,7 @@ assert.deepEqual(sqlite.prepare('SELECT * FROM trees WHERE id=?').get(sharedForF
 console.log('PASS personal shared placement: per-user folder mapping, source/version/ownership preservation, foreign/private/guest rejection, revision conflicts and safe folder deletion');
 
 const prefs=await import('../app/api/preferences/route.ts');
+const {preferenceResetItems, treePreferenceResetItems}=await import('../src/shared/preferences/reset-preferences.ts');
 const prefOwner=(await request(auth,'GET',null,upgradedUser)).body.user.id;
 const prefOwner2=(await request(auth,'GET',null,user2)).body.user.id;
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:'account:locale',value:{language:'de',theme:'forest'}},upgradedUser)).status,200);
@@ -385,10 +614,71 @@ await request(prefs,'POST',{owner:prefOwner,key:'tree:one_a:view',value:{view:'g
 await request(prefs,'POST',{owner:prefOwner,key:'tree:oneXa:view',value:{view:'slides'}},upgradedUser);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'resetTree',treeId:'one_a'},user2)).status,409);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'resetTree',treeId:'%'},upgradedUser)).status,400);
-assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'resetTree',treeId:'one_a'},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'resetTree',treeId:'one_a',selection:['navigation']},upgradedUser)).status,200);
 const scopedValues=(await request(prefs,'GET',null,upgradedUser)).body.values;
 assert.equal(scopedValues['tree:one_a:view'],undefined);assert.equal(scopedValues['tree:oneXa:view'].view,'slides');assert.equal(scopedValues['account:locale'].language,'de');
-await request(prefs,'POST',{owner:prefOwner,action:'reset'},upgradedUser);
+// Portable transfer is atomic, account-scoped and does not modify content or quiz attempts.
+const portable={format:'aghsan-settings-v1',scope:'tree',values:{view:{view:'table'},quizExam:{count:8,minimumPercent:70}}};
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',treeId:sharedForFolder,mode:'replace',bundle:portable},user2)).status,409);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',treeId:sharedForFolder,mode:'replace',bundle:{...portable,values:{quizAnswers:{'shared-root':'injected'}}}},upgradedUser)).status,400);
+assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[sharedExam],examHistory);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',treeId:sharedForFolder,mode:'merge',bundle:portable},upgradedUser)).status,200);
+let importedPrefs=(await request(prefs,'GET',null,upgradedUser)).body.values;
+assert.equal(importedPrefs['tree:'+sharedForFolder+':view'].view,'table');
+assert.deepEqual(importedPrefs[sharedExam],{...examHistory,settings:{count:8,minimumPercent:70}});
+assert.deepEqual(importedPrefs[sharedAnswers],{'shared-root':'42'});assert.deepEqual(importedPrefs[sharedFavorites],['shared-root']);
+assert.deepEqual(importedPrefs[sharedEffects],{strikeDone:false,redBlocked:true});
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',treeId:sharedForFolder,mode:'replace',bundle:{...portable,values:{quizExam:examHistory.settings}}},upgradedUser)).status,200);
+importedPrefs=(await request(prefs,'GET',null,upgradedUser)).body.values;
+assert.equal(importedPrefs['tree:'+sharedForFolder+':view'],undefined);assert.equal(importedPrefs[sharedEffects],undefined);
+assert.deepEqual(importedPrefs[sharedExam],examHistory);assert.deepEqual(importedPrefs[sharedAnswers],{'shared-root':'42'});
+assert.deepEqual(sqlite.prepare('SELECT * FROM trees WHERE id=?').get(sharedForFolder),sharedBefore);
+assert.deepEqual((await request(prefs,'GET',null,user2)).body.values,{'account:library':'type'});
+const general={format:'aghsan-settings-v1',scope:'application',values:{motion:'off'}};
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',mode:'merge',bundle:general},upgradedUser)).status,200);
+assert.equal((await request(prefs,'GET',null,upgradedUser)).body.values['account:locale'].language,'de');
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',mode:'replace',bundle:{...general,values:{locale:{language:'de',theme:'forest'}}}},upgradedUser)).status,200);
+assert.equal((await request(prefs,'GET',null,upgradedUser)).body.values['account:motion'],undefined);
+// Direct and portable writes may preserve old colliding aliases, but cannot create new ones.
+const uniquePreferenceKey='tree:unique-test:logicExpressions';
+const uniqueRows=[{name:'Unique',expression:'TRUE'},{name:' unique ',expression:'FALSE'}];
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:uniqueRows},upgradedUser)).status,400);
+sqlite.prepare("INSERT INTO user_preferences(owner,key,value,updated) VALUES (?,?,?,?)").run(prefOwner,uniquePreferenceKey,JSON.stringify(uniqueRows),Date.now());
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:uniqueRows},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:[...uniqueRows,{name:'UNIQUE',expression:'TRUE'}]},upgradedUser)).status,400);
+const uniqueTransfer={format:'aghsan-settings-v1',scope:'tree',values:{logicExpressions:[{name:'Other',expression:'TRUE'}]}};
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',treeId:'unique-test',mode:'merge',bundle:uniqueTransfer},upgradedUser)).status,200);
+assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[uniquePreferenceKey],[...uniqueRows,{name:'Other',expression:'TRUE'}]);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:[uniqueRows[0]]},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'importSettings',treeId:'unique-test',mode:'replace',bundle:{...uniqueTransfer,values:{logicExpressions:uniqueRows}}},upgradedUser)).status,400);
+const localizedAliasRows=[
+  {name:'One',expression:'TRUE',localizedName:{source:'One',variants:{de:'Auswahl'}}},
+  {name:'Two',expression:'FALSE',localizedName:{source:'Two',variants:{de:'auswahl'}}},
+];
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:localizedAliasRows},upgradedUser)).status,400);
+sqlite.prepare("UPDATE user_preferences SET value=? WHERE owner=? AND key=?").run(JSON.stringify(localizedAliasRows),prefOwner,uniquePreferenceKey);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:localizedAliasRows},upgradedUser)).status,200);
+const repairedAliases=[localizedAliasRows[0],{...localizedAliasRows[1],localizedName:{source:'Two',variants:{de:'Zweite'}}}];
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:uniquePreferenceKey,value:repairedAliases},upgradedUser)).status,200);
+const namesCardKey='tree:unique-test:cardFaces';
+const localizedCardRows=localizedAliasRows.map((item,i)=>({...item,id:'card-'+i}));
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:namesCardKey,value:{front:[],back:[],expressionLibrary:localizedCardRows}},upgradedUser)).status,400);
+const namesViewKey='tree:unique-test:views';
+const cleanView={id:'a',name:'Allowed same label',view:'tree',search:'',searchOptions:{field:'all',operator:'contains',value:'',caseSensitive:false,exclude:false},sort:null,filters:{}};
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:namesViewKey,value:[cleanView,{...cleanView,id:'b'}]},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,key:namesViewKey,value:[{...cleanView,searchOptions:{...cleanView.searchOptions,logic:{result:'TRUE',expressions:localizedAliasRows}}}]},upgradedUser)).status,400);
+for(const key of [uniquePreferenceKey,namesCardKey,namesViewKey])sqlite.prepare("DELETE FROM user_preferences WHERE owner=? AND key=?").run(prefOwner,key);
+// A reset must explicitly authorize each category or item.
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'reset'},upgradedUser)).status,400);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'reset',selection:['locale','unknown']},upgradedUser)).status,400);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'resetTree',treeId:'one_a',selection:['locale']},upgradedUser)).status,400);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'reset',selection:['locale']},upgradedUser)).status,200);
+const partial=(await request(prefs,'GET',null,upgradedUser)).body.values;
+assert.equal(partial['account:locale'],undefined);
+assert.deepEqual(partial[sharedFavorites],['shared-root']);
+assert.deepEqual(partial[sharedExam],examHistory);
+assert.equal(partial['tree:oneXa:view'].view,'slides');
+await request(prefs,'POST',{owner:prefOwner,action:'reset',selection:preferenceResetItems},upgradedUser);
 assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values,{});
 assert.equal((await request(prefs,'GET',null,user2)).body.values['account:library'],'type');
 assert.deepEqual(sqlite.prepare('SELECT * FROM trees ORDER BY id').all(),beforeReset);
@@ -404,7 +694,7 @@ const ownerProfile={primaryName:'  My Display Name  ',arabicName:'',followLangua
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:profileKey,value:ownerProfile},upgradedUser)).status,200);
 assert.equal((await request(prefs,'POST',{owner:prefOwner,key:profileKey,value:{...ownerProfile,followLanguage:true}},upgradedUser)).status,400);
 assert.equal((await request(prefs,'POST',{owner:'administrator',key:profileKey,value:ownerProfile},user2)).status,409);
-assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'reset'},upgradedUser)).status,200);
+assert.equal((await request(prefs,'POST',{owner:prefOwner,action:'reset',selection:preferenceResetItems},upgradedUser)).status,200);
 assert.deepEqual((await request(prefs,'GET',null,upgradedUser)).body.values[profileKey],{...ownerProfile,primaryName:'My Display Name'});
 assert.equal((await request(prefs,'GET',null,user2)).body.values[profileKey],undefined);
 delete globalThis.__env.AGS_SITE_OWNER_DISPLAY_PROFILE;
@@ -469,6 +759,12 @@ r=await convert('quiz',3);assert.equal(r.status,200);assert.equal(r.body.typeCha
 const quizTypeTree=(await request(trees,'GET',null,upgradedUser,'?id='+typeTreeId)).body;
 assert.equal(quizTypeTree.type,'quiz');
 assert.deepEqual(quizTypeTree.nodes,initialTypeTree.nodes);
+const sourceBeforeTypeCopy=sqlite.prepare('SELECT * FROM trees WHERE id=?').get(typeTreeId);
+r=await request(trees,'POST',{name:'Tree type conversion private copy',type:'tasks',folder:quizTypeTree.folder,color:quizTypeTree.color,nodes:quizTypeTree.nodes,propertyDefinitions:quizTypeTree.propertyDefinitions,useTypeDefaults:false},upgradedUser);
+assert.equal(r.status,201);const typeCopy=(await request(trees,'GET',null,upgradedUser,'?id='+r.body.id)).body;
+assert.equal(typeCopy.visibility,'private');assert.equal(typeCopy.type,'tasks');assert.notEqual(typeCopy.id,typeTreeId);
+assert.deepEqual(typeCopy.nodes,quizTypeTree.nodes);assert.deepEqual(typeCopy.propertyDefinitions,quizTypeTree.propertyDefinitions);
+assert.deepEqual(sqlite.prepare('SELECT * FROM trees WHERE id=?').get(typeTreeId),sourceBeforeTypeCopy,'new type copy does not update original data, version or sharing');
 const ownType=(await request(space,'POST',{action:'type',name:'Custom type',semantics:'knowledge'},upgradedUser)).body.id;
 assert.equal((await convert(ownType,4)).status,200);
 const sharedTypeTree=(await request(trees,'POST',{name:'Public type source',type:hiddenType,nodes:[]},user2)).body.id;
@@ -494,7 +790,7 @@ const hasNames = async () => {
 };
 await hasNames();
 const translatedOwnerId = (await request(space,'GET',null,nameOwner)).body.user.id;
-assert.equal((await request(prefs,'POST',{action:'reset',owner:translatedOwnerId},nameOwner)).status,200);
+assert.equal((await request(prefs,'POST',{action:'reset',owner:translatedOwnerId,selection:preferenceResetItems},nameOwner)).status,200);
 await hasNames();
 assert.equal(Object.keys((await request(prefs,'GET',null,nameOwner)).body.values).some(key=>key.startsWith('library-name:')), false);
 assert.equal((await request(trees,'POST',{name:'Bad',type:'content',nameVariants:{de:'x'.repeat(201)}},nameOwner)).status,400);
@@ -620,7 +916,20 @@ console.log('PASS library archive: ownership, stale guard, folder inheritance, r
  assert.equal(made.status,201);
  const treeId=made.body.id;
  const query='?treeId='+treeId;
- const grant=(id,role)=>request(permissions,'PUT',{treeId,userId:id,role},namedUser);
+ // Legacy account-bound grants are represented only as migrated groups.
+ // This fixture tests the historical candidate visibility and task semantics,
+ // while legacy-grants-in-groups.test exercises the actual cutover and retired PUT.
+ const grant=async(id,role)=>{
+  const prior=sqlite.prepare("SELECT group_id FROM permission_legacy_origin WHERE tree_id=? AND kind='id' AND subject=?").get(treeId,id);
+  if(role===null){if(prior)sqlite.prepare('DELETE FROM permission_groups WHERE id=?').run(prior.group_id);return {status:200};}
+  if(prior){sqlite.prepare('UPDATE permission_group_trees SET whole_role=? WHERE group_id=?').run(role,prior.group_id);return {status:200};}
+  const group='legacy:'+crypto.randomUUID().replaceAll('-','');
+  sqlite.prepare("INSERT INTO permission_groups(id,owner_id,name) VALUES (?,?,'Migrated fixture')").run(group,ownerId);
+  sqlite.prepare("INSERT INTO permission_group_bound_members VALUES (?,?)").run(group,id);
+  sqlite.prepare("INSERT INTO permission_group_trees(group_id,tree_id,whole_role,scope_mode) VALUES (?,?,?,'whole')").run(group,treeId,role);
+  sqlite.prepare("INSERT INTO permission_legacy_origin VALUES (?,?,'id',?,?)").run(group,treeId,id,Date.now());
+  return {status:200};
+ };
  assert.equal((await request(tasks,'GET',null,reader.cookie,query)).status,404);
  assert.equal((await grant(readerId,'read')).status,200);
  assert.equal((await grant(editorId,'propose')).status,200);
@@ -635,6 +944,12 @@ console.log('PASS library archive: ownership, stale guard, folder inheritance, r
  assert.equal(given.metaPermissionGiven.length,2);
  const inbound=(await request(meta,'GET',null,reader.cookie)).body.nodes.find(n=>n.id==='shared:'+treeId);
  assert.equal(inbound.metaPermissionReceived[0].role,'read');
+ assert.equal(inbound.metaNodeCount,1,'authorized shared tree count includes its content');
+ assert.equal(given.metaNodeCount,1);
+ assert.equal(inbound.metaSummary.metaTreeId,treeId);
+ assert.equal(inbound.metaSummary.metaItemCount,1);
+ assert.equal(inbound.metaSummary.metaTaskStageCount,4);
+ assert.ok(!JSON.stringify(inbound.metaSummary).includes('@example.test'));
  assert.equal((await request(meta,'GET',null,admin)).body.nodes.some(n=>n.id==='shared:'+treeId),false);
 
  const set=(action,cookie,fields={})=>request(tasks,'POST',{action,treeId,nodeId:'work',...fields},cookie);
@@ -671,4 +986,62 @@ console.log('PASS library archive: ownership, stale guard, folder inheritance, r
  const publicTree=(await request(trees,'GET',null,reader.cookie,'?id='+treeId)).body;
  assert.notEqual((await request(trees,'PUT',{...publicTree,nodes:[]},reader.cookie)).status,200);
  console.log('PASS individual permission columns; any authenticated tree reader can assign to eligible editors and both parties are notified');
+}
+
+// Public link metadata does not grant account access or perform arbitrary
+// server-side URL requests. Confirm the authenticated endpoint has no write
+// side effects even when a caller supplies a private network URL.
+{
+ const external=await import("../app/api/external-sources/route.ts");
+ const fixture=await request(auth,"POST",{action:"register",email:"external-link-test@example.test",password:"external-link-test-password",displayName:"External links"});
+ assert.equal(fixture.status,200);
+ const post=(body,cookie=fixture.cookie)=>request(external,"POST",body,cookie);
+ const original=globalThis.fetch;
+ let calls=0;
+ try{
+  globalThis.fetch=async(url,options)=>{
+   calls++;assert.equal(new URL(url).hostname,"www.youtube.com");assert.equal(options.redirect,"error");
+   return Response.json({title:"Fixture title",author_name:"Fixture channel"});
+  };
+  assert.equal((await post({urls:["https://youtu.be/abcdefghijk"]},"")).status,401);
+  assert.equal((await post({urls:["https://youtu.be/abcdefghijk"]})).status,503);
+  assert.equal(calls,0);
+  // Synthetic ready-state test only; production stays default-off.
+  globalThis.__env.PUBLIC_LINK_METADATA_COMPLIANCE_READY="true";
+  const unsafe=await post({urls:["https://127.0.0.1/admin","https://www.youtube.com.evil.example/watch?v=abcdefghijk"]});
+  assert.equal(unsafe.status,200);assert.equal(calls,0);
+  const valid=await post({urls:["https://youtu.be/abcdefghijk","https://www.youtube.com/watch?v=abcdefghijk"]});
+  assert.equal(valid.status,200);assert.equal(calls,1);assert.equal(valid.body.links.length,1);assert.equal(valid.body.links[0].title,"Fixture title");
+  assert.equal((await post({urls:["javascript:alert(1)"]})).status,400);
+  const wrongOrigin=await external.POST(new Request(base+"/api/external-sources",{method:"POST",headers:{"Content-Type":"application/json","Origin":"https://evil.example","Cookie":fixture.cookie},body:JSON.stringify({urls:["https://youtu.be/abcdefghijk"]})}));
+  assert.equal(wrongOrigin.status,400);assert.equal(calls,1);
+ }finally{globalThis.fetch=original;delete globalThis.__env.PUBLIC_LINK_METADATA_COMPLIANCE_READY;}
+ console.log("PASS external metadata authorization, default-off gate, fixed provider hosts and no redirect");
+}
+// Canonical source titles are owner identities, not folder or display aliases.
+{
+ const first=(await request(auth,'POST',{action:'register',email:'identity-a@example.test',password:'identity-test-password'})).cookie;
+ const second=(await request(auth,'POST',{action:'register',email:'identity-b@example.test',password:'identity-test-password'})).cookie;
+ const title='Eigentümer-Namensprobe';
+ const created=await request(trees,'POST',{name:title,type:'content',nodes:[]},first);
+ assert.equal(created.status,201);
+ const duplicate=await request(trees,'POST',{name:' EIGENTÜMER-NAMENSPROBE ',type:'content',nodes:[]},first);
+ assert.equal(duplicate.status,409);
+ assert.equal((await request(trees,'POST',{name:'EIGENTÜMER-NAMENSPROBE',type:'content',nodes:[]},second)).status,201);
+ const original=(await request(trees,'GET',null,first,'?id='+created.body.id)).body;
+ const renamed=await request(trees,'PUT',{...original,name:'Updated owner title'},first);
+ assert.equal(renamed.status,200);
+ assert.equal((await request(trees,'POST',{name:title,type:'content',nodes:[]},first)).status,201);
+ const owner=sqlite.prepare('SELECT owner FROM trees WHERE id=?').get(created.body.id).owner;
+ sqlite.prepare("INSERT INTO trees(id,owner,name,type,data,updated) VALUES('legacy-test-a',?,'Legacy duplicate','content','[]',0),('legacy-test-b',?,'LEGACY DUPLICATE','content','[]',0)").run(owner,owner);
+ assert.equal((await request(trees,'POST',{name:'legacy duplicate',type:'content',nodes:[]},first)).status,409);
+ const a=(await request(trees,'GET',null,first,'?id=legacy-test-a')).body;
+ assert.equal((await request(trees,'PUT',a,first)).status,200,'unchanged legacy duplicate remains repairable');
+ const b=(await request(trees,'GET',null,first,'?id=legacy-test-b')).body;
+ assert.equal((await request(trees,'PUT',{...b,name:'Legacy repaired'},first)).status,200);
+ assert.equal(sqlite.prepare("SELECT name FROM trees WHERE id='legacy-test-a'").get().name,'Legacy duplicate');
+ const race=await Promise.all([request(trees,'POST',{name:'Racing identity',type:'content',nodes:[]},first),request(trees,'POST',{name:'RACING IDENTITY',type:'content',nodes:[]},first)]);
+ assert.equal(race.filter(row=>row.status===201).length,1);
+ assert.equal(sqlite.prepare("SELECT count(*) n FROM trees WHERE owner=? AND name_key='racing identity'").get(owner).n,1);
+
 }

@@ -2,7 +2,7 @@
 import { defaultNodeLevels, levelIdFor, nodeLevelRules } from "../../../../domain/trees/node-levels";
 import { nodeLevelLabel } from "../../../../domain/trees/node-levels";
 import { useState, type FormEvent } from "react";
-import { isMetaTree } from "../../../../domain/meta/meta-tree";
+import { isMetaTree, validateMetaProperties } from "../../../../domain/meta/meta-tree";
 import {
   applicableDefinitions,
   validateRequiredPropertyChanges,
@@ -12,6 +12,7 @@ import { normalizeProperties } from "../../../../domain/properties/tree-properti
 import { applyBulkEdits } from "../../../../domain/trees/bulk-edits";
 import { detachedShortcutBoundary } from "../../../../domain/trees/branch-detach";
 import { planSelectedDeletion } from "../../../../domain/trees/delete-selection";
+import { normalizeRichText, type RichText } from "../../../../domain/trees/rich-text";
 import { nodeIndex, nodePath, type Node } from "../../../../domain/trees/model";
 import {
   addToSelectedNodes,
@@ -50,7 +51,6 @@ export function useBulkOperations({
     selected,
     scope,
     setSelected,
-    requestNodeReveal,
     setScope,
     tree,
     commit,
@@ -71,8 +71,7 @@ export function useBulkOperations({
     copyBranches,
     pasteBranches,
     clipboard,
-    setInspectorCollapsed,
-    setDesktopInspectorCollapsed,
+    openNodeOperation,
     recordViewChange,
     revealBranchMove,
     editNode,
@@ -97,7 +96,8 @@ export function useBulkOperations({
   const [newProperties, setNewProperties] = useState<Node["props"]>([]);
   const [renamePattern, setRenamePattern] = useState(false);
   const [values, setValues] = useState<BulkEditValues>({});
-  const [properties, setProperties] = useState<ReadonlyMap<string, string>>(new Map());
+  const [descriptionRichText, setDescriptionRichText] = useState<RichText>();
+  const [properties, setProperties] = useState<ReadonlyMap<string, string|string[]>>(new Map());
   const [attachment, setAttachment] = useState<File | null>(null);
   const [error, setError] = useState("");
   const meta = isMetaTree(tree);
@@ -109,10 +109,10 @@ export function useBulkOperations({
       level.id === "category"
         ? meta
           ? messages.folder
-          : messages.categoryFolder
+          : messages.category
         : meta
           ? messages.tree2
-          : messages.itemLeaf,
+          : messages.item,
     );
   const valid =
     session.tree === tree ||
@@ -123,6 +123,10 @@ export function useBulkOperations({
   const anchor = ids.get(anchorId);
   const selection = [...actionIds].map((id) => ids.get(id)).filter((node) => !!node);
   const roots = selectedBranchRoots(rows, actionIds);
+  const descriptionText = selection[0]?.description ?? "";
+  const descriptionDoc = normalizeRichText(selection[0]?.descriptionRichText, descriptionText);
+  const mixedDescription = selection.some(node => node.description !== descriptionText ||
+    JSON.stringify(normalizeRichText(node.descriptionRichText,node.description)) !== JSON.stringify(descriptionDoc));
   const selectedItems =
     values.kind !== undefined
       ? values.kind === "item"
@@ -131,7 +135,7 @@ export function useBulkOperations({
     values.kind !== undefined
       ? values.kind === "category"
       : selection.some((node) => node.kind === "category");
-  const fieldsetDisabled = !valid || busy || !actionIds.size || !canEdit;
+  const fieldsetDisabled = !valid || busy || !actionIds.size || !canEdit || (meta && selection.some(node=>node.id.startsWith("shared:")));
 
   const canAddChild =
     !!selection.length &&
@@ -163,12 +167,11 @@ export function useBulkOperations({
     setDeletion(null);
     setError("");
   }
-  function revealNodeInView(node: Node, next: Node[], scroll = false) {
+  function revealNodeInView(node: Node, next: Node[]) {
     const ancestors = nodePath(next, node.parentId).map((parent) => parent.id);
     setExpanded((prior) => new Set([...prior, ...ancestors]));
     if (view === "grid" || view === "slides") setScope(node.parentId);
     setSelected(node.id, false);
-    if (scroll && tree) requestNodeReveal({ treeId: tree.id, id: node.id });
   }
   function change(action: BulkAction) {
     if (fieldsetDisabled || !tree) return;
@@ -211,10 +214,7 @@ export function useBulkOperations({
       }
       if (action === "details") {
         if (selection.length === 1) {
-          revealNodeInView(selection[0], rows);
-          setInspectorCollapsed(false);
-          setDesktopInspectorCollapsed?.(false);
-          finish();
+          showNodeDetails(selection[0]);
         } else setScreen("details");
         return;
       }
@@ -301,7 +301,7 @@ export function useBulkOperations({
         { ...draft, color: activeType.color, props: newProperties },
         screen,
       );
-      if (!meta) {
+      {
         const [normalized] = normalizeProperties([result.added[0]], definitions, []);
         const missing = missingRequiredProperties(normalized, definitions);
         if (missing.length) {
@@ -334,7 +334,23 @@ export function useBulkOperations({
       ...(key === "kind" ? { levelId: undefined } : {}),
     }));
   }
+  function setDescription(text: string, doc?: RichText) {
+    setValues(prior => ({...prior,description:text}));
+    setDescriptionRichText(normalizeRichText(doc,text));
+  }
   function toggle(key: string, initial = "") {
+    if (key === "description") {
+      const enable = values.description === undefined;
+      // Do not seed an arbitrary selected row's formatting when values differ.
+      setDescriptionRichText(enable && !mixedDescription ? descriptionDoc : undefined);
+      setValues(prior => {
+        const next={...prior};
+        if(enable) next.description = mixedDescription ? "" : descriptionText;
+        else delete next.description;
+        return next;
+      });
+      return;
+    }
     setValues((prior) => {
       if (prior[key] === undefined) return { ...prior, [key]: initial };
       const next = { ...prior };
@@ -348,7 +364,7 @@ export function useBulkOperations({
     if (kind) setValues((prior) => ({ ...prior, kind, levelId: id }));
   }
 
-  function setPropertyValue(id: string, value: string | undefined) {
+  function setPropertyValue(id: string, value: string | string[] | undefined) {
     setProperties((previous) => {
       const next = new Map(previous);
       if (value === undefined) next.delete(id);
@@ -359,11 +375,12 @@ export function useBulkOperations({
 
   async function apply(event: FormEvent) {
     event.preventDefault();
-    if (!tree || !valid || !canEdit || busy || !actionIds.size) return;
+    if (!tree || fieldsetDisabled) return;
     setError("");
     try {
       const edits = buildBulkEditPatch({
         values,
+        descriptionRichText,
         renamePattern,
         properties,
         isQuiz: activeType?.semantics === "quiz",
@@ -374,13 +391,13 @@ export function useBulkOperations({
       if (!meta && values.kind !== undefined) edits.levelId = values.levelId ?? values.kind;
       const next = applyBulkEdits(tree, actionIds, edits, definitions, user?.role === "admin");
       // Validate before uploading a shared replacement file.
-      if (!meta)
-        validateRequiredPropertyChanges(
+      if (meta) validateMetaProperties(next,definitions,tree.nodes,tree.propertyDefinitions);
+      else validateRequiredPropertyChanges(
           normalizeProperties(next, definitions),
           tree.nodes,
           definitions,
         );
-      if (!meta && values.image === "replace") {
+      if (values.image === "replace") {
         if (!attachment) throw Error(messages.chooseAttachment);
         await run(async () => {
           try {
@@ -400,7 +417,7 @@ export function useBulkOperations({
           }
         });
       } else {
-        const removeAttachment = !meta && values.image === "remove";
+        const removeAttachment = values.image === "remove";
         if (
           commit(
             removeAttachment
@@ -466,10 +483,9 @@ export function useBulkOperations({
   }
 
   function showNodeDetails(node: Node) {
-    revealNodeInView(node, rows, true);
-    setInspectorCollapsed(false);
-    setDesktopInspectorCollapsed?.(false);
-    finish();
+    // Route to the actual information dialog, independent of the inspector's
+    // visibility (including fullscreen). Keep selection and view scope intact.
+    openNodeOperation(node.id, "details");
   }
 
   return {
@@ -508,7 +524,6 @@ export function useBulkOperations({
     back,
     finish,
     change,
-    addNode,
     openTree,
     depth,
     showNodeDetails,
@@ -526,6 +541,9 @@ export function useBulkOperations({
     addDefinitions,
     apply,
     set,
+    setDescription,
+    descriptionRichText,
+    mixedDescription,
     toggle,
     renamePattern,
     setRenamePattern,

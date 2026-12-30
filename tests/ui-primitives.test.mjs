@@ -43,6 +43,28 @@ for(const root of roots)root.walkDecls(d=>{for(const m of d.value.matchAll(/var\
 for(const f of [...sourceFiles('src/workspace'),...sourceFiles('src/features')].filter(f=>f.endsWith('.tsx')))assert(!/<dialog\b/.test(readFileSync(f,'utf8')),'Unshared dialog in '+f);
 const styles=readFileSync('src/shared/styles/primitives.css','utf8');assert(styles.includes('.dialog-body'));assert(styles.includes('overflow: auto'));assert(styles.includes('margin: 0'));assert(styles.includes('input[type="checkbox"]'));
 console.log('PASS shared UI: controlled/imperative dialog lifecycle, accessible heading, busy and mandatory dismissal protection, ref cleanup, native action semantics, shared tokens resolve, all dialogs use one shell');
+const {default:SearchField}=await import('../src/shared/ui/SearchField.tsx');
+for(const variant of ['library','workspace']){
+  let value='initial',focused=0;
+  const prefix=variant==='library'?'library-search':'workspace-search';
+  function SearchProbe(){const [query,setQuery]=React.useState(value);return React.createElement(SearchField,{value:query,onValueChange:v=>{value=v;setQuery(v)},label:'Search',clearLabel:'Clear search',controls:'results',variant,maxLength:20,type:'search',direction:'auto',preventSubmit:true});}
+  await act(async()=>{instance=create(React.createElement(SearchProbe),{createNodeMock:e=>e.type==='input'?{focus:()=>focused++}:null})});
+  const input=()=>instance.root.findByType('input');
+  const root=()=>instance.root.findByProps({className:variant==='library'?prefix:prefix+'-field'});
+  assert.equal(input().props['aria-controls'],'results');assert.equal(input().props.maxLength,20);assert.equal(input().props.dir,'auto');
+  assert.equal(root().props['data-has-value'],true);
+  const clear=()=>instance.root.findByProps({className:prefix+'-clear'});
+  assert.equal(clear().props['aria-label'],'Clear search');assert.equal(clear().props.type,'button');
+  let prevented=false;
+  input().props.onKeyDown({key:'Enter',nativeEvent:{isComposing:true},preventDefault:()=>{prevented=true}});assert.equal(prevented,false);
+  input().props.onKeyDown({key:'Enter',nativeEvent:{isComposing:false},preventDefault:()=>{prevented=true}});assert.equal(prevented,true);
+  await act(async()=>input().props.onChange({target:{value:'عربي'}}));assert.equal(value,'عربي');
+  await act(async()=>clear().props.onClick());assert.equal(value,'');assert.equal(focused,1);assert.equal(root().props['data-has-value'],false);
+  assert.equal(instance.root.findAllByProps({className:prefix+'-clear'}).length,0);
+  await act(async()=>instance.unmount());
+}
+console.log('PASS standard simple search: shared clear action, focus, accessible name/results relationship and IME-safe Enter');
+
 let currentTitle;
 function ParentReturnProbe(){const [title,setTitle]=React.useState('Child');currentTitle=title;return React.createElement(Dialog,{open:true,title,onCloseRequest:()=>setTitle('Parent')},'Content');}
 const beforeReturn=shown;
@@ -405,6 +427,25 @@ await act(async ()=>{decision=appPrompts.confirmAction('Open library?',false,{su
 controls=instance.root.findByProps({className:'confirmation-actions'}).findAllByType('button');
 await act(async ()=>controls[0].props.onClick());
 assert.equal(await decision,true);
+const {resetSelectionGroups}=await import('../src/features/preferences/reset-selection.ts');
+await act(async()=>{decision=appPrompts.chooseGroups('Choose settings',resetSelectionGroups(x=>x),{submitLabel:'Reset'});});
+const groupRows=instance.root.findAll(node=>node.type==='section'&&node.props['data-column-settings-group']);
+assert.equal(groupRows.length,5,'the same five collapsible settings groups');
+controls=instance.root.findByProps({className:'confirmation-actions'}).findAllByType('button');
+assert.equal(controls[0].props.disabled,true);
+const firstGroup=groupRows[0].findAllByType('input');
+await act(async()=>firstGroup[1].props.onChange({target:{checked:true}}));
+assert.equal(firstGroup[0].props['aria-checked'],'mixed');
+await act(async()=>firstGroup[0].props.onChange());
+assert(firstGroup.every(row=>row.props.checked));
+await act(async()=>firstGroup[2].props.onChange({target:{checked:false}}));
+assert.equal(firstGroup[0].props['aria-checked'],'mixed');
+await act(async()=>controls[0].props.onClick());
+assert.deepEqual((await decision).sort(),['device','locale']);
+await act(async()=>{decision=appPrompts.chooseGroups('Choose settings',resetSelectionGroups(x=>x));});
+controls=instance.root.findByProps({className:'confirmation-actions'}).findAllByType('button');
+await act(async()=>controls[1].props.onClick());
+assert.equal(await decision,null);
 await act(async ()=>instance.unmount());
 console.log('PASS unified confirmations: question, action then cancel, accessible tones, and no action on cancellation');
 

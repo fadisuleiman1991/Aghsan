@@ -24,6 +24,7 @@ export function useCanvasKeyboardNavigation() {
     setSlide,
     selected,
     setSelected,
+    markNavigation,
     scope,
     expanded,
     setExpanded,
@@ -31,6 +32,9 @@ export function useCanvasKeyboardNavigation() {
     favoritesOnly,
     flatShortcutView,
     shortcutMode,
+    projectedFilteredHierarchy,
+    filterContextIds,
+    setFilteredBranchesOpen,
     sortActive,
     searchActive,
     gridColumns,
@@ -126,6 +130,7 @@ export function useCanvasKeyboardNavigation() {
       const index =
         (slide + visibleKeyboardStep(key, direction) + levelNodes.length) % levelNodes.length;
       pending.current = { id: levelNodes[index].id, treeId: tree.id };
+      markNavigation?.();
       setSlide(index);
       return;
     }
@@ -142,12 +147,13 @@ export function useCanvasKeyboardNavigation() {
     if (all) {
       event.preventDefault();
       if (
-        event.repeat ||
-        hierarchyExpansionBlock(view, favoritesOnly || flatShortcutView, sortActive, searchActive)
+        event.repeat || (!projectedFilteredHierarchy &&
+        hierarchyExpansionBlock(view, favoritesOnly || flatShortcutView, sortActive, searchActive))
       )
         return;
       range.current = null;
       pending.current = null;
+      if(projectedFilteredHierarchy){setFilteredBranchesOpen?.(all==="expand");return;}
       if (all === "collapse" && id) {
         const root = visibleAfterCollapse(tree.nodes, id);
         // Keep keyboard focus usable when the focused child is about to disappear.
@@ -158,22 +164,25 @@ export function useCanvasKeyboardNavigation() {
       setExpanded(all === "expand" ? branchIds(tree.nodes) : new Set());
       return;
     }
-    const rows =
+    const fullRows =
       view === "tree"
         ? outlineRows.map((r) => r.node)
         : view === "table"
           ? visibleRows.map((r) => r.node)
           : levelNodes;
+    if(id&&filterContextIds?.has(id)&&!verticalRowKey&&!event.shiftKey)return;
+    const rows=fullRows.filter(node=>!filterContextIds?.has(node.id));
     const anchorIndex = rows.findIndex((node) => node.id === (id ?? selected));
     const index =
       view === "slides" ? Math.max(0, Math.min(slide, rows.length - 1)) : Math.max(0, anchorIndex);
     const anchor = rows[index];
     if (!anchor) return;
+    if(id&&filterContextIds?.has(id)&&(!arrow||event.shiftKey))return;
     if (key === "Enter") {
       event.preventDefault();
       range.current = null;
       if (canEdit) toggleMulti(anchor.id);
-      else setSelected(anchor.id);
+      else {if(anchor.id!==selected) markNavigation?.();setSelected(anchor.id);}
       return;
     }
     if (key === "F2" || key === "Delete") {
@@ -223,7 +232,7 @@ export function useCanvasKeyboardNavigation() {
     }
     const next = rows[nextIndex];
     if (!next || (next.id === anchor.id && anchorIndex >= 0)) return;
-    if (verticalRowKey) setSelected(next.id, false);
+    if (verticalRowKey) {markNavigation?.();setSelected(next.id, false);}
     if (event.shiftKey && canEdit) {
       const start =
         range.current?.area === area && range.current.last === anchor.id
@@ -240,10 +249,12 @@ export function useCanvasKeyboardNavigation() {
     }
     if (view === "slides") {
       later(next.id);
+      if(!event.shiftKey) markNavigation?.();
       setSlide(nextIndex);
     } else if (!focusNode(next.id)) {
       later(next.id);
-      if (nextIndex >= displayLimit) setDisplayLimit(Math.ceil((nextIndex + 1) / 200) * 200);
+      const actualIndex=fullRows.findIndex(node=>node.id===next.id);
+      if (actualIndex >= displayLimit) setDisplayLimit(Math.ceil((actualIndex + 1) / 200) * 200);
     }
   }
 

@@ -1,3 +1,4 @@
+import {foldSearchText} from "../filtering/search-text";
 import { messages } from "../../shared/i18n/translations";
 
 export type NameVariants = Record<string, string>;
@@ -59,8 +60,8 @@ export function libraryName(item: LibraryNameItem, language: string, fallback = 
 }
 
 export function matchesLibraryName(item: LibraryNameItem, language: string, search: string) {
-  const query = search.toLocaleLowerCase();
+  const query = foldSearchText(search);
   return [item.name, libraryName(item, language)].some((name) =>
-    name.toLocaleLowerCase().includes(query),
+    foldSearchText(name).includes(query),
   );
 }

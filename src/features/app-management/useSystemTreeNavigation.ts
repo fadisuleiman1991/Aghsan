@@ -2,9 +2,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import type { SystemTreeKind } from "./system-tree-model";
-import type { SystemTreeDestination } from "./system-tree-options";
+import { canOpenSystemTree, type SystemTreeDestination } from "./system-tree-options";
 
-type Navigate = (action: () => void) => void;
+type Navigate = (action: () => void, onCancel?: () => void) => void;
 
 /** Close the transient mobile library drawer before changing advanced workspace.
  * The desktop library collapse preference is separate and stays untouched.
@@ -18,7 +18,9 @@ export function openSystemTreeDestination(
   openMetaTree: () => void,
   setSystemTree: (kind: SystemTreeKind) => void,
   openProperties?: () => void,
+  canReadSource = false,
 ) {
+  if (!canOpenSystemTree(kind, canReadSource)) return;
   closeSidebar();
   closeModal();
   if (kind === current) return;
@@ -35,23 +37,32 @@ export function useSystemTreeNavigation(
 ) {
   const [leave, setLeave] = useState(false);
   const pendingNavigation = useRef<(() => void) | null>(null);
+  const pendingCancel = useRef<(() => void) | null>(null);
   const leaveFor = useCallback(
-    (action: () => void) => {
+    (action: () => void, onCancel?: () => void) => {
+      pendingCancel.current?.();
+      pendingNavigation.current = null;
+      pendingCancel.current = null;
       if (!dirty) {
         action();
         return;
       }
       pendingNavigation.current = action;
+      pendingCancel.current = onCancel ?? null;
       setLeave(true);
     },
     [dirty],
   );
   function cancelNavigation() {
     pendingNavigation.current = null;
+    const cancel = pendingCancel.current;
+    pendingCancel.current = null;
     setLeave(false);
+    cancel?.();
   }
   function finishNavigation() {
     const action = pendingNavigation.current;
+    pendingCancel.current = null;
     cancelNavigation();
     action?.();
   }

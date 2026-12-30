@@ -3,7 +3,8 @@ import {
   normalizeLocalizedName,
   type LocalizedLibraryName,
 } from "../library/localized-library-name";
-import { messages } from "../../shared/i18n/translations";
+import { newDuplicateLocalizedListName } from "./unique-list-name";
+import { dictionary, messages } from "../../shared/i18n/translations";
 
 /**
  * Stable IDs separate labels from their role. An ordered level at or after
@@ -28,10 +29,19 @@ export function validNodeLevelId(id: unknown): string {
     throw new Error(messages.invalidLevelId);
   return id;
 }
-export function normalizeNodeLevels(input: unknown): NodeLevel[] | undefined {
-  return input == null ? undefined : validateNodeLevels(input);
+export function nodeLevelNameConflict(levels: readonly NodeLevel[] = defaultNodeLevels, previous: readonly NodeLevel[] = defaultNodeLevels) {
+  const rows=(list:readonly NodeLevel[],dialog=false)=>list.map(level=>{
+    if (level.label?.trim() || ![categoryLevel,itemLevel].includes(level.id)) return {id:level.id,name:level.label??"",localizedName:level.localizedName};
+    const name=level.id===categoryLevel?(dialog?messages.categoryFolder:messages.category):(dialog?messages.itemLeaf:messages.item);
+    return {id:level.id,name,localizedName:{source:name,variants:dictionary[name]}};
+  });
+  return newDuplicateLocalizedListName(rows(levels),rows(previous))
+    ??newDuplicateLocalizedListName(rows(levels,true),rows(previous,true));
 }
-export function validateNodeLevels(input: unknown): NodeLevel[] {
+export function normalizeNodeLevels(input: unknown, previous?: readonly NodeLevel[] | true): NodeLevel[] | undefined {
+  return input == null ? undefined : validateNodeLevels(input,previous);
+}
+export function validateNodeLevels(input: unknown, previous?: readonly NodeLevel[] | true): NodeLevel[] {
   if (!Array.isArray(input) || input.length < 2 || input.length > 50)
     throw new Error(messages.invalidLevels);
   const ids = new Set<string>();
@@ -52,6 +62,8 @@ export function validateNodeLevels(input: unknown): NodeLevel[] {
   const category = levels.findIndex((row) => row.id === categoryLevel);
   const item = levels.findIndex((row) => row.id === itemLevel);
   if (category < 0 || item <= category) throw new Error(messages.invalidBaseOrder);
+  if(previous!==true && nodeLevelNameConflict(levels,previous))
+    throw Error(messages.duplicateNamedEntry);
   return levels;
 }
 
@@ -93,6 +105,21 @@ export function nodeLevelRules(levels: readonly NodeLevel[] = defaultNodeLevels)
   };
 }
 
+/** Shared single-edge validation, also used to preview a move on an
+ * already validated immutable tree. */
+export function validateRankedNodeParent(
+  rules: ReturnType<typeof nodeLevelRules>, node: RankedNode, parent: RankedNode | null | undefined,
+) {
+  const levelId = levelIdFor(node);
+  if (rules.role(levelId) !== node.kind) throw new Error(messages.invalidNodeLevel);
+  if (
+    (node.parentId !== null && !parent) ||
+    !rules.permits(parent ? levelIdFor(parent) : null, levelId)
+  ) {
+    throw new Error(messages.invalidParentLevel);
+  }
+}
+
 /** Run after the core tree validator (which checks missing parents and cycles).
  * Call on whole draft before replacing it, including reordered definitions. */
 export function validateRankedTree(
@@ -102,15 +129,7 @@ export function validateRankedTree(
   const rules = nodeLevelRules(levels);
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
   for (const node of nodes) {
-    const levelId = levelIdFor(node);
-    if (rules.role(levelId) !== node.kind) throw new Error(messages.invalidNodeLevel);
-    const parent = node.parentId === null ? null : nodesById.get(node.parentId);
-    if (
-      (node.parentId !== null && !parent) ||
-      !rules.permits(parent ? levelIdFor(parent) : null, levelId)
-    ) {
-      throw new Error(messages.invalidParentLevel);
-    }
+    validateRankedNodeParent(rules, node, node.parentId === null ? null : nodesById.get(node.parentId));
   }
 }
 

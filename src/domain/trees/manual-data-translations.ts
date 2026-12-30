@@ -1,6 +1,7 @@
+import {propertyValues} from "../properties/multiple-property-values";
 import { propertyApplies } from "../properties/property-applicability";
 import { messages } from "../../shared/i18n/translations";
-import { isTextPropertyType } from "../properties/property-types";
+import { isFreeTextPropertyValue } from "../properties/property-types";
 import type { PropertyDefinition } from "../properties/tree-properties";
 import type { Node, Property } from "./model";
 import { hasQuizOptions } from "./quiz";
@@ -12,6 +13,8 @@ export type TranslationField = {
   source: string;
   limit?: number;
   context?: string;
+  /** Allowed values are edited in one ordered multiline field, but persisted per source. */
+  optionGroup?: string;
 };
 export type SchemaTranslationField = TranslationField & { definitionId: string };
 export const isTranslatableText = (source: string) =>
@@ -53,6 +56,7 @@ export function nodeTranslationValue(
 export function nodeTranslationFields(
   node: Node,
   definitions: PropertyDefinition[],
+  includeBlankLocalized = false,
 ): TranslationField[] {
   const fields: TranslationField[] = [];
   const add = (key: string, label: string, source: string, limit = 10000) => {
@@ -82,8 +86,18 @@ export function nodeTranslationFields(
       const field = props.find((p) => p.id === def.id) ?? props.find((p) => p.name === def.name);
       const label = path ? path + " / " + def.name : def.name;
       if (!field) continue;
-      if (isTextPropertyType(def.type) && !def.readOnly && def.defaultMode !== "expression")
-        add("property." + def.id, label, field.value);
+      if (!def.readOnly&&def.defaultMode!=="expression") {
+        const values=propertyValues(field);
+        // Translation-only fields deliberately have an empty source in their
+        // original language. A manual editor can address them by property ID;
+        // source-based automatic translation/audits keep excluding empties.
+        if(includeBlankLocalized && def.translatable && !def.multiple &&
+           !field.value.trim() && isFreeTextPropertyValue(def,field.value))
+          fields.push({key:"property."+def.id,label,source:"",limit:10000});
+        for(const [index,value] of values.entries())if(isFreeTextPropertyValue(def,value))
+          add(index===0?"property."+def.id:"propertyValue."+JSON.stringify([def.id,index]),
+            values.length>1?label+" ("+(index+1)+")":label,value);
+      }
       if (def.children?.length) visit(field.children, def.children, label);
     }
   };
@@ -102,8 +116,10 @@ export function updateNodeTranslation(
   function visit(props: Property[]): Property[] {
     return props.map((property) => {
       const translations = { ...property.translations };
-      if (property.id === propertyId && property.value.trim() === source.trim())
-        delete translations[language];
+      if (property.id === propertyId && property.value.trim() === source.trim()) {
+        if (!source.trim() && text.trim()) translations[language] = text.trim();
+        else delete translations[language];
+      }
       return {
         ...property,
         translations: Object.keys(translations).length ? translations : undefined,
@@ -111,7 +127,7 @@ export function updateNodeTranslation(
       };
     });
   }
-  const dataTranslations = updateTranslation(node.dataTranslations, source, language, text);
+  const dataTranslations = source.trim() ? updateTranslation(node.dataTranslations, source, language, text) : node.dataTranslations;
   return { ...node, props: propertyId ? visit(node.props) : node.props, dataTranslations };
 }
 export function definitionTranslationFields(
@@ -135,14 +151,14 @@ export function definitionTranslationFields(
     const fields = [
       field("name", messages.name, definition.name, 200),
       ...definition.options.map((value, i) =>
-        field("option." + i, messages.allowedValues, value, 200),
+        ({ ...field("option." + i, messages.allowedValues, value, 200), optionGroup: definition.id, context: prefix }),
       ),
-      ...(isTextPropertyType(definition.type) &&
+      ...(isFreeTextPropertyValue(definition,definition.defaultValue || "") &&
       definition.defaultMode === "constant" &&
       definition.defaultValue
         ? [field("default", messages.defaultFill, definition.defaultValue, 10000)]
         : []),
-    ].filter((f) => isTranslatableText(f.source));
+    ].filter((f) => "optionGroup" in f ? !!f.source.trim() : isTranslatableText(f.source));
     return [...fields, ...definitionTranslationFields(definition.children, prefix)];
   });
 }

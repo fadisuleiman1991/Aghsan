@@ -1,3 +1,4 @@
+import { termsRequired } from "../../infrastructure/cloudflare/moderation-safety";
 import { user, canWrite, fail, reply, safe } from "../../infrastructure/cloudflare/server";
 import {
   backupSummary,
@@ -26,8 +27,10 @@ export async function POST(r: Request) {
       const { tree } = await inspectTreeBackup(b.backupId, b.treeId);
       return reply({ name: tree.name, nodes: tree.nodes.length });
     }
-    if (b.action === "restore" && b.confirm === "RESTORE PRIVATE COPY")
+    if (b.action === "restore" && b.confirm === "RESTORE PRIVATE COPY") {
+      const terms=await termsRequired(u!.id);if(terms)return terms;
       return reply(await restoreTree(b.backupId, b.treeId, u!.id));
+    }
     return fail("Choose a backup action");
   } catch (e) {
     return fail(e instanceof Error ? e.message : "Backup operation failed");

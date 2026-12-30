@@ -1,4 +1,6 @@
 "use client";
+import { ContextHelpButton } from "../../../../workspace/components/DialogHelp";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, ChevronLeft, ChevronRight, Send } from "lucide-react";
 import type { Node } from "../../../../domain/trees/model";
@@ -191,6 +193,7 @@ export default function QuizExam({
     <Dialog
       className={footer ? "modal quiz-exam-active" : "modal"}
       title={$tr(messages.quizExam)}
+      headingActions={!attempt&&!result?<ContextHelpButton topic="quizSetup"/>:undefined}
       open={open}
       onCloseRequest={onClose}
       footer={footer}
@@ -352,9 +355,8 @@ export default function QuizExam({
             begin();
           }}
         >
-          <label>
-            {$tr(messages.quizExamCount)}
-            <input
+          <CompactField label={$tr(messages.quizExamCount)}>
+              <input
               type="number"
               min={1}
               max={pool.length}
@@ -363,10 +365,9 @@ export default function QuizExam({
               value={count ?? defaultCount}
               onChange={(event) => { setStaged(false); setCount(event.target.value); }}
             />
-          </label>
-          <label>
-            {$tr(messages.quizExamTotalPoints)}
-            <input
+          </CompactField>
+          <CompactField label={$tr(messages.quizExamTotalPoints)}>
+              <input
               type="number"
               data-exam-total-points=""
               min={0}
@@ -378,7 +379,7 @@ export default function QuizExam({
                 setTotal(event.currentTarget.value);
               }}
             />
-          </label>
+          </CompactField>
           <label>
             {$tr(messages.quizExamPassMode)}
             <select
@@ -393,8 +394,7 @@ export default function QuizExam({
             </select>
           </label>
           {selectedMode === "points" ? (
-            <label>
-              {$tr(messages.quizExamMinimumPoints)}
+            <CompactField label={$tr(messages.quizExamMinimumPoints)}>
               <input
                 type="number"
                 min={0}
@@ -404,10 +404,9 @@ export default function QuizExam({
                 value={pointMinimum}
                 onChange={(event) => { setStaged(false); setPoints(event.target.value); }}
               />
-            </label>
+            </CompactField>
           ) : (
-            <label>
-              {$tr(messages.quizExamMinimum)}
+            <CompactField label={$tr(messages.quizExamMinimum)}>
               <input
                 type="number"
                 min={0}
@@ -417,7 +416,7 @@ export default function QuizExam({
                 value={percentMinimum}
                 onChange={(event) => { setStaged(false); setPercent(event.target.value); }}
               />
-            </label>
+            </CompactField>
           )}
           {!valid && <p className="form-error" role="status">{$tr(messages.quizExamPlanInvalid)}</p>}
           <div className="inline quiz-exam-actions">

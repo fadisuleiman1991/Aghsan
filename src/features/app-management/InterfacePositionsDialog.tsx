@@ -1,4 +1,5 @@
 "use client";
+import { ContextHelpButton } from "../../workspace/components/DialogHelp";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { ArrowDown, ArrowUp, Check, RotateCcw } from "lucide-react";
 import Dialog from "../../shared/ui/Dialog";
@@ -149,6 +150,7 @@ export default function InterfacePositionsDialog({
     <Dialog
       open
       title={t(m.systemEditPositions)}
+      headingActions={<ContextHelpButton topic="layoutPositions" title={t(m.systemEditPositions)}/>}
       onCloseRequest={onClose}
       className="modal wide interface-positions-dialog"
     >
@@ -169,7 +171,6 @@ export default function InterfacePositionsDialog({
             <option value="compact">{t(m.manageCompact)}</option>
           </FieldMenu>
         </label>
-        <p className="action-hint">{t(m.systemLayoutHint)}</p>
         <div className="interface-position-grid">{allGroups(draft, setDraft, t)}</div>
         <div className="interface-position-actions">
           <ActionButton

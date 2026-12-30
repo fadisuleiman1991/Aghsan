@@ -1,16 +1,22 @@
 "use client";
+import { ContextHelpButton, DialogHelpContent } from "../../../../workspace/components/DialogHelp";
+import type { ObservedFreeChoice } from "../../../../domain/filtering/mixed-choice-values";
+import { isChoiceFilter } from "../../../../domain/filtering/filtering";
 import { messages } from "../../../../shared/i18n/translations";
-import Dialog, { DialogAdvanced, DialogAdvancedToggle } from "../../../../shared/ui/Dialog";
-import { useRef } from "react";
-import { Ban, Check } from "lucide-react";
-import { allowedOperators, filterActive } from "../../../../domain/filtering/filtering";
+import Dialog, { DialogAdvanced, DialogAdvancedToggle, suspendCallerDialog } from "../../../../shared/ui/Dialog";
+import { useRef, useState } from "react";
+import { Ban, Check, Info } from "lucide-react";
+import { allowedOperators, filterActive, isPresenceOperator } from "../../../../domain/filtering/filtering";
 import type {
   FilterOperator,
   FilterRule,
   FilterType,
 } from "../../../../domain/filtering/filtering";
 import { usePreferences } from "../../../preferences/preferences";
+import { useDialogChild } from "../../../../shared/ui/hooks/useDialogChild";
 import { FilterValueInput } from "../toolbar/FilterControl";
+import FilterPresenceChoices from "../toolbar/FilterPresenceChoices";
+import RegexFilterGuide from "./RegexFilterGuide";
 
 const operators: Record<FilterOperator, [string, string]> = {
   contains: ["∋", messages.contains],
@@ -19,11 +25,12 @@ const operators: Record<FilterOperator, [string, string]> = {
   endsWith: ["…$", messages.endsWith],
   wholeWord: ["[w]", messages.wholeWord],
   regex: [".*", messages.regularExpression],
+  range: ["↔", messages.filterRangeInclusive],
   gt: [">", messages.greaterThan],
   gte: ["≥", messages.greaterThanOrEqualTo],
   lt: ["<", messages.lessThan],
   lte: ["≤", messages.lessThanOrEqualTo],
-  empty: ["∅", messages.noValue],
+  empty: ["∅", messages.filterHasNoValue],
   notEmpty: ["≠∅", messages.hasAValue],
 };
 
@@ -33,26 +40,43 @@ export default function ColumnFilterOptions({
   label,
   options,
   optionLabels,
+  freeChoices,
   onChange,
   children,
   focusPartner = false,
   advancedContent,
   advancedActive = false,
+  replacementContent,
+  modeIndicator,
+  searchHelp=false,
 }: {
   focusPartner?: boolean;
+  modeIndicator?:{label:string;symbol:string};
+  searchHelp?:boolean;
   advancedContent?: React.ReactNode;
   advancedActive?: boolean;
+  replacementContent?: (close:()=>void)=>React.ReactNode;
   children?: React.ReactNode;
   rule: FilterRule;
   type: FilterType;
   label: string;
   options: string[];
   optionLabels?: Record<string, string>;
+  freeChoices?: () => readonly ObservedFreeChoice[];
   onChange: (rule: FilterRule) => void;
 }) {
   const { t: $tr } = usePreferences();
   const dialog = useRef<HTMLDialogElement>(null);
-  const textType = type !== "number" && type !== "select";
+  const [childOpen, setChildOpen] = useState(false);
+  const child = useDialogChild(childOpen);
+  const [helpOpen,setHelpOpen]=useState(false);
+  const resumeFilter=useRef<(()=>void)|undefined>(undefined);
+  function closeHelp() {
+    resumeFilter.current?.();
+    resumeFilter.current=undefined;
+    setHelpOpen(false);
+  }
+  const textType = type !== "number" && !isChoiceFilter(type);
   const modeName = $tr(
     rule.exclude ? messages.excludeMatchingValues : messages.includeMatchingValues,
   );
@@ -63,6 +87,7 @@ export default function ColumnFilterOptions({
     modeName,
     ...(textType ? [rule.caseSensitive ? caseName : $tr(messages.caseInsensitive)] : []),
     ...(advancedActive ? [$tr(messages.logicFilterActive)] : []),
+    ...(modeIndicator?[modeIndicator.label]:[]),
   ].join(" · ");
   const ModeIcon = rule.exclude ? Ban : Check;
   return (
@@ -70,24 +95,27 @@ export default function ColumnFilterOptions({
       <button
         type="button"
         className={
-          "column-filter-options" + (filterActive(rule) || advancedActive ? " active" : "")
+          "column-filter-options" + (filterActive(rule) || advancedActive || modeIndicator ? " active" : "")
         }
         data-focus-pair-options={focusPartner ? "" : undefined}
         aria-label={summary}
         title={summary}
         aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => child.nested ? setChildOpen(true) : dialog.current?.showModal()}
       >
-        <span dir="ltr">{operators[rule.operator][0]}</span>
+        <span dir="ltr">{modeIndicator?.symbol??operators[rule.operator][0]}</span>
         <ModeIcon size={13} />
         {textType && <span dir="ltr">{rule.caseSensitive ? "Aa" : "aa"}</span>}
       </button>
-      <Dialog
+      {child.render(<><Dialog
+        open={child.nested ? childOpen && child.active : undefined}
+        onCloseRequest={child.nested ? () => setChildOpen(false) : undefined}
         expandable={!!advancedContent}
         ref={dialog}
         className="bulk-dialog column-filter-dialog"
         aria-label={$tr(messages.filterOptions) + " " + label}
         title={$tr(messages.filterOptions) + " · " + label}
+        headingActions={rule.operator!=="regex"?<ContextHelpButton topic={searchHelp?"globalSearch":"columnFilter"} title={$tr(messages.filterOptions)+" · "+label}/>:undefined}
       >
         {children}
         <label>
@@ -97,15 +125,16 @@ export default function ColumnFilterOptions({
             type={type}
             options={options}
             optionLabels={optionLabels}
+            freeChoices={freeChoices}
             label={$tr(messages.filter) + label}
             onChange={onChange}
           />
         </label>
-        {type !== "select" && (
+        {!isChoiceFilter(type) && (
           <fieldset className="filter-symbol-group">
             <legend>{$tr(messages.comparison)}</legend>
             <div className="filter-symbols">
-              {allowedOperators(type).map((operator) => (
+              {allowedOperators(type).filter(operator=>!isPresenceOperator(operator)).map((operator) => (
                 <button
                   key={operator}
                   type="button"
@@ -113,15 +142,35 @@ export default function ColumnFilterOptions({
                   aria-label={$tr(operators[operator][1])}
                   title={$tr(operators[operator][1])}
                   aria-pressed={rule.operator === operator}
-                  onClick={() => onChange({ ...rule, operator })}
+                  onClick={() => onChange({
+                    ...rule,
+                    operator,
+                    ...(operator === "range" && (rule.operator === "lt" || rule.operator === "lte")
+                      ? { value: "", upperValue: rule.value }
+                      : operator !== "range" ? { upperValue: undefined } : {}),
+                  })}
                 >
                   {operators[operator][0]}
                 </button>
               ))}
             </div>
+            <div className="filter-comparison-label">
+              <small className="filter-comparison-meaning" aria-live="polite">{$tr(operators[rule.operator][1])}</small>
+              {rule.operator === "regex" && (
+                <button type="button" className="icon-button regex-help-trigger" aria-label={$tr(messages.regexGuideTitle)}
+                  title={$tr(messages.regexGuideTitle)} aria-haspopup="dialog" aria-expanded={helpOpen}
+                  onClick={event=>{
+                    resumeFilter.current=suspendCallerDialog(event.currentTarget.ownerDocument,event.currentTarget);
+                    setHelpOpen(true);
+                  }}>
+                  <Info size={16} aria-hidden="true"/>
+                </button>
+              )}
+            </div>
           </fieldset>
         )}
-        {type !== "select" && (
+        <FilterPresenceChoices rule={rule} type={type} onChange={onChange}/>
+        {!isChoiceFilter(type) && (
           <fieldset className="filter-symbol-group">
             <legend>{$tr(messages.matchMode)}</legend>
             <div className="filter-symbols">
@@ -145,15 +194,6 @@ export default function ColumnFilterOptions({
               </button>
             </div>
           </fieldset>
-        )}
-        {type !== "select" && (
-          <p className="filter-current-selection">
-            {$tr(operators[rule.operator][1])} · {modeName}
-            {textType && rule.caseSensitive ? " · " + caseName : ""}
-          </p>
-        )}
-        {rule.operator === "regex" && (
-          <p className="action-hint">{$tr(messages.patternExampleJavaPython)}</p>
         )}
         {textType && (
           <fieldset className="filter-symbol-group">
@@ -182,6 +222,7 @@ export default function ColumnFilterOptions({
             </div>
           </fieldset>
         )}
+        {replacementContent?.(()=>{if(child.nested)setChildOpen(false);else dialog.current?.close();})}
         {advancedContent && (
           <>
             <DialogAdvancedToggle />
@@ -189,6 +230,10 @@ export default function ColumnFilterOptions({
           </>
         )}
       </Dialog>
+      {helpOpen&&<Dialog open title={$tr(messages.regexGuideTitle)} className="modal regex-guide-dialog" onCloseRequest={closeHelp}>
+        <DialogHelpContent topic={searchHelp?"globalSearch":"columnFilter"}/>
+        <RegexFilterGuide/>
+      </Dialog>}</>)}
     </>
   );
 }

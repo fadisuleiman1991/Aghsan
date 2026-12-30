@@ -19,9 +19,10 @@ export default function PrivacyPage() {
           <a href="#en">{languageNames.en}</a>
           <a href="#de">{languageNames.de}</a>
           <a href="/delete-account">{legalCopy.privacyDeletionNav}</a>
+          <a href="/terms">{legalCopy.termsLink}</a>
         </nav>
         {sections.map((s) => (
-          <section key={s.id} id={s.id} lang={s.lang} style={{ paddingBlock: 24 }}>
+          <section key={s.id} id={s.id} lang={s.lang} dir={s.lang === "ar" ? "rtl" : "ltr"} style={{ paddingBlock: 24 }}>
             <h1>{s.title}</h1>
             {s.items.map(([title, text]) => (
               <section key={title}>
@@ -29,6 +30,12 @@ export default function PrivacyPage() {
                 <p>{text}</p>
               </section>
             ))}
+            <ul>
+              <li><a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy (Limited Use)</a></li>
+              <li><a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a></li>
+              <li><a href="https://policies.google.com/privacy">Google Privacy Policy</a></li>
+              <li><a href="https://myaccount.google.com/permissions">Google Account permissions</a></li>
+            </ul>
             <a href="/delete-account">{legalCopy.privacyDeletionCta}</a>
           </section>
         ))}

@@ -23,6 +23,7 @@ const headerNodes: Partial<Record<string, HeaderControl>> = {
   "header-locale": "language",
   "header-theme": "theme",
   "header-help": "help",
+  "header-promo": "promo",
   "header-home": "home",
 };
 const groupNodes = new Map(desktopGroups.map((id) => ["group-" + id, id]));

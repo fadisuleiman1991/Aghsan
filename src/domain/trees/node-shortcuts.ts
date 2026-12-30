@@ -1,3 +1,4 @@
+import {foldSearchText as fold} from "../filtering/search-text";
 import { nodeIndex, type Node } from "./model";
 
 const linkIndex = new WeakMap<Node[], Map<string, Node[]>>();
@@ -16,7 +17,6 @@ export function shortcutsTo(nodes: Node[], id: string): readonly Node[] {
   return index.get(id) ?? [];
 }
 
-const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 export function searchShortcutNodes(
   nodes: readonly Node[],
   query: string,

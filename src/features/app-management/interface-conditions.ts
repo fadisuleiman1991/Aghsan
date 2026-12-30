@@ -50,7 +50,7 @@ const canUndo = rule("undo-ready", "لا توجد عملية جارية؛ الت
 const canRedo = rule("redo-ready", "لا توجد عملية جارية؛ التعديل مسموح وتوجد خطوة لاحقة، أو سجل الترتيب يسمح بالتقدم", "Not busy; editing permitted with a redo step, or layout history allows redo", "Nicht beschäftigt; Bearbeitungsrecht und Wiederholungsschritt oder Layoutverlauf erlaubt Wiederholen", [[commands,"!canEdit || busy || !future?.length"],[commands,"busy || !layoutHistory.canRedo"]]);
 const idle = rule("idle", "لا توجد عملية جارية", "No operation running", "Kein laufender Vorgang", [[treeActions,"disabled={busy}"]]);
 const appHeader = rule("header-configured", "موجود في إعدادات الرأس وغير مخفي", "Included in header configuration and not hidden", "In der Kopfzeilenkonfiguration enthalten und nicht ausgeblendet", [[header,'!interfaceItemHidden(config, "header-" + id, "desktop")']]);
-const helpHeader = rule("header-help", "مفعّل في إعدادات الرأس وخارج الأشجار الإدارية", "Configured in header and outside system trees", "In der Kopfzeile konfiguriert und außerhalb der Systembäume", [[header,'!system && id === "help"'],[header,'!interfaceItemHidden(config, "header-" + id, "desktop")']]);
+const helpHeader = rule("header-help", "مفعّل في إعدادات الرأس", "Configured in header", "In der Kopfzeile konfiguriert", [[header,'id === "help"'],[header,'!interfaceItemHidden(config, "header-" + id, "desktop")']]);
 const sidebarSurface = rule("sidebar-surface", "في المكتبة الجانبية عند ظهورها حسب حجم الشاشة وحالة فتحها", "In the sidebar library when visible for the viewport and drawer state", "In der Seitenbibliothek bei sichtbarer Bibliothek entsprechend Bildschirmbreite und Öffnungszustand", [[sidebar,'sidebar ? "mobile-open " : ""']]);
 const sidebarUser = rule("sidebar-signed-in", "المكتبة ظاهرة والمستخدم مسجل الدخول", "Sidebar shown and user signed in", "Seitenleiste sichtbar und Benutzer angemeldet", [[sidebar,"user"]]);
 const sidebarGuest = rule("sidebar-guest", "المكتبة ظاهرة والمستخدم غير مسجل الدخول", "Sidebar shown and user not signed in", "Seitenleiste sichtbar und Benutzer nicht angemeldet", [[sidebar,"user"]]);
@@ -59,8 +59,8 @@ const sidebarList = rule("sidebar-library-list", "المكتبة ظاهرة؛ ا
 const smartProtect = rule("account-guard", "يمكن الضغط؛ العملية تتحقق من تسجيل الدخول وصلاحية الحساب", "Clickable; operation checks sign-in and account eligibility", "Anklickbar; Aktion prüft Anmeldung und Kontoberechtigung", [[sidebar,"if (!protect()) return;"]]);
 const viewTabs = rule("configured-view-tab", "شريط العرض ظاهر والطريقة موجودة في إعداداته", "View bar shown and view included in configuration", "Ansichtsleiste sichtbar und Ansicht konfiguriert", [[tabs,"config.viewTabs.map"]]);
 const externalViews = rule("configured-view-tab-history", "شريط العرض ظاهر والطريقة مضبوطة؛ لا تعرض هذه الأيقونة في شريط سجل التعديل المصغّر", "View bar shown and configured; hidden from compact history bar", "Ansichtsleiste sichtbar und konfiguriert; in kompakter Verlaufsleiste ausgeblendet", [[tabs,'showHistory && (id === "grid" || id === "slides")']]);
-const selectionVisible = rule("selection-visible", "في أدوات التحديد، عند ملء الشاشة أو السماح بالتعديل دون التحرير المباشر", "In selection tools, in fullscreen or editing allowed outside direct entry", "In Auswahlwerkzeugen bei Vollbild oder Bearbeitungsrecht außerhalb Direkteingabe", [[canvas,'part !== "view" && (fullscreen || selectionEnabled)'],[canvas,'canEdit && !entry?.active && part !== "view"']]);
-const selectionEnabled = rule("selection-enabled", "التعديل مسموح ولا يوجد تعديل مباشر وتوجد عقد قابلة للتحديد", "Editing permitted, no direct entry and selectable nodes exist", "Bearbeitung erlaubt, keine Direkteingabe und auswählbare Knoten vorhanden", [[canvas,"!selectionEnabled || !available.length"]]);
+const selectionVisible = rule("selection-visible", "في أدوات التحديد، عند ملء الشاشة أو السماح بالتحديد دون التحرير المباشر", "In selection tools, in fullscreen or selection allowed outside direct entry", "In Auswahlwerkzeugen bei Vollbild oder Auswahlrecht außerhalb Direkteingabe", [[canvas,'part !== "view" && (fullscreen || selectionEnabled)'],[canvas,'canSelect && !entry?.active && part !== "view"']]);
+const selectionEnabled = rule("selection-enabled", "التحديد مسموح ولا يوجد تعديل مباشر وتوجد عقد قابلة للتحديد", "Selection permitted, no direct entry and selectable nodes exist", "Auswahl erlaubt, keine Direkteingabe und auswählbare Knoten vorhanden", [[canvas,"!selectionEnabled || !available.length"]]);
 const profileTool = (id: string, ar: string, en: string, de: string, evidence: Evidence) =>
   rule("toolbar-profile-"+id, ar, en, de, [[toolbar,'placedUtilities(config, size, "primary", true).filter(shows)'],[toolbar,'placedUtilities(config, size, "secondary", true).filter(shows)'],...evidence]);
 const favoritesVisible = profileTool("favorites","شجرة مفتوحة والمفضلة مفعلة في النمط والموضع وغير مخفية","Open tree; favorites allowed in profile and layout, not hidden","Baum geöffnet; Favoriten im Profil und Layout erlaubt, nicht ausgeblendet",[[toolbar,'tree && shows("favorites")']]);
@@ -70,7 +70,7 @@ const savedViewsVisible = profileTool("saved-views","طرق العرض المح�
 const resultsVisible = profileTool("results","شجرة مفتوحة من نوع الاختبارات أو المهام والنتائج مفعلة في النمط والموضع","Open quiz/task tree; results allowed in profile and layout","Geöffneter Test-/Aufgabenbaum; Ergebnisse im Profil und Layout erlaubt",[[toolbar,'tree && shows("results")'],[progress,"!state || (!state.quiz && !state.tasks)"]]);
 const examVisible = rule("toolbar-exam","شجرة اختبار مفتوحة وأداة النتائج ظاهرة","Open quiz tree and results tool shown","Geöffneter Testbaum und Ergebniswerkzeug sichtbar",[[progress,"!onClose && state.quiz"],[toolbar,'tree && shows("results")']]);
 const shortcutVisible = rule("shortcut-display-visible","شريط العرض ظاهر والنمط يسمح بالاختصارات والشجرة تدعم عرضها","View bar shown; profile allows shortcuts and tree supports display modes","Ansichtsleiste sichtbar; Profil erlaubt Verknüpfungen und Baum unterstützt Darstellungsmodi",[[toolbar,'shows("shortcuts") && canToggleNodeShortcuts']]);
-const directVisible = rule("direct-entry-visible","أدوات العرض ظاهرة؛ التحرير المباشر متاح، أو في ملء الشاشة يبقى الزر ظاهرًا","View tools shown; direct entry available, or kept visible in fullscreen","Ansichtswerkzeuge sichtbar; Direkteingabe verfügbar oder im Vollbild sichtbar gehalten",[[direct,"!keepVisible && !editor?.available"],[canvas,'<DirectEntryToggle keepVisible={fullscreen} />']]);
+const directVisible = rule("direct-entry-visible","أدوات العرض ظاهرة والتعديل المباشر مفعّل في النمط أو جارٍ بالفعل؛ عند ملء الشاشة قد يبقى الزر ظاهرًا","View tools shown; inline editing enabled in profile or already active; control may remain visible in fullscreen","Ansichtswerkzeuge sichtbar; Direkteingabe im Profil aktiviert oder bereits aktiv; im Vollbild ggf. sichtbar",[[direct,'!shows("inlineEditing")&&!editor?.active'],[direct,"!keepVisible && !editor?.available"],[canvas,'<DirectEntryToggle keepVisible={fullscreen} />']]);
 const directEnabled = rule("direct-entry-enabled","شجرة قابلة للتعديل ليست مكتبة إدارية وعرض شجري أو جدولي، دون انشغال أو قرار مستويات","Editable non-meta tree in outline/table, not busy or deciding levels","Bearbeitbarer Nicht-Metabaum in Baum-/Tabellenansicht, nicht beschäftigt oder bei Ebenenentscheidung",[[direct,'!!tree && canEdit && !isMetaTree(tree) && (view === "table" || view === "tree")'],[direct,"!editor?.available || !!editor.busy || editor.decidingGaps"]]);
 const formatVisible = rule("view-format-visible","أدوات العرض ظاهرة وإعداد التنسيق مفعّل في نمط الواجهة","View tools shown and formatting enabled in interface profile","Ansichtswerkzeuge sichtbar und Formatierung im Oberflächenprofil aktiviert",[[canvas,'showViewTools && shows("formatting")']]);
 const fullscreenAction = rule("fullscreen-more-open","قائمة العمليات الإضافية في وضع ملء الشاشة مفتوحة","Fullscreen more-actions popover open","Weitere Aktionen im Vollbild geöffnet",[[full,'screen === "actions"'],[full,"open"]]);
@@ -109,9 +109,25 @@ const local: Record<string, Conditions> = {};
 function add(ids: string[], visibility: InterfaceCondition, activation: InterfaceCondition) {
   for (const id of ids) local[id] = [visibility, activation];
 }
+const replaceSearchPath="src/features/tree-editor/components/toolbar/SearchControl.tsx";
+const replacePreviewPath="src/workspace/components/TextReplacementPreview.tsx";
+const replacementAvailable=rule("replacement-search-visible","بحث نصي دقيق (ليس ذكياً) وشجرة قابلة للتعديل خارج شجرة النظام","Precise text search (not smart) and editable non-system tree","Präzise Textsuche (nicht intelligent) und bearbeitbarer Nicht-Systembaum",[[replaceSearchPath,'!smart&&canTextReplace&&tree&&!tree.id.startsWith("system-")&&textScope']]);
+const replacementReady=rule("replacement-search-ready","عبارة بحث مباشرة ولا توجد عملية جارية","Literal positive search and not busy","Positiver literaler Suchausdruck und kein laufender Vorgang",[[replaceSearchPath,"busy||!canReplaceRule(rule)"]]);
+const replacementOpen=rule("replacement-preview-open","معاينة استبدال صالحة","Valid replacement preview","Gültige Ersetzungsvorschau",[[replacePreviewPath,"if(!textReplacement)return null;"]]);
+add(["operation-search-replace-preview"],replacementAvailable,replacementReady);
+add(["operation-search-replace-confirm"],replacementOpen,rule("replacement-preview-ready","لا توجد عملية جارية","Not busy","Kein laufender Vorgang",[[replacePreviewPath,"disabled={busy}"]]));
+add(["operation-search-replace-cancel"],replacementOpen,none);
 add(["header-locale"],appHeader,idle);
-add(["header-theme"],appHeader,none);
+add(["header-theme","header-promo"],appHeader,none);
 add(["header-help"],helpHeader,none);
+const infoPath="src/workspace/components/HelpDialog.tsx";
+add(["information-features","information-uses","information-help","information-download"],rule("information-menu-open","قائمة المعلومات مفتوحة","Information menu open","Informationsmenü geöffnet",[[infoPath,"open"],[infoPath,"informationChoices.map"]]),none);
+add(["operation-help-promo-open","operation-help-promo-overview"],rule("operation-invoked","مربع التنزيل مفتوح","Download dialog open","Download-Dialog geöffnet",[[infoPath,'case "helpDownload": return <DownloadContent/>;']]),none);
+add(["operation-help-promo-download","operation-help-promo-overview-download","operation-header-promo-download"],rule("operation-invoked","مشغّل الفيديو مفتوح","Video player open","Videoplayer geöffnet",[[infoPath,"<PromoDownloadLink filename={filename}/>"]]),rule("idle","لا يوجد تنزيل جارٍ","No download in progress","Kein laufender Download",[[infoPath,"if(busy)return;"]]));
+
+add(["operation-header-promo-next","operation-header-overview-next"],rule("operation-invoked","انتهى الفيديو الأول","First video ended","Erstes Video beendet",[[infoPath,'nextVariant&&ended']]),none);
+
+add(["fullscreen-tree-operations"],rule("fullscreen-tree-operations-visible","ملء الشاشة على الحاسوب مع عمليات الشجرة المتاحة","Desktop fullscreen with tree operations available","Desktop-Vollbild mit verfügbaren Baumaktionen",[[toolbar,"desktopFullscreenLayout && wideFullscreen"],[toolbar,"!readOnlySystem && !layoutHistory"]]),idle);
 add(["header-home"],appHeader,idle);
 add(["interface-sidebar","sidebar-home","sidebar-settings","sidebar-library"],sidebarSurface,none);
 add(["sidebar-library-list"],sidebarList,na);
@@ -121,9 +137,18 @@ const stemSidebarVisible = rule("sidebar-origin-visible",
   "Bibliothek nach Typ oder eingeklappte Seitenleiste bei aktivierter Verwaltung im Oberflächenprofil",
   [[sidebar,'shows("administration") ? onOpenSystemTree : undefined'],["src/features/library/hooks/useLibraryCatalogGroups.ts",'view === "type" && includeStemTrees']]);
 add(["sidebar-origin-trees"],stemSidebarVisible,na);
-add(systemTreeOptions.map(({id})=>"sidebar-origin-"+id),stemSidebarVisible,rule("sidebar-origin-idle",
+const stemSidebarCodeVisible = rule("sidebar-origin-code-visible",
+  "عرض أشجار الأصول مفعّل والحساب مدير فعّال",
+  "Foundation trees enabled with an active administrator account",
+  "Grundlagenbäume aktiviert bei aktivem Administratorkonto",
+  [...stemSidebarVisible.evidence, ["src/features/library/hooks/useLibraryCatalogGroups.ts", "visibleSystemTreeOptions(canAccessCodeTree(user), !!user && !user.must_change)"]]);
+const stemSidebarIdle=rule("sidebar-origin-idle",
   "لا توجد عملية جارية","No operation running","Kein laufender Vorgang",
-  [["src/features/library/components/LibrarySystemTrees.tsx","disabled={busy}"]]));
+  [["src/features/library/components/LibrarySystemTrees.tsx","disabled={busy}"]]);
+add(systemTreeOptions.filter(({id})=>id!=="code"&&id!=="users"&&id!=="permissions").map(({id})=>"sidebar-origin-"+id),stemSidebarVisible,stemSidebarIdle);
+add(["sidebar-origin-code","sidebar-origin-users"],stemSidebarCodeVisible,stemSidebarIdle);
+const stemSidebarPermissionsVisible=rule("sidebar-origin-permissions-visible","عرض أشجار الأصول مفعّل وحساب مستخدم فعّال","Foundation trees enabled with an active user account","Grundlagenbäume aktiviert bei aktivem Benutzerkonto",stemSidebarCodeVisible.evidence);
+add(["sidebar-origin-permissions"],stemSidebarPermissionsVisible,stemSidebarIdle);
 
 add(["sidebar-account","sidebar-logout"],sidebarUser,none);
 add(["sidebar-login"],sidebarGuest,none);
@@ -144,6 +169,8 @@ add(["utility-results"],resultsVisible,none);
 add(["operation-quiz-exam"],examVisible,none);
 add(["interface-shortcut-visibility"],shortcutVisible,none);
 add(["interface-direct-entry"],directVisible,directEnabled);
+add(["interface-card-expressions"],rule("card-expression-visible","عمليات الشجرة العادية مفتوحة وإدارة قوالب المحتوى مفعّلة في النمط","Ordinary tree operations open and content template management enabled in profile","Normale Baumoperationen geöffnet und Inhaltsvorlagenverwaltung im Profil aktiviert",[[ops,'modal === "treeOps"'],["src/features/tree-editor/components/toolbar/CardExpressionControl.tsx",'!shows("expressions")'],[ops,'!meta&&<CardExpressionControl scope="tree"/>']]),rule("card-expression-enabled","الشجرة مفتوحة ولا توجد عملية جارية","Tree open and not busy","Baum geöffnet und nicht beschäftigt",[["src/features/tree-editor/components/toolbar/CardExpressionControl.tsx",'disabled||busy||scope==="tree"&&!tree']]));
+add(["operation-general-rich-expressions"],rule("dialog-app-settings-open","إعدادات التطبيق العامة مفتوحة وإدارة قوالب المحتوى مفعّلة في النمط","General application settings open and content template management enabled in profile","Allgemeine Anwendungseinstellungen geöffnet und Inhaltsvorlagenverwaltung im Profil aktiviert",[["src/workspace/components/WorkspaceScreen.tsx",'modal === "applicationSettings"'],["src/features/tree-editor/components/toolbar/CardExpressionControl.tsx",'!shows("expressions")']]),rule("dialog-app-settings-ready","الإعدادات جاهزة ولا توجد عملية جارية","Settings ready and no operation is busy","Einstellungen bereit und keine laufende Operation",[["src/features/preferences/components/ApplicationSettings.tsx",'busy || !preferences.ready']]));
 add(["operation-view-format"],formatVisible,none);
 add(["fullscreen-filters"],fullscreenAction,none);
 add(["fullscreen-saved-views"],fullSaved,none);
@@ -156,16 +183,26 @@ add(["fullscreen-add"],fullAdd,canAdd);
 add(["fullscreen-save"],fullSave,canSave);
 add(["fullscreen-undo"],fullHistory,canUndo);
 add(["fullscreen-redo"],fullHistory,canRedo);
+const cardExtras="src/features/tree-editor/components/cards/CardOperationExtras.tsx";
+const bulkMenu="src/features/tree-editor/components/node-actions/BulkActions.tsx";
+add(["node-operations-favorite"],rule("node-operations-favorite-visible","قائمة العقدة مفتوحة؛ إجراء المفضلة متاح في سياق العقدة","Node menu open; favorite action available for the node","Knotenmenü geöffnet; Favoritenaktion für den Knoten verfügbar",[[cardExtras,"hasFavorite"]]),rule("node-operations-favorite-ready","المفضلة جاهزة","Favorites loaded","Favoriten geladen",[[cardExtras,"!favoritesReady"]]));
+add(["node-operations-movement"],rule("node-operations-movement-visible","قائمة عقدة مملوكة في ترتيب شجري أو جدولي متوافق","Owned node menu in compatible tree/table hierarchy","Menü eines eigenen Knotens in kompatibler Baum-/Tabellenhierarchie",[[bulkMenu,"anchor&&canMove"]]),rule("node-operations-movement-ready","لا توجد عملية جارية والنقل إلى المستوى متاح","Not busy and level movement available","Nicht beschäftigt und Ebenenverschiebung verfügbar",[["src/features/tree-editor/components/node-actions/BranchMovement.tsx","if (busy) return false;"]]));
 add(["tree-actions-rename","tree-actions-delete"],owner,none);
 add(["tree-actions-archive"],owner,idle);
 add(["tree-actions-copy","tree-actions-filtered-copy"],treeOps,normalTree);
 add(["tree-actions-paste"],pasteVisible,none);
 add(["tree-actions-import"],transferVisible,treeOpsOwnerEnabled);
 add(["tree-actions-export"],transferVisible,none);
+add(["tree-actions-library-tree-movement"],rule("tree-ops-library-tree-movement","عمليات شجرة متاحة في المكتبة وحساب فعّال","Tree operations for an available library tree and active user","Baumaktionen für verfügbaren Bibliotheksbaum und aktiven Benutzer",[[ops,"currentLibraryTreeMovementAvailable(w)"]]),idle);
+add(["tree-actions-node-operations"],treeOps,rule("tree-ops-current-node-ready","عقدة حالية أو تحديد، ولا توجد عملية جارية","Current node or selection, no busy operation","Aktueller Knoten oder Auswahl, keine laufende Operation",[[ops,"currentNodeOperations.disabled"]]));
+add(["tree-actions-share"],rule("tree-ops-share","الشجرة لها عنوان صالح وليست شجرة مكتبة","Tree has a valid address and is not the library tree","Baum hat eine gültige Adresse und ist kein Bibliotheksbaum",[[ops,"!meta&&validTreeAddressId(tree.id)"]]),idle);
+add(["tree-actions-export-current-view"],rule("tree-ops-current-view-export","عمليات الشجرة مفتوحة وتصدير العرض الحالي متاح","Tree operations open and current view export available","Baumaktionen geöffnet und Ansichtsexport verfügbar",[[ops,'modal === "treeOps"'],[ops,"onExportCurrentView&&directExport.available"]]),rule("current-view-export-enabled","لا توجد عملية جارية، والجدول يحوي أعمدة ظاهرة","Not busy; table has visible columns","Nicht beschäftigt; Tabelle hat sichtbare Spalten",[[ops,"directExport.disabled"]]));
+add(["tree-actions-duplicate-archive"],rule("tree-ops-duplicate-archive","شجرة مصادر خاصة ومملوكة وقابلة للتعديل وغير مؤرشفة","Owned editable private, non-archived source tree","Eigener bearbeitbarer privater, nicht archivierter Quellenbaum",[[ops,'shows("transfer")'],[ops,"owned&&canEdit&&!archived&&canArchiveDuplicateLinks(tree,user?.id)"]]),idle);
+add(["tree-actions-progressive-classification"],rule("tree-ops-progressive-classification","شجرة مصادر خاصة ومملوكة وقابلة للتعديل وغير مؤرشفة","Owned editable private, non-archived source tree","Eigener bearbeitbarer privater, nicht archivierter Quellenbaum",[[ops,'shows("transfer")'],[ops,"mayClassify&&!archived"]]),idle);
 add(["tree-actions-activity"],activityVisible,none);
 add(["tree-actions-permissions"],permissionsVisible,none);
 add(["tree-actions-properties"],schemaVisible,none);
-add(["header-system-properties"],rule("system-properties-visible","شجرة أصول أو شجرة المكتبة مفتوحة خارج شجرة الخصائص","Origin or library tree open outside its property workspace","Stammbaum oder Bibliotheksbaum außerhalb seines Eigenschaftsarbeitsbereichs geöffnet",[[treeActions,"advanced && !propertySource && openPropertyTree"]]),idle);
+add(["header-system-properties"],rule("system-properties-visible","شجرة أصول أو شجرة المكتبة مفتوحة خارج شجرة الخصائص","Foundation or library tree open outside its property workspace","Grundlagenbaum oder Bibliotheksbaum außerhalb seines Eigenschaftsarbeitsbereichs geöffnet",[[treeActions,"advanced && !propertySource && openPropertyTree"]]),idle);
 const propertySourceVisible = rule("property-source-visible","شجرة الخصائص مفتوحة","Property tree open","Eigenschaftsbaum geöffnet",[["src/workspace/components/WorkspaceHeader.tsx","propertySource"]]);
 add(["header-property-source","tree-actions-property-return","fullscreen-property-source"],propertySourceVisible,none);
 add(["tree-actions-levels","tree-actions-relations"],schemaEditVisible,none);
@@ -181,10 +218,16 @@ add(["operation-tree-types"],settingsSchema,rule("types-account-guard","يمكن
 add(["operation-system-trees"],settingsManage,none);
 const searchBar=rule("toolbar-search-visible","شريط البحث في مساحة العمل ظاهر حسب توزيع الشاشة","Workspace search bar shown according to screen layout","Arbeitsbereichsuche entsprechend Bildschirmaufteilung sichtbar",[[toolbar,"<SearchControl />"],[toolbar,"!desktop && <SearchControl />"]]);
 add(["toolbar-search","interface-filter-options"],searchBar,none);
-const infoButton=rule("dialog-header-control","مربع الحوار الأب مفتوح وزر المعلومات موجود في الرأس","Parent dialog open and information button in header","Übergeordneter Dialog geöffnet und Informationsschaltfläche in Kopfzeile",[["src/workspace/components/WorkspaceScreen.tsx","<TreeCreationInfo />"],["src/features/export/components/TransferInfo.tsx","dialog.current?.showModal()"]]);
-add(["operation-tree-creation-info","operation-import-info","operation-export-info"],infoButton,none);
+const infoButton=rule("dialog-header-control","مربع الحوار الأب مفتوح وزر المعلومات موجود في الرأس","Parent dialog open and information button in header","Übergeordneter Dialog geöffnet und Informationsschaltfläche in Kopfzeile",[["src/workspace/components/WorkspaceScreen.tsx","<TreeCreationInfo />"],["src/features/export/components/TransferInfo.tsx","disabled={busy}"]]);
+const headerInfoIdle=rule("dialog-info-idle","لا توجد عملية جارية","No operation running","Kein laufender Vorgang",[["src/features/export/components/TransferInfo.tsx","disabled={busy}"],["src/features/tree-editor/components/tree-settings/TreeCreationInfo.tsx","disabled={busy}"]]);
+add(["operation-tree-creation-info","operation-import-info","operation-export-info"],infoButton,headerInfoIdle);
+const accountInfoPath="src/features/accounts/components/AccountInformation.tsx";
+const informationIdle=rule("account-info-idle","لا توجد عملية جارية","No operation running","Kein laufender Vorgang",[[accountInfoPath,"disabled={busy}"]]);
+add(["operation-account-settings-info"],rule("account-info-visible","إعدادات الحساب مفتوحة وحساب فعّال وإعدادات غير معزولة","Account settings open, active account and non-isolated settings","Kontoeinstellungen geöffnet, aktives Konto und nicht isolierte Einstellungen",[["src/workspace/components/WorkspaceScreen.tsx",'<AccountInformation />'],[accountInfoPath,"!user || user.must_change || isolated"]]),informationIdle);
+add(["operation-community-info"],rule("community-info-visible","مربع الأشخاص والرسائل مفتوح وحساب فعّال","People and messages dialog open with active account","Dialog Personen und Nachrichten mit aktivem Konto geöffnet",[["src/workspace/components/WorkspaceScreen.tsx",'<CommunityInformation />'],[accountInfoPath,"!user || user.must_change"]]),informationIdle);
+
 add(["operation-full-details"],rule("node-details-visible","عقدة حالية أو عنصر يعرض تفاصيله في مساحة العمل","Current node or item with details available in workspace","Aktueller Knoten oder Element mit Details im Arbeitsbereich",[["src/features/tree-editor/components/TreeCanvas.tsx","openNodeDetails"]]),none);
-add(["interface-fullscreen"],rule("fullscreen-view-open","مساحة عرض الشجرة متاحة","Tree view area available","Baumansicht verfügbar",[["src/workspace/components/WorkspaceContent.tsx","<WorkspaceToolbar desktop={desktop} fullscreenControl={control} />"],["src/features/tree-editor/components/TreeFullscreen.tsx","toggleFullscreen"]]),none);
+add(["interface-fullscreen"],rule("fullscreen-view-open","مساحة عرض الشجرة متاحة","Tree view area available","Baumansicht verfügbar",[["src/workspace/components/WorkspaceContent.tsx","<WorkspaceToolbar desktop={desktop} fullscreenControl={control} leadingControl={leadingControl} wideFullscreen={wideFullscreen} />"],["src/features/tree-editor/components/TreeFullscreen.tsx","toggleFullscreen"]]),none);
 const nodeActions="src/features/tree-editor/components/node-actions/NodeActions.tsx";
 const systemWorkspace="src/features/app-management/SystemTreeWorkspace.tsx";
 const nodeOps="src/features/tree-editor/components/node-actions/NodeOperations.tsx";
@@ -192,6 +235,7 @@ const importDialog="src/features/import/components/ImportDialog.tsx";
 const authDialog="src/features/accounts/components/AuthenticationDialog.tsx";
 add(["toolbar-nodeMenu"],rule("node-actions-visible","عند عرض عمليات العقدة في العارض","When node action controls are shown in the view","Wenn Knotenaktionssteuerungen in der Ansicht sichtbar sind",[[nodeActions,"messages.nodeOperations"]]),
   rule("node-action-target","توجد عقدة للعملية","A node exists for the action","Ein Knoten für die Aktion ist vorhanden",[[nodeActions,"!n"]]));
+add(["node-operations-full-details"],rule("node-ops-details-visible","مربع عمليات عقدة موجودة مفتوح","The operations dialog for an existing node is open","Aktionsdialog eines vorhandenen Knotens ist geöffnet",[[nodeOps,"if (!tree || !node) return null;"],[nodeOps,"messages.fullDetails"]]),rule("node-ops-details-enabled","في قائمة التعديل: لا يوجد انشغال أو تغيير في جلسة التحديد؛ في قائمة القراءة متاح","In edit menu: idle with valid selected nodes; in read-only menu: available","Im Bearbeitungsmenü: nicht beschäftigt und gültige Knotenauswahl; im Lesemenü: verfügbar",[["src/features/tree-editor/components/node-actions/BulkActions.tsx","disabled={fieldsetDisabled}"],["src/features/tree-editor/components/node-actions/BulkActionMenu.tsx","disabled={disabled || unavailable}"]]));
 add(["operation-node-edit"],rule("node-edit-visible","عمليات العقدة مفتوحة والتعديل مسموح باستثناء عنصر مكتبة مشترك","Node operations open and editable, except shared library item","Knotenaktionen geöffnet und bearbeitbar, außer freigegebenem Bibliothekselement",[[nodeOps,'canEdit && !(isMetaTree(tree) && node.id.startsWith("shared:"))']]),none);
 add(["interface-capability-filter"],rule("capability-filter-interface","شجرة الواجهات الإدارية مفتوحة","Advanced Interface Tree open","Erweiterter Oberflächenbaum geöffnet",[[systemWorkspace,"interfaceMode"],[systemWorkspace,"setCapabilityFilterOpen(true)"]]),none);
 add(["operation-edit-shortcut"],rule("system-shortcut-edit-visible","عنصر إداري مرتبط بإعداد أو اختصار قابل للتعديل","Administrative item linked to editable setting or shortcut","Verwaltungselement mit bearbeitbarer Einstellung oder Tastenkürzel",[[systemWorkspace,"entry?.binding || entry?.shortcutCommand"]]),none);
@@ -203,6 +247,7 @@ add(["operation-recovery"],rule("auth-recovery-visible","مربع المصادق
 add(["operation-register"],rule("auth-register-visible","مربع المصادقة مفتوح؛ زر تبديل الدخول والتسجيل","Authentication dialog open; switch between sign-in and registration","Authentifizierungsdialog geöffnet; Umschalten zwischen Anmeldung und Registrierung",[[authDialog,'modal === "auth"'],[authDialog,'authMode === "login"']]),none);
 add(["operation-drafts"],settingOpen,rule("drafts-device-idle","لا توجد عملية جارية","No operation running","Kein laufender Vorgang",[["src/features/preferences/components/PreferenceActions.tsx","disabled={busy}"]]));
 add(["interface-table-value-order"],rule("fixed-value-order-visible","فلتر القيم الثابتة مفتوح والترتيب متاح","Fixed-value filter open and ordering available","Festwertfilter geöffnet und Sortierung verfügbar",[["src/features/tree-editor/components/toolbar/MultiSelectFilter.tsx","valueOrder && canOrder"]]),none);
+add(["interface-table-column-pin"],rule("table-column-pin-desktop","يظهر رأس عمود في عرض الجدول بوضع الحاسوب","A table column header is visible in desktop layout","Eine Tabellenspaltenüberschrift ist im Desktop-Layout sichtbar",[["src/features/tree-editor/components/table/TableView.tsx","if (!desktop) return null;"]]),rule("table-column-pin-available","العمود ضمن الأعمدة المعروضة المحفوظة","The column is among the saved visible columns","Die Spalte gehört zu den gespeicherten sichtbaren Spalten",[["src/features/tree-editor/components/table/TableView.tsx","disabled={!savedColumns.ordered.includes(key)}"]]));
 add(["interface-table-sort-priorities"],rule("sort-priority-active","الجدول ظاهر والعمود مشارك في الفرز","Table shown and column has an active sort criterion","Tabelle sichtbar und Spalte mit aktivem Sortierkriterium",[["src/features/tree-editor/components/table/ColumnSortControl.tsx","priority >= 0"]]),none);
 add(["archive-show-in-sidebar"],rule("archive-dialog-visible","مربع الأشجار المؤرشفة مفتوح","Archived trees dialog open","Dialog für archivierte Bäume geöffnet",[["src/features/library/components/ArchivedTreesDialog.tsx","checked={showArchived}"]]),none);
 const adminList="src/features/accounts/components/AdminUsersList.tsx";

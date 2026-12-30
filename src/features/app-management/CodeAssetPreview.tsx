@@ -1,4 +1,5 @@
 "use client";
+import VideoPlayer from "../../shared/ui/VideoPlayer";
 import { useEffect, useState } from "react";
 import PdfAttachmentView from "./PdfAttachmentView";
 import WordAttachmentView from "./WordAttachmentView";
@@ -158,14 +159,13 @@ export default function CodeAssetPreview({
     );
   if (kind === "video")
     return (
-      <video
+      <VideoPlayer
         src={url}
         aria-label={name}
         controls={!thumbnail}
         muted={thumbnail || undefined}
-        playsInline
         onError={() => setFailed(true)}
-        className="code-image-preview"
+        className={"code-image-preview" + (thumbnail ? "" : " code-video-preview")}
       />
     );
   if (kind === "audio")

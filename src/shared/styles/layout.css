@@ -67,6 +67,7 @@ body {
   justify-content: flex-start;
   gap: var(--ui-fullscreen-action-gap);
   padding-inline: var(--ui-space-28) var(--ui-space-4);
+  padding-block: var(--ui-space-4);
   min-block-size: 44px;
 }
 .workspace-fullscreen-toolbar > .property-tree-back {
@@ -127,18 +128,19 @@ body {
   .workspace-fullscreen-toolbar .workspace-tools-separator {
     display: none;
   }
-  .workspace-fullscreen-toolbar .grid-columns-control {
-    inline-size: auto;
-    min-inline-size: var(--ui-fullscreen-action-width);
-    gap: var(--ui-fullscreen-action-gap);
-    padding-inline: var(--ui-space-2);
-  }
 }
 .tree-workspace[data-workspace-fullscreen]
-  > :is(.tree-heading, .workspace-toolbar, .breadcrumb, .workspace-footer),
+  > :is(.tree-heading, .breadcrumb, .workspace-footer),
+.tree-workspace[data-workspace-fullscreen]:not([data-workspace-fullscreen-wide]) > .workspace-toolbar,
 .tree-workspace[data-workspace-fullscreen] .canvas-header {
   /* Presentation mode overrides desktop and compact toolbar layouts. */
   display: none !important;
+}
+/* Desktop fullscreen uses the existing desktop command bar, including its
+   label-fit and group-wrap behavior. Portaled fields must stay above the
+   viewport layer, while native dialogs retain their own top-layer ordering. */
+body:has([data-workspace-fullscreen-wide]) > [data-radix-popper-content-wrapper]:not(:has(> .branch-movement-menu)) {
+  z-index: 110 !important;
 }
 .tree-workspace[data-workspace-fullscreen] .canvas-layout {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);

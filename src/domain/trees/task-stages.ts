@@ -3,7 +3,8 @@ import {
   normalizeLocalizedName,
   type LocalizedLibraryName,
 } from "../library/localized-library-name";
-import { messages } from "../../shared/i18n/translations";
+import { newDuplicateLocalizedListName } from "./unique-list-name";
+import { dictionary, messages } from "../../shared/i18n/translations";
 import { isTaskStatus, taskLabels, taskStatus, type TaskStatus } from "./tasks";
 
 export const maxExtraTaskStages = 12;
@@ -27,7 +28,15 @@ export const emptyTaskStages: TaskStages = { labels: {}, before: [], after: [] }
 export const isExtraTaskStageId = (id: unknown): id is string =>
   typeof id === "string" && /^stage-[a-f0-9-]{36}$/.test(id);
 
-export function validateTaskStages(input: unknown): TaskStages | undefined {
+export function taskStageNameConflict(config: TaskStages | undefined, previous?: TaskStages) {
+  const rows=(value:TaskStages|undefined)=>orderedTaskStages(value).map(stage=>{
+    if(stage.name?.trim() || !isTaskStatus(stage.id))return {id:stage.id,name:stage.name??"",localizedName:stage.localizedName};
+    const name=taskLabels[stage.status];
+    return {id:stage.id,name,localizedName:{source:name,variants:dictionary[name]}};
+  });
+  return newDuplicateLocalizedListName(rows(config),rows(previous));
+}
+export function validateTaskStages(input: unknown, previous?: TaskStages | true): TaskStages | undefined {
   if (input == null) return undefined;
   const bad = () => {
     throw Error(messages.invalidTaskStages);
@@ -91,13 +100,15 @@ export function validateTaskStages(input: unknown): TaskStages | undefined {
     }),
   );
   if (Object.keys(names).length) config.localizedNames = names;
+  if(previous!==true && taskStageNameConflict(config,previous))
+    throw Error(messages.duplicateNamedEntry);
   return before.length || after.length || Object.keys(labels).length ? config : undefined;
 }
 
 export function readTaskStages(raw: string | null | undefined): TaskStages | undefined {
   if (!raw) return undefined;
   try {
-    return validateTaskStages(JSON.parse(raw));
+    return validateTaskStages(JSON.parse(raw),true);
   } catch {
     return undefined;
   }

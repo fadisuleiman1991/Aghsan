@@ -4,6 +4,7 @@
   position: relative;
   overflow: visible;
 }
+.data-table-wrap[data-table-pinch], .canvas-scroll[data-table-pinch-surface] { touch-action: pan-x pan-y; }
 .table-note {
   font-size: 0.8rem;
   color: var(--muted);
@@ -173,17 +174,13 @@ tr[data-touch-row-pickup] > td {
   background: var(--selected-bg);
   border-color: var(--accent);
 }
-.filter-current-selection {
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  margin-top: var(--ui-space-12);
-}
 .column-header {
   /* Fit the name to its text; reserve the controls even when the name truncates. */
   display: grid;
   grid-template-columns: minmax(0, max-content) 24px 30px minmax(0, 1fr) 33px;
   align-items: center;
   min-inline-size: 0;
+  min-block-size: 28px;
   column-gap: var(--ui-space-3);
   margin-block-end: var(--ui-space-4);
 }
@@ -203,7 +200,66 @@ tr[data-touch-row-pickup] > td {
   height: 28px;
   padding: var(--ui-space-3);
 }
-.column-pin[aria-pressed="true"] {
+/* Shared layout for desktop filter options: both rows share the actual
+   natural-width final track, aligning the pin to the button's logical end
+   regardless of the comparison symbol or reading direction. */
+.column-header-layout, .column-filter-row { display: contents; }
+.column-header-aligned {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) 24px 30px minmax(0, 1fr) max-content;
+  grid-template-rows: minmax(28px, auto) auto;
+  align-items: center;
+  column-gap: var(--ui-space-3);
+  row-gap: var(--ui-space-4);
+  min-inline-size: 0;
+}
+.column-header-aligned > .column-header { display: contents; }
+.column-header-aligned > .column-header > :is(.column-title, .column-sort-trigger, .column-sort-rank, .column-sort-rank-space, .column-pin) { grid-row: 1; }
+.column-header-aligned > .column-filter-row > .column-filter { grid-row: 2; grid-column: 1 / -2; }
+.column-header-aligned > .column-filter-row > .column-filter-options { grid-row: 2; grid-column: -2; justify-self: stretch; }
+
+.data-table[data-desktop-header-pins] .column-header:not(.column-header-simple) > .column-pin {
+  grid-column: -2;
+  justify-self: end;
+  justify-content: flex-end;
+}
+.data-table[data-desktop-header-pins] .column-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex: 0 0 21px;
+  inline-size: 21px;
+  min-inline-size: 0;
+  block-size: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+}
+.data-table[data-desktop-header-pins] .column-header-simple > .column-title-simple {
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.data-table[data-desktop-header-pins] .column-operation-header {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--ui-space-3);
+}
+.data-table[data-desktop-header-pins] .column-operation-header > .column-title {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-table[data-desktop-header-pins] .column-pin:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.data-table[data-desktop-header-pins] .column-pin[aria-pressed="true"] {
   color: var(--accent);
   background: var(--selected-bg);
 }
@@ -263,7 +319,7 @@ tr[data-touch-row-pickup] > td {
 .table-settings-panel [data-column-category-key] > .column-visibility-option {
   border-block-end: 0;
 }
-.table-settings-panel :is(.column-category-header, [data-column-category-key]) > .column-settings-pin {
+.table-settings-panel :is(.column-category-header, [data-column-category-key]) > :is(.column-settings-pin,.property-view-toggle) {
   inline-size: 100%;
   block-size: var(--ui-space-40);
   padding: 0;
@@ -384,24 +440,18 @@ tr[data-touch-row-pickup] > td {
   white-space: nowrap;
 }
 .import-options {
-  margin-block: var(--ui-space-12);
-  padding: var(--ui-space-12);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  display:grid;
+  min-inline-size:0;
+  gap:var(--ui-space-6);
+  margin:0;
+  padding:0;
 }
-.import-options summary {
-  cursor: pointer;
-}
+.import-format-fields:empty {display:none;}
 .import-warning {
   color: var(--warning-text);
   background: var(--warning-bg);
   padding: var(--ui-space-10);
   border-radius: 8px;
-}
-.mapping-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: var(--ui-space-10);
 }
 .import-sample {
   max-height: 140px;
@@ -460,11 +510,22 @@ tr[data-touch-row-pickup] > td {
 .saved-view-form label {
   margin-block: 0 var(--ui-space-8);
 }
+.saved-views-dialog .saved-view-form .inline-preference-check {
+  gap: var(--ui-space-6);
+  margin-block-end: var(--ui-space-8);
+}
+.saved-view-list .saved-view-default-icon {
+  color: var(--accent);
+}
 .saved-view-list > .inline {
   flex-wrap: nowrap;
 }
 .saved-view-list > .inline > .button {
   min-inline-size: 0;
+}
+.saved-view-list > [data-saved-view-default] > .button {
+  flex: 1 1 0;
+  align-self: stretch;
 }
 .saved-view-list > .inline > .icon-button {
   flex: 0 0 auto;
@@ -473,8 +534,12 @@ tr[data-touch-row-pickup] > td {
 .transfer-info-dialog p {
   line-height: 1.7;
 }
-.import-destination {
-  margin-block: var(--ui-space-12);
+.import-entry-fields, .import-destination {
+  display:flex;
+  flex-direction:column;
+  gap:var(--ui-space-8);
+  min-inline-size:0;
+  margin:0;
 }
 
 .data-table th,
@@ -549,6 +614,21 @@ tr[data-touch-row-pickup] > td {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+/* The popup can be a descendant of the search toolbar. Option controls
+   keep their native compact footprint and labels keep the remaining width. */
+.multi-filter-option > input[type="checkbox"] {
+  flex: 0 0 17px;
+  inline-size: 17px;
+  block-size: 17px;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+}
+.multi-filter-option > bdi {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .multi-filter-row > .icon-button {
   flex: none;
 }
@@ -571,22 +651,37 @@ tr[data-touch-row-pickup] > td {
   min-block-size: 30px;
   padding-block: var(--ui-space-2);
 }
-.data-table td .table-image {
-  inline-size: 36px;
-  block-size: 28px;
+.data-table td .table-media-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 30px;
+  max-inline-size: 100%;
+  block-size: 30px;
+  min-block-size: 30px;
+  padding: var(--ui-space-3);
+  vertical-align: middle;
+}
+.table-media-icon .table-media-thumbnail {
+  display: block;
+  inline-size: 22px;
+  block-size: 22px;
+  max-inline-size: 100%;
+  object-fit: contain;
+  border-radius: 2px;
 }
 .table-settings-actions {
   display: grid;
   gap: var(--ui-space-2);
 }
-.table-settings-actions > .preference-menu-option {
+:is(.table-settings-actions,.table-settings-options) > .preference-menu-option {
   inline-size: 100%;
   justify-content: flex-start;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.table-settings-actions > .preference-menu-option:enabled:hover {
+:is(.table-settings-actions,.table-settings-options) > .preference-menu-option:enabled:hover {
   background: var(--surface-button);
 }
 .table-settings-panel .column-visibility-option {
@@ -634,6 +729,9 @@ tr[data-touch-row-pickup] > td {
   /* Full header needs room for its controls; compact columns show only the name. */
   min-inline-size: 144px;
   padding-inline-end: 14px;
+  /* A compact header shares the first line with every full header;
+     the table row may still be tall because adjacent columns have filters. */
+  vertical-align: top;
 }
 .data-table th[data-compact-column] {
   min-inline-size: 48px;
@@ -643,6 +741,9 @@ tr[data-touch-row-pickup] > td {
   margin-block-end: 0;
 }
 .column-header-simple > .column-title-simple {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
   flex: 1 1 0;
   inline-size: 100%;
   min-block-size: 28px;
@@ -652,6 +753,17 @@ tr[data-touch-row-pickup] > td {
   cursor: pointer;
   touch-action: none;
 }
+.column-title-simple-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.column-title-simple-sort {
+  display: inline-flex;
+  flex: 0 0 14px;
+  align-items: center;
+}
 .data-table[data-fit-content] .table-cell-text {
   max-inline-size: 100%;
 }
@@ -660,6 +772,12 @@ tr[data-touch-row-pickup] > td {
   min-inline-size: 0;
 }
 .table-settings-options { display: grid; gap: var(--ui-space-2); }
+.dialog-body .table-settings-options > .check-label {
+  display:flex; flex-direction:row; align-items:center; justify-content:flex-start;
+  margin:0; gap:var(--ui-space-8); padding:var(--ui-space-4) var(--ui-space-9);
+  min-block-size:2.5rem; border-radius:.45rem; font-size:.9375rem;
+}
+.dialog-body .table-settings-options > .check-label input { inline-size:18px; block-size:18px; margin:0; flex:none; }
 .column-resize-handle {
   position: absolute;
   inset-block: 0;
@@ -848,3 +966,273 @@ tr[data-touch-row-pickup] > td {
 .table-node > .direct-entry-name > .direct-entry-cell {
   overflow-wrap: anywhere;
 }
+
+
+/* Numeric filters keep both inclusive bounds on one line. */
+.numeric-range-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-4);
+  min-inline-size: 0;
+  flex: 1;
+}
+.numeric-range-filter > input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  inline-size: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+.numeric-range-filter > span {
+  flex: none;
+  white-space: nowrap;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.data-table .numeric-range-filter > input {
+  block-size: 32px;
+  min-block-size: 32px;
+  padding-block: var(--ui-space-4);
+  padding-inline: var(--ui-space-4);
+  font-size: .875rem;
+}
+.numeric-range-filter input::-webkit-inner-spin-button,
+.numeric-range-filter input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.numeric-range-filter input { appearance: textfield; }
+.search-control .workspace-search-field[data-numeric-range] {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-4);
+}
+.workspace-search-field[data-numeric-range] > .workspace-search-icon,
+.workspace-search-field[data-numeric-range] > .workspace-search-clear {
+  position: static;
+  transform: none;
+  flex: none;
+}
+.search-control .workspace-search-field .numeric-range-filter > input {
+  inline-size: 0;
+  block-size: 36px;
+  padding-inline: var(--ui-space-5);
+}
+
+
+.table-filter-settings-row {
+  display: grid;
+  grid-template-columns: minmax(4rem, 0.8fr) minmax(7rem, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-4);
+  padding-block: var(--ui-space-3);
+  min-inline-size: 0;
+}
+.table-filter-settings-name { overflow-wrap: anywhere; min-inline-size: 0; }
+.table-filter-settings-value.column-filter { min-inline-size: 0; flex-direction: row; }
+.table-filter-settings-value > :is(input, .multi-filter-button) {
+  flex: 1;
+  inline-size: 0;
+  min-inline-size: 0;
+}
+.table-filter-settings-operations { display: flex; align-items: center; gap: var(--ui-space-3); }
+.table-filter-settings-operations .column-filter-join { margin: 0; }
+@media (max-width: 520px) {
+  .table-filter-settings-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .table-filter-settings-name { grid-column: 1 / -1; }
+  .table-filter-settings-value { grid-column: 1; }
+  .table-filter-settings-operations { grid-column: 2; }
+}
+.table-filter-settings-value > input,
+.table-filter-settings-value .numeric-range-filter > input {
+  block-size: 32px;
+  min-block-size: 32px;
+  padding-block: var(--ui-space-4);
+  padding-inline: var(--ui-space-6);
+  font-size: .875rem;
+}
+
+
+.property-operations-table th[data-property-operation-group],
+.property-operations-table td[data-column-key^="ops:"] { min-inline-size: 16rem; }
+.property-operations-table td[data-column-key^="ops:"] { container:card-format-row / inline-size; }
+.property-operations-table th[data-property-operation-group="ops:filter"],
+.property-operations-table td[data-column-key="ops:filter"] { min-inline-size: 13rem; }
+.property-operations-table th[data-property-operation-group="ops:sort"],
+.property-operations-table td[data-column-key="ops:sort"] { min-inline-size: 5rem; }
+.property-operations-cell, .property-operations-sort {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-3);
+}
+.property-operations-presentation { justify-content:flex-start; flex-wrap:nowrap; }
+.property-operations-presentation .card-text-tools { flex:none; margin-inline-start:var(--ui-space-2); }
+.property-operations-presentation .card-text-tools-compact { gap:var(--ui-space-2); }
+.property-operations-presentation .property-view-order { flex:none; }
+.property-operations-cell .property-view-order {
+  inline-size: 3.2rem;
+  min-inline-size: 0;
+  block-size: 32px;
+  padding-inline: var(--ui-space-3);
+}
+.property-operations-filter > .column-filter {
+  flex: 1;
+  min-inline-size: 0;
+}
+.property-operations-filter .column-filter > :is(input, .multi-filter-button) {
+  flex: 1;
+  min-inline-size: 0;
+  inline-size: 0;
+}
+
+
+.table-settings-menu {
+  display: grid;
+  gap: var(--ui-space-3);
+}
+.table-settings-menu > .preference-menu-option {
+  inline-size: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+}
+.column-filter > .column-filter-join { margin: 0; flex: none; }
+/* Keep the button's existing padding/height and reserve only the natural AND label width. */
+.column-filter-join-label { display:inline-grid; place-items:center; }
+.column-filter-join-label::before { content:"AND"; visibility:hidden; grid-area:1/1; }
+.column-filter-join-label > span { grid-area:1/1; }
+/* In a manually sized table, let the field reach its existing usable minimum
+   before the controls have to wrap onto another line. */
+.data-table[data-fixed-widths] th .column-filter > :is(input, select, .field-menu-trigger, .multi-filter-button) { flex-basis:0; }
+.data-table .column-filter { flex-wrap: wrap; }
+.data-table[data-desktop-header-pins] th .column-header-layout .column-filter { flex-wrap: nowrap; }
+.data-table[data-desktop-header-pins] th .column-header-layout .column-filter > .column-filter-join {
+  box-sizing: border-box;
+  flex: 0 0 33px;
+  inline-size: 33px;
+  block-size: 32px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0;
+}
+.table-filter-settings-value.column-filter { flex-wrap: nowrap; }
+.table-filter-settings-row { grid-template-columns: minmax(4rem,0.65fr) minmax(7rem,1.3fr) auto; }
+@media (max-width: 520px) {
+  .table-filter-settings-row { grid-template-columns: minmax(0,1fr) auto; }
+}
+
+.data-table .table-node { column-gap: var(--ui-space-3); }
+.data-table td .table-node > :is(.disclosure, .branch-movement-trigger) { inline-size: 24px; min-inline-size: 24px; padding-inline: 0; }
+
+/* Match the shared operation-menu rows, including the native checked operation. */
+.table-format-operations .action-button {justify-content:flex-start;min-block-size:2.5rem;}
+.dialog-body :is(.table-format-operations,.outline-format-operations) .settings-check-row {margin:0;padding:var(--ui-space-8);font-size:.9rem;line-height:1.5;}
+:is(.table-format-operations,.outline-format-operations) .compact-setting-icon {display:flex;gap:var(--ui-space-8);min-inline-size:0;}
+:is(.table-format-operations,.outline-format-operations) :is(.compact-setting-icon,.filtered-parent-setting-label) > svg {inline-size:var(--ui-action-icon);block-size:var(--ui-action-icon);flex:none;color:var(--icon);}
+.outline-format-operations {max-height:none;overflow:visible;}
+.dialog-body .outline-format-operations .compact-field-row {min-block-size:2.5rem;padding-block:var(--ui-space-4);padding-inline-end:var(--ui-space-8);font-size:.9rem;line-height:1.5;}
+.outline-format-operations .settings-check-row > bdi {flex:1;min-inline-size:0;}
+.outline-format-operations .compact-setting-icon > span,.outline-format-operations .filtered-parent-setting-label > span {min-inline-size:0;white-space:normal;overflow-wrap:anywhere;}
+
+.multi-filter-search { display:flex; align-items:center; gap:var(--ui-space-6); margin-block:var(--ui-space-8) 0; }
+
+.direct-entry-input[aria-invalid="true"] { border-color: var(--error-border); outline: 1px solid var(--error-border); }
+
+
+/* A date bound is one compact field. Its native calendar/time inputs only
+   appear in the popover and never change the table or search row height. */
+.date-range-filter {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  align-items:center;
+  gap:var(--ui-space-4);
+  min-inline-size:0;
+  flex:1 1 0;
+}
+.date-range-filter > .date-range-separator {
+  white-space:nowrap;
+  color:var(--muted);
+  font-size:.8rem;
+}
+.date-range-filter > .date-property-trigger {
+  min-inline-size:0;
+  inline-size:100%;
+  block-size:32px;
+  min-block-size:32px;
+  padding-block:var(--ui-space-4);
+  padding-inline:var(--ui-space-4);
+  font-size:.875rem;
+}
+.data-table .column-filter > .date-property-trigger,
+.table-filter-settings-value > .date-property-trigger {
+  flex:1 1 0;
+  inline-size:0;
+  min-inline-size:0;
+  block-size:32px;
+  min-block-size:32px;
+  padding-inline:var(--ui-space-4);
+  font-size:.875rem;
+}
+.search-control .workspace-search-field[data-date-filter] {
+  display:flex;
+  align-items:center;
+  gap:var(--ui-space-4);
+}
+.workspace-search-field[data-date-filter] > .workspace-search-icon,
+.workspace-search-field[data-date-filter] > .workspace-search-clear {
+  position:static;
+  transform:none;
+  flex:none;
+}
+.search-control .workspace-search-field[data-date-filter] > .date-property-trigger {
+  flex:1 1 0;
+  min-inline-size:0;
+  inline-size:0;
+}
+.search-control .workspace-search-field[data-date-filter] .date-property-trigger {
+  block-size:36px;
+  min-block-size:36px;
+  padding-inline:var(--ui-space-5);
+}
+
+.multi-sort-repeat {
+  display:inline-flex; align-items:center; gap:var(--ui-space-3);
+  min-inline-size:0; max-inline-size:100%; vertical-align:middle;
+}
+.multi-sort-repeat .multi-sort-value { min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.multi-sort-repeat .multi-sort-repeat-trigger {
+  inline-size:18px; min-inline-size:18px; block-size:18px; min-block-size:18px;
+  flex:none; padding:0; color:var(--muted);
+}
+.multi-sort-other-values {max-inline-size:min(20rem,80vw); padding:var(--ui-space-6);}
+.multi-sort-other-values ul {margin:var(--ui-space-4) 0 0; padding-inline-start:1rem;}
+.multi-sort-other-values li {overflow-wrap:anywhere;}
+
+/* Shared default text color for property contents; explicit column styles
+   override it. Dark palettes retain their readable foreground. */
+.data-table td[data-column-text] { color: var(--field-text-default); }
+.data-table td[data-column-text] .table-node .node-name { color: inherit; }
+
+/* Per-column formatting affects value text, not the header or fixed action
+   slots. Name alignment uses the space after hierarchy/selection controls. */
+.data-table td[data-column-align] .table-node .node-name {
+  flex: 1 1 0; min-inline-size: 0; max-inline-size: none;
+}
+.data-table td[data-column-align="start"] .color-value { justify-content: flex-start; }
+.data-table td[data-column-align="center"] .color-value { justify-content: center; }
+.data-table td[data-column-align="end"] .color-value { justify-content: flex-end; }
+.data-table td[data-column-format-color] .node-status { color: inherit; }
+.data-table td[data-column-format-size] .node-status { font-size: inherit; }
+.data-table td[data-column-format-weight] .node-status { font-weight: inherit; }
+.data-table td[data-column-format-italic] .node-status { font-style: inherit; }
+.data-table td[data-column-format-decoration] .node-status { text-decoration-line: inherit; }
+
+.filter-presence-options { margin-block: var(--ui-space-4); }
+.filter-presence-options .filter-presence-button { display:inline-flex; align-items:center; gap:var(--ui-space-4); min-block-size:var(--ui-control-height); font-size:.875rem; }
+.filter-presence-button[aria-pressed="true"] { color:var(--accent); background:var(--selected-bg); border-color:var(--accent); }
+
+/* Context parents locate results but never participate in node operations. */
+[data-filter-context="true"] { color:var(--muted); }
+[data-filter-context="true"] :is(.node-name,.kind-icon,.node-score,.node-selection,.node-buttons,.filtered-context-value) { opacity:.62; }
+[data-filter-context="true"] .node-name { cursor:default; }
+[data-filter-context="true"] .disclosure:not(:disabled) { opacity:1; cursor:pointer; }

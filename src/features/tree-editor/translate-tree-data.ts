@@ -3,7 +3,7 @@ import { messages } from "../../shared/i18n/translations";
 import { languagePackLimits, validateLanguagePackData } from "../../shared/i18n/language-packs";
 import type { Node, Property } from "../../domain/trees/model";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
-import { isTextPropertyType } from "../../domain/properties/property-types";
+import { isFreeTextPropertyValue } from "../../domain/properties/property-types";
 import { inferDefinitions } from "../../domain/properties/tree-properties";
 import { supportedLanguages } from "../../shared/i18n/locales";
 import {
@@ -30,7 +30,7 @@ function textualSources(node: Node, definitions: PropertyDefinition[]): string[]
         defs.find((d) => d.id === property.id) ?? defs.find((d) => d.name === property.name);
       if (
         field &&
-        isTextPropertyType(field.type) &&
+        isFreeTextPropertyValue(field,property.value) &&
         !field.readOnly &&
         field.defaultMode !== "expression"
       )

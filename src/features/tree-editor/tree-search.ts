@@ -1,3 +1,4 @@
+import { librarySummaryKeys } from "../../domain/meta/library-tree-metadata";
 import { compileFilter, type FilterRule, type FilterType } from "../../domain/filtering/filtering";
 import { nodeIndex, type Node } from "../../domain/trees/model";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
@@ -29,7 +30,7 @@ export function allNodeSearchValues(node: Node, context: SearchContext) {
     cell(node, "description"),
     cell(node, "kind"),
     ...(hasTaskStatus ? [cell(node, "status")] : []),
-    ...(meta ? [cell(node, "metaVisibility"), cell(node, "metaType")] : []),
+    ...(meta ? [cell(node, "metaVisibility"), cell(node, "metaType"), cell(node, "metaNodeCount"),...librarySummaryKeys.map(key=>cell(node,key))] : []),
     ...propertyEntries(node, false).flatMap(([key, value]) => [key, value]),
     ...propertyEntries(node, true).map(([, value]) => value),
     ...quizText.flatMap((source) => [source, translate(node, source)]),
@@ -51,6 +52,7 @@ export function compileTreeColumnFilter(
   type: FilterType,
   rule: FilterRule,
   translations?: PropertyDefinition["dataTranslations"],
+  options: readonly string[] = [],
 ) {
   if (treeId === "system-interface" && isCapabilityColumn(key))
     return compileCapabilityFilter(rule);
@@ -72,7 +74,7 @@ export function compileTreeColumnFilter(
         searchValuesMatch([value, ...(labels.get(value) ?? [])], rule, positive.test),
     };
   }
-  return compileFilter(rule, type);
+  return compileFilter(rule, type, options);
 }
 
 /** Keep the paths of matched rows for the outline and filtered exports. */

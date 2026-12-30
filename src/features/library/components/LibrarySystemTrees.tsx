@@ -1,6 +1,6 @@
 "use client";
 import { useWorkspace } from "../../../workspace/context";
-import type { SystemTreeDestination } from "../../app-management/system-tree-options";
+import { groupSystemTreeOptions, type SystemTreeDestination } from "../../app-management/system-tree-options";
 import type { StemTreeOption } from "../hooks/useLibraryCatalogGroups";
 
 /** Generated origin trees follow the same destination navigation as the menu.
@@ -12,7 +12,9 @@ export default function LibrarySystemTrees({ items, onOpen, active }: {
 }) {
   const { $tr, busy } = useWorkspace();
   if (!onOpen) return null;
-  return <>{items.map(({ id, label, icon: Icon }) => (
+  return <>{groupSystemTreeOptions(items).map(group=><section key={group.id} className="origin-library-section" aria-label={$tr(group.label)}>
+    <div className="library-label"><span><group.icon size={16} aria-hidden="true"/>{$tr(group.label)}</span></div>
+    {group.items.map(({ id, label, icon: Icon }) => (
     <div key={id} className="library-entry">
       <button type="button" className={"library-tree " + (active === id ? "active" : "")}
         data-library-system-tree={id} aria-current={active === id ? "page" : undefined}
@@ -23,5 +25,5 @@ export default function LibrarySystemTrees({ items, onOpen, active }: {
         <span><bdi>{$tr(label)}</bdi></span>
       </button>
     </div>
-  ))}</>;
+  ))}</section>)}</>;
 }

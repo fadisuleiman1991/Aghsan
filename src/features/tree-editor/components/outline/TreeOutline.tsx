@@ -1,4 +1,7 @@
 "use client";
+import { MultiSortRepeat } from "../MultiSortRepeat";
+import {definitionEntries} from "../../../../domain/properties/tree-properties";
+import type {MultiOccurrenceRow} from "../../multi-sort-occurrences";
 import { messages } from "../../../../shared/i18n/translations";
 import { translatedTreeText } from "../../../../domain/trees/translated-tree-text";
 import { outlineIndentStep } from "../../hooks/useViewFormatting";
@@ -16,10 +19,18 @@ import { EntryBlankDisclosure, EntryCell, EntryInactiveControls, entryRowId, use
 
 const entryColumns = ["name"] as const;
 
-export default function TreeOutline() {
+export default function TreeOutline({print = false}: {print?:boolean} = {}) {
   const {
     outlineRows,
+    outlineOccurrenceRows,
+    repeatedSortKey,
+    label,
+    definitions,
     outlineFormat,
+    projectedFilteredHierarchy,
+    filterContextIds,
+    filterBranchIds,
+    filterExpanded,
     favoritesOnly,
     flatShortcutView,
     groupedShortcutView,
@@ -31,7 +42,7 @@ export default function TreeOutline() {
     multiIds,
     toggleMulti,
     selected,
-    canEdit,
+    canEdit,selectionOnly,
     clipboard,
     clipboardIds,
     startNodeDrag,
@@ -44,17 +55,20 @@ export default function TreeOutline() {
     tree,
     expanded,
     setSelected,
+    markNavigation,
     openNodeShortcut,
     shortcutTarget,
   } = useWorkspace();
   const { activeLanguage, dataDictionary } = usePreferences();
   const system = useSystemNodeContext();
+  const propertyTypes=new Map(definitionEntries(definitions??[]).map(({definition})=>[definition.id,definition.type]));
   const step = outlineIndentStep(outlineFormat?.spacing);
-  const entry = useDirectEntry();
+  const liveEntry = useDirectEntry();
+  const entry = print ? undefined : liveEntry;
   return (
     <>
-      {(entry?.rows ?? outlineRows)
-        .slice(0, displayLimit)
+      {(entry?.active?entry.rows:(repeatedSortKey&&outlineOccurrenceRows?outlineOccurrenceRows:outlineRows))
+        .slice(0, print ? undefined : displayLimit)
         .map(({ node: n, depth: level, parentId, ...row }) => {
           if ("draft" in row && row.draft && entry)
             return (
@@ -81,18 +95,24 @@ export default function TreeOutline() {
                 />
               </div>
             );
-          const groupParent = groupedShortcutView && shortcutGroupParents?.has(n.id);
+          const occurrence=(row as MultiOccurrenceRow).occurrence;
+          const rowKey=occurrence?.id??n.id;
+          const primary=(row as MultiOccurrenceRow).primary!==false;
+          const groupParent = primary&&groupedShortcutView && shortcutGroupParents?.has(n.id);
           const groupOpen = groupParent && !closedShortcutGroups?.has(n.id);
+          const contextOnly=!!filterContextIds?.has(n.id);
+          const hasBranch=projectedFilteredHierarchy?!!filterBranchIds?.has(n.id):!!(entry?.pending?entry.draftParents.has(n.id):children(tree!.nodes,n.id).length);
+          const branchOpen=projectedFilteredHierarchy?!!filterExpanded?.has(n.id):expanded.has(n.id);
           const systemMovable = !!system?.movable?.(n.id);
-          const draggable = canEdit && !favoritesOnly && !flatShortcutView && !entry?.active;
+          const draggable = !print && !contextOnly && !projectedFilteredHierarchy && !repeatedSortKey && canEdit && !favoritesOnly && !flatShortcutView && !entry?.active;
           return (
             <div
-              key={n.id}
+              key={rowKey}
               tabIndex={-1}
               className={
                 "outline-row " +
-                (n.id === selected ? "selected" : "") +
-                (multiIds.has(n.id) ? " multi-selected" : "")
+                (!contextOnly && n.id === selected ? "selected" : "") +
+                (!contextOnly&&multiIds.has(n.id) ? " multi-selected" : "")
               }
               style={
                 {
@@ -105,9 +125,10 @@ export default function TreeOutline() {
                 } as React.CSSProperties
               }
               data-node-id={n.id}
+              data-filter-context={contextOnly||undefined}
               data-entry-row-id={entry?.active ? n.id : undefined}
               data-shortcut-group-parent={groupedShortcutView && parentId ? parentId : undefined}
-              data-motion-key={"node:" + tree?.id + ":" + n.id}
+              data-motion-key={"node:" + tree?.id + ":" + rowKey}
               data-motion-item
               data-motion-parent={n.parentId || ""}
               data-motion-cut={
@@ -120,7 +141,7 @@ export default function TreeOutline() {
               }
               data-motion-content={n.name + ":" + n.color + ":" + !!n.done}
               draggable={draggable}
-              data-layout-draggable={(systemMovable && system?.canDragLayout) || undefined}
+              data-layout-draggable={(!projectedFilteredHierarchy&&!repeatedSortKey&&systemMovable && system?.canDragLayout) || undefined}
               onDragStart={(e) => {
                 e.stopPropagation();
                 if (!draggable) {
@@ -131,7 +152,7 @@ export default function TreeOutline() {
                 e.dataTransfer.effectAllowed = "move";
                 startNodeDrag(n.id, e);
               }}
-              onDragOver={(e) => nodeDragOver?.(e, n)}
+              onDragOver={(e) => !projectedFilteredHierarchy&&!repeatedSortKey&&nodeDragOver?.(e, n)}
               onDragEnd={finishNodeDrag}
               data-drop-invalid={
                 nodeDropTarget?.id === n.id && nodeDropTarget.invalid ? true : undefined
@@ -140,14 +161,15 @@ export default function TreeOutline() {
               data-drop-option={
                 nodeDropTarget?.alternate?.id === n.id ? nodeDropTarget.alternate.zone : undefined
               }
-              onDrop={(e) => drop?.(e, n)}
+              onDrop={(e) => !projectedFilteredHierarchy&&!repeatedSortKey&&drop?.(e, n)}
             >
               {level > 0 && !favoritesOnly && outlineFormat?.guides && (
                 <span className="outline-depth-guides" aria-hidden="true" />
               )}
               <EntryInactiveControls>
-                  {(canEdit || systemMovable) && (
+                  {(!print && (canEdit || selectionOnly || systemMovable)) && (
                     <NodeSelection
+                      disabled={contextOnly}
                       includeBranch={!systemMovable && !flatShortcutView}
                       id={n.id}
                       name={translatedTreeText(n, n.name, activeLanguage, dataDictionary)}
@@ -171,21 +193,22 @@ export default function TreeOutline() {
                   />
                 </button>
               )}
-              {!favoritesOnly && !flatShortcutView && (
+              {!favoritesOnly && !flatShortcutView && primary && (
                 <button
                   className="disclosure"
-                  aria-expanded={expanded.has(n.id)}
+                  aria-expanded={hasBranch?branchOpen:undefined}
+                  disabled={!hasBranch}
                   aria-label={
                     $tr(messages.expandOrCollapse) +
                     translatedTreeText(n, n.name, activeLanguage, dataDictionary)
                   }
                   onClick={() => toggleBranchForNode(n.id)}
                 >
-                  {(entry?.pending ? entry.draftParents.has(n.id) : children(tree!.nodes, n.id).length) ? (
+                  {hasBranch ? (
                     <ChevronLeft
                       size={15}
                       style={{
-                        transform: expanded.has(n.id) ? "rotate(-90deg)" : undefined,
+                        transform: branchOpen ? "rotate(-90deg)" : undefined,
                       }}
                     />
                   ) : (
@@ -198,17 +221,17 @@ export default function TreeOutline() {
                     id={n.id}
                     activation={systemMovable ? "hold" : "move"}
                     nativeDrag={!systemMovable}
-                    enabled={!systemMovable}
+                    enabled={!print&&!projectedFilteredHierarchy&&!repeatedSortKey&&!systemMovable}
                   >
                     <span className="kind-icon" style={{ color: n.color }}>
                       {n.kind === "category" ? <Folder size={18} /> : <Box size={17} />}
                     </span>
                   </NodeDragHandle>
-                  {!favoritesOnly &&
-                    !flatShortcutView &&
-                    (system?.movable ? system.branchActions?.(n.id) : <BranchMovement id={n.id} />)}
+                  {!print && !favoritesOnly &&
+                    !flatShortcutView && !repeatedSortKey && !projectedFilteredHierarchy &&
+                    (system?.movable || selectionOnly ? system?.branchActions?.(n.id) : <BranchMovement id={n.id} />)}
               </EntryInactiveControls>
-              {entry?.active ? (
+              {entry?.active && !contextOnly ? (
                 <EntryCell
                   node={n}
                   column="name"
@@ -220,6 +243,7 @@ export default function TreeOutline() {
               ) : (
                 <button
                   className="node-name"
+                  disabled={contextOnly}
                   title={
                     n.shortcutTo
                       ? $tr(
@@ -230,7 +254,7 @@ export default function TreeOutline() {
                       : undefined
                   }
                   onClick={() => {
-                    if (!n.shortcutTo || !openNodeShortcut(n)) setSelected(n.id);
+                    if (!contextOnly && (!n.shortcutTo || !openNodeShortcut(n))) {if(selected!==n.id) markNavigation?.();setSelected(n.id);}
                   }}
                 >
                   <StyledNodeName node={n} />
@@ -241,9 +265,10 @@ export default function TreeOutline() {
                   )}
                 </button>
               )}
+              {occurrence&&!contextOnly&&<MultiSortRepeat occurrence={occurrence} label={label(occurrence.key)} t={$tr} file={propertyTypes.get(occurrence.key.slice(2))==="file"} link={propertyTypes.get(occurrence.key.slice(2))==="link"} showValue={true}/>}
               <EntryInactiveControls>
                 <NodeIndicators node={n} />
-                <NodeActions node={n} />
+                {!print && <NodeActions node={n} disabled={contextOnly} />}
               </EntryInactiveControls>
             </div>
           );

@@ -1,5 +1,6 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
+import ExternalIdentityActions from "./ExternalIdentityActions";
 import RequiredMark from "../../../shared/ui/RequiredMark";
 import PasswordInput from "../../../shared/ui/PasswordInput";
 import { useWorkspace } from "../../../workspace/context";
@@ -131,6 +132,7 @@ export default function AuthenticationDialog() {
               : $tr(messages.alreadyHaveAnAccountLogIn)}
           </button>
         )}
+        {modal === "auth" && <ExternalIdentityActions mode={authMode === "register" ? "register" : "login"} />}
       </form>
     )
   );

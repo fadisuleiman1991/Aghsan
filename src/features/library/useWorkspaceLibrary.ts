@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { startupRequestDeadline } from "../../infrastructure/browser/startup-request";
 import { api } from "../../infrastructure/browser/workspace-api";
 import { messages } from "../../shared/i18n/translations";
@@ -67,10 +67,13 @@ export function useWorkspaceLibrary({
   }>({ id: null, name: "", parent: "", color: folderColor, position: 0 });
   const [libraryOrder, setLibraryOrder] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
-  async function workspace(signal?: AbortSignal) {
+  async function workspace(signal?: AbortSignal, preservePresentation = false) {
     const data = await api("/api/workspace", undefined, "POST", signal);
     setUser(data.user);
-    await loadPreferences(data.user?.id || null);
+    // A catalog-only refresh leaves the live account settings and any pending
+    // presentation edits untouched. Still initialize preferences for a changed account.
+    if (!preservePresentation || (data.user?.id ?? null) !== (user?.id ?? null))
+      await loadPreferences(data.user?.id || null);
     setTrees(data.trees);
     setFolders(data.folders);
     setLibraryOrder(data.libraryOrder || {});
@@ -78,6 +81,27 @@ export function useWorkspaceLibrary({
     setTypes(data.types);
     if (data.user?.must_change) setModal((m) => (m === "reset" ? m : "password"));
     return data;
+  }
+  const refreshPending = useRef(false);
+  const [libraryRefreshing, setLibraryRefreshing] = useState(false);
+  async function refreshLibraries() {
+    if (busy || loading || refreshPending.current) return;
+    refreshPending.current = true;
+    setLibraryRefreshing(true);
+    try {
+      await run(async () => {
+        const deadline = startupRequestDeadline();
+        try {
+          await workspace(deadline.signal, true);
+          setNotice(messages.librariesRefreshed);
+        } finally {
+          deadline.finish();
+        }
+      });
+    } finally {
+      refreshPending.current = false;
+      setLibraryRefreshing(false);
+    }
   }
   useEffect(() => {
     const deadline = startupRequestDeadline();
@@ -161,6 +185,8 @@ export function useWorkspaceLibrary({
     loading,
     setLoading,
     workspace,
+    refreshLibraries,
+    libraryRefreshing,
     folderRevision,
     folderExpanded,
     setFolderExpanded,

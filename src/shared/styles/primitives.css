@@ -37,6 +37,16 @@
 .app-dialog.column-visibility-dialog {
   --ui-dialog-width: 22rem;
 }
+/* Opt in only for dense dialogs on desktop. Phone and tablet layouts keep
+   their existing widths and the same viewport inset/scroll boundaries. */
+@media (min-width: 761px) {
+  .app-dialog[data-dialog-desktop-width="comfortable"] {
+    --ui-dialog-width: 36rem;
+  }
+  .app-dialog[data-dialog-desktop-width="spacious"] {
+    --ui-dialog-width: 40rem;
+  }
+}
 .dialog-advanced-toggle {
   display: flex;
   align-items: center;
@@ -340,6 +350,19 @@ input[type="radio"] {
   padding-block-start: min(var(--ui-dialog-padding), var(--ui-space-8));
 }
 
+/* Common action rows, including direct sibling buttons in any Dialog footer.
+ * Complex custom footers (e.g. exams) keep their own layout. */
+.dialog-action-group,
+.dialog-footer:has(> :is(button, a) + :is(button, a)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-dialog-action-gap);
+  min-inline-size: 0;
+}
+.dialog-footer:has(> :is(button, a) + :is(button, a)) {
+  justify-content: flex-start;
+}
 .dialog-footer {
   flex: none;
   padding: var(--ui-space-8) var(--ui-dialog-padding);

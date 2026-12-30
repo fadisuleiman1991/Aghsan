@@ -6,25 +6,29 @@ import {
   bulkColumnPinning,
   columnRegions,
   moveColumn,
+  migratePropertyOperationsColumns,
   normalizeColumnWidths,
+  updateColumnFormat,
   normalizeColumns,
   toggleColumn,
 } from "../table-columns";
+import type { CardFieldTextFormat } from "../../../domain/trees/card-faces";
 import type { TableColumns } from "../table-columns";
 import { isNodeAuditColumn } from "../../../domain/trees/node-audit-columns";
 import { isRetiredInterfaceConditionColumn } from "../../app-management/interface-condition-keys";
 import { isCapabilityColumn } from "../../app-management/interface-capabilities";
 import { nodeCountColumns } from "../../../domain/trees/node-count-columns";
+import { libraryDefaultHiddenColumns } from "../../../domain/meta/library-tree-metadata";
 import { temporaryLevelColumn } from "../../../domain/trees/presentation-columns";
 import { isQuizColumn } from "../../../domain/trees/quiz-columns";
 
-export function useTableColumns(keys: string[], identity: string, required: string[] = []) {
+export function useTableColumns(keys: string[], identity: string, required: string[] = [], operations = false) {
   const [mobile, setMobile] = useState(false);
   const treeId = identity.slice(identity.indexOf(":") + 1);
   const [saved, setSaved] = useSavedState<TableColumns | null>(
-    "tree:" + treeId + ":columns",
+    "tree:" + treeId + (operations ? ":operationsColumns" : ":columns"),
     null,
-    "aghsan-columns-v1:" + identity,
+    (operations ? "aghsan-operations-columns-v1:" : "aghsan-columns-v1:") + identity,
   );
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
@@ -43,14 +47,15 @@ export function useTableColumns(keys: string[], identity: string, required: stri
     pinnedOrder:(saved.pinnedOrder??[]).filter(key=>!isRetiredInterfaceConditionColumn(key)),
     freeOrder:(saved.freeOrder??[]).filter(key=>!isRetiredInterfaceConditionColumn(key)),
     widths:Object.fromEntries(Object.entries(saved.widths??{}).filter(([key])=>!isRetiredInterfaceConditionColumn(key))),
+    formats:Object.fromEntries(Object.entries(saved.formats??{}).filter(([key])=>!isRetiredInterfaceConditionColumn(key))),
   } : saved;
   const state = normalizeColumns(
-    source,
+    operations ? migratePropertyOperationsColumns(source) : source,
     keys,
     keys.filter(
       (key) => isNodeAuditColumn(key) || (treeId === "system-interface" && isCapabilityColumn(key)),
     ),
-    [temporaryLevelColumn, ...nodeCountColumns],
+    [temporaryLevelColumn, "depth", "nodePosition", ...nodeCountColumns,...(!operations && treeId.startsWith("meta_") ? libraryDefaultHiddenColumns(keys, !!saved) : [])],
   );
   // Older quiz layouts pre-populated hidden fields. Show them on first use
   // of the new layout, then honor any visibility choices the user saves.
@@ -62,6 +67,7 @@ export function useTableColumns(keys: string[], identity: string, required: stri
   if (treeId === "system-interface" && !(saved?.freeOrder ?? []).some(isCapabilityColumn))
     state.hidden = state.hidden.filter((key) => !isCapabilityColumn(key));
   state.hidden = state.hidden.filter((key) => !required.includes(key));
+  if (operations && state.pinned === null) state.pinned = [];
   // Hidden columns keep their filter and configured position.
   const allRegions = columnRegions({ ...state, hidden: [] }, keys, mobile);
   const filterOrder = [...allRegions.pinned, ...allRegions.free];
@@ -74,8 +80,12 @@ export function useTableColumns(keys: string[], identity: string, required: stri
     filterOrder,
     required,
     widths: state.widths ?? {},
+    formats:state.formats??{},
+    setFormat:(key:string,format:CardFieldTextFormat|undefined)=>{if(keys.includes(key))persist(updateColumnFormat(state,key,format));},
     simpleHeader: !!state.simpleHeader,
     fitContent: !!state.fitContent,
+    operationsTable: !!state.operationsTable,
+    setOperationsTable: (operationsTable: boolean) => persist({ ...state, operationsTable }),
     setSimpleHeader: (simpleHeader: boolean) => persist({ ...state, simpleHeader }),
     setFitContent: (fitContent: boolean) => persist({ ...state, fitContent }),
     setWidths: (widths: Record<string, number>) =>

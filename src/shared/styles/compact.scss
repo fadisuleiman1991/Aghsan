@@ -31,8 +31,9 @@
 .search-control .content-search {
   flex: 1;
 }
-.search-control .content-search input,
-.search-control .content-search :is(select, .field-menu-trigger) {
+.search-control .content-search > input,
+.search-control .content-search > .numeric-range-filter > input,
+.search-control .content-search > :is(select, .field-menu-trigger) {
   width: 100%;
 }
 .button svg,
@@ -94,8 +95,9 @@
   .content-search {
     gap: var(--ui-space-3);
   }
-  .content-search input,
-  .content-search :is(select, .field-menu-trigger) {
+  .content-search > input,
+  .content-search > .numeric-range-filter > input,
+  .content-search > :is(select, .field-menu-trigger) {
     padding: var(--ui-space-4);
     min-height: 32px;
   }

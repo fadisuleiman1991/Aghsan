@@ -1,3 +1,4 @@
+import { treeTranslationProviderEnabled } from "../../infrastructure/ai/semantic-classification";
 import { messages } from "../../shared/i18n/translations";
 import {
   canWrite,
@@ -11,8 +12,8 @@ import {
 } from "../../infrastructure/cloudflare/server";
 import { languagePackKeyPrefix } from "../../shared/i18n/language-packs";
 import { throttle } from "../accounts/account";
+import { boundedJSON } from "../../infrastructure/http/bounded-json";
 import {
-  boundedJSON,
   translateTexts,
   translationInput,
   translationLimits,
@@ -22,7 +23,7 @@ function providerConfig() {
   const env = config();
   const key = typeof env.OPENAI_API_KEY === "string" ? env.OPENAI_API_KEY.trim() : "";
   const model = typeof env.OPENAI_MODEL === "string" ? env.OPENAI_MODEL.trim() : "";
-  return { key, model: model || "gpt-4.1-mini" };
+  return { key: treeTranslationProviderEnabled(env) ? key : "", model: model || "gpt-4.1-mini" };
 }
 
 export async function GET(request: Request) {

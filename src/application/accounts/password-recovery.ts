@@ -191,6 +191,7 @@ type ManualRecoveryResult =
 export async function prepareManualRecoveryLink(
   id: string,
   origin: string,
+  startedAt = Date.now(),
 ): Promise<ManualRecoveryResult> {
   if (mailReady()) return { status: "mailConfigured" };
   const now = Date.now();
@@ -201,17 +202,24 @@ export async function prepareManualRecoveryLink(
   if (current?.status === "sending" && now - (current.lastAttemptedAt ?? 0) < lease)
     return { status: "busy" };
 
+  // A concurrent request may reach its first DB read only after the winning
+  // request has rotated the link. Treat that stale caller as busy rather than
+  // invalidating a link which has just been returned to the administrator.
+  if (current?.status === "manual" && row.live && (current.lastAttemptedAt ?? 0) >= startedAt)
+    return { status: "busy" };
+
   const token = await prepareAccountToken("reset", origin, now);
+  const issuedAt = Date.now();
   const claimed = JSON.stringify({
     language: current?.language ?? "ar",
     requestedAt: current?.requestedAt ?? now,
     status: "manual",
-    lastAttemptedAt: now,
+    lastAttemptedAt: issuedAt,
     reservation: crypto.randomUUID(),
   });
   const hasClaim = "EXISTS (SELECT 1 FROM user_preferences WHERE owner=? AND key=? AND value=?)";
   const result = await db().batch([
-    claimRecovery(id, row.email, row.value, claimed, now),
+    claimRecovery(id, row.email, row.value, claimed, issuedAt),
     db()
       .prepare(
         `DELETE FROM account_tokens WHERE user_id=? AND purpose='reset' AND used IS NULL AND ${hasClaim}`,

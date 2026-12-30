@@ -1,8 +1,6 @@
 "use client";
 import { messages } from "../../../shared/i18n/translations";
-import Dialog from "../../../shared/ui/Dialog";
-import { useRef } from "react";
-import { Info } from "lucide-react";
+import { ContextHelpButton } from "../../../workspace/components/DialogHelp";
 import { useWorkspace } from "../../../workspace/context";
 export default function TransferInfo({
   kind,
@@ -13,8 +11,7 @@ export default function TransferInfo({
   importWarnings?: string[];
   archive?: boolean;
 }) {
-  const { $tr } = useWorkspace();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { $tr, modal, busy } = useWorkspace();
 
   const title =
     kind === "import" ? $tr(messages.importInformation) : $tr(messages.exportInformation);
@@ -30,32 +27,20 @@ export default function TransferInfo({
   const formats = [
     {
       title: "Word / PDF / TXT",
-      lines: [messages.exportDocumentHelp, messages.exportPdfAndTextHelp],
+      lines: [messages.exportDocumentHelp, messages.wordItemsBeforeCategoriesHelp, messages.balanceDocumentColumnsHelp, messages.exportPdfAndTextHelp],
     },
-    { title: "Excel", lines: [messages.exportExcelHelp] },
-    { title: "JSON / YAML", lines: [messages.exportDataHelp] },
+    { title: "Excel", lines: [messages.exportExcelHelp,messages.wordItemsBeforeCategoriesHelp] },
+    { title: "JSON / YAML / ZIP", lines: [messages.exportDataHelp,messages.exportTreeZipHelp] },
     { title: $tr(messages.exportLanguage), lines: [messages.exportLanguageFallback] },
   ];
   return (
-    <>
-      <button
-        type="button"
-        className="icon-button transfer-info-button"
-        aria-label={title}
-        title={title}
-        onClick={() => dialog.current?.showModal()}
-      >
-        <Info size={18} />
-      </button>
-      <Dialog ref={dialog} className="transfer-info-dialog" aria-label={title} title={title}>
+    <ContextHelpButton topic={kind === "export" ? (archive ? "exportLibrary" : "exportTree") : (archive ? "importArchive" : modal === "importPreview" ? "importPreview" : "importData")}
+      label={title} disabled={busy}>
         {archive ? (
-          <p>
-            {$tr(
-              kind === "export"
-                ? messages.libraryArchiveExportHint
-                : messages.libraryArchiveImportHint,
-            )}
-          </p>
+          <>
+            <p>{$tr(kind === "export" ? messages.libraryArchiveExportHint : messages.libraryArchiveImportHint)}</p>
+            {kind === "export"&&<><p>{$tr(messages.exportLibraryZipHelp)}</p><p>{$tr(messages.archiveWordItemsBeforeCategoriesHelp)}</p><p>{$tr(messages.balanceDocumentColumnsHelp)}</p></>}
+          </>
         ) : kind === "export" ? (
           <div className="export-info-sections">
             {formats.map((format) => (
@@ -70,7 +55,14 @@ export default function TransferInfo({
             ))}
           </div>
         ) : (
-          text.map((p) => <p key={p}>{p}</p>)
+          <>
+            {text.map((p) => <p key={p}>{p}</p>)}
+            <section>
+              <h3>{$tr(messages.externalLinks)}</h3>
+              <p>{$tr(messages.externalLinksHelp)}</p>
+              <p>{$tr(messages.externalLinksClassifyHelp)}</p>
+            </section>
+          </>
         )}
         {kind === "import" &&
           importWarnings.map((w) => (
@@ -78,7 +70,6 @@ export default function TransferInfo({
               {$tr(w)}
             </p>
           ))}
-      </Dialog>
-    </>
+    </ContextHelpButton>
   );
 }

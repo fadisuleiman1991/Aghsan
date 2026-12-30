@@ -52,7 +52,7 @@ test("test tree contains localized functional groups, suites and individual case
   }
 });
 
-test("test tree is read-only and reuses the guarded source browser", () => {
+test("test tree is read-only and reuses the guarded source browser", async () => {
   const ordinary = makeSystemTree("tests", s => s, defaultManagementConfig());
   const admin = makeSystemTree("tests", s => s, defaultManagementConfig(), {}, true);
   assert.equal(ordinary.tree.id, "system-tests");
@@ -66,8 +66,10 @@ test("test tree is read-only and reuses the guarded source browser", () => {
       assert.equal(systemSourcePath(node.image), path);
     } else assert.equal(node.image, "");
   }
-  const options = readFileSync(new URL("../src/features/app-management/system-tree-options.ts", import.meta.url), "utf8");
-  assert.match(options, /id: "tests", label: systemTitles.tests/);
+  const { visibleSystemTreeOptions } = await import("../src/features/app-management/system-tree-options.ts");
+  const testsOption = visibleSystemTreeOptions(false).find(option => option.id === "tests");
+  assert.equal(testsOption?.label, catalog.manageTests.ar);
+  assert.equal(testsOption?.section, "technical");
   const workspace = readFileSync(new URL("../src/features/app-management/SystemTreeWorkspace.tsx", import.meta.url), "utf8");
   assert.match(workspace, /const editLayout = kind === "interface" \|\| kind === "operations"/);
 });

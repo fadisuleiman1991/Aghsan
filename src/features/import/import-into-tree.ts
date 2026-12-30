@@ -44,6 +44,7 @@ export function importIntoTree(
     nodes: validateNodes(nodes),
     propertyDefinitions: merged.propertyDefinitions,
     idMap: ids,
+    propertyMap: merged.propertyMap,
     roots: sourceRoots.map((n) => n.id),
   };
 }

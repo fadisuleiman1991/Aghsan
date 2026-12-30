@@ -207,7 +207,7 @@ test("nested expression palettes collapse independently and insert stable tree-v
   }
 });
 
-test("export and computed defaults use the same nested reference tree and preserve expression grammar", async () => {
+test("export keeps legacy text read-only while computed defaults preserve the nested reference grammar", async () => {
   const { default: TemplateFields } = await import("../src/features/tree-editor/components/tree-settings/TemplateFields.tsx");
   const { default: PropertyDefaultExpressionInput } = await import("../src/features/tree-editor/components/tree-settings/PropertyDefaultExpressionInput.tsx");
   const schema = [{ id:"parent-id", name:"Parent", type:"tree", options:[], children:[
@@ -226,13 +226,9 @@ test("export and computed defaults use the same nested reference tree and preser
   }
   await act(async()=>{instance=create(React.createElement(Probe));});
   try {
-    const button=key=>instance.root.findByProps({"data-expression-reference":key});
-    assert.equal(button("p:child-id").findByType("bdi").children[0],"Child");
-    const ancestor=instance.root.findAllByType("button").find(b=>b.props["aria-expanded"]===true && b.props["aria-label"]?.endsWith(": Parent"));
-    assert.ok(ancestor);
-    await act(async()=>{button("p:parent-id").props.onClick();});
-    await act(async()=>{button("p:child-id").props.onClick();});
-    assert.equal(value,"{{name}} {{p:parent-id}} {{p:child-id}}");
+    assert.equal(instance.root.findAllByType('textarea').length,0,"export only selects named stored definitions");
+    assert.equal(instance.root.findAllByProps({"data-expression-reference":"p:child-id"}).length,0);
+    assert.equal(value,"{{name}}","legacy fallback text remains unchanged");
   } finally {await act(async()=>instance.unmount());}
   function DefaultProbe(){
     const [expression,set]=React.useState("1 + "); value=expression;
@@ -248,4 +244,16 @@ test("export and computed defaults use the same nested reference tree and preser
     await act(async()=>child.props.onClick());
     assert.equal(value,"1 + {{p:child-id}}");
   } finally {await act(async()=>instance.unmount());}
+  const {TransientSettings,useSettings}=await import("../src/features/preferences/settings-store.tsx");
+  let settings;
+  function SavedProbe({mode}){settings=useSettings();const [v,set]=React.useState("");value=v;return React.createElement(ExpressionInput,{label:"expression",value:v,onChange:set,references:[{key:"p:child-id",label:"Child"}],savedUse:{treeId:"target",mode,keys:["p:child-id"]}});}
+  const draw=mode=>React.createElement(TransientSettings,{owner:"test"},React.createElement(SavedProbe,{mode}));
+  await act(async()=>{instance=create(draw("card"));});
+  await act(async()=>settings.set("tree:target:logicExpressions",[{name:"Total",expression:"{{p:child-id}} * 2"},{name:"Valid",expression:"Total > 4"}]));
+  const savedButton=name=>instance.root.findByProps({'data-saved-expression-reference':name});
+  await act(async()=>savedButton("Total").props.onClick());assert.equal(value,"{{expr:Total}}");
+  await act(async()=>instance.update(draw("export")));assert.equal(savedButton("Valid").props.disabled,false);
+  await act(async()=>instance.update(draw("property")));assert.equal(savedButton("Valid").props.disabled,true);assert.equal(savedButton("Total").props.disabled,false);
+  await act(async()=>instance.update(draw("import")));assert.equal(savedButton("Total").props.disabled,true);assert.equal(savedButton("Valid").props.disabled,true);
+  await act(async()=>instance.unmount());
 });

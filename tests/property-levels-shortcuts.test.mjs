@@ -206,4 +206,6 @@ test("grouped shortcut selection preserves distinct IDs and excludes hidden desc
   selected = toggleNodeSelection(rows, selected, "original", false);
   assert.deepEqual([...selected], ["alias"]);
   assert.deepEqual([...toggleNodeSelection(rows, new Set(), "original", true)].sort(), ["hidden-child", "original"]);
+  assert.deepEqual([...toggleNodeSelection(rows,new Set(["hidden-child"]),"original",true,new Set(["original"]))],["original"]);
+  assert.deepEqual([...toggleNodeSelection(rows,new Set(["original"]),"hidden-child",true,new Set(["original"]))],["original"]);
 });

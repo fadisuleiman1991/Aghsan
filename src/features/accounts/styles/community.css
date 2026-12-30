@@ -19,7 +19,7 @@
   align-items: center;
   gap: var(--ui-space-8);
 }
-.community-search :is(input, textarea) {
+.community-search > :is(.library-search, textarea) {
   flex: 1 1 12rem;
   min-inline-size: 0;
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useEffect, useLayoutEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { messages as m } from "../../shared/i18n/translations";
 import Dialog, { DialogChildLayer } from "../../shared/ui/Dialog";
@@ -34,11 +34,13 @@ export default function CodeFileDialog({
   attachment,
   onClose,
   inline = false,
+  guardOpeningClick = false,
 }: {
   path?: string | null;
   attachment?: PreviewAttachment;
   onClose: () => void;
   inline?: boolean;
+  guardOpeningClick?: boolean;
 }) {
   const { t } = usePreferences();
   const { user } = useWorkspace();
@@ -57,6 +59,12 @@ export default function CodeFileDialog({
   const setChildActive = layer?.setActive;
   const visible = !!request && !!reader;
   const [loaded, setLoaded] = useState<LoadedFile | null>(null);
+  // A studio touch can finish on the card's pointerup before Android
+  // dispatches its compatibility click. That click may be retargeted to the
+  // newly opened native dialog (even its backdrop or close/download button).
+  // Only a new pointer/key interaction, or coordinate-less accessible click,
+  // belongs to the preview. Do not impose a delay on a real next tap.
+  const openingClick = useRef(guardOpeningClick);
   useLayoutEffect(() => {
     if (inline || !visible || !setChildActive) return;
     setChildActive(true);
@@ -148,6 +156,7 @@ export default function CodeFileDialog({
       <CodeAssetPreview key={file.url} file={file.file} url={file.url} kind={file.kind} name={name} t={t} thumbnail />
     )}
   </div>;
+  const stop = (event: SyntheticEvent) => event.stopPropagation();
   const dialog = (
     <Dialog
       open={!layer || layer.active}
@@ -158,7 +167,31 @@ export default function CodeFileDialog({
         </>
       }
       onCloseRequest={onClose}
-      onClick={(event) => event.stopPropagation()}
+      onPointerDownCapture={() => { openingClick.current = false; }}
+      onKeyDownCapture={() => { openingClick.current = false; }}
+      onClickCapture={event => {
+        if (!openingClick.current ||
+          (event.detail === 0 && event.clientX === 0 && event.clientY === 0)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClick={stop}
+      onDoubleClick={stop}
+      onPointerDown={stop}
+      onPointerMove={stop}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onTouchStart={stop}
+      onTouchMove={stop}
+      onTouchEnd={stop}
+      onTouchCancel={stop}
+      onContextMenu={stop}
+      onDragStart={stop}
+      onDragOver={stop}
+      onDragEnd={stop}
+      onDrop={stop}
+      onKeyDown={stop}
+      onKeyUp={stop}
     >
       {path && (
         <p className="code-file-path muted">
@@ -192,5 +225,11 @@ export default function CodeFileDialog({
       )}
     </Dialog>
   );
-  return layer ? layer.host && createPortal(dialog, layer.host) : dialog;
+  // The top layer changes hit-testing, not DOM ancestry: mount the full
+  // preview outside the card's native long-press/swipe/pinch listeners. Keep
+  // the existing child host when a parent dialog must be suspended; inline
+  // studio thumbnails above still live within their own gesture surface.
+  if (layer) return layer.host && createPortal(dialog, layer.host);
+  const host = typeof document !== "undefined" ? document.fullscreenElement ?? document.body : null;
+  return host?.nodeType === 1 ? createPortal(dialog, host) : dialog;
 }

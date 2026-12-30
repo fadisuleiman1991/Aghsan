@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { snapshotCardFacesForExpressionLibrary, applyCardExpressionLayout } from "../src/domain/trees/rich-expression-views.ts";
+import { cardExpressionLevelIds } from "../src/domain/trees/card-faces.ts";
+import { sharedDefaultPreferences } from "../src/shared/preferences/shared-default-view.ts";
+const field=(id,extra={})=>({key:"card-expr:"+id,showName:false,expression:"",...extra});
+const general={id:"base",name:"Base",scope:"general",expression:"{{name}}",levelIds:["item"]};
+const privateDef={id:"special",name:"Special",scope:"private",expression:"{{rich:base}} / {{description}}",levelIds:["item"]};
+const unused={id:"unused",name:"Unused",scope:"general",expression:"Private unused text"};
+const layout={front:[field("special",{format:{bold:true},expressionLevelIds:["category"]})],back:[field("unused",{hidden:true})],slides:{front:[],back:[field("special")]}};
+test("shared rich expression views keep only selected definitions and their dependency closure",()=>{
+ const snapshot=snapshotCardFacesForExpressionLibrary(layout,[general,privateDef,unused],true);
+ assert.deepEqual(snapshot.expressionLibrary.map(e=>e.id).sort(),["base","special"]);
+ assert.equal(snapshot.back.length,0);
+ assert.equal(snapshot.front[0].expressionLevelIds,undefined);
+ assert.deepEqual(snapshot.front[0].format,{bold:true});
+ assert.equal(cardExpressionLevelIds(snapshot.front[0],privateDef)[0],"item");
+ const personal=snapshotCardFacesForExpressionLibrary(layout,[general,privateDef,unused],false);
+ assert.equal(personal.back[0].hidden,true);
+ assert.deepEqual(personal.expressionLibrary.map(e=>e.id).sort(),["base","special","unused"]);
+});
+test("restoring a rich expression view follows current scope without restoring removed definitions",()=>{
+ const saved=snapshotCardFacesForExpressionLibrary(layout,[general,privateDef,unused]);
+ const edited={...privateDef,levelIds:["category"],expression:"New {{rich:base}}"};
+ const restored=applyCardExpressionLayout({front:[],back:[],expressionLibrary:[]},saved,[general,edited]);
+ assert.deepEqual(restored.expressionLibrary,[]);
+ assert.equal(restored.front[0].expressionLevelIds,undefined);
+ assert.deepEqual(cardExpressionLevelIds(restored.front[0],edited),["category"]);
+ assert.equal(restored.back[0].key,"card-expr:unused","stale layout ID remains but cannot resolve a deleted definition");
+ const legacy=snapshotCardFacesForExpressionLibrary(layout,[general,privateDef,unused],false,true);
+ assert.deepEqual(legacy.front[0].expressionLevelIds,["category"]);
+ assert.equal(legacy.back[0].expressionLevelIds,undefined,"general definitions never inherit a legacy per-face scope");
+});
+test("shared default initialization never overwrites general or existing private expressions",()=>{
+ const cardFaces=snapshotCardFacesForExpressionLibrary(layout,[general,privateDef,unused],true);
+ const view={view:"grid",formats:{cardFaces,gridColumns:1,outline:{},slides:{},taskBoardLayout:"auto",gridFlipOnClick:false,slideFlipOnClick:false}};
+ const existing={...general,expression:"My own definition"};
+ const current={"account:richExpressions":[existing],"tree:a:richExpressions":[]};
+ const next=sharedDefaultPreferences("a",view,current,"content");
+ assert.equal(next["account:richExpressions"],undefined);
+ const restored=next["tree:a:richExpressions"];
+ assert.deepEqual(restored.map(d=>d.id),["special"]);
+ assert.equal(restored[0].scope,"private");
+ assert.equal(current["account:richExpressions"][0].expression,"My own definition");
+ const personal=sharedDefaultPreferences("a",view,{...current,"tree:a:cardFaces":layout},"content");
+ assert.equal(personal["tree:a:richExpressions"],undefined);
+ assert.equal(personal["tree:a:cardFaces"],undefined);
+});

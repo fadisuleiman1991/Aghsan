@@ -1,6 +1,8 @@
 "use client";
+import {CompactField} from "../../../shared/ui/CompactField";
 import ColorField from "../../../shared/ui/ColorField";
 import FolderPickerField from "./FolderPickerField";
+import {libraryFolderChoices} from "../tree-choice";
 import NameTranslationFields from "./NameTranslationFields";
 import { usePreferences } from "../../preferences/preferences";
 import { messages } from "../../../shared/i18n/translations";
@@ -23,7 +25,6 @@ export default function FolderDialog() {
     setNewTree,
     newFolder,
     returnToParent,
-    setError,
     $tr,
     setFolderForm,
     folders,
@@ -95,19 +96,19 @@ export default function FolderDialog() {
           />
         </label>
         <div className="form-grid">
-          <label>
-            {$tr(messages.folderColor)}
-            <ColorField
+          <CompactField label={$tr(messages.folderColor)}>
+              <ColorField
               value={folderForm.color}
               onValueChange={(fieldValue) => setFolderForm({ ...folderForm, color: fieldValue })}
             />
-          </label>
+          </CompactField>
         </div>
         <FolderPickerField
           label={$tr(messages.parentFolder)}
           createLabel={$tr(messages.createNewFolder)}
           onCreate={folderForm.id ? undefined : () => newFolder(folderForm.parent, true)}
           value={folderForm.parent}
+          optionTree={libraryFolderChoices(folders.filter(f=>!excluded.has(f.id)),activeLanguage)}
           disabled={busy}
           onValueChange={(fieldValue) => {
             const parent = fieldValue;
@@ -135,19 +136,6 @@ export default function FolderDialog() {
         <button className="button primary full" disabled={busy}>
           {$tr(folderForm.id ? messages.saveFolder : messages.createFolder)}
         </button>
-        {(fromTree || parentPicker) && (
-          <button
-            className="button full"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setError("");
-              closeModal();
-            }}
-          >
-            {$tr(messages.backToPreviousForm)}
-          </button>
-        )}
       </NameTranslationFields>
     </form>
   );

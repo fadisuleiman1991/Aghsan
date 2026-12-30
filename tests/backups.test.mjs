@@ -12,7 +12,7 @@ const BUCKET={async put(k,v){if(failWrites)throw Error('Storage unavailable');fi
 globalThis.__env={DB,BUCKET,AUTH_PEPPER:'test-pepper',ADMIN_EMAIL:'admin@example.test'};
 const {storeNodes,readNodes,readTreeNodeAudit,session}=await import('../src/infrastructure/cloudflare/server.ts');
 const backups=await import('../src/application/backups/backups.ts'),route=await import('../app/api/backups/route.ts'),mcp=await import('../app/mcp/route.ts');
-sqlite.exec("INSERT INTO users VALUES ('admin','admin@example.test','salt','hash','admin',0,1,1);INSERT INTO users VALUES ('owner','owner@example.test','salt','hash','user',0,1,1)");
+sqlite.exec("INSERT INTO users(id,email,salt,hash,role,must_change,created,email_verified) VALUES ('admin','admin@example.test','salt','hash','admin',0,1,1);INSERT INTO users(id,email,salt,hash,role,must_change,created,email_verified) VALUES ('owner','owner@example.test','salt','hash','user',0,1,1)");
 const image=crypto.randomUUID();await BUCKET.put(image,new Uint8Array([137,80,78,71,1,2,3]));sqlite.prepare('INSERT INTO media VALUES (?,?,?)').run(image,'owner','image/png');
 const node={id:'root',parentId:null,kind:'category',name:'شجرة النسخ',description:'UTF-8 geprüft',image:'/api/media?id='+image,color:'#73dcc5',props:[{id:'p',name:'خاصية',value:'Wert',children:[]}],order:0};
 const stored=await storeNodes('tree-1',[{...node,_audit:{createdAt:100,createdBy:{primaryName:'Backup fixture'}}}]);

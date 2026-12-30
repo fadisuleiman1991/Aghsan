@@ -29,6 +29,55 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+/* Added email grants and the add form share compact role/action columns. Only the
+   trigger hides its caption; the opened menu still shows all role names. */
+.collab-dialog .collab-email-row { flex-wrap: nowrap; }
+.collab-dialog .collab-email-row > :is(bdi, input) { flex: 1 1 0; min-inline-size: 0; }
+.collab-dialog .collab-email-add > input {
+  inline-size: 0;
+  block-size: 34px;
+  min-block-size: 34px;
+  box-sizing: border-box;
+}
+.collab-dialog .collab-email-row > :is(.collab-email-role, .action-button) {
+  flex: 0 0 34px;
+  inline-size: 34px;
+  min-inline-size: 34px;
+  block-size: 34px;
+  min-block-size: 34px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+.collab-dialog .collab-email-role > svg,
+.collab-dialog .collab-email-role > span .collab-role-name {
+  display: none;
+}
+/* Remove the inline-text baseline from the icon-only trigger; center the
+   actual glyph in both axes while leaving the menu captions untouched. */
+.collab-dialog .collab-email-role > span {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  line-height: 0;
+}
+.collab-dialog .collab-email-role > span .collab-role-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+.collab-role-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  min-inline-size: 0;
+}
+.collab-role-caption > svg {
+  flex: none;
+  color: var(--icon);
+}
 .collab-dialog .collab-person {
   display: grid;
   gap: 2px;
@@ -66,4 +115,150 @@
   overscroll-behavior: contain;
   margin: 0;
   padding: var(--ui-space-8);
+}
+
+/* Permission tree uses the same gaps, action icons and logical alignment as
+   existing collaboration dialogs. Scope viewers never become ordinary Tree drafts. */
+.permission-groups-panel,.permission-group-detail,.permission-editor,.permission-scope,.permission-node-details {
+ display:grid;gap:var(--ui-space-8);min-inline-size:0;
+}
+.permission-group-detail,.permission-editor,.permission-node-details{
+ padding:var(--ui-space-8);border:1px solid var(--border);border-radius:.5rem;
+}
+.permission-line,.permission-tree-row{
+ display:flex;align-items:center;gap:var(--ui-space-6);flex-wrap:wrap;min-inline-size:0;
+}
+.permission-tree-row{flex-wrap:nowrap;min-block-size:32px}
+.permission-tree-row .permission-tree-name{flex:1;justify-content:flex-start;min-inline-size:0;overflow-wrap:anywhere;text-align:start}
+.permission-tree-row .permission-tree-name bdi{min-inline-size:0;overflow-wrap:anywhere}
+.permission-indent{padding-inline-start:var(--ui-space-12);border-inline-start:1px solid var(--border)}
+.permission-tree-inset{inline-size:26px;flex:none}
+.permission-group-tree,.permission-value-list{display:grid;gap:var(--ui-space-6);min-inline-size:0}
+.permission-role-menu{max-inline-size:min(100%,12rem)}
+.permission-field{display:flex;align-items:center;gap:var(--ui-space-6);padding-block:var(--ui-space-6);border-block-end:1px solid var(--border);min-inline-size:0;flex-wrap:wrap}
+.permission-field>span:first-child{flex:1 1 8rem;min-inline-size:0;overflow-wrap:anywhere}
+.permission-value{max-inline-size:100%;overflow-wrap:anywhere;white-space:pre-wrap}
+.permission-editor :is(input,textarea){min-inline-size:0;max-inline-size:100%}
+.permission-line input[type=file]{min-inline-size:0;flex:1 1 9rem}
+.permission-scroll{overflow:auto;max-block-size:24rem;overscroll-behavior:contain}
+.permission-table{border-collapse:collapse;inline-size:max-content;min-inline-size:100%;text-align:start}
+.permission-table td,.permission-table th{border-block-end:1px solid var(--border);padding:var(--ui-space-6);vertical-align:top;max-inline-size:16rem;overflow-wrap:anywhere}
+.permission-thumbnail{display:inline-block;max-inline-size:3rem;max-block-size:3rem;object-fit:contain}
+.permission-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:var(--ui-space-8)}
+.permission-card,.permission-slide{display:grid;gap:var(--ui-space-6);min-inline-size:0;padding:var(--ui-space-8);border:1px solid var(--border);border-radius:.5rem;overflow-wrap:anywhere}
+.permission-groups-panel summary{cursor:pointer}
+.permission-groups-panel .action-button[aria-pressed=true]{color:var(--accent);background:var(--surface-input)}
+@media(max-width:550px){.permission-tree-add>.field-menu{flex:1 1 8rem}.permission-field>.permission-role-menu{max-inline-size:9rem}}
+.permission-library-entry{margin:var(--ui-space-6) var(--ui-space-8);justify-content:flex-start;flex:none}
+.sidebar[data-desktop-compact] .permission-library-entry{justify-content:center}
+/* The shared operation menu defaults to full-width action rows. Embedded
+   group/field rows deliberately override that layout with compact siblings. */
+.collab-dialog .permission-groups-panel :is(.permission-line,.permission-tree-row,.permission-field,h3) > .action-button{
+ inline-size:auto;min-inline-size:0;max-inline-size:100%;flex:0 0 auto;min-block-size:32px;
+}
+.collab-dialog .permission-groups-panel .permission-tree-row > .permission-tree-name{
+ flex:1 1 0;inline-size:0;min-inline-size:0;justify-content:flex-start;gap:var(--ui-space-6);text-align:start;
+}
+.collab-dialog .permission-groups-panel .permission-tree-row > .action-button:not(.permission-tree-name),
+.collab-dialog .permission-groups-panel .permission-field > .action-button{
+ flex:0 0 34px;inline-size:34px;min-inline-size:34px;block-size:34px;min-block-size:34px;padding:0;justify-content:center;
+}
+.collab-dialog .permission-groups-panel :is(.permission-tree-row,h3) svg{flex:none}
+.collab-dialog .permission-groups-panel .permission-tree-row bdi{flex:1;min-inline-size:0;overflow-wrap:anywhere;word-break:normal}
+.collab-dialog .permission-groups-panel .permission-field > .field-menu-trigger{
+ flex:0 1 12rem;inline-size:12rem;min-inline-size:0;max-inline-size:48%;min-block-size:34px;block-size:auto;padding:var(--ui-space-6);
+}
+.collab-dialog .permission-groups-panel .permission-tree-add > .field-menu-trigger{
+ flex:1 1 8rem;inline-size:0;min-inline-size:0;min-block-size:34px;block-size:auto;padding:var(--ui-space-6);
+}
+.collab-dialog .permission-groups-panel .permission-tree-add > .field-menu-trigger:first-child{flex:2 1 12rem}
+.collab-dialog .permission-groups-panel .permission-tree-add > .action-button{flex:0 0 34px;inline-size:34px;min-block-size:34px;block-size:34px;padding:0;justify-content:center}
+.collab-dialog .permission-groups-panel .permission-field{flex-wrap:nowrap}
+.collab-dialog .permission-groups-panel .permission-field > :first-child{flex:1 1 8rem;min-inline-size:0}
+.collab-dialog .permission-groups-panel .permission-field > .permission-value{flex:1 1 9rem;min-inline-size:0}
+.collab-dialog .permission-groups-panel .permission-field > .permission-value-list{flex:1 1 9rem;min-inline-size:0}
+.permission-library-entry{inline-size:calc(100% - var(--ui-space-8) * 2)}
+@media(max-width:550px){
+ .collab-dialog .permission-groups-panel .permission-field > .field-menu-trigger{flex-basis:9rem;inline-size:9rem;max-inline-size:52%}
+ .collab-dialog .permission-groups-panel .permission-tree-add > .field-menu-trigger:first-child{flex-basis:100%}
+ .collab-dialog .permission-groups-panel .permission-field{gap:var(--ui-space-4)}
+}
+/* Compact permissions editor uses the shared property visibility settings rows. */
+.app-dialog.permission-matrix-dialog{--ui-dialog-width:36rem}
+.permission-matrix-dialog .dialog-body{min-inline-size:0}
+.permission-matrix-scope{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-8);flex-wrap:wrap}
+.permission-matrix-scope>.field-menu-trigger{min-inline-size:0;max-inline-size:100%;flex:0 1 16rem}
+.permission-matrix-hint{margin-block:var(--ui-space-6) var(--ui-space-8);font-size:.875rem;overflow-wrap:anywhere;color:var(--muted)}
+.permission-role-legend{display:flex;flex-wrap:wrap;gap:var(--ui-space-6) var(--ui-space-12);font-size:.8125rem;color:var(--muted);margin-block:var(--ui-space-12);align-items:center}
+.permission-role-legend>span{display:inline-flex;align-items:center;gap:var(--ui-space-4)}
+.permission-role-settings .column-order-region{margin-block:var(--ui-space-4)}
+.permission-role-settings .column-order-region h3{margin:0}
+.permission-matrix-dialog .table-settings-panel.permission-role-settings :is(.permission-role-row,.permission-role-category){display:grid;grid-template-columns:minmax(0,1fr) max-content;justify-content:end;align-items:center;gap:var(--ui-space-4);padding-block:0;min-block-size:32px;min-inline-size:0}
+.permission-role-settings .permission-role-row[data-permission-default]{background:var(--surface-input);border-radius:var(--ui-space-4);padding-inline-start:var(--ui-space-4);padding-inline-end:0}
+.permission-role-settings :is(.permission-role-name,.permission-role-category>h3){min-inline-size:0;overflow-wrap:anywhere}
+.permission-role-settings .column-visibility-option{padding-block:var(--ui-space-2);border:0;cursor:default;min-block-size:32px}
+.permission-role-actions,.permission-role-buttons{display:flex;align-items:center;gap:var(--ui-space-2);flex:0 0 auto;min-inline-size:0}
+/* The trailing tracks are identical in every row: four roles and one
+   inherit control (or its inert placeholder). Logical indentation stays on
+   the name side and never shifts the role icons in either direction. */
+.permission-role-actions{display:grid;grid-template-columns:max-content 30px;justify-content:end;justify-self:end}
+.permission-role-buttons{display:grid;grid-template-columns:repeat(4,30px)}
+.permission-role-actions .permission-role-icon,.permission-role-actions .permission-role-inherit,.permission-role-placeholder{flex:none;inline-size:30px;min-inline-size:30px;min-block-size:30px;block-size:30px}
+.permission-role-actions .permission-role-icon[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--surface-input);box-shadow:inset 0 0 0 1px var(--accent)}
+.permission-role-actions .permission-role-icon:disabled,.permission-role-actions .permission-role-inherit:disabled{opacity:.42}
+.permission-role-placeholder{display:inline-block}
+.permission-legacy-indicator{display:inline-flex;align-items:center;flex:none;color:var(--muted)}
+.permission-matrix-read-requests{display:grid;gap:var(--ui-space-6);min-inline-size:0}
+.permission-matrix-read-requests h4,.permission-matrix-read-requests ul{margin:0}
+.permission-matrix-read-requests ul{padding:0;list-style:none}
+.permission-matrix-read-requests li{display:flex;align-items:center;gap:var(--ui-space-6);flex-wrap:wrap;border-block-end:1px solid var(--border);padding-block:var(--ui-space-6)}
+.permission-matrix-read-requests li>bdi{flex:1 1 8rem;min-inline-size:0;overflow-wrap:anywhere}
+.permission-matrix-read-requests li>span{font-size:.875rem}
+.permission-matrix-read-requests li>.action-button{inline-size:auto;min-inline-size:0;flex:0 0 auto;gap:var(--ui-space-4)}
+.permission-matrix-member-request{display:flex;align-items:center;gap:var(--ui-space-8);flex-wrap:wrap}
+.permission-matrix-member-request>span{display:flex;align-items:center;gap:var(--ui-space-4);flex:1 1 9rem;min-inline-size:0}
+.permission-matrix-member-request>.action-button{inline-size:auto;min-inline-size:0;gap:var(--ui-space-4)}
+.permission-matrix-member-request>p{flex-basis:100%}
+/* The canonical permissions hierarchy reuses normal outline rows, disclosure,
+   node names, compact density and icon buttons; the three metadata columns
+   belong to the respective group/tree row, never to a detached second list. */
+.permission-outline.outline{--ui-permission-outline-columns:minmax(8rem,2fr) minmax(4rem,.7fr) minmax(6rem,1fr) minmax(6rem,1fr) 4.5rem;padding:0;min-block-size:0}
+.permission-outline-header,.permission-outline>.permission-outline-row{display:grid;grid-template-columns:var(--ui-permission-outline-columns);gap:var(--ui-space-6);align-items:center;padding-inline:var(--ui-space-6);min-inline-size:0}
+.permission-outline-header{border-block-end:1px solid var(--border);font-size:.875rem;font-weight:600;min-block-size:34px}
+.permission-outline-header>span:first-child{padding-inline-start:var(--ui-space-12)}
+.permission-outline>.permission-outline-row{padding-inline-start:var(--ui-space-6);border-block-end:1px solid var(--border);min-block-size:38px}
+.permission-outline-row .permission-name-cell{display:flex;align-items:center;gap:var(--ui-space-3);min-inline-size:0;padding-inline-start:calc(var(--ui-node-indent) - 12px)}
+.permission-outline-row .permission-name-cell .kind-icon,.permission-outline-row .disclosure{flex:none;color:var(--icon)}
+.permission-outline-row .permission-name-cell .node-name{min-inline-size:0;flex:1;padding-inline:0;color:var(--text);background:transparent;border:0}
+.permission-outline-row .permission-row-property{display:flex;align-items:center;gap:var(--ui-space-4);font-size:.8125rem;min-inline-size:0;overflow-wrap:anywhere;line-height:1.35}
+.permission-outline-row .permission-row-property>small{display:none;color:var(--muted);font-size:.75rem}
+.permission-outline-row .permission-row-property bdi{min-inline-size:0;overflow-wrap:anywhere}
+.permission-property-button{display:flex;align-items:center;justify-content:flex-start;gap:var(--ui-space-4);padding:var(--ui-space-4);border:1px solid var(--border);border-radius:.375rem;background:var(--surface-input);font-size:inherit;color:var(--text);min-inline-size:0;max-inline-size:100%;text-align:start;overflow-wrap:anywhere}
+.permission-property-button>svg{flex:none;color:var(--icon)}
+.permission-property-button>span{min-inline-size:0;overflow-wrap:anywhere}
+.permission-visually-hidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.permission-outline-row .permission-row-actions{justify-content:flex-end;min-inline-size:0;gap:var(--ui-space-3)}
+.permission-outline .permission-tree-row-extra{min-inline-size:0;display:block}
+.permission-outline .permission-row-content{display:grid;gap:var(--ui-space-6);padding:var(--ui-space-4) var(--ui-space-6);padding-inline-start:min(calc(var(--ui-node-indent,16px) + 35px),30%);min-inline-size:0;border-block-end:1px solid var(--border)}
+.permission-outline .permission-tree-add{display:flex;align-items:center;gap:var(--ui-space-6)}
+.permission-tree-toolbar{margin-block-end:var(--ui-space-4)}
+.permission-tree-toolbar>.action-button:last-child{margin-inline-start:auto}
+.permission-members-dialog .collab-email-row{gap:var(--ui-space-6)}
+@media(max-width:620px){
+ .permission-outline-header{display:none}
+ .permission-outline>.permission-outline-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name actions" "owner users" "scope scope";gap:var(--ui-space-3);padding-block:var(--ui-space-4)}
+ .permission-outline-row .permission-name-cell{grid-area:name}
+ .permission-outline-row .permission-row-actions{grid-area:actions}
+ .permission-outline-row .permission-owner-cell{grid-area:owner;padding-inline-start:calc(var(--ui-node-indent) + 15px)}
+ .permission-outline-row .permission-users-cell{grid-area:users;justify-content:flex-end}
+ .permission-outline-row .permission-scope-cell{grid-area:scope;padding-inline-start:calc(var(--ui-node-indent) + 15px)}
+ .permission-outline-row .permission-row-property:not([data-present]){display:none}
+ .permission-outline-row .permission-row-property>small{display:inline}
+}
+
+@media(max-width:620px){
+ .permission-outline>.permission-outline-row[data-permission-level="folder"]{grid-template-areas:"name actions"}
+ .permission-outline>.permission-outline-row[data-permission-level="group"]{grid-template-areas:"name actions" "owner users"}
+ .permission-outline>.permission-outline-row[data-permission-level="tree"]{grid-template-areas:"name actions" "scope scope"}
+ .permission-outline>.permission-outline-row[data-permission-level="tree"]:not(:has(.permission-scope-cell[data-present])){grid-template-areas:"name actions"}
 }

@@ -4,8 +4,8 @@ import { messages } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
 
 export default function TreeNodeCounts({ compact = false }: { compact?: boolean }) {
-  const { $tr, view, levelNodes, visibleRows, multiIds } = useWorkspace();
-  const visible = view === "grid" || view === "slides" ? levelNodes.length : visibleRows.length;
+  const { $tr, view, levelNodes, visibleRows, multiIds, filterContextIds } = useWorkspace();
+  const visible = view === "grid" || view === "slides" ? levelNodes.length : visibleRows.filter(({node})=>!filterContextIds?.has(node.id)).length;
 
   return (
     <span className="workspace-visible-count">

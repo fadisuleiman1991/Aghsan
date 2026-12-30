@@ -14,6 +14,7 @@ export default function LabelTranslations({
   disabled,
   onChange,
   children,
+  validateUpdates,
 }: {
   rows: readonly { id: string; name: string; localizedName?: LocalizedLibraryName }[];
   label: string;
@@ -27,6 +28,9 @@ export default function LabelTranslations({
     ) => LocalizedLibraryName | undefined,
   ) => void;
   children?: ReactNode;
+  validateUpdates?: (apply: (
+    id: string,name: string,local?: LocalizedLibraryName,
+  ) => LocalizedLibraryName | undefined) => string | undefined;
 }) {
   const sources = rows.filter((row) => row.name.trim());
   return (
@@ -42,6 +46,9 @@ export default function LabelTranslations({
       read={(field, code) =>
         libraryName({ name: field.source, localizedName: field.local }, code, "")
       }
+      validateEdits={validateUpdates?edits=>validateUpdates((id,name,local)=>
+        edits.reduce((result,edit)=>edit.field.key===id&&edit.field.source===name.trim()
+          ?updateLocalizedName(name,result,edit.code,edit.value):result,local)):undefined}
       apply={(edits) => {
         onChange((id, name, local) =>
           edits.reduce(

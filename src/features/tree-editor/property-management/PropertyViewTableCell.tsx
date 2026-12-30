@@ -5,8 +5,8 @@ import type { Node } from "../../../domain/trees/model";
 import PropertyViewToggle from "./PropertyViewToggle";
 import { propertyPresentationFieldDisabled, updatePropertyPresentationField } from "./property-view-projection";
 
-export default function PropertyViewTableCell({ node, column, editing }: {
-  node: Node; column: string; editing?: boolean;
+export default function PropertyViewTableCell({ node, column, editing, onUpdate }: {
+  node: Node; column: string; editing?: boolean; onUpdate?: (id: string, value: string) => void;
 }) {
   const { tree, propertySource, canEdit, busy, commit, preferences, types, $tr } = useWorkspace();
   if (!tree || !propertySource || !propertyRowKey(node)) return <span aria-hidden="true">—</span>;
@@ -20,6 +20,8 @@ export default function PropertyViewTableCell({ node, column, editing }: {
   return <PropertyViewToggle id={id} active={active} disabled={disabled} label={$tr(label)}
     onToggle={() => {
       if (disabled) return;
-      commit(tree.nodes.map(row => row.id === node.id ? updatePropertyPresentationField(row, id, active ? "no" : "yes") : row));
+      const next = active ? "no" : "yes";
+      if (onUpdate) onUpdate(id,next);
+      else commit(tree.nodes.map(row => row.id === node.id ? updatePropertyPresentationField(row, id, next) : row));
     }} />;
 }

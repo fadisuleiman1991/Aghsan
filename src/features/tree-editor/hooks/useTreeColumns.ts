@@ -1,14 +1,19 @@
 "use client";
+import {propertyLinkSearchValues} from "../../../domain/properties/link-property-value";
 import { useMemo } from "react";
+import { observedFreeChoices, type ObservedFreeChoice } from "../../../domain/filtering/mixed-choice-values";
 import type { LibraryNameItem } from "../../../domain/library/localized-library-name";
 import type { useSavedTreeNavigation } from "./useSavedTreeNavigation";
 import { visibleNodeAudit } from "../../../domain/trees/node-audit";
 import {
   isNodeAuditColumn,
+  isNodeAuditDateColumn,
+  nodeAuditDateFilterValue,
   nodeAuditColumns,
   nodeAuditColumnValue,
   nodeAuditLabels,
 } from "../../../domain/trees/node-audit-columns";
+import { nodeDepths, nodeDepthValue, nodePositions, nodePositionValue } from "../../../domain/trees/tree-traversal";
 import { nodeCounts, nodeCountValue } from "../../../domain/trees/node-count-columns";
 import { relationTypeLabel } from "../../../domain/trees/node-relations";
 import {
@@ -26,7 +31,7 @@ import {
   visibleProperties,
 } from "../../../domain/properties/property-applicability";
 import { messages } from "../../../shared/i18n/translations";
-import { isMetaTree } from "../../../domain/meta/meta-tree";
+import { isMetaTree, libraryContentCounts } from "../../../domain/meta/meta-tree";
 import { useSavedState } from "../../preferences/settings-store";
 import { quizKinds, quizResults } from "../../../domain/trees/quiz";
 import {
@@ -46,16 +51,17 @@ import {
 } from "../../../domain/properties/tree-properties";
 import { findTranslation } from "../../../domain/trees/manual-data-translations";
 import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
-import { localizedPropertyValue } from "../../../domain/properties/localized-tree-properties";
+import { propertyValues,duplicatePropertyValueIndices } from "../../../domain/properties/multiple-property-values";
+import { findNodeProperty, localizedPropertyValue, localizedPropertyValues } from "../../../domain/properties/localized-tree-properties";
 import {
   capabilityValues,
   interfaceCapabilities,
   isCapabilityColumn,
 } from "../../app-management/interface-capabilities";
 import { interfaceConditionCell } from "../../app-management/interface-conditions";
-import { isInterfaceConditionColumn } from "../../app-management/interface-condition-keys";
+import { isInterfaceConditionColumn, isInterfaceIconColumn, isInterfaceOccurrenceColumn } from "../../app-management/interface-condition-keys";
 import { cardMetadataFields, cardValue } from "../../../domain/trees/card-faces";
-import type { ShortcutDisplayMode } from "../../../domain/trees/node-shortcuts";
+import { shortcutOriginalColumn, type ShortcutDisplayMode } from "../../../domain/trees/node-shortcuts";
 import { isAssignableTask, taskAssigneeColumn } from "../../../domain/trees/tasks";
 
 export type TreePresentationType = LibraryNameItem & { id: string; semantics?: string };
@@ -114,6 +120,16 @@ export function useTreeColumns({
     () => new Map(definitionEntries(definitions, language).map(({ definition }) => [definition.id, definition.type])),
     [definitions, language],
   );
+  // Lazy and cached by source data/locale. A sort or filter reading fieldInfo
+  // does not scan every node merely to discover the column type.
+  const mixedChoiceProviders = useMemo(() => {
+    const providers=new Map<string,()=>readonly ObservedFreeChoice[]>();
+    for(const [id,definition] of propertyDefinitionsById)if(definition.type==="selectText"){
+      let cached:ObservedFreeChoice[]|undefined;
+      providers.set(id,()=>cached??=observedFreeChoices(tree?.nodes??[],definition,language,dataDictionary));
+    }
+    return providers;
+  },[tree?.nodes,propertyDefinitionsById,language,dataDictionary]);
   const hasTaskStatus =
     !!tree &&
     !isMetaTree(tree) &&
@@ -130,7 +146,7 @@ export function useTreeColumns({
   const canReadAudit = !!viewerId && !!tree && tree.owner === viewerId && !isMetaTree(tree);
   const hasAuditColumns = view === "table" && canReadAudit;
   const auditDates = useMemo(
-    () => new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }),
+    () => new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short", calendar: "gregory" }),
     [language],
   );
   const auditFor = (id: string) => visibleNodeAudit(id, tree?.nodeAudit, tree?.draftNodeAudit);
@@ -146,8 +162,8 @@ export function useTreeColumns({
     [hasQuizValues, tree?.nodes, quizAnswers, answerDictionaries],
   );
   const quizScores = quizSummary?.scores;
-  const hasShortcutOriginalColumn =
-    view === "table" && hasNodeShortcuts && shortcutMode !== "without";
+  const canShowShortcutOriginal = hasNodeShortcuts && shortcutMode !== "without";
+  const hasShortcutOriginalColumn = view === "table" && canShowShortcutOriginal;
   const relationLabels = useMemo(
     () => new Map(tree?.relationTypes?.map((type) => [type.id, relationTypeLabel(type, language)])),
     [tree?.relationTypes, language],
@@ -163,13 +179,20 @@ export function useTreeColumns({
     [canReadAudit, hasRelations, hasNodeShortcuts],
   );
   const counts = tree && nodeCounts(tree.nodes);
+  const depths = tree && nodeDepths(tree.nodes);
+  const positions = tree && nodePositions(tree.nodes);
+  const libraryCounts=useMemo(()=>isMetaTree(tree)&&tree?libraryContentCounts(tree.nodes):null,[tree?.id,tree?.nodes]);
   const metadataColumns = presentationMetadataColumns({
     meta: isMetaTree(tree),
-    showShortcutOriginal: hasShortcutOriginalColumn,
+    showShortcutOriginal: canShowShortcutOriginal,
     relationLabels,
     typeIds: types.map((type) => type.id),
     typeNames,
     translate: $tr,
+    libraryCountValue:libraryCounts?node=>libraryCounts.get(node.id):undefined,
+    metadataDates: auditDates,
+    depthValue: depths ? node => nodeDepthValue(depths, node.id) : undefined,
+    positionValue: positions ? node => nodePositionValue(positions, node.id) : undefined,
     countValue: counts ? (node, key) => nodeCountValue(counts, node.id, key) : undefined,
     originalName: (node) => {
       const original = shortcutTarget(node);
@@ -178,18 +201,21 @@ export function useTreeColumns({
         : $tr(messages.shortcutOriginalUnavailable);
     },
   });
-  const keys = [
+  const tableSettingsKeys = [
     "name",
     ...metadataColumns.leadingKeys,
     ...(hasTaskStatus ? ["status"] : []),
-    ...(hasTaskAssignee ? [taskAssigneeColumn] : []),
-    ...(hasQuizColumns ? quizColumns : []),
+    ...(canShowTaskAssignee ? [taskAssigneeColumn] : []),
+    ...(quizTree ? quizColumns : []),
     "kind",
     ...metadataColumns.afterKindKeys,
     "color",
-    ...(!isMetaTree(tree) ? ["image", ...propertyColumns.map((c) => c.key)] : []),
-    ...(hasAuditColumns ? nodeAuditColumns : []),
+    ...(isMetaTree(tree) ? ["description"] : []),
+    "image", ...propertyColumns.map((c) => c.key),
+    ...(canReadAudit ? nodeAuditColumns : []),
   ];
+  const keys = view === "table" ? tableSettingsKeys : tableSettingsKeys.filter(key=>
+    key!==taskAssigneeColumn && !isQuizColumn(key) && !isNodeAuditColumn(key) && key!==shortcutOriginalColumn);
   const cardColumnKeys = [...new Set([
     ...keys, ...(canShowTaskAssignee ? [taskAssigneeColumn] : []),
     ...(quizTree ? quizColumns : []), ...builtInCardFields.map(({ key }) => key),
@@ -205,7 +231,7 @@ export function useTreeColumns({
               name: $tr(messages.name),
               status: $tr(messages.taskStatusLabel),
               [taskAssigneeColumn]: $tr(messages.taskAssigneeColumnLabel),
-              kind: $tr(messages.representation),
+              kind: $tr(tree?.id==="system-permissions"?messages.permissionAssetLevel:isMetaTree(tree)?messages.type:messages.representation),
               description: $tr(messages.description),
               color: $tr(messages.color),
               image: $tr(messages.nodeAttachment),
@@ -221,6 +247,7 @@ export function useTreeColumns({
     ]),
   );
   const fieldInfo = (k: string): PresentationField => {
+    if(isNodeAuditDateColumn(k))return {type:"date",options:[]};
     const field = metadataColumns.byKey.get(k)?.field;
     if (field) return field;
     const propertyType = propertyDefinitionsById.get(k.slice(2))?.type;
@@ -255,8 +282,9 @@ export function useTreeColumns({
                   optionLabels: levelLabels,
                 }
               : {
-                  type: propertyType === "number" || propertyType === "select" ? propertyType : "text",
+                  type: propertyType === "date" || propertyType === "number" || propertyType === "select" || propertyType === "selectText" ? propertyType : "text",
                   options: propertyDefinitionsById.get(k.slice(2))?.options || [],
+                  ...(propertyType==="selectText" ? {freeChoices:mixedChoiceProviders.get(k.slice(2))} : {}),
                   optionLabels: Object.fromEntries(
                     (propertyDefinitionsById.get(k.slice(2))?.options || []).map((option) => [
                       option,
@@ -270,36 +298,25 @@ export function useTreeColumns({
                 };
   };
   const appliesTo = (node: Node, key: string) =>
+    isMetaTree(tree) && node.id.startsWith("shared:") && (key.startsWith("p:") || key === "description" || key === "image") ? false :
     key === taskAssigneeColumn
       ? isAssignableTask(node)
       : (metadataColumns.byKey.get(key)?.appliesTo?.(node) ??
-        (!key.startsWith("p:") || isInterfaceConditionColumn(tree?.id, key) ||
+        (!key.startsWith("p:") || isInterfaceOccurrenceColumn(tree?.id, key) ||
           propertyApplies(propertyDefinitionsById.get(key.slice(2)), node)));
   const propsFor = (node: Node) => [
     ...visibleProperties(node.props, propertyDefinitionsById, node),
-    ...node.shortcutTo ? node.props.filter(p=>isInterfaceConditionColumn(tree?.id,"p:"+p.id)) : [],
+    ...node.shortcutTo ? node.props.filter(p=>isInterfaceOccurrenceColumn(tree?.id,"p:"+p.id)) : [],
   ];
   function propEntries(props: Property[], prefix = "", node?: Node): [string, string][] {
-    return props.flatMap((p) => {
-      const key = prefix ? prefix + " / " + p.name : p.name;
-      return [
-        [
-          key,
-          node && isInterfaceConditionColumn(tree?.id,"p:"+p.id)
-            ? interfaceConditionCell(node,"p:"+p.id,language,$tr)
-            : node
-            ? localizedPropertyValue(
-                node,
-                p,
-                language,
-                propertyTypes.get(p.id),
-                dataDictionary,
-                propertyDefinitionsById.get(p.id),
-              )
-            : p.value,
-        ] as [string, string],
-        ...propEntries(p.children, key, node),
-      ];
+    return props.flatMap(p=>{
+      const key=prefix?prefix+" / "+p.name:p.name;
+      const values = node&&isInterfaceConditionColumn(tree?.id,"p:"+p.id)
+        ? [interfaceConditionCell(node,"p:"+p.id,language,$tr)]
+        : node&&isInterfaceIconColumn(tree?.id,"p:"+p.id) ? [p.value]
+        : node ? localizedPropertyValues(node,p,language,propertyTypes.get(p.id),dataDictionary,propertyDefinitionsById.get(p.id))
+        : propertyValues(p);
+      return [...(values.length?values:[""]).map(value=>[key,value] as [string,string]),...propEntries(p.children,key,node)];
     });
   }
   function cell(n: Node, k: string) {
@@ -309,6 +326,7 @@ export function useTreeColumns({
     if (isInterfaceConditionColumn(tree?.id,k)) {
       return interfaceConditionCell(n,k,language,$tr);
     }
+    if (isInterfaceIconColumn(tree?.id,k)) return propertyValue(n.props, k.slice(2));
     if (tree?.id === "system-interface" && isCapabilityColumn(k)) {
       const selected = new Set(capabilityValues(propertyValue(n.props, k.slice(2))));
       return interfaceCapabilities
@@ -338,6 +356,7 @@ export function useTreeColumns({
       : cardValue(n, k, language, propertyTypes, dataDictionary, propertyDefinitionsById);
   }
   function filterValue(n: Node, key: string) {
+    if(isNodeAuditDateColumn(key))return canReadAudit?nodeAuditDateFilterValue(auditFor(n.id),key):"";
     const raw = metadataColumns.byKey.get(key)?.filterValue;
     if (raw) return raw(n);
     switch (key) {
@@ -350,17 +369,41 @@ export function useTreeColumns({
       default: {
         const id = key.startsWith("p:") ? key.slice(2) : "";
         const type = propertyTypes.get(id);
-        return type === "number" || type === "select" ? propertyValue(n.props, id) : cell(n, key);
+        return type === "date" || type === "number" || type === "select" || type === "selectText" ? propertyValue(n.props, id) : cell(n, key);
       }
     }
   }
+  function multiValues(n:Node,key:string) {
+    const id=key.startsWith("p:")?key.slice(2):"";
+    const d=propertyDefinitionsById.get(id);
+    if(!d?.multiple||!appliesTo(n,key))return [];
+    const p=findNodeProperty(n.props,id);
+    if(!p)return [];
+    const values=propertyValues(p);
+    const display=localizedPropertyValues(n,p,language,d.type,dataDictionary,d);
+    const duplicates=new Set(duplicatePropertyValueIndices(values,d));
+    return values.flatMap((value,index)=>duplicates.has(index)||!value.trim()?[]:[{value,display:display[index]??value}]);
+  }
+  function filterValues(n:Node,key:string):string[] {
+    const d=propertyDefinitionsById.get(key.slice(2));
+    if(key.startsWith("p:")&&d?.type==="link"){
+      const values=propertyValues(findNodeProperty(n.props,d.id));
+      return values.length?values.flatMap(propertyLinkSearchValues):[""];
+    }
+    if(!key.startsWith("p:")||!d?.multiple)return [filterValue(n,key)];
+    const values=multiValues(n,key);
+    return values.length?values.map(v=>["date","number","select","selectText","file"].includes(d.type)?v.value:v.display):[""];
+  }
   return {
     keys,
+    tableSettingsKeys,
     cardColumnKeys,
     label,
     fieldInfo,
     cell,
     filterValue,
+    filterValues,
+    multiValues,
     appliesTo,
     propsFor,
     propEntries,

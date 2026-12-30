@@ -3,6 +3,7 @@ import {
   normalizeLocalizedName,
   type LocalizedLibraryName,
 } from "../library/localized-library-name";
+import { newDuplicateLocalizedListName } from "./unique-list-name";
 import type { Node } from "./model";
 import { messages as m } from "../../shared/i18n/translations";
 
@@ -51,21 +52,22 @@ const relationId = (id: unknown): string => {
     throw Error(m.invalidRelationType);
   return id;
 };
-export function normalizeRelationTypes(value: unknown): RelationType[] | undefined {
+export function relationTypeNameConflict(types:readonly RelationType[] = [], previous:readonly RelationType[] = []) {
+  const rows=(list:readonly RelationType[])=>list.map(row=>({id:row.id,name:row.label,localizedName:row.localizedName}));
+  return newDuplicateLocalizedListName(rows(types),rows(previous));
+}
+export function normalizeRelationTypes(value: unknown, previous?:readonly RelationType[]|true): RelationType[] | undefined {
   if (value == null) return;
   if (!Array.isArray(value) || value.length > 50) throw Error(m.invalidRelationType);
-  const ids = new Set<string>(),
-    labels = new Set<string>();
+  const ids = new Set<string>();
   const rows = value.map((row: unknown) => {
     if (!row || typeof row !== "object" || Array.isArray(row)) throw Error(m.invalidRelationType);
     const { id: raw, label: rawLabel } = row as Record<string, unknown>;
     const id = relationId(raw),
       label = typeof rawLabel === "string" ? rawLabel.trim() : "";
-    const key = label.normalize("NFC").toLowerCase();
     if (!label || label.length > 100) throw Error(m.invalidRelationType);
-    if (ids.has(id) || labels.has(key)) throw Error(m.duplicateRelationType);
+    if (ids.has(id)) throw Error(m.duplicateRelationType);
     ids.add(id);
-    labels.add(key);
     const localizedName = normalizeLocalizedName(
       (row as Record<string, unknown>).localizedName,
       label,
@@ -73,6 +75,7 @@ export function normalizeRelationTypes(value: unknown): RelationType[] | undefin
     );
     return localizedName ? { id, label, localizedName } : { id, label };
   });
+  if(previous!==true && relationTypeNameConflict(rows,previous)) throw Error(m.duplicateRelationType);
   return rows.length ? rows : undefined;
 }
 export function normalizeNodeRelationFields(
@@ -91,6 +94,26 @@ export function normalizeNodeRelationFields(
     ...(parent !== undefined ? { allowedParentRelationTypeIds: parent } : {}),
   };
 }
+/** The relation checks depend only on this node and its immediate parent. */
+export function validateNodeRelation(
+  n: Node, parent: Node | undefined, ids: ReadonlySet<string>,
+) {
+  if (
+    n.allowedChildRelationTypeIds?.some((id) => !ids.has(id)) ||
+    n.allowedParentRelationTypeIds?.some((id) => !ids.has(id)) ||
+    (n.relationTypeId && !ids.has(n.relationTypeId))
+  )
+    throw Error(m.invalidRelationType);
+  if (!n.relationTypeId) return;
+  if (!n.parentId) throw Error(m.rootRelationNotAllowed);
+  if (!permitsParentRelation(n, n.relationTypeId)) throw Error(m.childRejectsRelation);
+  if (
+    !parent ||
+    (parent.allowedChildRelationTypeIds &&
+      !parent.allowedChildRelationTypeIds.includes(n.relationTypeId))
+  )
+    throw Error(m.parentRejectsRelation);
+}
 export function validateNodeRelations(nodes: readonly Node[], types?: readonly RelationType[]) {
   if (
     !types?.length &&
@@ -105,22 +128,7 @@ export function validateNodeRelations(nodes: readonly Node[], types?: readonly R
   const ids = new Set(types?.map((t) => t.id));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   for (const n of nodes) {
-    if (
-      n.allowedChildRelationTypeIds?.some((id) => !ids.has(id)) ||
-      n.allowedParentRelationTypeIds?.some((id) => !ids.has(id)) ||
-      (n.relationTypeId && !ids.has(n.relationTypeId))
-    )
-      throw Error(m.invalidRelationType);
-    if (!n.relationTypeId) continue;
-    if (!n.parentId) throw Error(m.rootRelationNotAllowed);
-    if (!permitsParentRelation(n, n.relationTypeId)) throw Error(m.childRejectsRelation);
-    const parent = byId.get(n.parentId);
-    if (
-      !parent ||
-      (parent.allowedChildRelationTypeIds &&
-        !parent.allowedChildRelationTypeIds.includes(n.relationTypeId))
-    )
-      throw Error(m.parentRejectsRelation);
+    validateNodeRelation(n, n.parentId ? byId.get(n.parentId) : undefined, ids);
   }
 }
 export function mergeRelationTypes(destination?: RelationType[], source?: RelationType[]) {
@@ -130,5 +138,5 @@ export function mergeRelationTypes(destination?: RelationType[], source?: Relati
     if (current && current.label !== type.label) throw Error(m.duplicateRelationType);
     if (!current) byId.set(type.id, type);
   }
-  return normalizeRelationTypes([...byId.values()]);
+  return normalizeRelationTypes([...byId.values()],destination);
 }

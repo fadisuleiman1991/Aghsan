@@ -1,5 +1,6 @@
 "use client";
-import { Crosshair, Folder, GitBranch, Layers } from "lucide-react";
+import { ContextHelpButton } from "../../../../workspace/components/DialogHelp";
+import { Crosshair, GitBranch, Layers } from "lucide-react";
 import { addRelationKeyCommand, isShortcutTextControl, treeKeyCommand } from "../../editor-shortcuts";
 import { messages } from "../../../../shared/i18n/translations";
 import ActionButton from "../../../../shared/ui/ActionButton";
@@ -13,6 +14,8 @@ import BulkTranslations from "./BulkTranslations";
 import BulkEditForm from "./BulkEditForm";
 import BulkOperationPanels from "./BulkOperationPanels";
 import { useBulkOperations } from "./useBulkOperations";
+import {useWorkspace} from "../../../../workspace/context";
+import BranchMovement from "./BranchMovement";
 
 export default function BulkActions({
   anchorId,
@@ -22,6 +25,10 @@ export default function BulkActions({
   initialAction?: NodeOperationEntry;
 }) {
   const size = useCardOperationSize();
+  const w=useWorkspace();
+  // Reuse the same row movement popup only in the representations and
+  // unprojected hierarchy where its existing row trigger is available.
+  const canMove=!!w.owned&&(w.view==="tree"||w.view==="table")&&!w.favoritesOnly&&!w.flatShortcutView&&!w.repeatedSortKey&&!w.projectedFilteredHierarchy&&!w.selectionOnly&&!w.layoutHistory&&!w.directEntryLeaveGuard?.current;
   const model = useBulkOperations({ anchorId, initialAction });
   const {
     $tr,
@@ -34,7 +41,6 @@ export default function BulkActions({
     anchor,
     grouped,
     editLabel,
-    hasOperationsParent,
     back,
     change,
     error,
@@ -45,7 +51,6 @@ export default function BulkActions({
     finish,
     originalNode,
     depth,
-    addNode,
     detachRoot,
     openDetach,
     selection,
@@ -67,6 +72,7 @@ export default function BulkActions({
       }
       style={screen === "menu" ? size.style : undefined}
       navigationKey={screen}
+      headingActions={!deletion&&screen==="edit"?<ContextHelpButton topic="bulkEdit" title={editLabel} disabled={busy}/>:!deletion&&(screen==="child"||screen==="sibling")?<ContextHelpButton topic="bulkAdd" title={editLabel} disabled={busy}/>:undefined}
       onKeyDown={(event) => {
         if (screen !== "menu" || fieldsetDisabled || isShortcutTextControl(event.target as Element))
           return;
@@ -102,13 +108,13 @@ export default function BulkActions({
           editLabel
         )
       }
-      closeLabel={hasOperationsParent ? $tr(messages.backToPreviousForm) : undefined}
       onCloseRequest={back}
     >
       {!valid && <p role="status">{$tr(messages.deleteSelectedChanged)}</p>}
       {screen === "menu" && (
         <>
           {anchor && <CardOverflowEntries node={anchor} />}
+          {anchor&&canMove&&<div className="operation-menu embedded"><BranchMovement id={anchor.id} labeled/></div>}
           <BulkActionMenu
             disabled={fieldsetDisabled}
             single={!grouped}
@@ -155,17 +161,6 @@ export default function BulkActions({
                 </>
               )
             }
-            extraEdit={
-              anchor &&
-              !anchor.shortcutTo &&
-              !grouped &&
-              anchor.kind === "category" && !model.tree?.id?.startsWith("property_tree_") && (
-                <ActionButton onClick={() => addNode(anchor.id, "category")}>
-                  <Folder size={16} />
-                  {$tr(messages.addSubcategory)}
-                </ActionButton>
-              )
-            }
             extraAdvanced={
               !meta && (
                 <>
@@ -186,7 +181,7 @@ export default function BulkActions({
             translation={
               <BulkTranslations
                 nodes={selection}
-                definitions={meta ? [] : definitions}
+                definitions={definitions}
                 disabled={fieldsetDisabled}
                 onApplied={finish}
               />

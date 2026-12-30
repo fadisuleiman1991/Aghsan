@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Ellipsis, FileText, IndentDecrease, IndentIncrease, Pencil } from "lucide-react";
+import { Ellipsis, FileText, IndentDecrease, IndentIncrease, Pencil, Plus } from "lucide-react";
 import { WorkspaceContext, useWorkspace, type WorkspaceController } from "../../workspace/context";
 import { useDesktopWorkspace } from "../../workspace/hooks/useDesktopWorkspace";
 import { useTouchPickup } from "../../shared/ui/hooks/useTouchPickup";
@@ -46,25 +46,55 @@ import SystemTreeFooter from "./SystemTreeFooter";
 import { useSystemTreeNavigation } from "./useSystemTreeNavigation";
 import { useSystemTreeRelease } from "./useSystemTreeRelease";
 
-export default function SystemTreeWorkspace({
+import { canAccessCodeTree } from "../../shared/accounts/user";
+import { canOpenSystemTree } from "./system-tree-options";
+import PermissionGroupsPanel from "../collaboration/components/PermissionGroupsPanel";
+import PermissionAssetOperations, {type PermissionAssetDialog} from "../collaboration/components/PermissionAssetOperations";
+import {permissionAssetChildKinds,permissionAssetMoveCommand} from "../collaboration/permission-asset-operations";
+import type {PermissionAssetTarget} from "../collaboration/permission-asset-tree";
+import BranchMovement from "../tree-editor/components/node-actions/BranchMovement";
+import NodeDetailsDialog from "../tree-editor/components/node-actions/NodeDetailsDialog";
+import Dialog from "../../shared/ui/Dialog";
+import ActionButton from "../../shared/ui/ActionButton";
+import {toggleNodeSelection} from "../../domain/trees/bulk-branches";
+import {api} from "../../infrastructure/browser/workspace-api";
+import {useAdminUsers} from "../accounts/components/useAdminUsers";
+import {AdminUsersStatus,AdminUsersPages} from "../accounts/components/AdminUsersNavigation";
+import AdminUserNodeOperations from "../accounts/components/AdminUserNodeOperations";
+import ManualRecoveryLinkDialog from "../accounts/components/ManualRecoveryLinkDialog";
+import {projectAdminUsersTree} from "./system-users-tree";
+import {useUsersOriginFilter} from "./useUsersOriginFilter";
+
+export default function SystemTreeWorkspace(props: Parameters<typeof AuthorizedSystemTreeWorkspace>[0]) {
+  const { user } = useWorkspace();
+  if (!canOpenSystemTree(props.kind, canAccessCodeTree(user), !!user && !user.must_change)) return null;
+  return <AuthorizedSystemTreeWorkspace {...props} />;
+}
+
+function AuthorizedSystemTreeWorkspace({
   kind,
   onExit,
   application,
   navigationGuard,
   librarySidebar,
   onProperties,
+  onOpenPermissionTree,
+  onRecoveryChange,
 }: {
   kind: SystemTreeKind;
   onExit: () => void;
   application?: DesktopApplicationRoutes;
   librarySidebar: ReactNode;
   onProperties?: (tree: Tree) => void;
-  navigationGuard?: RefObject<((action: () => void) => void) | null>;
+  onOpenPermissionTree?: (id:string)=>void;
+  onRecoveryChange?:()=>void;
+  navigationGuard?: RefObject<((action: () => void, onCancel?: () => void) => void) | null>;
 }) {
   // Read only the account identity; never inherit the real editor's mutation callbacks.
-  const { user, setNotice, updateApplication, busy, leaving, sidebar, setSidebar } = useWorkspace();
-  const { activeLanguage, theme, setTheme, t } = usePreferences();
-  const canReadSource = user?.role === "admin" && !user.must_change;
+  const originalWorkspace=useWorkspace();
+  const { user, setNotice, updateApplication, busy, leaving, sidebar, setSidebar, filterSession } = originalWorkspace;
+  const { activeLanguage, dataDictionary, theme, setTheme, t } = usePreferences();
+  const canReadSource = canAccessCodeTree(user);
   const [motion] = useSavedState<MotionMode>("account:motion", "auto");
   const [library] = useSavedState<LibraryView>("account:library", "folders");
   const desktop = useDesktopWorkspace();
@@ -82,7 +112,21 @@ export default function SystemTreeWorkspace({
     navigationGuard,
   );
   const newCatalog = useSystemTreeRelease(kind);
-  const { tree, entries, sourceReview } = useMemo(
+  const permissionMode=kind==="permissions";
+  const usersMode=kind==="users";
+  const adminUsers=useAdminUsers({
+    actorId:usersMode&&canReadSource?user!.id:null,$tr:t,language:originalWorkspace.language,onRecoveryChange,
+  });
+  const usersAsset=useMemo(()=>projectAdminUsersTree(adminUsers.result?.users??[],t,activeLanguage,adminUsers.result?.emailEnabled),[adminUsers.result,t,activeLanguage]);
+  const [userOperations,setUserOperations]=useState<string|null>(null);
+  const [userDetails,setUserDetails]=useState<string|null>(null);
+  const operatedAccount=userOperations?usersAsset.targets.get(userOperations):undefined;
+  const permissionAsset=originalWorkspace.permissionAsset;
+  const [permissionTarget,setPermissionTarget]=useState<PermissionAssetTarget|null>(null);
+  const [permissionPurpose,setPermissionPurpose]=useState<"matrix"|"requests"|undefined>(undefined);
+  const [permissionDialog,setPermissionDialog]=useState<PermissionAssetDialog|null>(null);
+  const [permissionDetail,setPermissionDetail]=useState<string|null>(null);
+  const staticAsset = useMemo(
     () =>
       makeSystemTree(
         kind,
@@ -111,15 +155,45 @@ export default function SystemTreeWorkspace({
       layout.shortcuts,
     ],
   );
+  const {tree,entries,sourceReview}=permissionMode?permissionAsset:usersMode?usersAsset:staticAsset;
+  function closePermissionEditor(){setPermissionTarget(null);permissionAsset.refresh();}
+  function openPermissionAdvanced(target:PermissionAssetTarget,purpose?:"matrix"|"requests"){setPermissionDialog(null);setPermissionPurpose(purpose);setPermissionTarget(target);}
+  function openPermissionNode(id:string){setPermissionDialog({mode:"node",id});}
+  const formatting = useViewFormatting(tree.id);
   const presentation = useTreePresentation(
     tree,
     baseTypes,
     user?.id ?? null,
     interfaceMode ? (key) => key === "kind" || isCapabilityColumn(key) || isInterfaceConditionColumn(tree.id,key) : undefined,
+    undefined, filterSession, false, () => originalWorkspace.markNavigation?.(tree.id), originalWorkspace.restoredVisit,
+    formatting.outlineFormat.sortWithinTree === true,
   );
+  useUsersOriginFilter(usersMode,adminUsers,presentation,activeLanguage,t,dataDictionary);
+  useEffect(()=>{
+    if(!usersMode||adminUsers.loading)return;
+    if(userOperations&&!usersAsset.targets.has(userOperations)&&!adminUsers.disclosure)setUserOperations(null);
+    if(userDetails&&!usersAsset.targets.has(userDetails))setUserDetails(null);
+  },[usersMode,adminUsers.loading,adminUsers.disclosure,usersAsset.targets,userOperations,userDetails]);
+  const [permissionMultiIds,setPermissionMultiIds]=useState<Set<string>>(new Set());
+  const [permissionMoveBusy,setPermissionMoveBusy]=useState(false);
+  const [permissionMovementNode,setPermissionMovementNode]=useState<string|null>(null);
+  const [permissionMoveError,setPermissionMoveError]=useState("");
+  const permissionMoveLock=useRef(false);
+  // Keep selection across a successful permission refresh and view changes.
+  // Remove IDs only once a successful authoritative load proves them absent.
+  useEffect(()=>{
+    if(!permissionMode||permissionAsset.loading||permissionAsset.error)return;
+    const valid=new Set(tree.nodes.map(n=>n.id));
+    setPermissionMultiIds(prev=>{
+      const next=new Set([...prev].filter(id=>valid.has(id)&&(!presentation.filterEligibleIds||presentation.filterEligibleIds.has(id))));
+      return next.size===prev.size?prev:next;
+    });
+  },[permissionMode,permissionAsset.loading,permissionAsset.error,tree.nodes,presentation.filterEligibleIds]);
+  useEffect(()=>{setPermissionMultiIds(new Set());},[user?.id,permissionMode]);
+  const permissionSelectedIds=new Set([...permissionMultiIds].filter(id=>!presentation.filterEligibleIds||presentation.filterEligibleIds.has(id)));
+  const togglePermissionMulti=(id:string)=>setPermissionMultiIds(prev=>toggleNodeSelection(tree.nodes,prev,id,!presentation.flatShortcutView,presentation.filterEligibleIds));
   const capabilities = selectedCapabilities(presentation.filters);
   const [capabilityFilterOpen, setCapabilityFilterOpen] = useState(false);
-  const formatting = useViewFormatting(tree.id);
   const root = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     root.current?.querySelector<HTMLElement>(".workspace-app-logo")?.focus({ preventScroll: true });
@@ -196,6 +270,28 @@ export default function SystemTreeWorkspace({
     setOptions(null);
   }
   function branchActions(id: string) {
+    if(permissionMode){
+      if(permissionAsset.loading||permissionAsset.refreshing||permissionAsset.error||presentation.favoritesOnly||presentation.searchActive||presentation.sortActive||presentation.filterEligibleIds||presentation.flatShortcutView)return null;
+      const moveFor=(action:"indent"|"outdent")=>permissionAssetMoveCommand(tree,permissionAsset.targets,permissionAsset.ownedGroups,permissionSelectedIds,id,action);
+      if(!moveFor("indent")&&!moveFor("outdent"))return null;
+      return <BranchMovement id={id} restricted={{
+        open:permissionMovementNode===id,
+        onOpenChange:open=>setPermissionMovementNode(current=>open?id:current===id?null:current),
+        busy:permissionMoveBusy,
+        available:action=>!!moveFor(action),
+        perform:async action=>{
+          const move=moveFor(action);
+          if(!move||permissionMoveLock.current)return;
+          permissionMoveLock.current=true;setPermissionMoveBusy(true);setPermissionMoveError("");
+          try{
+            await api("/api/permission-groups",move.command);
+            if(move.destinationId)presentation.setExpanded(prev=>new Set([...prev,move.destinationId!]));
+            permissionAsset.refresh();void originalWorkspace.workspace().catch(()=>{});
+          }catch(error){setPermissionMoveError((error as Error).message); }
+          finally{permissionMoveLock.current=false;setPermissionMoveBusy(false);}
+        }
+      }}/>;
+    }
     if (!editLayout || presentation.favoritesOnly) return null;
     return (
       <span className="system-branch-actions">
@@ -239,6 +335,8 @@ export default function SystemTreeWorkspace({
     if (canReadSource && knownSystemCodePath(path)) setFile(path);
   }
   function activate(node: Node) {
+    if(permissionMode){openPermissionNode(node.id);return;}
+    if(usersMode){setUserOperations(node.id);return;}
     if (node.shortcutTo && presentation.openNodeShortcut(node)) return;
     const definition = entries.get(node.id);
     if (editLayout && layout.movable(node.id)) setOptions(node.id);
@@ -248,16 +346,24 @@ export default function SystemTreeWorkspace({
       setEditing(node.id);
     } else if (definition?.path) openFile(definition.path);
   }
-  function dispatchNodeAction(id: string) {
+  function dispatchNodeAction(id: string, operation?: string) {
     const node = tree.nodes.find((node) => node.id === id);
     if (!node) return;
     if (node.shortcutTo && presentation.openNodeShortcut(node)) return;
+    if(id!==presentation.selected) originalWorkspace.markNavigation?.(tree.id);
     presentation.setSelected(id);
+    if (permissionMode && operation === "details") {setPermissionDetail(id);return;}
+    if (usersMode && operation === "details") {setUserOperations(null);setUserDetails(id);return;}
     if (editLayout) setOptions(node.id);
     else activate(node);
   }
   const workspace = {
     ...presentation,
+    markNavigation: () => originalWorkspace.markNavigation?.(tree.id),
+    setView: (target: Parameters<typeof presentation.setView>[0]) => {
+      if(target!==presentation.view) originalWorkspace.markNavigation?.(tree.id);
+      presentation.setView(target);
+    },
     ...formatting,
     tree,
     user,
@@ -274,7 +380,7 @@ export default function SystemTreeWorkspace({
     sidebar,
     setSidebar,
     goHome: () => leaveFor(onExit),
-    openPropertyTree: onProperties ? () => onProperties(tree) : undefined,
+    openPropertyTree: onProperties && !permissionMode ? () => onProperties(tree) : undefined,
     layoutHistory: editLayout
       ? {
           canSave: layout.canSave,
@@ -294,12 +400,14 @@ export default function SystemTreeWorkspace({
       const next = layout.dragContext.drop(...args);
       if (next && args[1]?.id) showDestination(args[1].id);
     },
+    ...(permissionMode?{selectionOnly:true,multiIds:permissionSelectedIds,setMultiIds:setPermissionMultiIds,toggleMulti:togglePermissionMulti}:{}),
     clipboard: null,
-    clipboardIds: layout.dragContext.multiIds,
-    ops: options,
+    clipboardIds: permissionMode?new Set<string>():layout.dragContext.multiIds,
+    ops: permissionMode?permissionDialog?.id??null:usersMode?userOperations:options,
     modal:
       editing ||
       file ||
+      userOperations || userDetails ||
       (capabilityFilterOpen
         ? "interfaceCapabilities"
         : positionsOpen
@@ -318,13 +426,17 @@ export default function SystemTreeWorkspace({
     depth: (node: Node) =>
       children(tree.nodes, node.id).length ? presentation.depth(node) : activate(node),
     openNodeOperation: dispatchNodeAction,
-    openCardOperations: dispatchNodeAction,
+    openCardOperations: (id) => dispatchNodeAction(id),
     setOps: (value) => {
       if (typeof value === "string") dispatchNodeAction(value);
+      else if(permissionMode) setPermissionDialog(null);
+      else if(usersMode) {setUserOperations(null);setUserDetails(null);}
     },
   } satisfies Partial<WorkspaceController>;
   const inspectorActions = (
     <>
+      {usersMode&&current&&<ActionButton aria-label={t(m.nodeOperations)} title={t(m.nodeOperations)} onClick={()=>setUserOperations(current.id)}><Ellipsis size={17}/></ActionButton>}
+      {permissionMode&&current&&<ActionButton aria-label={t(m.nodeOperations)} title={t(m.nodeOperations)} onClick={()=>openPermissionNode(current.id)}><Ellipsis size={17}/></ActionButton>}
       {current && presentation.view === "slides" && branchActions(current.id)}
       {entry?.path && canReadSource && (
         <button
@@ -355,6 +467,7 @@ export default function SystemTreeWorkspace({
       <SystemNodeContext.Provider
         value={{
           iconFor: (id) => systemGlyphs[entries.get(id)?.glyph ?? ""],
+          showIconProperty: interfaceMode,
           activate,
           openFile: canReadSource ? openFile : undefined,
           movable: editLayout ? layout.movable : undefined,
@@ -376,6 +489,11 @@ export default function SystemTreeWorkspace({
             }
             onClickCapture={editLayout ? layout.ignoreClick : undefined}
             onKeyDown={(event) => {
+              if(permissionMode&&!event.defaultPrevented&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==="a"&&!isShortcutTextControl(event.target as Element)&&!permissionDialog&&!permissionTarget&&!permissionDetail){
+                const input=root.current?.querySelector<HTMLInputElement>("[data-tree-select-all]:not(:disabled)");
+                if(input){event.preventDefault();if(!input.checked)input.click();}
+                return;
+              }
               if (
                 event.key !== "F2" ||
                 !current ||
@@ -389,6 +507,7 @@ export default function SystemTreeWorkspace({
               )
                 return;
               if (
+                permissionMode || usersMode ||
                 current.shortcutTo ||
                 layout.movable(current.id) ||
                 entry?.binding ||
@@ -411,15 +530,19 @@ export default function SystemTreeWorkspace({
                 />
               )}
               <TreeFullscreen shortcuts={editLayout}>
-                {(control) => (
+                {(control, compactFullscreen, leadingControl, wideFullscreen) => (
                   <>
                     <TreeHeading desktop={desktop} system />
-                    <WorkspaceToolbar
+                    {!compactFullscreen && <WorkspaceToolbar
                       desktop={desktop}
                       fullscreenControl={control}
+                      leadingControl={leadingControl}
+                      wideFullscreen={wideFullscreen}
                       readOnlySystem
-                      layoutOptions={
-                        interfaceMode && (
+                      layoutOperations={permissionMode && <ActionButton className="icon-button tree-operations-action" aria-label={t(m.treeOperations)} title={t(m.treeOperations)} onClick={()=>setPermissionDialog({mode:"tree",id:null})}><Ellipsis size={18}/></ActionButton>}
+                      layoutOptions={permissionMode ? <>
+                        <ActionButton className="button accent add-node-action" aria-label={t(desktop?m.addNode:m.addBranch)} title={t(m.addNode)} disabled={permissionAsset.loading||permissionAsset.refreshing||!!permissionAsset.error||!permissionAssetChildKinds(presentation.scope?permissionAsset.targets.get(presentation.scope):undefined,permissionAsset.ownedGroups).length} onClick={()=>setPermissionDialog({mode:"add",id:presentation.scope})}><Plus size={17}/><span>{t(desktop?m.addNode:m.nodes)}</span></ActionButton>
+                        </> : interfaceMode && (
                           <>
                             <InterfaceCapabilityButton
                               count={capabilities.length}
@@ -440,8 +563,15 @@ export default function SystemTreeWorkspace({
                           </>
                         )
                       }
-                    />
+                    />}
                     <Breadcrumb />
+                    {usersMode&&<section className="admin-accounts system-users-navigation">
+                      <AdminUsersStatus management={adminUsers} translate={t}/>
+                      <AdminUsersPages management={adminUsers} translate={t} treeMode/>
+                    </section>}
+                    {permissionMode&&permissionAsset.loading&&<p role="status">{t(m.communityLoading)}</p>}
+                    {permissionMode&&permissionAsset.error&&<p role="alert">{t(permissionAsset.error)}</p>}
+                    {permissionMode&&permissionMoveError&&<p role="alert">{t(permissionMoveError)}</p>}
                     <TreeCanvas desktop={desktop} hideShare inspectorActions={inspectorActions} />
                     <SystemTreeFooter
                       t={t}
@@ -459,6 +589,31 @@ export default function SystemTreeWorkspace({
               </TreeFullscreen>
             </main>
           </div>
+          {usersMode&&operatedAccount&&adminUsers.result&&<AdminUserNodeOperations
+              title={tree.nodes.find(node=>node.id===userOperations)?.name??t(m.nodeOperations)}
+              account={operatedAccount} emailEnabled={adminUsers.result.emailEnabled}
+              busy={adminUsers.loading||adminUsers.working} translate={t} onManage={adminUsers.manage}
+              onDetails={()=>{setUserDetails(userOperations);setUserOperations(null);}} onClose={()=>setUserOperations(null)}>
+            {adminUsers.error&&<p role="alert" className="form-error">{t(adminUsers.error)}</p>}
+            {adminUsers.notice&&<p role="status">{t(adminUsers.notice)}</p>}
+            {adminUsers.disclosure&&<ManualRecoveryLinkDialog disclosure={adminUsers.disclosure} translate={t} onClose={adminUsers.closeDisclosure}/>}
+          </AdminUserNodeOperations>}
+          {usersMode&&userDetails&&<NodeDetailsDialog node={tree.nodes.find(node=>node.id===userDetails)} onClose={()=>setUserDetails(null)} onNavigate={node=>setUserDetails(node.id)}/>}
+          {permissionMode&&permissionDialog&&<WorkspaceContext.Provider value={originalWorkspace}>
+            <PermissionAssetOperations key={permissionDialog.mode+":"+permissionDialog.id} dialog={permissionDialog} asset={tree} targets={permissionAsset.targets} ownedGroups={permissionAsset.ownedGroups}
+              onChange={setPermissionDialog} onClose={()=>setPermissionDialog(null)} onRefresh={permissionAsset.refresh}
+              onDetail={node=>{setPermissionDialog(null);setPermissionDetail(node.id);}}
+              onDepth={presentation.depth} onAdvanced={openPermissionAdvanced} onOpenTree={onOpenPermissionTree}
+              onProperties={onProperties?()=>onProperties(tree):undefined} onAdded={parent=>{if(parent)presentation.setExpanded(old=>new Set([...old,parent]));}} />
+          </WorkspaceContext.Provider>}
+          {permissionMode&&permissionDetail&&<NodeDetailsDialog node={tree.nodes.find(n=>n.id===permissionDetail)} onClose={()=>setPermissionDetail(null)} onNavigate={n=>setPermissionDetail(n.id)} />}
+          {permissionMode&&permissionTarget&&permissionTarget.kind!=="folder"&&<WorkspaceContext.Provider value={originalWorkspace}>
+            {permissionTarget.kind==="tree"&&permissionPurpose==="matrix"?
+              <PermissionGroupsPanel key={"matrix:"+permissionTarget.groupId+":"+permissionTarget.treeId} assetMode directMatrix focusGroupId={permissionTarget.groupId} focusTreeId={permissionTarget.treeId} onAssetClose={closePermissionEditor}/>
+              :<Dialog open allowChild title={t(permissionTarget.kind==="group"?m.permissionGroupUsers:permissionPurpose==="requests"?m.permissionAssetRequests:m.permissionOperationMatrix)} className="modal wide" onCloseRequest={closePermissionEditor}>
+                <PermissionGroupsPanel key={permissionTarget.kind+":"+permissionTarget.groupId+(permissionTarget.kind==="tree"?":"+permissionTarget.treeId:"")} assetMode requestsOnly={permissionPurpose==="requests"} focusMembers={permissionTarget.kind==="group"} focusGroupId={permissionTarget.groupId} focusTreeId={permissionTarget.kind==="tree"?permissionTarget.treeId:undefined} onOpenTree={onOpenPermissionTree} onAssetClose={closePermissionEditor}/>
+              </Dialog>}
+          </WorkspaceContext.Provider>}
           <SystemTreeDialogs
             treeId={tree.id}
             treeNodes={tree.nodes}

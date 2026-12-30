@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dragLayoutRect } from "../../../shared/ui/drag-visual";
 import { hitBranchDrag } from "./branch-drag-hit";
 import { messages } from "../../../shared/i18n/translations";
@@ -10,7 +10,6 @@ import { children, nodeIndex, validateNodes } from "../../../domain/trees/model"
 import { validateNodeRelations } from "../../../domain/trees/node-relations";
 import { fitMovedNodeLevels, validateRankedTree } from "../../../domain/trees/node-levels";
 import {
-  dropSelectedBranches,
   nodeActionTargets,
   selectedBranchRoots,
   toggleNodeSelection,
@@ -29,6 +28,7 @@ import { translatedTreeText } from "../../../domain/trees/translated-tree-text";
 import { describeBranchMove, representationChangeQuestion } from "./describe-branch-move";
 import { dropZone, type RowDropHit } from "../drop-zone";
 import { useBranchDropPlacement, type DropMarker } from "./useBranchDropPlacement";
+import { createBranchDropPlan } from "./branch-drop-plan";
 import { useDragBranchHover } from "./useDragBranchHover";
 import { useCanvasDrag } from "../hooks/useCanvasDrag";
 import type { useTreeEditor } from "../hooks/useTreeEditor";
@@ -44,6 +44,7 @@ export function useBranchMovement({
   commit,
   favoritesOnly,
   flatShortcutView = false,
+  filterEligibleIds,
   view,
   outlineRows,
   visibleRows,
@@ -68,6 +69,7 @@ export function useBranchMovement({
     | "setSelected"
   > & {
     flatShortcutView?: boolean;
+    filterEligibleIds?:ReadonlySet<string>;
     setError: (message: string) => void;
     confirmRepresentation?: (question: string, submitLabel: string) => Promise<boolean>;
   }) {
@@ -75,9 +77,26 @@ export function useBranchMovement({
   const latestTree = useRef(tree);
   latestTree.current = tree;
   const confirmingMove = useRef(false);
-  const [multiIds, setMultiIds] = useState<Set<string>>(new Set());
+  const [storedMultiIds, setStoredMultiIds] = useState<Set<string>>(new Set());
+  const sanitize=useCallback((ids:Set<string>)=>{
+    if(!filterEligibleIds)return ids;
+    const next=new Set([...ids].filter(id=>filterEligibleIds.has(id)));
+    return next.size===ids.size?ids:next;
+  },[filterEligibleIds]);
+  const multiIds=useMemo(()=>sanitize(storedMultiIds),[sanitize,storedMultiIds]);
+  const setMultiIds:typeof setStoredMultiIds=useCallback(next=>setStoredMultiIds(previous=>{
+    const clean=sanitize(previous);
+    return sanitize(typeof next==="function"?next(clean):next);
+  }),[sanitize]);
+  useEffect(()=>{
+    if(filterEligibleIds) setStoredMultiIds(previous=>{
+      const next=sanitize(previous);
+      return next.size===previous.size?previous:next;
+    });
+  },[filterEligibleIds]);
   function toggleMulti(id: string) {
-    setMultiIds((previous) => toggleNodeSelection(tree?.nodes ?? [], previous, id, !flatShortcutView));
+    if(filterEligibleIds&&!filterEligibleIds.has(id))return;
+    setMultiIds((previous) => toggleNodeSelection(tree?.nodes ?? [], previous, id, !flatShortcutView,filterEligibleIds));
   }
   useEffect(() => {
     setMultiIds(new Set());
@@ -93,7 +112,9 @@ export function useBranchMovement({
   function startNodeDrag(id: string, origin?: DragOrigin) {
     if (!tree || !owned || favoritesOnly) return false;
     closeDragPreview();
-    visitBranch(null);
+    dropPlan.current = null;
+    hoverCache.current = null;
+    setNodeDropTarget(null);
     drag.current = id;
     dragIds.current = nodeActionTargets(tree.nodes, multiIds, id);
     if (origin && typeof document !== "undefined" && document.body) {
@@ -119,44 +140,75 @@ export function useBranchMovement({
     visibleRows,
     displayLimit,
   );
-  function planDrop(hit: RowDropHit | null) {
-    if (!tree || !drag.current) return null;
-    const placement = hit ? resolveDrop(hit) : null;
-    const marker = placement?.marker;
-    const invalid = (reason: string) => ({
-      next: null,
-      marker: marker ? { ...marker, invalid: true, reason } : undefined,
-      alternate: undefined,
-    });
-    const target = placement?.targetId ? nodeIndex(tree.nodes).byId.get(placement.targetId) : null;
-    if (placement?.targetId && !target) return invalid(messages.nodeNotFound);
-    const zone = placement?.zone ?? "inside";
-    try {
-      const next = dropSelectedBranches(tree.nodes, dragIds.current, target ?? null, zone);
-      if (isMetaTree(tree)) validateMetaNodes(next);
-      else {
-        if (tree.nodeLevels) validateRankedTree(next, tree.nodeLevels);
-        if (tree.relationTypes?.length) validateNodeRelations(next, tree.relationTypes);
-      }
-      if (target && zone !== "inside") {
-        // The stored order groups categories before items. Reject any drop
-        // whose exact location this rule would silently change.
-        const roots = selectedBranchRoots(tree.nodes, dragIds.current);
-        const siblings = children(next, target.parentId);
-        const offset =
-          siblings.findIndex((node) => node.id === target.id) +
-          (zone === "before" ? -roots.length : 1);
-        if (!roots.every((node, i) => siblings[offset + i]?.id === node.id))
-          return invalid(messages.dropCategoryOrder);
-      }
-      return { next, marker, alternate: placement?.alternate };
-    } catch (error) {
-      return invalid(error instanceof Error ? error.message : messages.dropActionRejected);
-    }
+  // Keep the planner for one immutable source/schema and captured drag
+  // selection. A tree edit, permission change or new drag cannot reuse it.
+  const dropPlan = useRef<{
+    tree: NonNullable<typeof tree>;
+    selection: ReadonlySet<string>;
+    value: ReturnType<typeof createBranchDropPlan>;
+  } | null>(null);
+  function currentPlan() {
+    if (!tree || !drag.current || !owned || favoritesOnly) return null;
+    const previous = dropPlan.current;
+    if (previous?.tree.id === tree.id && previous.tree.type === tree.type &&
+      previous.tree.nodes === tree.nodes && previous.tree.nodeLevels === tree.nodeLevels &&
+      previous.tree.relationTypes === tree.relationTypes && previous.selection === dragIds.current)
+      return previous.value;
+    const value = createBranchDropPlan(tree, dragIds.current);
+    dropPlan.current = { tree, selection: dragIds.current, value };
+    return value;
   }
+  type HoverPlan = { marker?: DropMarker; valid: boolean; changed: boolean; alternate?: RowDropHit };
+  const hoverCache = useRef<{
+    planner: ReturnType<typeof createBranchDropPlan>;
+    view: typeof view;
+    rows: typeof outlineRows | null;
+    displayLimit: number;
+    results: Map<string, HoverPlan>;
+  } | null>(null);
+  function previewDrop(hit: RowDropHit): HoverPlan | null {
+    if (!tree) return null;
+    const planner = currentPlan();
+    if (!planner) return null;
+    const rows = view === "tree" ? outlineRows : view === "table" ? visibleRows : null;
+    let cache = hoverCache.current;
+    if (!cache || cache.planner !== planner || cache.view !== view ||
+        cache.rows !== rows || cache.displayLimit !== displayLimit) {
+      cache = { planner, view, rows, displayLimit, results: new Map() };
+      hoverCache.current = cache;
+    }
+    const key = JSON.stringify([hit.id, hit.zone]);
+    const previous = cache.results.get(key);
+    if (previous) return previous;
+    const placement = resolveDrop(hit);
+    const invalid = (reason: string): HoverPlan => ({
+      valid: false, changed: false, marker: { ...placement.marker, invalid: true, reason },
+    });
+    const target = placement.targetId ? nodeIndex(tree.nodes).byId.get(placement.targetId) : null;
+    let result: HoverPlan;
+    if (placement.targetId && !target) result = invalid(messages.nodeNotFound);
+    else {
+      try {
+        result = {
+          changed: planner.preview(target ?? null, placement.zone),
+          valid: true,
+          marker: placement.marker,
+          alternate: placement.alternate,
+        };
+      } catch (error) {
+        result = invalid(error instanceof Error ? error.message : messages.dropActionRejected);
+      }
+    }
+    // Only compact marker results, never full candidate arrays. Bound storage
+    // even when a long drag visits a large number of progressive pages.
+    if (cache.results.size >= 64) cache.results.delete(cache.results.keys().next().value!);
+    cache.results.set(key, result);
+    return result;
+  }
+  const lastMarker = useRef<DropMarker | null>(null);
   const visitBranch = useDragBranchHover(tree?.id, view, (id) => {
     if (!drag.current || !tree || !owned || favoritesOnly) return;
-    if (!children(tree.nodes, id).length || !planDrop({ id, zone: "inside" })?.next) return;
+    if (!children(tree.nodes, id).length || !previewDrop({ id, zone: "inside" })?.valid) return;
     setExpanded((previous) => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
@@ -166,35 +218,34 @@ export function useBranchMovement({
   });
   function setNodeDropTarget(hit: RowDropHit | null) {
     let marker: DropMarker | null = null;
-    const plan = hit ? planDrop(hit) : null;
+    const plan = hit ? previewDrop(hit) : null;
     visitBranch(
       tree &&
         (view === "tree" || view === "table") &&
         hit?.zone === "inside" &&
-        plan?.next &&
+        plan?.valid &&
         children(tree.nodes, hit.id).length
         ? hit.id
         : null,
     );
-    if (plan?.marker && plan.next !== tree?.nodes) {
+    if (plan?.marker && (!plan.valid || plan.changed)) {
       marker = plan.marker;
-      if (plan.next && plan.alternate) {
-        const alternative = planDrop(plan.alternate);
-        if (alternative?.next && alternative.next !== tree?.nodes)
+      if (plan.valid && plan.alternate) {
+        const alternative = previewDrop(plan.alternate);
+        if (alternative?.valid && alternative.changed)
           marker = { ...marker, alternate: plan.alternate };
       }
     }
-    setNodeDropTargetState((previous) =>
-      previous?.id === marker?.id &&
+    const previous = lastMarker.current;
+    if (previous?.id === marker?.id &&
       previous?.zone === marker?.zone &&
       previous?.depth === marker?.depth &&
       previous?.invalid === marker?.invalid &&
       previous?.reason === marker?.reason &&
       previous?.alternate?.id === marker?.alternate?.id &&
-      previous?.alternate?.zone === marker?.alternate?.zone
-        ? previous
-        : marker,
-    );
+      previous?.alternate?.zone === marker?.alternate?.zone) return;
+    lastMarker.current = marker;
+    setNodeDropTargetState(marker);
   }
   const [movementNode, setMovementNode] = useState<string | null>(null);
   useEffect(() => setMovementNode(null), [tree?.id, view]);
@@ -310,9 +361,32 @@ export function useBranchMovement({
     closeDragPreview();
     drag.current = null;
     dragIds.current = new Set();
+    dropPlan.current = null;
+    hoverCache.current = null;
     setNodeDropTarget(null);
     stopDragScroll();
   }
+  // Tree switches and revoked movement privileges cancel the old gesture.
+  // View switches preserve its original captured selection, but not markers.
+  useEffect(() => {
+    if (drag.current) finishNodeDrag();
+  }, [tree?.id]);
+  useEffect(() => {
+    if (!drag.current) return;
+    hoverCache.current = null;
+    setNodeDropTarget(null);
+  }, [view]);
+  useEffect(() => {
+    if ((!owned || favoritesOnly) && drag.current) finishNodeDrag();
+  }, [owned, favoritesOnly]);
+  useEffect(() => {
+    if (!drag.current) return;
+    dropPlan.current = null;
+    hoverCache.current = null;
+    // Do not display a potentially stale marker after an immutable tree/schema
+    // update. The next pointer event uses the current source, not old plans.
+    setNodeDropTarget(null);
+  }, [tree?.nodes, tree?.nodeLevels, tree?.relationTypes]);
   function nodeDragOver(e: React.DragEvent, n: Node) {
     if (favoritesOnly || !owned || !drag.current || !canvasRef.current?.contains(e.currentTarget))
       return;
@@ -357,11 +431,18 @@ export function useBranchMovement({
           zone: zone ?? dropZone(e, dragLayoutRect(e.currentTarget as HTMLElement),
             view === "grid", document.documentElement.dir === "rtl"),
         } : null);
-        const plan = planDrop(hit);
+        const placement = hit ? resolveDrop(hit) : null;
+        const target = placement?.targetId ? nodeIndex(tree.nodes).byId.get(placement.targetId) : null;
+        const planner = placement?.targetId && !target ? null : currentPlan();
+        let next: Node[] | null = null;
+        // Invalid drops previously stayed on the preview error, rather than
+        // opening an extra error dialog. Keep that behavior on release.
+        try { next = planner?.apply(target ?? null, placement?.zone ?? "inside") ?? null; }
+        catch { /* a rejected drop does not change the tree */ }
         const roots = selectedBranchRoots(tree.nodes, selection);
-        if (plan?.next && plan.next !== tree.nodes && commit(plan.next) && roots.length)
+        if (next && next !== tree.nodes && commit(next) && roots.length)
           revealBranchMove(
-            plan.next,
+            next,
             roots.find((node) => node.id === source)?.id ?? roots[0].id,
             roots.map((node) => node.id),
           );

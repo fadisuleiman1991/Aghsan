@@ -1,5 +1,5 @@
 "use client";
-import { X } from "lucide-react";
+import { Pin, PinOff, X } from "lucide-react";
 import { usePreferences } from "../../features/preferences/preferences";
 import { messages } from "../i18n/translations";
 
@@ -11,12 +11,16 @@ export default function Toast({
   onDismiss,
   className = "",
   focusGroup,
+  pinned = false,
+  onTogglePin,
 }: {
   text: string;
   error?: boolean;
   onDismiss: () => void;
   className?: string;
   focusGroup?: string;
+  pinned?: boolean;
+  onTogglePin?: () => void;
 }) {
   const { t } = usePreferences();
   return (
@@ -28,6 +32,11 @@ export default function Toast({
       role={error ? "alert" : "status"}
     >
       <span>{text}</span>
+      {error && onTogglePin && <button type="button" className="icon-button" aria-pressed={pinned}
+        aria-label={t(pinned ? messages.unpinErrorMessage : messages.pinErrorMessage)}
+        title={t(pinned ? messages.unpinErrorMessage : messages.pinErrorMessage)} onClick={onTogglePin}>
+        {pinned ? <PinOff size={16} aria-hidden="true"/> : <Pin size={16} aria-hidden="true"/>}
+      </button>}
       <button
         type="button"
         className="icon-button"

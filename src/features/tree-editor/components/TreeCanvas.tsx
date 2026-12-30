@@ -6,7 +6,7 @@ import { messages } from "../../../shared/i18n/translations";
 import ShareTreeButton from "./tree-settings/ShareTreeButton";
 import { isPropertyTree } from "../../../domain/properties/property-tree";
 import { isMetaTree } from "../../../domain/meta/meta-tree";
-import Dialog from "../../../shared/ui/Dialog";
+import NodeDetailsDialog from "./node-actions/NodeDetailsDialog";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useCardBranchZoom } from "../hooks/useCardBranchZoom";
 import { useCanvasKeyboardNavigation } from "../hooks/useCanvasKeyboardNavigation";
@@ -33,6 +33,7 @@ import ShortcutInspector from "./node-actions/ShortcutInspector";
 import SlidesView from "./cards/SlidesView";
 import TableView from "./table/TableView";
 import TreeView from "./outline/TreeView";
+import { progressiveTableLimit } from "../table-progressive-window";
 
 export default function TreeCanvas({
   desktop = false,
@@ -60,14 +61,20 @@ export default function TreeCanvas({
     filterErrors,
     favoritesOnly,
     flatShortcutView,
+    flatCardSorting,
     view,
     $tr,
     levelNodes,
+    levelOccurrences,
+    tableOccurrenceRows,
+    outlineOccurrenceRows,
+    repeatedSortKey,
     previewGridLevel,
     visibleRows,
     canEdit,
     scope,
     setScope,
+    markNavigation,
     depth,
     requestNodeReveal,
     displayLimit,
@@ -86,6 +93,28 @@ export default function TreeCanvas({
     busy,
   } = useWorkspace();
   const entry = useDirectEntry();
+  const resultLength = view === "tree"
+    ? (entry?.active ? entry.rows : repeatedSortKey && outlineOccurrenceRows ? outlineOccurrenceRows : outlineRows).length
+    : view === "grid"
+      ? (repeatedSortKey && levelOccurrences ? levelOccurrences : levelNodes).length
+      : view === "table"
+        ? (entry?.active ? entry.rows : repeatedSortKey && tableOccurrenceRows ? tableOccurrenceRows : visibleRows).length
+        : 0;
+  function expandTableWindow(viewport: HTMLElement) {
+    if (view !== "table" || resultLength <= displayLimit) return;
+    const next = progressiveTableLimit(displayLimit, resultLength, viewport);
+    if (next !== displayLimit)
+      setDisplayLimit(current => current === displayLimit ? next : current);
+  }
+  useEffect(() => {
+    // When a collapse/filter or viewport resize leaves no scroll room,
+    // ensure the next page can still be reached. A scroll otherwise drives
+    // incremental loading without changing scroll position.
+    if (view !== "table" || resultLength <= displayLimit || !canvasRef.current) return;
+    const viewport = canvasRef.current;
+    const frame = requestAnimationFrame(() => expandTableWindow(viewport));
+    return () => cancelAnimationFrame(frame);
+  }, [canvasRef, view, resultLength, displayLimit]);
   const [incomingPinch, setIncomingPinch] = useState<{element:HTMLElement;scope:string|null;direction:"in"|"out";target:string|null;scrollTop:number}|null>(null);
   const incomingLevel=incomingPinch&&tree?previewGridLevel(incomingPinch.scope,incomingPinch.direction==="in"):undefined;
   useLayoutEffect(()=>{
@@ -101,8 +130,9 @@ export default function TreeCanvas({
       }
     }
   },[incomingPinch]);
-  const cardZoomEnabled = (view === "grid" || view === "slides") && !favoritesOnly && !flatShortcutView;
+  const cardZoomEnabled = (view === "grid" || view === "slides") && !favoritesOnly && !flatShortcutView && !flatCardSorting;
   function leaveCardBranch(node: Node) {
+    markNavigation?.();
     setScope(node.parentId);
     setSelected(node.id, false);
     if (tree && view === "grid") requestNodeReveal?.({ treeId: tree.id, id: node.id });
@@ -211,6 +241,7 @@ export default function TreeCanvas({
         <div
           ref={canvasRef}
           onKeyDown={navigate}
+          onScroll={(event) => expandTableWindow(event.currentTarget)}
           onDoubleClick={(event) => {
             if (!cardZoomEnabled || !scope || (event.target as Element)?.closest?.(
               ".node-card,button,a,input,label,select,textarea,[role=button]",
@@ -250,9 +281,9 @@ export default function TreeCanvas({
             text={nodeDropTarget?.reason ? $tr(nodeDropTarget.reason) : undefined}
           />
           <TreeView />
-          <TableView />
+          <TableView desktop={desktop} />
           <GridView
-            onShowDetails={(node) => setSelected(node.id, false)}
+            onShowDetails={(node) => {if(node.id!==selected) markNavigation?.();setSelected(node.id, false);}}
             onOpenFullDetails={openNodeDetails}
           />
           <SlidesView onShowDetails={openNodeDetails} />
@@ -287,14 +318,8 @@ export default function TreeCanvas({
                 )}
               </div>
             )}
-          {(view === "tree"
-            ? outlineRows.length
-            : view === "grid"
-              ? levelNodes.length
-              : view === "table"
-                ? visibleRows.length
-                : 0) > displayLimit && (
-            <button className="button load-more" onClick={() => setDisplayLimit((n) => n + 200)}>
+          {resultLength > displayLimit && (
+            <button className="button load-more" onClick={() => setDisplayLimit((n) => Math.max(n, Math.min(resultLength, n + 200)))}>
               {$tr(messages.showMore)}
             </button>
           )}
@@ -379,7 +404,7 @@ export default function TreeCanvas({
           {current && !current.shortcutTo && (
             <div className="inspector-meta">
               <span>
-                {$tr(messages.representation)}
+                {$tr(tree.id==="system-permissions"?messages.permissionAssetLevel:isMetaTree(tree)?messages.type:messages.representation)}
                 <strong>{nodeLevelName(current, tree?.nodeLevels, $tr, activeLanguage)}</strong>
               </span>
               <span>
@@ -394,17 +419,7 @@ export default function TreeCanvas({
           )}
         </div>
       </aside>
-      <Dialog
-        open={!!detailNode}
-        onCloseRequest={() => setDetailNodeId(null)}
-        className="bulk-dialog full-node-dialog"
-        aria-label={$tr(messages.fullDetails)}
-        title={$tr(messages.fullDetails)}
-      >
-        {detailNode && (
-          <NodeCard node={detailNode} inspector staticDetails onOpenFullDetails={openNodeDetails} />
-        )}
-      </Dialog>
+      <NodeDetailsDialog node={detailNode} onClose={() => setDetailNodeId(null)} onNavigate={openNodeDetails} />
     </div>
   );
 }

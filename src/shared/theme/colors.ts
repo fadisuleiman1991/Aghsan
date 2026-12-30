@@ -1,6 +1,13 @@
 // All interface and built-in content colors are configured here. User-picked colors remain user data.
+export const defaultFieldTextColor = "#000000";
 export const documentPreviewColors = { paper: "#ffffff", ink: "#202631", rule: "#687480" } as const;
 const semanticRoles = {
+  // Google sign-in branding uses its fixed, approved light palette.
+  "external-auth-google-bg": "#ffffff",
+  "external-auth-google-border": "#747775",
+  "external-auth-google-text": "#1f1f1f",
+  "external-auth-google-hover": "#f8faff",
+
   "document-paper": documentPreviewColors.paper,
   "document-ink": documentPreviewColors.ink,
   "document-rule": documentPreviewColors.rule,
@@ -29,6 +36,7 @@ const semanticRoles = {
   "node-label-text": "var(--muted)",
   "subtle-border": "color-mix(in srgb,var(--border) 60%,transparent)",
   "property-border": "var(--border)",
+  "field-text-default": "var(--text)",
   "property-label-text": "color-mix(in srgb,var(--text) 45%,var(--muted))",
   "text-secondary": "var(--text)",
   "text-tertiary": "var(--muted)",
@@ -52,6 +60,8 @@ const semanticRoles = {
   "empty-icon": "var(--muted)",
   "color-clear": "transparent",
   "branch-move-highlight-color": "#ffda50",
+  "text-replacement-match-bg": "#ffd54a",
+  "text-replacement-match-text": "#241800",
   "badge-border": "color-mix(in srgb,var(--badge-text) 30%,var(--border))",
 } as const;
 const themeColors = {
@@ -154,7 +164,7 @@ const themeColors = {
 } as const;
 export const themePalettes: Record<keyof typeof themeColors, Record<string, string>> = {
   dark: { ...semanticRoles, ...themeColors.dark },
-  light: { ...semanticRoles, ...themeColors.light },
+  light: { ...semanticRoles, ...themeColors.light, "field-text-default": defaultFieldTextColor },
   forest: { ...semanticRoles, ...themeColors.forest },
 };
 export const dataColors = {

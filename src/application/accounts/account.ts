@@ -1,9 +1,9 @@
-import { sendAccountEmail } from "../../infrastructure/email/send-account-email";
+import { accountMailReady, sendAccountEmail } from "../../infrastructure/email/send-account-email";
 import { messages } from "../../shared/i18n/translations";
 import { translateText } from "../../shared/i18n/i18n";
 import { isLanguage } from "../../shared/i18n/locales";
-import { db, config, random, digest } from "../../infrastructure/cloudflare/server";
-export const mailReady = () => !!(config().MAIL_API_KEY && config().MAIL_FROM);
+import { db, random, digest } from "../../infrastructure/cloudflare/server";
+export const mailReady = accountMailReady;
 export async function throttle(key: string, max = 5, minutes = 15) {
   const k = await digest("rate:" + key);
   const now = Date.now();
@@ -43,9 +43,9 @@ export async function issueToken(
   const inserted = await db()
     .prepare(
       `INSERT INTO account_tokens(token,user_id,purpose,expires,used)
-   SELECT ?,?,?,?,NULL ${claim ? "WHERE " + claimSql : ""}`,
+   SELECT ?,?,?,?,NULL WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND email=?) ${claim ? "AND " + claimSql : ""}`,
     )
-    .bind(hash, account.id, purpose, expires, ...claimArgs)
+    .bind(hash, account.id, purpose, expires, account.id, account.email, ...claimArgs)
     .run();
   if (!inserted.meta.changes) throw Error(messages.adminRecoveryUnavailable);
   const lang = isLanguage(language) ? language : "ar";
@@ -54,7 +54,9 @@ export async function issueToken(
     lang,
   );
   const text =
-    title + "\n\n" + url + "\n\n" + translateText(messages.ignoreThisEmailIfYouDidNot, lang);
+    title + "\n\n" + url + "\n\n" +
+    (purpose === "reset" ? translateText(messages.resetLinkSingleUseLifetime, lang) + "\n\n" : "") +
+    translateText(messages.ignoreThisEmailIfYouDidNot, lang);
 
   try {
     const response = await sendAccountEmail(account.email, title, text, hash);

@@ -74,6 +74,7 @@ export function projectNodeRemoval(nodes: Node[], id: string): Node[] {
     return {
       ...standalone,
       description: removed.description,
+      ...(removed.descriptionRichText?{descriptionRichText:structuredClone(removed.descriptionRichText)}:{}),
       image: removed.image,
       props: structuredClone(removed.props),
       done: removed.done,

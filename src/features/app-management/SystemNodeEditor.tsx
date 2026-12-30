@@ -1,4 +1,5 @@
 "use client";
+import {CompactField} from "../../shared/ui/CompactField";
 import { useState } from "react";
 import Dialog from "../../shared/ui/Dialog";
 import FieldMenu from "../../shared/ui/FieldMenu";
@@ -73,9 +74,8 @@ export default function SystemNodeEditor({
             : (["folders", "type", "visibility"] as const).map((key) => [key, t(m[key])]);
   const id = binding.id;
   const position = (list: readonly (DesktopGroup | Utility)[], update: (to: number) => void) => (
-    <label>
-      {t(m.systemPosition)}
-      <FieldMenu
+    <CompactField label={t(m.systemPosition)}>
+              <FieldMenu
         aria-label={t(m.systemPosition)}
         value={String(list.indexOf(id as DesktopGroup | Utility))}
         onValueChange={(next) => update(Number(next))}
@@ -86,7 +86,7 @@ export default function SystemNodeEditor({
           </option>
         ))}
       </FieldMenu>
-    </label>
+    </CompactField>
   );
   function apply() {
     if (!preferences.ready) return;
@@ -145,9 +145,8 @@ export default function SystemNodeEditor({
             )}
             {binding.kind === "utility" && (
               <>
-                <label>
-                  {t(m.displaySettings)}
-                  <FieldMenu
+                <CompactField label={t(m.displaySettings)}>
+              <FieldMenu
                     aria-label={t(m.displaySettings)}
                     value={size}
                     onValueChange={(key) => setSize(key as ToolbarSize)}
@@ -155,7 +154,7 @@ export default function SystemNodeEditor({
                     <option value="desktop">{t(m.manageDesktop)}</option>
                     <option value="compact">{t(m.manageCompact)}</option>
                   </FieldMenu>
-                </label>
+                </CompactField>
                 <label>
                   <input
                     type="checkbox"
@@ -189,9 +188,8 @@ export default function SystemNodeEditor({
               </>
             )}
             {binding.kind === "shortcut" && (
-              <label>
-                {t(m.systemNodeShortcut)}
-                <FieldMenu
+              <CompactField label={t(m.systemNodeShortcut)}>
+              <FieldMenu
                   aria-label={t(m.systemNodeShortcut)}
                   value={draft.shortcuts[binding.id] ?? "default"}
                   onValueChange={(next) => {
@@ -229,19 +227,18 @@ export default function SystemNodeEditor({
                     );
                   })}
                 </FieldMenu>
-              </label>
+              </CompactField>
             )}
             {binding.kind === "setting" && (
-              <label>
-                {t(m.systemNodeValue)}
-                <FieldMenu aria-label={t(m.systemNodeValue)} value={value} onValueChange={setValue}>
+              <CompactField label={t(m.systemNodeValue)}>
+              <FieldMenu aria-label={t(m.systemNodeValue)} value={value} onValueChange={setValue}>
                   {options.map(([key, label]) => (
                     <option key={key} value={key}>
                       {label}
                     </option>
                   ))}
                 </FieldMenu>
-              </label>
+              </CompactField>
             )}
           </div>
         }

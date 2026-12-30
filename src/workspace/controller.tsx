@@ -1,6 +1,9 @@
 "use client";
+import { sharedDefaultPreferences } from "../shared/preferences/shared-default-view";
+import { resetSelectionGroups } from "../features/preferences/reset-selection";
+import { parsePreferenceReset } from "../shared/preferences/reset-preferences";
 import { useAppPrompts } from "../shared/ui/AppPrompts";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toastDuration } from "../shared/ui/Toast";
 import { messages } from "../shared/i18n/translations";
 import type { LibraryNameItem } from "../domain/library/localized-library-name";
@@ -25,13 +28,15 @@ import { useTreeEditor } from "../features/tree-editor/hooks/useTreeEditor";
 import { useViewFormatting } from "../features/tree-editor/hooks/useViewFormatting";
 import { taskAssigneeColumn } from "../domain/trees/tasks";
 import { useTaskCollaboration } from "../features/tree-editor/components/tasks/TaskCollaboration";
+import { useTreeFilterSession } from "../features/tree-editor/hooks/useTreeFilterSession";
 import { useTreePresentation } from "../features/tree-editor/hooks/useTreePresentation";
 import { useWorkspaceAssistant } from "../features/assistant/useWorkspaceAssistant";
 import { useExportWorkflow } from "../features/export/useExportWorkflow";
+import {incomingNativeFiles,nextNativeShareFiles,nativeShareCrossedAccount,maxSharedFiles,maxSharedBytes,type NativeShareHost,type NativeSharedFile} from "../features/import/native-share";
 import { useImportWorkflow } from "../features/import/useImportWorkflow";
 import { useMobileSidebar } from "./hooks/useMobileSidebar";
 import { useDialogNavigation } from "./hooks/useDialogNavigation";
-import { useWorkspaceTreeLink } from "./navigation/useWorkspaceTreeLink";
+import { useWorkspaceTreeLink, treeVisitLocation, type TreeVisitLocation } from "./navigation/useWorkspaceTreeLink";
 import { useWorkspaceNavigation } from "./navigation/useWorkspaceNavigation";
 import type { Run, Setter } from "./contracts";
 import { api } from "../infrastructure/browser/workspace-api";
@@ -40,22 +45,33 @@ import {
   isPropertyTree,
   makePropertyTree,
   preparePropertyRows,
+  validatePropertyRowOptionChanges,
   restoreLockedPropertyRows,
   propertySourceId,
   isProtectedPropertyRow,
-  isCustomPropertyGroup,
+  propertyCreationParent,
   isLockedPropertySource,
   generatedPropertySourceIds,
   canonicalPropertySourceId,
   canonicalPropertySource,
+  makeTypePropertySource,
+  migrateTypeTemplateRows,
+  typePropertySourcePrefix,
+  propertyTreePrefix,
+  typePropertySourceId,
+  isTypePropertySource,
+  type PropertySchemaType,
 } from "../domain/properties/property-tree";
 import {
   addPropertyViewValues,
   propertyViewChanges,
 } from "../features/tree-editor/property-management/property-view-projection";
+import { canAccessCodeTree } from "../shared/accounts/user";
 import { makeSystemTree, type SystemTreeKind } from "../features/app-management/system-tree-model";
 import { normalizeManagementConfig, managedConfigKey } from "../shared/preferences/management-config";
-import { isMetaTree } from "../domain/meta/meta-tree";
+import { isMetaTree, metaTreeId } from "../domain/meta/meta-tree";
+import { canOpenSystemTree } from "../features/app-management/system-tree-options";
+import {usePermissionAssetTree} from "../features/collaboration/usePermissionAssetTree";
 import { definitionEntries } from "../domain/properties/tree-properties";
 import type { Draft } from "../infrastructure/browser/drafts";
 
@@ -65,11 +81,13 @@ import {
   type ShortcutDisplayMode,
 } from "../domain/trees/node-shortcuts";
 import { useBranchDisclosure } from "../features/tree-editor/hooks/useBranchDisclosure";
+import {planTextReplacement,type ReplacementPlan} from "../domain/filtering/text-replacement";
+import type {FilterRule} from "../domain/filtering/filtering";
 import { nodeActionTargets } from "../domain/trees/bulk-branches";
 
 export function useWorkspaceController() {
-  const { confirmAction } = useAppPrompts();
-  const { language, activeLanguage, theme, setLanguage, setTheme, t: $tr } = usePreferences();
+  const { confirmAction, chooseGroups } = useAppPrompts();
+  const { language, activeLanguage, dataDictionary, theme, setLanguage, setTheme, t: $tr } = usePreferences();
   const preferences = useSettings();
   const ui = useWorkspaceUi($tr);
   const { busy, run, setError, setNotice } = ui;
@@ -96,11 +114,35 @@ export function useWorkspaceController() {
     : undefined;
   const sourceEditor = useTreeEditor(user, setError, actor);
   const propertyEditor = useTreeEditor(user, setError, actor);
+  const [typeDetailsId, setTypeDetailsId] = useState<string | null>(null);
   const [externalPropertySource, setExternalPropertySource] = useState<Tree | null>(null);
   const externalReturn = useRef<(() => void) | null>(null);
   const previousPropertyLocation = useRef<{ sourceId: string; returnTo: (() => void) | null } | null>(null);
-  const propertySource = propertyEditor.tree ? externalPropertySource ?? sourceEditor.tree : null;
-  const editor = propertyEditor.tree ? propertyEditor : sourceEditor;
+  const canReadCode = canAccessCodeTree(user);
+  const [requestedSystemTree, setSystemTree] = useState<SystemTreeKind | null>(null);
+  const systemTree = requestedSystemTree && canOpenSystemTree(requestedSystemTree, canReadCode, !!user && !user.must_change) ? requestedSystemTree : null;
+  const permissionAsset=usePermissionAssetTree(systemTree==="permissions",user?.id,user?.email,$tr);
+  const systemLeaveGuard = useRef<((action: () => void, onCancel?: () => void) => void) | null>(null);
+  useEffect(() => {
+    if (requestedSystemTree && !systemTree) setSystemTree(null);
+  }, [requestedSystemTree, systemTree]);
+  useEffect(() => { setSystemTree(null); }, [user?.id]);
+  const codeAccessRef = useRef(canReadCode);
+  codeAccessRef.current = canReadCode;
+  const blockedCodeProjection = (externalPropertySource?.id === "system-code" || externalPropertySource?.id === "system-users") && !canReadCode;
+  useEffect(() => {
+    if (!blockedCodeProjection) return;
+    propertyEditor.setTree(null);
+    propertyEditor.setDirty(false);
+    propertyEditor.setPast([]);
+    propertyEditor.setFuture([]);
+    setExternalPropertySource(null);
+    externalReturn.current = null;
+    previousPropertyLocation.current = null;
+  }, [blockedCodeProjection]);
+  const showPropertyEditor = !!propertyEditor.tree && !blockedCodeProjection;
+  const propertySource = showPropertyEditor ? externalPropertySource ?? sourceEditor.tree : null;
+  const editor = showPropertyEditor ? propertyEditor : sourceEditor;
   const { tree, owned, canEdit, dirty, setDirty, setPast, setFuture } = editor;
   // Route only actual library trees to the primary editor; the property view
   // has an independent history, presentation, and recovery draft.
@@ -120,13 +162,14 @@ export function useWorkspaceController() {
       }
     }
   };
-  const commit: typeof editor.commit = (nodes, definitions, relations) => {
-    if (!propertySource || !tree) return editor.commit(nodes, definitions, relations);
+  const commit: typeof editor.commit = (nodes, definitions, relations, levels) => {
+    if (!propertySource || !tree) return editor.commit(nodes, definitions, relations, levels);
     try {
       if (isLockedPropertySource(propertySource) && nodes.length !== tree.nodes.length)
         throw Error(messages.propertyTreeFixedRows);
+      validatePropertyRowOptionChanges(tree.nodes, nodes);
       return propertyEditor.commit(
-        preparePropertyRows(tree.nodes, nodes),
+        preparePropertyRows(tree.nodes, nodes, isTypePropertySource(propertySource)),
         tree.propertyDefinitions,
         undefined,
       );
@@ -156,12 +199,40 @@ export function useWorkspaceController() {
   const { types, workspace } = library;
   const activeType = types.find((type) => type.id === tree?.type) || baseTypes[0];
   const taskCollaboration = useTaskCollaboration(tree, user, activeType.semantics === "tasks");
+  const filterSession = useTreeFilterSession(user?.id ?? null);
+  const initializedDefault = useRef<string|null>(null);
+  useEffect(() => {
+    if (!tree) { initializedDefault.current=null; return; }
+    if (!preferences.ready || preferences.owner !== (user?.id ?? null)) return;
+    const token=JSON.stringify([preferences.owner,tree.id]);
+    if (initializedDefault.current===token) return;
+    initializedDefault.current=token;
+    if (tree.owner===user?.id || !tree.sharedDefaultView) return;
+    const v=tree.sharedDefaultView;
+    const initial=!Object.hasOwn(preferences.values,"tree:"+tree.id+":view");
+    for (const [key,value] of Object.entries(sharedDefaultPreferences(tree.id,v,preferences.values,tree.type)))
+      preferences.set(key,value);
+    if (initial) {
+      const session=filterSession.forTree(tree.id);
+      session.setSearch(v.search);session.setSearchOptions(v.searchOptions);
+      session.setSort(v.sort);session.setFilters(v.filters);
+    }
+  },[tree?.id,tree?.sharedDefaultView,preferences.ready,preferences.owner,user?.id]);
+  const [treeGridColumns, setTreeGridColumns] = useSavedState<number | undefined>(
+    "tree:"+(tree?.id??"none")+":gridColumns",undefined);
+
+  const [restoredVisit,setRestoredVisit]=useState<{treeId:string;id:string}|null>(null);
+  const viewFormatting = useViewFormatting(tree?.id);
   const presentation = useTreePresentation(
     tree,
     types,
     user?.id ?? null,
     undefined,
     taskCollaboration.assignee,
+    filterSession,
+    viewFormatting.outlineFormat.filteredHierarchy === true,
+    () => markNavigation(tree?.id), restoredVisit,
+    viewFormatting.outlineFormat.sortWithinTree === true,
   );
   const {
     scope,
@@ -177,7 +248,6 @@ export function useWorkspaceController() {
     filteredTreeNodes,
   } = presentation;
   const [sidebar, setSidebar] = useMobileSidebar();
-  const viewFormatting = useViewFormatting(tree?.id);
   const [showProps, setShowProps] = useSavedState(
     "tree:" + (tree?.id || "none") + ":propertyPanel",
     true,
@@ -190,8 +260,9 @@ export function useWorkspaceController() {
     tree,
     owned: canEdit,
     commit,
-    favoritesOnly: favoritesOnly || presentation.flatShortcutView,
+    favoritesOnly: favoritesOnly || presentation.flatShortcutView || presentation.projectedFilteredHierarchy,
     flatShortcutView: presentation.flatShortcutView,
+    filterEligibleIds: presentation.filterEligibleIds,
     view,
     outlineRows: presentation.outlineRows,
     visibleRows: presentation.visibleRows,
@@ -223,7 +294,7 @@ export function useWorkspaceController() {
   }
 
   function toggleFavoriteForNode(id: string) {
-    if (!tree || !presentation.favoritesReady) return;
+    if (!tree || !presentation.favoritesReady || presentation.filterContextIds?.has(id)) return;
     if (!canEdit || !movement.multiIds.has(id)) {
       presentation.toggleFavorite(id);
       return;
@@ -270,10 +341,11 @@ export function useWorkspaceController() {
     $tr,
     requestLeave: (action): void => navigation.requestLeave(action),
     openTree: (id, force): Promise<void> => navigation.openTree(id, force),
-    restoreProjectedDraft: async (item: Draft) => {
+    restoreProjectedDraft: async (item: Draft, isCurrent) => {
       const id = propertySourceId(item.treeId);
       if (!id) return false;
       const original = await readPropertySource(id);
+      if (!isCurrent()) return true;
       if (
         !user ||
         (!generatedPropertySourceIds.has(id) && original.owner !== user.id) ||
@@ -284,7 +356,7 @@ export function useWorkspaceController() {
       const clean = projectedPropertyTree(original);
       const nodes = isLockedPropertySource(original)
         ? restoreLockedPropertyRows(clean, item.tree)
-        : preparePropertyRows(clean.nodes, item.tree.nodes);
+        : preparePropertyRows(clean.nodes, isTypePropertySource(original) ? migrateTypeTemplateRows(item.tree.nodes) : item.tree.nodes, isTypePropertySource(original));
       if (isLockedPropertySource(original) && clean.nodes.length !== nodes.length)
         throw Error(messages.propertyTreeFixedRows);
       // Recovery of the currently displayed draft must not lose its route
@@ -293,7 +365,7 @@ export function useWorkspaceController() {
         previousPropertyLocation.current = null;
         externalReturn.current = null;
       }
-      if (generatedPropertySourceIds.has(id)) {
+      if (generatedPropertySourceIds.has(id) || isTypePropertySource(original)) {
         setExternalPropertySource(original);
       } else {
         setExternalPropertySource(null);
@@ -317,6 +389,30 @@ export function useWorkspaceController() {
     },
   });
   const directEntryLeaveGuard = useRef<null | ((destination?: "view" | "check") => boolean)>(null);
+  const [replacementDraft,setReplacementDraft]=useState<{plan:ReplacementPlan;searchSignature:string;treeSnapshot:Tree}|null>(null);
+  const canTextReplace=!!tree&&canEdit&&!propertySource&&!isMetaTree(tree)&&!tree.id.startsWith("system-")&&!presentation.flatShortcutView&&!presentation.searchOptions.logic&&!presentation.smartSearchEnabled;
+  const replacementSignature=JSON.stringify([tree?.id,scope,presentation.search,presentation.searchOptions,presentation.filters,favoritesOnly,activeLanguage]);
+  const replacementCurrent=!!replacementDraft&&replacementDraft.treeSnapshot===tree&&replacementDraft.searchSignature===replacementSignature&&canTextReplace;
+  const textReplacement=replacementCurrent?replacementDraft!.plan:null;
+  function previewTextReplacement(field:string,rule:FilterRule,replacement:string){
+    if(!canTextReplace||!tree||busy||directEntryLeaveGuard.current||presentation.filterErrors.length){setError(messages.textReplaceUnsupported);return false;}
+    try{
+      const eligible=new Set(presentation.visibleRows.filter(({node})=>presentation.matchingExportFilters(node)).map(({node})=>node.id));
+      const plan=planTextReplacement(tree,eligible,field,rule,replacement,activeLanguage,dataDictionary);
+      setReplacementDraft({plan,searchSignature:replacementSignature,treeSnapshot:tree});
+      return true;
+    }catch(error){setError((error as Error).message);return false;}
+  }
+  function cancelTextReplacement(){setReplacementDraft(null);}
+  function confirmTextReplacement(){
+    if(!replacementCurrent||!textReplacement||!tree||busy||directEntryLeaveGuard.current){setReplacementDraft(null);setError(messages.textReplaceStale);return false;}
+    if(!commit(textReplacement.nodes))return false;
+    setReplacementDraft(null);setNotice(messages.textReplaceComplete);return true;
+  }
+  useEffect(()=>{
+    if(replacementDraft&&!replacementCurrent)setReplacementDraft(null);
+  },[replacementDraft,replacementCurrent]);
+
   const navigation = useWorkspaceNavigation({
     directEntryLeaveGuard,
     tree,
@@ -330,7 +426,7 @@ export function useWorkspaceController() {
     setFuture,
     setSidebar,
     setMultiIds,
-    clearFilters,
+    clearFilters: (id) => filterSession.forTree(id ?? tree?.id).clear(),
     setError,
     setModal,
     protect,
@@ -341,26 +437,93 @@ export function useWorkspaceController() {
     readProjectedTree: async (id) => {
       const originalId = propertySourceId(id);
       if (!originalId) return undefined;
+      if (originalId.startsWith("meta_") && (!user || originalId !== metaTreeId(user.id))) throw Error(messages.treeUnavailable);
       const original = await readPropertySource(originalId);
-      if (generatedPropertySourceIds.has(originalId)) setExternalPropertySource(original);
+      if (generatedPropertySourceIds.has(originalId) || isTypePropertySource(original)) setExternalPropertySource(original);
       else {
+        setExternalPropertySource(null);
         sourceEditor.setTree(original);
         sourceEditor.setDirty(false);
+        sourceEditor.setPast([]);
+        sourceEditor.setFuture([]);
       }
       return projectedPropertyTree(original);
     },
     onDiscardInPlace: () => {
       if (clipboard.clipboard?.cut && clipboard.clipboard.tree === tree?.id) clipboard.cancelCut();
     },
-    onHome: (): void => treeLink.clear(),
+    onHome: (): void => { setSystemTree(null); treeLink.clear(); },
+    onLogout: () => setUser(null),
   });
+  const visibleVisitId = systemTree ? "system-" + systemTree : tree?.id ?? null;
   const treeLink = useWorkspaceTreeLink({
-    treeId: externalPropertySource ? sourceEditor.tree?.id ?? null : propertySource?.id ?? tree?.id ?? null,
-    ready: !library.loading && !busy && !user?.must_change && !modal,
+    treeId: visibleVisitId,
+    location: visibleVisitId ? treeVisitLocation(preferences.values["tree:"+visibleVisitId+":view"]) : undefined,
+    restoreLocation: (id,location) => {
+      preferences.set("tree:"+id+":view", (stored:unknown) => ({
+        ...(stored && typeof stored === "object" ? stored : {}), ...location,
+      }));
+      setRestoredVisit(location.selected ? {treeId:id,id:location.selected} : null);
+    },
+    ready: !library.loading && !busy && !user?.must_change && !modal && !navigation.leaveOpen && !navigation.leaving,
     viewerId: user?.id ?? null,
     openLinkedTree: navigation.openLinkedTree,
+    openHistoryTree: openWorkspaceVisit,
   });
+  function markNavigation(id = visibleVisitId ?? undefined) {
+    if(id && id===visibleVisitId && preferences.ready && preferences.owner===(user?.id??null)) treeLink.markLocation(id);
+  }
   const { requestLeave, openTree } = navigation;
+  // The actual visible workspace, not its retained underlying editor, is the
+  // navigation destination. Use the same guarded opener for Back and Forward.
+  function openWorkspaceVisit(id: string, location?:TreeVisitLocation): Promise<"opened" | "unavailable" | "error" | "cancelled"> {
+    if (busy || navigation.leaving || navigation.leaveOpen || location && (!preferences.ready || preferences.owner!== (user?.id??null))) return Promise.resolve("cancelled");
+    const kind = /^system-(interface|operations|tests|code|permissions|users)$/.exec(id)?.[1] as SystemTreeKind | undefined;
+    const source = propertySourceId(id);
+    if (kind && !canOpenSystemTree(kind, canReadCode, !!user && !user.must_change)) return Promise.resolve("unavailable");
+    if (source && (!user || user.must_change || ((source === "system-code" || source === "system-users") && !canReadCode))) return Promise.resolve("unavailable");
+    if ((kind && systemTree === kind) || (!systemTree && tree?.id === id)) {
+      if(!kind && location && location.view!==view && location.view!=="tree" && location.view!=="table" && directEntryLeaveGuard.current?.("view")===false) return Promise.resolve("cancelled");
+      return Promise.resolve("opened");
+    }
+    return new Promise(resolve => {
+      const enter = async () => {
+        if (kind) {
+          if (systemTree) { setSystemTree(kind); resolve("opened"); return; }
+          requestLeave(async () => {
+            // A save/draft/discard decision must not leave a dirty hidden editor.
+            if (dirty && tree) {
+              const ok = await run(async () => {
+                const restored = propertySource ? projectedPropertyTree(await readPropertySource(propertySource.id)) : await readPropertySource(tree.id);
+                setTree(restored);
+                setDirty(false); setPast([]); setFuture([]);
+              });
+              if (!ok) { resolve("error"); return; }
+            }
+            setSystemTree(kind);
+            resolve("opened");
+          }, () => resolve("cancelled"));
+          return;
+        }
+        try {
+          const outcome = await navigation.openHistoryTree(id);
+          if (outcome === "opened") {
+            if (source) {
+              previousPropertyLocation.current = null;
+              const origin = /^system-(interface|operations|tests|code|permissions|users)$/.exec(source)?.[1] as SystemTreeKind | undefined;
+              externalReturn.current = origin ? () => setSystemTree(origin) : null;
+            }
+            setSystemTree(null);
+          }
+          resolve(outcome);
+        } catch { resolve("error"); }
+      };
+      if (systemTree && systemLeaveGuard.current) {
+        systemLeaveGuard.current(() => { void enter(); }, () => resolve("cancelled"));
+      } else void enter();
+    });
+  }
+
   function projectedPropertyTree(original: Tree, values = preferences.values) {
     const semantic = types.find((type) => type.id === original.type)?.semantics || "content";
     const mobile = typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
@@ -376,11 +539,19 @@ export function useWorkspaceController() {
   }
   async function readPropertySource(id: string): Promise<Tree> {
     if (id === canonicalPropertySourceId) return canonicalPropertySource();
+    const typeId = typePropertySourceId(id);
+    if (typeId !== null) {
+      const data = await api("/api/workspace");
+      const type = (data.types as PropertySchemaType[]).find(t => t.id === typeId);
+      if (!type) throw Error(messages.treeTypeNotFound);
+      return makeTypePropertySource(type, displayTreeTypeName(type, activeLanguage, $tr));
+    }
+    if ((id === "system-code" || id === "system-users") && !canAccessCodeTree(user)) throw Error(messages.administratorsOnly);
     if (generatedPropertySourceIds.has(id)) {
       return makeSystemTree(
         id.slice("system-".length) as SystemTreeKind, $tr,
         normalizeManagementConfig(preferences.values[managedConfigKey]), {},
-        user?.role === "admin" && !user.must_change,
+        canAccessCodeTree(user),
         typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches ? "compact" : "desktop",
         activeLanguage,
       ).tree;
@@ -388,13 +559,15 @@ export function useWorkspaceController() {
     return await api(id.startsWith("meta_") ? "/api/meta" : "/api/trees?id=" + encodeURIComponent(id));
   }
   function openAdvancedPropertyTree(original: Tree, onReturn?: () => void) {
-    if (!generatedPropertySourceIds.has(original.id) || busy || propertySource?.id === original.id) return;
+    if ((original.id === "system-code" || original.id === "system-users") && !canAccessCodeTree(user)) return;
+    if ((!generatedPropertySourceIds.has(original.id) && !isTypePropertySource(original)) || busy || propertySource?.id === original.id) return;
     const previous = !onReturn && propertySource
       ? { sourceId: propertySource.id, returnTo: externalReturn.current }
       : null;
     setModal(null);
     requestLeave(async () => {
       await run(async () => {
+        if ((original.id === "system-code" || original.id === "system-users") && !codeAccessRef.current) return;
         // The ordinary workspace is retained underneath the generated property
         // projection. Do not retain edits the user just chose to discard/draft.
         if (dirty && !propertySource && sourceEditor.tree) {
@@ -415,6 +588,39 @@ export function useWorkspaceController() {
         setSidebar(false);
         if (projected.owner === user?.id) await drafts.promptForDraft(projected.id);
       });
+    });
+  }
+  function openTypePropertyTree(type: PropertySchemaType) {
+    if (baseTypes.some(t=>t.id===type.id) || !user || type.owner !== user.id) {
+      setTypeDetailsId(type.id);
+      openChildModal("typeDetails");
+      return;
+    }
+    openAdvancedPropertyTree(makeTypePropertySource(type, displayTreeTypeName(type, activeLanguage, $tr)), () => setModal("types"));
+  }
+  async function deleteTreeType(id: string) {
+    const type = types.find(t=>t.id===id);
+    if (!user || !type || !("owner" in type) || type.owner!==user.id || baseTypes.some(t=>t.id===id) || busy) return;
+    if (directEntryLeaveGuard.current?.()===false) return;
+    if (!(await confirmAction(typeName(type)+"\n"+$tr(messages.deleteTreeTypeConfirm),true,
+      {submitLabel:$tr(messages.deleteTreeType)}))) return;
+    await run(async()=>{
+      await api("/api/workspace",{action:"deleteType",id});
+      const sourceId=typePropertySourcePrefix+id;
+      if (propertySource?.id===sourceId) {
+        setExternalPropertySource(null);
+        externalReturn.current=null;
+        previousPropertyLocation.current=null;
+        propertyEditor.setTree(null);
+        propertyEditor.setDirty(false);
+        propertyEditor.setPast([]);
+        propertyEditor.setFuture([]);
+        setMultiIds(new Set());
+        setModal("types");
+      }
+      await drafts.clearAfterSave(propertyTreePrefix+sourceId);
+      await workspace();
+      setNotice(messages.typeDeleted);
     });
   }
   function openPropertyTree() {
@@ -455,7 +661,7 @@ export function useWorkspaceController() {
         // back to the library or retaining a stale, discarded edit.
         await run(async () => {
           const original = await readPropertySource(previous.sourceId);
-          if (generatedPropertySourceIds.has(original.id)) setExternalPropertySource(original);
+          if (generatedPropertySourceIds.has(original.id) || isTypePropertySource(original)) setExternalPropertySource(original);
           else {
             setExternalPropertySource(null);
             sourceEditor.setTree(original);
@@ -476,7 +682,7 @@ export function useWorkspaceController() {
         });
         return;
       }
-      const afterReturn = externalReturn.current;
+      const afterReturn = externalReturn.current ?? (isTypePropertySource(propertySource) ? () => setModal("types") : null);
       externalReturn.current = null;
       setExternalPropertySource(null);
       propertyEditor.setTree(null);
@@ -526,7 +732,16 @@ export function useWorkspaceController() {
         JSON.stringify(next.nodes) !== JSON.stringify(propertySource.nodes) ||
         JSON.stringify(next.propertyDefinitions) !==
           JSON.stringify(propertySource.propertyDefinitions);
-      const result = changed
+      const result = changed && isTypePropertySource(next)
+        ? await api("/api/workspace", {
+            action: "typeProperties",
+            id: typePropertySourceId(next.id),
+            version: next.version,
+            propertyDefinitions: next.propertyDefinitions,
+          })
+        : changed && isMetaTree(next)
+        ? await api("/api/meta", {id:next.id,metaSnapshot:next.metaSnapshot,color:next.color,nodes:next.nodes,propertyDefinitions:next.propertyDefinitions}, "PUT")
+        : changed
         ? await api(
             "/api/trees",
             {
@@ -549,13 +764,13 @@ export function useWorkspaceController() {
           )
         : { version: next.version, nodeAudit: next.nodeAudit };
       if (result.proposed) throw Error(messages.notAllowed);
-      const saved = {
+      const saved = changed && isMetaTree(next) ? result as Tree : {
         ...next,
         version: result.version,
         nodeAudit: result.nodeAudit,
         draftNodeAudit: undefined,
       };
-      if (generatedPropertySourceIds.has(saved.id)) setExternalPropertySource(saved);
+      if (generatedPropertySourceIds.has(saved.id) || isTypePropertySource(saved)) setExternalPropertySource(saved);
       else {
         sourceEditor.setTree(saved);
         sourceEditor.setDirty(false);
@@ -626,6 +841,8 @@ export function useWorkspaceController() {
           outlineRows: presentation.outlineRows.filter(
             ({ node }) => !clipboard.clipboardIds.has(node.id),
           ),
+          tableOccurrenceRows:presentation.tableOccurrenceRows.filter(({node})=>!clipboard.clipboardIds.has(node.id)),
+          outlineOccurrenceRows:presentation.outlineOccurrenceRows.filter(({node})=>!clipboard.clipboardIds.has(node.id)),
         }
       : undefined;
   const treeActions = useTreeActions({
@@ -678,6 +895,8 @@ export function useWorkspaceController() {
     $tr,
   });
   const assistant = useWorkspaceAssistant({
+    clearFilters,
+    modal,
     tree,
     owned,
     commit,
@@ -689,10 +908,17 @@ export function useWorkspaceController() {
   });
   const exportFlow = useExportWorkflow({
     tree,
+    activeType,
     language,
     keys: presentation.keys.filter((key) => key !== taskAssigneeColumn),
+    tablePresentation:{
+      ...presentation,
+      rows:presentation.repeatedSortKey?(cutRows?.tableOccurrenceRows??presentation.tableOccurrenceRows):(cutRows?.visibleRows??presentation.visibleRows),
+      operations:!!propertySource&&!!presentation.tableColumns.operationsTable,
+    },
     matchingExportFilters: presentation.matchingExportFilters,
     compareExportNodes: presentation.compareExportNodes,
+    sortWithinTree: presentation.sortWithinTree,
     exportVisibleNodes: presentation.exportVisibleNodes,
     favoriteIds: presentation.favoriteIds,
     run,
@@ -701,6 +927,7 @@ export function useWorkspaceController() {
     multiIds: movement.multiIds,
     dirty,
     rootName: $tr(messages.mainLibrary),
+    filterSession,
   });
   const importFlow = useImportWorkflow({
     tree,
@@ -720,6 +947,7 @@ export function useWorkspaceController() {
     refreshLibrary: workspace,
     openImportedTree: (id) => openTree(id, true),
     refreshManagement: (id) => openTree(id, true),
+    filterSession,
     setNotice,
     applyInsertion(insertion, parent, relations) {
       if (!commit(insertion.nodes, insertion.propertyDefinitions, relations)) return false;
@@ -729,32 +957,112 @@ export function useWorkspaceController() {
       return true;
     },
   });
+  // Explicit native Share intents provide text or opaque descriptors for files.
+  // Queue until the account and editor are ready; never read/upload media on receipt.
+  const [incomingText,setIncomingText]=useState("");
+  const [incomingFiles,setIncomingFiles]=useState<NativeSharedFile[]>([]);
+  const activeSharedFiles=useRef<NativeSharedFile[]>([]);
+  const shareAuthRequested=useRef(false);
+  const shareOwner=useRef<string|null>(null);
+  useEffect(()=>{
+    const receive=()=>{
+      const host=window as NativeShareHost;
+      const value=host.__aghsanIncomingLinks;
+      delete host.__aghsanIncomingLinks;
+      if(typeof value==="string"&&value.trim()&&value.length<=70000){
+        shareAuthRequested.current=false;
+        setIncomingText(old=>[old,value].filter(Boolean).join("\n").slice(0,70000));
+      }
+      const files=incomingNativeFiles(host.__aghsanIncomingFiles);
+      delete host.__aghsanIncomingFiles;
+      if(files.length){
+        shareAuthRequested.current=false;
+        setIncomingFiles(old=>{
+          const active=activeSharedFiles.current;
+          const next=[...old];let total=[...next,...active].reduce((sum,file)=>sum+file.size,0);
+          for(const file of files)if(!active.some(f=>f.id===file.id)&&!next.some(f=>f.id===file.id)&&next.length+active.length<maxSharedFiles&&total+file.size<=maxSharedBytes){next.push(file);total+=file.size;}
+          return next;
+        });
+      }
+    };
+    window.addEventListener("aghsan:incoming-links",receive);
+    window.addEventListener("aghsan:incoming-files",receive);
+    receive();
+    return()=>{window.removeEventListener("aghsan:incoming-links",receive);window.removeEventListener("aghsan:incoming-files",receive);};
+  },[]);
+  useEffect(()=>{
+    const owner=user?.id??null;
+    const previous=shareOwner.current;
+    shareOwner.current=owner;
+    if(nativeShareCrossedAccount(previous,owner)){
+      const host=window as NativeShareHost;
+      for(const file of [...incomingFiles,...activeSharedFiles.current])host.aghsanReleaseSharedFile?.(file.id);
+      activeSharedFiles.current=[];
+      shareAuthRequested.current=false;
+      setIncomingFiles([]);setIncomingText("");
+      importFlow.clearAccountImport();
+      if(modal==="import"||modal==="importPreview"||modal==="importArchivePreview")setModal(null);
+      return; // Do not process the prior account's queue in this render.
+    }
+    if(!modal&&!busy&&importFlow.importSource?.imagePathRows){
+      // A canceled complete image bundle must release its original File slices.
+      importFlow.clearAccountImport();
+    }
+    if(!modal&&activeSharedFiles.current.length){
+      for(const file of activeSharedFiles.current)(window as NativeShareHost).aghsanReleaseSharedFile?.(file.id);
+      activeSharedFiles.current=[];
+    }
+    if((!incomingText&&!incomingFiles.length)||library.loading||busy||modal||propertySource||navigation.leaveOpen||navigation.leaving||preferences.isolated)return;
+    if(!user||user.must_change){
+      if(!shareAuthRequested.current){shareAuthRequested.current=true;protect();}
+      return;
+    }
+    if(directEntryLeaveGuard.current?.()===false)return;
+    const intoCurrent=!!tree&&owned&&!isMetaTree(tree)&&!isPropertyTree(tree)&&!tree.id.startsWith("system-");
+    // A group of media shares gets one preview and one explicit import.
+    // Other formats still need their own parser/options, and stay queued.
+    if(incomingFiles.length){
+      const files=nextNativeShareFiles(incomingFiles);
+      if(importFlow.start(intoCurrent,undefined,files)){
+        activeSharedFiles.current=files;
+        setIncomingFiles(old=>old.filter(candidate=>!files.some(file=>file.id===candidate.id)));
+      }
+    }else if(importFlow.start(intoCurrent,incomingText))setIncomingText("");
+  },[incomingText,incomingFiles,library.loading,busy,modal,user,tree,owned,propertySource,navigation.leaveOpen,navigation.leaving,preferences.isolated]);
   const current = (tree && selected ? nodeIndex(tree.nodes).byId.get(selected) : null) || null;
   const typeName = (value: LibraryNameItem & { id: string }) =>
     displayTreeTypeName(value, activeLanguage, $tr);
 
   async function resetTreePreferences() {
     if (!tree) return;
+    const id = tree.id;
+    const selection = parsePreferenceReset(await chooseGroups($tr(messages.resetSelectionPrompt),
+      resetSelectionGroups($tr, true), { title: $tr(messages.restoreThisTreeSDefaultSettings),
+        submitLabel: $tr(messages.restoreThisTreeSDefaultSettings), tone: "warning" }), id);
+    if (!selection || latestTree.current?.id !== id) return;
     await run(async () => {
-      await preferences.resetTree(tree.id);
-      clearFilters();
-      setMultiIds(new Set());
-      setDisplayLimit(200);
+      await preferences.resetTree(id, selection);
+      if (selection.includes("filters")) clearFilters();
+      if (selection.includes("navigation")) {
+        setMultiIds(new Set());
+        setDisplayLimit(200);
+      }
       setModal(null);
       setNotice(messages.theTreeSDefaultSettingsHaveBeen);
     });
   }
   async function resetPreferences() {
-    if (
-      !(await confirmAction($tr(messages.resetPreferencesToDefaultsTreesFoldersAnd), false, {
-        submitLabel: $tr(messages.resetPreferencesToDefaults),
-        tone: "warning",
-      }))
-    )
-      return;
+    const selection = parsePreferenceReset(await chooseGroups($tr(messages.resetSelectionPrompt),
+      resetSelectionGroups($tr), { title: $tr(messages.resetPreferencesToDefaults),
+        submitLabel: $tr(messages.resetPreferencesToDefaults), tone: "warning" }));
+    if (!selection) return;
     await run(async () => {
-      await preferences.reset();
-      clearFilters();
+      await preferences.reset(selection);
+      if (selection.includes("filters")) filterSession.clearAll();
+      if (selection.includes("navigation")) {
+        setMultiIds(new Set());
+        setDisplayLimit(200);
+      }
       setNotice(messages.defaultPreferencesRestored);
     });
   }
@@ -762,6 +1070,10 @@ export function useWorkspaceController() {
   // Keep the existing UI contract while feature workflows own their internals.
   return {
     ...ui,
+    ...(tree && (tree.sharedDefaultView || treeGridColumns!==undefined) ? {
+      gridColumns: treeGridColumns ?? tree.sharedDefaultView?.formats?.gridColumns ?? ui.gridColumns,
+      setGridColumns: setTreeGridColumns,
+    } : {}),
     ...account,
     ...editor,
     ...library,
@@ -771,6 +1083,8 @@ export function useWorkspaceController() {
     ...movement,
     ...navigation,
     linkedTreeUnavailable: treeLink.unavailable,
+    markNavigation, restoredVisit,
+    systemTree, setSystemTree, systemLeaveGuard, openWorkspaceVisit, permissionAsset,
     ...clipboard,
     ...cutRows,
     ...treeActions,
@@ -778,8 +1092,12 @@ export function useWorkspaceController() {
     setTree,
     commit,
     propertySource,
+    filterSession,
     openPropertyTree,
     openAdvancedPropertyTree,
+    openTypePropertyTree,
+    deleteTreeType,
+    typeDetailsId,
     returnToPropertySource,
     // These are not actions on a standalone server tree.
     saveAs: propertySource
@@ -830,6 +1148,7 @@ export function useWorkspaceController() {
       else openChildModal(next, restore, allowSame);
     },
     directEntryLeaveGuard,
+    canTextReplace,textReplacement,previewTextReplacement,cancelTextReplacement,confirmTextReplacement,
     setView: (target: Parameters<typeof presentation.setView>[0]): false | void => {
       if (
         target !== "table" &&
@@ -837,6 +1156,7 @@ export function useWorkspaceController() {
         directEntryLeaveGuard.current?.("view") === false
       )
         return false;
+      if(target!==presentation.view) markNavigation();
       presentation.setView(target);
     },
     save: (...args: Parameters<typeof treeActions.save>) =>
@@ -848,13 +1168,13 @@ export function useWorkspaceController() {
         setError(messages.propertyTreeFixedRows);
         return;
       }
-      const custom = tree.nodes.find(isCustomPropertyGroup);
-      const target = tree.nodes.find((n) => n.id === parent);
-      if (target && isProtectedPropertyRow(target) && !isCustomPropertyGroup(target)) {
-        setError(messages.propertyTreeOnlyDefinitions);
-        return;
-      }
-      nodeForm.addNode(parent ?? custom?.id ?? null, "item");
+      const target = propertyCreationParent(tree.nodes, parent);
+      // A folder/card scope might still point at an inherited field. Show
+      // the actual destination so the newly created property is visible.
+      if ((presentation.view === "grid" || presentation.view === "slides") && presentation.scope !== target)
+        presentation.setScope(target);
+      setError("");
+      nodeForm.addNode(target, "item");
     },
     editNode: (node: Node) => {
       if (propertySource && isProtectedPropertyRow(node) && node.kind === "category") {
@@ -868,6 +1188,8 @@ export function useWorkspaceController() {
     draftTreeId: drafts.draftTreeId,
     setDraftTreeId: drafts.setDraftTreeId,
     draftItems: drafts.draftItems,
+    draftStatuses: drafts.draftStatuses,
+    clearDeletedTreeDrafts: drafts.clearDeletedTreeDrafts,
     draftError: drafts.draftError ? $tr(drafts.draftError) : "",
     deleteSavedDraft: drafts.deleteSavedDraft,
     restoreDraft: drafts.restoreDraft,
@@ -901,17 +1223,22 @@ function useWorkspaceUi(translate: (message: string) => string) {
   const [gridColumns, setGridColumns] = useDeviceState("gridColumns", 0);
   const [inspectorSize, setInspectorSize] = useDeviceState("inspectorSize", 25);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorValue] = useState("");
+  const [errorPinned,setErrorPinned] = useState(false);
+  const setError = useCallback((value:string)=>{
+    setErrorValue(value);
+    setErrorPinned(false);
+  },[]);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (!notice && !error) return;
+    if ((!notice && !error) || (error && errorPinned)) return;
     const timeout = setTimeout(() => {
       setNotice("");
       setError("");
     }, toastDuration);
     return () => clearTimeout(timeout);
-  }, [notice, error]);
+  }, [notice, error, errorPinned, setError]);
 
   const run: Run = async (work) => {
     setBusy(true);
@@ -937,6 +1264,8 @@ function useWorkspaceUi(translate: (message: string) => string) {
     run,
     // Translate at display time, even if the user changes language after the operation.
     error: error ? translate(error) : "",
+    errorPinned,
+    toggleErrorPin: () => setErrorPinned(prior=>!prior),
     setError,
     notice: notice ? translate(notice) : "",
     setNotice,

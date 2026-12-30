@@ -1,21 +1,28 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Menubar } from "radix-ui";
-import { BookOpen, FolderOpen, GitBranch, Globe, LayoutGrid, Link2 } from "lucide-react";
+import { BookOpen, FolderOpen, GitBranch, Globe, LayoutGrid, Link2, SlidersHorizontal, Eye, ListOrdered, Ruler, ListFilter, TableProperties, Settings2, Square, FlipHorizontal, PencilLine } from "lucide-react";
 import Dialog from "../../shared/ui/Dialog";
 import { useDataLanguages } from "../../shared/ui/DataLanguagePicker";
 import { useTranslationAudit, WorkspaceTranslationAuditReport } from "./WorkspaceTranslationAudit";
 import { shortcutDisplayModes } from "../../domain/trees/node-shortcuts";
 import { shortcutModeLabels } from "../../features/tree-editor/components/toolbar/ShortcutVisibilityControl";
+import type { CardFaceFormat } from "../../features/tree-editor/components/cards/CardFacesEditor";
+import { ViewFormatDialog,prepareViewFormatTarget,currentViewExportState,runCurrentViewExport,useFaceFieldsLocked,type ViewFormatTarget,type ViewMode,type ViewFormatSection } from "../../features/tree-editor/components/toolbar/ViewFormatControl";
 import SearchControl from "../../features/tree-editor/components/toolbar/SearchControl";
 import { desktopMenuIcons as icons, desktopMenuSections } from "./desktop-menu-icons";
 import {
-  systemTreeOptions,
+  visibleSystemTreeOptions,
+  groupSystemTreeOptions,
   type SystemTreeDestination,
 } from "../../features/app-management/system-tree-options";
+import { canAccessCodeTree } from "../../shared/accounts/user";
 import { useLibraryExportScope } from "../../features/library/components/LibraryTransferScope";
 import { useWorkspace, type WorkspaceController } from "../context";
 import { libraryName } from "../../domain/library/localized-library-name";
+import {folderPath} from "../../domain/library/library-folders";
+import {archivedLibraryFolders} from "../../domain/library/archive-state";
+import {useShowArchivedLibrary} from "../../features/library/hooks/useShowArchivedLibrary";
 import type { LibraryTree } from "../../features/library/library-view";
 import { messages as m } from "../../shared/i18n/translations";
 import { getLocale, locales, supportedLanguages } from "../../shared/i18n/locales";
@@ -29,6 +36,7 @@ import { desktopSearchShortcut, viewShortcut } from "../../features/tree-editor/
 import {
   useTreeCommandActions,
   useTreeViewCommand,
+  useCurrentNodeOperations,
 } from "../../features/tree-editor/hooks/useTreeCommandActions";
 import { useNodeClipboardCommands } from "../../features/tree-editor/hooks/useNodeClipboardCommands";
 import { useInterfaceProfile } from "../../features/preferences/hooks/useInterfaceProfile";
@@ -36,6 +44,7 @@ import { useSavedState } from "../../features/preferences/settings-store";
 import type { MotionMode } from "../../shared/motion/motion";
 import { useLibraryView } from "../../features/library/hooks/useLibraryView";
 import { MenuBranch, MenuDivider, MenuItem, MenuSection } from "./DesktopMenuPrimitives";
+import {currentLibraryTreeMovementAvailable} from "../../features/tree-editor/components/node-actions/BranchMovement";
 import { validTreeAddressId } from "../navigation/tree-address";
 
 type Item = Parameters<typeof MenuItem>[0];
@@ -67,13 +76,41 @@ export default function DesktopApplicationMenu({
   const { language, activeLanguage, setActiveLanguage, languagePacks } = usePreferences();
   const [motion, setMotion] = useSavedState<MotionMode>("account:motion", "auto");
   const { libraryView, setLibraryView } = useLibraryView(w.user?.id || "guest");
+  const {showArchived}=useShowArchivedLibrary();
+  const archivedFolders=archivedLibraryFolders(app.folders);
+  const manageableFolders=app.folders.filter(folder=>showArchived||!archivedFolders.has(folder.id));
   const direction = getLocale(language).direction;
   const bar = useRef<HTMLDivElement>(null);
   const [menuValue, setMenuValue] = useState("");
+  // Submenu items select while Radix is still dismissing its portal and
+  // restoring focus to the menubar. A native import dialog opened inside that
+  // selection event can receive the closing click/focus transition instead.
+  // Dismiss first, then open the import workflow in a separate event turn.
+  const importMenuTask=useRef<ReturnType<typeof setTimeout>|null>(null);
+  useEffect(()=>()=>{if(importMenuTask.current!==null)clearTimeout(importMenuTask.current);},[]);
+  const startImportAfterMenu=(intoCurrent:boolean)=>{
+    setMenuValue("");
+    if(importMenuTask.current!==null)clearTimeout(importMenuTask.current);
+    const start=()=>{
+      if(intoCurrent)w.startImport(true);
+      else if(application)application.inLibrary(()=>app.startImport(false));
+      else app.startImport(false);
+    };
+    // Two queued turns allow the submenu and ancestor menu focus-restoration
+    // callbacks to complete before entering the native dialog's top layer.
+    importMenuTask.current=setTimeout(()=>{
+      importMenuTask.current=setTimeout(()=>{importMenuTask.current=null;start();},0);
+    },0);
+  };
   const pickTree = () => {
     setMenuValue("");
     application?.onOpenPicker();
   };
+  const [formatTarget,setFormatTarget]=useState<ViewFormatTarget|null>(null);
+  const openFormat=(mode:ViewMode,section?:ViewFormatSection,faceMode?:CardFaceFormat)=>{setMenuValue("");setFormatTarget(prepareViewFormatTarget(w,mode,section,faceMode));};
+  const directExport=currentViewExportState(w,shows("transfer"));
+  const exportCurrentView=()=>runCurrentViewExport(w,shows("transfer"),()=>setMenuValue(""),setFormatTarget);
+  const fieldsLocked=useFaceFieldsLocked();
   const [searchOpen, setSearchOpen] = useState(false);
   const [auditReport, setAuditReport] = useState(false);
   const audit = useTranslationAudit();
@@ -95,16 +132,18 @@ export default function DesktopApplicationMenu({
   }, []);
   const exportScope = useLibraryExportScope();
   const commands = useTreeCommandActions();
+  const currentNodeOperations=useCurrentNodeOperations();
   const chooseView = useTreeViewCommand();
   const nodeCommands = useNodeClipboardCommands();
   const meta = isMetaTree(w.tree);
   const propertyWorkspace = !!w.propertySource;
   const editable = w.canEdit && !system;
   const canManageAccount = !!w.user && !w.user.must_change;
-  const admin = canManageAccount && w.user?.role === "admin";
+  const admin = canAccessCodeTree(w.user);
+  const systemTreeOptions = visibleSystemTreeOptions(canAccessCodeTree(app.user), !!app.user && !app.user.must_change);
   const active = !!w.tree;
   const anchor = w.tree?.nodes.find((node) => node.id === w.selected);
-  const target = anchor ?? w.tree?.nodes.find((node) => w.multiIds.has(node.id));
+  const target = anchor ?? w.tree?.nodes.find((node) => w.multiIds?.has(node.id));
   const clipboard = nodeCommands(anchor);
   const toolAvailable = (id: "favorites" | "translation" | "savedViews" | "results") =>
     shows(id) && !interfaceItemHidden(config, "utility-" + id, "desktop");
@@ -122,9 +161,14 @@ export default function DesktopApplicationMenu({
     return { id, label: t(label), icon: icons[label] };
   };
   const nav = (modal: string) => () => app.setModal(modal);
+  function visibleControl<E extends HTMLElement>(selector: string) {
+    return Array.from(bar.current?.closest(".workspace")?.querySelectorAll<E>(selector) ?? []).find(
+      (el) => !!el.getClientRects().length,
+    );
+  }
   function control<E extends HTMLElement>(selector: string) {
     return Array.from(bar.current?.closest(".workspace")?.querySelectorAll<E>(selector) ?? []).find(
-      (el) => !!el.getClientRects().length && !el.matches(":disabled"),
+      el=>!!el.getClientRects().length&&!el.matches(":disabled"),
     );
   }
   // Existing menus/dialogs remain the single entry point for these controls.
@@ -133,6 +177,10 @@ export default function DesktopApplicationMenu({
   }
   const quick = ".workspace-toolbar ";
   const utility = (id: string) => quick + '[data-shortcut-control="' + id + '"]';
+  const directButton=visibleControl<HTMLButtonElement>("[data-direct-entry-toggle]");
+  const selectionButton=visibleControl<HTMLInputElement>(quick+"[data-tree-select-all]");
+  const readingViewControls=menuValue==="view"&&!!bar.current;
+  const readingEditControls=menuValue==="edit"&&!!bar.current;
   const results = w.activeType?.semantics === "quiz" ? m.quizResult : m.taskProgress;
   const levelAction =
     w.view === "grid" || w.view === "slides" ? m.previousLevel : m.desktopExpandCollapse;
@@ -187,6 +235,10 @@ export default function DesktopApplicationMenu({
                 },
               })}
               {item(m.newFolder, { disabled: app.busy, run: () => app.newFolder() })}
+              {item(m.refreshLibraries,{disabled:app.busy||app.loading||app.libraryRefreshing,run:()=>void app.refreshLibraries()})}
+              {app.user&&!app.user.must_change&&<MenuBranch label={t(m.folderOperations)} icon={icons[m.folderOperations]} disabled={app.busy||!manageableFolders.length}>
+                {manageableFolders.map(folder=><MenuItem key={folder.id} label={folderPath(app.folders,folder.id,activeLanguage)} icon={FolderOpen} disabled={app.busy} run={()=>app.manageFolder(folder.id)}/>)}
+              </MenuBranch>}
               <MenuDivider />
             </>
           )}
@@ -219,6 +271,8 @@ export default function DesktopApplicationMenu({
                 ) : (
                   item(m.export, { disabled: w.busy || !active, run: nav("export") })
                 ))}
+              {directExport.available&&item(m.exportCurrentViewAction,{disabled:directExport.disabled,run:exportCurrentView})}
+              {currentLibraryTreeMovementAvailable(w)&&item(m.libraryTreeMovement,{disabled:w.busy,run:nav("libraryTreeMovement")})}
               {active &&
                 !meta &&
                 validTreeAddressId(w.tree!.id) &&
@@ -253,16 +307,13 @@ export default function DesktopApplicationMenu({
             <MenuBranch label={t(m.import)} icon={icons[m.import]}>
               {item(m.importAsANewTree, {
                 disabled: app.busy,
-                run: () => {
-                  if (application) application.inLibrary(() => app.startImport(false));
-                  else app.startImport(false);
-                },
+                run: () => startImportAfterMenu(false),
               })}
               {w.owned &&
                 !system &&
                 !meta &&
                 !propertyWorkspace &&
-                item(m.desktopImportIntoTree, { disabled: w.busy, run: () => w.startImport(true) })}
+                item(m.desktopImportIntoTree, { disabled: w.busy, run: () => startImportAfterMenu(true) })}
             </MenuBranch>
           )}
           <MenuDivider />
@@ -286,14 +337,14 @@ export default function DesktopApplicationMenu({
               {item(m.desktopPaste, { ...clipboard.paste, shortcut: "paste" })}
               {item(m.desktopDuplicate, { ...clipboard.duplicate, shortcut: "duplicate" })}
               <MenuDivider />
-              {active &&
-                w.canEdit &&
-                !meta &&
-                (w.view === "tree" || w.view === "table") &&
-                item(m.directEntry, {
-                  disabled: w.busy,
-                  run: () => activate("[data-direct-entry-toggle]"),
-                })}
+          {!system && active && w.canEdit && !meta &&
+            (shows("inlineEditing")||directButton?.getAttribute("aria-pressed")==="true") &&
+            (w.view === "tree" || w.view === "table") &&
+            item(m.directEntry, {
+              icon:PencilLine, active:directButton?.getAttribute("aria-pressed")==="true",
+              disabled:w.busy || !!directButton?.disabled || readingEditControls&&!directButton,
+              run:()=>activate("[data-direct-entry-toggle]"),
+            })}
               {item(m.addNode, { ...commands.add, shortcut: "add" })}
               {item(m.addBranch, {
                 disabled: !editable || !target || w.busy,
@@ -337,28 +388,9 @@ export default function DesktopApplicationMenu({
           )}
           {(!system || w.layoutHistory) &&
             item(m.nodeOperations, {
-              disabled: !target || w.busy,
+              ...currentNodeOperations,
               shortcut: anchor ? "nodeMenu" : undefined,
-              run: () => target && w.setOps(target.id),
             })}
-          {(!system || w.layoutHistory) && (
-            <>
-              <MenuDivider />
-              {editable &&
-                item(m.selectAll, {
-                  disabled: !active || w.busy,
-                  shortcut: "selectAll",
-                  run: () => {
-                    const input = control<HTMLInputElement>(quick + "[data-tree-select-all]");
-                    if (input && !input.checked) input.click();
-                  },
-                })}
-              {item(m.clearSelection, {
-                disabled: !active || !w.multiIds?.size || w.busy,
-                run: () => w.setMultiIds(new Set()),
-              })}
-            </>
-          )}
           {onLayoutOptions && item(m.systemEditPositions, { run: onLayoutOptions })}
         </MenuSection>
 
@@ -372,15 +404,64 @@ export default function DesktopApplicationMenu({
             }),
           )}
           <MenuDivider />
+          {(!system || w.layoutHistory || w.selectionOnly) && (
+            <>
+              <MenuDivider />
+              {(editable||w.selectionOnly) &&
+                item(m.selectAll, {
+                  disabled: !active || w.busy || !!selectionButton?.disabled || readingViewControls&&!selectionButton,
+                  shortcut: "selectAll",
+                  run: () => {
+                    const input = control<HTMLInputElement>(quick + "[data-tree-select-all]");
+                    if (input && !input.checked) input.click();
+                  },
+                })}
+              {item(m.clearSelection, {
+                disabled: !active || !w.multiIds?.size || w.busy || directButton?.getAttribute("aria-pressed")==="true",
+                run: () => w.setMultiIds(new Set()),
+              })}
+            </>
+          )}
           {item(levelAction, {
             disabled: !active || ((w.view === "grid" || w.view === "slides") && !w.scope),
             run: () => activate(quick + "[data-level-action]"),
           })}
-          {shows("formatting") &&
-            item(m.desktopViewFormat, {
-              disabled: !active,
-              run: () => activate(quick + "[data-desktop-menu-view-format]"),
-            })}
+          {shows("formatting") && <MenuBranch label={t(m.desktopViewFormat)} icon={icons[m.desktopViewFormat]} disabled={!active}>
+            {item(m.formatOutlineView,{icon:SlidersHorizontal,run:()=>openFormat("tree")})}
+            <MenuBranch label={t(m.formatTableView)} icon={SlidersHorizontal}>
+              {item(m.tableColumnFormatOptions,{icon:Settings2,run:()=>openFormat("table","size")})}
+              {item(m.tableColumnVisibilityOptions,{icon:Eye,run:()=>openFormat("table","categories")})}
+              {item(m.tableColumnOrderOptions,{icon:ListOrdered,run:()=>openFormat("table","order")})}
+              {item(m.tableColumnFilterSortOptions,{icon:ListFilter,run:()=>openFormat("table","filter")})}
+              {propertyWorkspace&&item(m.propertyOperationsTable,{icon:TableProperties,active:w.tableColumns.operationsTable,run:()=>w.tableColumns.setOperationsTable(!w.tableColumns.operationsTable)})}
+            </MenuBranch>
+            <MenuBranch label={t(m.formatGridView)} icon={SlidersHorizontal}>
+              {item(m.formatGeneralSettings,{icon:Settings2,run:()=>openFormat("grid","general")})}
+              {shows("cardFaces")&&<MenuBranch label={t(m.frontFace)} icon={Square}>
+                {item(m.cardFormatStyle,{icon:Settings2,run:()=>openFormat("grid","front","format")})}
+                {item(m.cardFormatVisibility,{icon:Eye,disabled:fieldsLocked("grid","front"),run:()=>openFormat("grid","front","visibility")})}
+                {item(m.cardFormatOrder,{icon:ListOrdered,disabled:fieldsLocked("grid","front"),run:()=>openFormat("grid","front","order")})}
+              </MenuBranch>}
+              {shows("cardFaces")&&<MenuBranch label={t(m.backFace)} icon={FlipHorizontal}>
+                {item(m.cardFormatStyle,{icon:Settings2,run:()=>openFormat("grid","back","format")})}
+                {item(m.cardFormatVisibility,{icon:Eye,disabled:fieldsLocked("grid","back"),run:()=>openFormat("grid","back","visibility")})}
+                {item(m.cardFormatOrder,{icon:ListOrdered,disabled:fieldsLocked("grid","back"),run:()=>openFormat("grid","back","order")})}
+              </MenuBranch>}
+            </MenuBranch>
+            <MenuBranch label={t(m.formatSlideView)} icon={SlidersHorizontal}>
+              {item(m.formatGeneralSettings,{icon:Settings2,run:()=>openFormat("slides","general")})}
+              {shows("cardFaces")&&<MenuBranch label={t(m.frontFace)} icon={Square}>
+                {item(m.cardFormatStyle,{icon:Settings2,run:()=>openFormat("slides","front","format")})}
+                {item(m.cardFormatVisibility,{icon:Eye,disabled:fieldsLocked("slides","front"),run:()=>openFormat("slides","front","visibility")})}
+                {item(m.cardFormatOrder,{icon:ListOrdered,disabled:fieldsLocked("slides","front"),run:()=>openFormat("slides","front","order")})}
+              </MenuBranch>}
+              {shows("cardFaces")&&<MenuBranch label={t(m.backFace)} icon={FlipHorizontal}>
+                {item(m.cardFormatStyle,{icon:Settings2,run:()=>openFormat("slides","back","format")})}
+                {item(m.cardFormatVisibility,{icon:Eye,disabled:fieldsLocked("slides","back"),run:()=>openFormat("slides","back","visibility")})}
+                {item(m.cardFormatOrder,{icon:ListOrdered,disabled:fieldsLocked("slides","back"),run:()=>openFormat("slides","back","order")})}
+              </MenuBranch>}
+            </MenuBranch>
+          </MenuBranch>}
           {item(m.searchNodes, {
             disabled: !active,
             shortcut: !system || w.layoutHistory ? "search" : undefined,
@@ -476,13 +557,17 @@ export default function DesktopApplicationMenu({
                       label={t(m.advancedManagementTrees)}
                       icon={icons[m.advancedManagementTrees]}
                     >
-                      {systemTreeOptions.map(({ id, icon, label }) =>
-                        item(label, {
-                          icon,
-                          disabled:
-                            w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id),
-                          run: () => application.onSystemTree(id),
-                        }),
+                      {groupSystemTreeOptions(systemTreeOptions).map(group=>
+                        <Menubar.Group key={group.id} aria-label={t(group.label)}>
+                          <Menubar.Label className="desktop-menu-recent-label">{t(group.label)}</Menubar.Label>
+                          {group.items.map(({ id, icon, label }) =>
+                            item(label, {
+                              icon,
+                              disabled: w.busy || (id === "library" ? meta : w.tree?.id === "system-" + id),
+                              run: () => application.onSystemTree(id),
+                            }),
+                          )}
+                        </Menubar.Group>
                       )}
                     </MenuBranch>
                   ) : (
@@ -574,9 +659,9 @@ export default function DesktopApplicationMenu({
                   app.setModal("drafts");
                 },
               })}
-              {item(m.resetPreferencesToDefaults, {
+              {item(m.applicationSettings, {
                 disabled: app.busy || !app.preferences?.ready,
-                run: app.resetPreferences,
+                run: nav("applicationSettings"),
               })}
               <MenuDivider />
               {w.user ? (
@@ -592,14 +677,18 @@ export default function DesktopApplicationMenu({
               )}
             </MenuSection>
             <MenuSection {...section("help")}>
+              {item(m.aboutFeatures, { run: nav("helpFeatures") })}
+              {item(m.aboutUseCases, { run: nav("helpUses") })}
+              {item(m.aboutDownloadApp, { run: nav("helpDownload") })}
+              {item(m.desktopHelp, { run: nav("help") })}
               {application && item(m.trainingTour, { run: application.onTraining })}
-              {item(m.userGuide, { run: nav("help") })}
               {item(m.privacyPolicy, { href: "/privacy" })}
               {item(m.requestAccountDeletion, { href: "/delete-account" })}
             </MenuSection>
           </>
         )}
       </Menubar.Root>
+      {formatTarget && active && <ViewFormatDialog open {...formatTarget} onClose={()=>setFormatTarget(null)} />}
       {auditReport && audit?.code && (
         <WorkspaceTranslationAuditReport onClose={() => setAuditReport(false)} />
       )}
@@ -614,7 +703,7 @@ export default function DesktopApplicationMenu({
             requestAnimationFrame(() => searchTrigger.current?.focus({ preventScroll: true }));
           }}
         >
-          <SearchControl focusOnMount />
+          <SearchControl focusOnMount onPreviewClose={()=>setSearchOpen(false)} />
         </Dialog>
       )}
     </>

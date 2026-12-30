@@ -10,6 +10,7 @@ import {
 } from "react";
 import Dialog, { suspendCallerDialog } from "./Dialog";
 import NameField from "./NameField";
+import GroupedSelection, { type SelectionGroup } from "./GroupedSelection";
 import ConfirmationContent, { type ConfirmationTone } from "./ConfirmationContent";
 import { usePreferences } from "../../features/preferences/preferences";
 import { messages } from "../i18n/translations";
@@ -20,6 +21,7 @@ type ConfirmDetails = {
   submitLabel?: string;
   tone?: ConfirmationTone;
   alternativeLabel?: string;
+  selectionGroups?: SelectionGroup[];
 };
 type Request = {
   details?: ConfirmDetails;
@@ -39,6 +41,7 @@ type Prompts = {
   chooseConfirmation: (
     text: string, details: ConfirmDetails,
   ) => Promise<"confirm" | "alternative" | null>;
+  chooseGroups: (text: string, groups: SelectionGroup[], details?: ConfirmDetails) => Promise<string[] | null>;
   requestText: (title: string, initial: string, fieldLabel: string) => Promise<string | null>;
 };
 export const AppPromptContext = createContext<Prompts | null>(null);
@@ -52,6 +55,7 @@ export function AppPrompts({ children }: { children: ReactNode }) {
   const { t } = usePreferences();
   const [request, setRequest] = useState<Request | null>(null);
   const [value, setValue] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
   const pending = useRef<Request | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const requestResult = useCallback(
@@ -75,6 +79,7 @@ export function AppPrompts({ children }: { children: ReactNode }) {
         };
         pending.current = next;
         setValue(initial ?? "");
+        setSelected([]);
         setRequest(next);
       });
     },
@@ -92,6 +97,10 @@ export function AppPrompts({ children }: { children: ReactNode }) {
     },
     [requestResult],
   );
+  const chooseGroups = useCallback(async (text: string, groups: SelectionGroup[], details?: ConfirmDetails) => {
+    const result = await requestResult(text, undefined, true, undefined, { ...details, selectionGroups: groups });
+    return result === null ? null : JSON.parse(result) as string[];
+  }, [requestResult]);
   const requestText = useCallback(
     (title: string, initial: string, fieldLabel: string) =>
       requestResult(title, initial, false, fieldLabel),
@@ -114,13 +123,14 @@ export function AppPrompts({ children }: { children: ReactNode }) {
   }
   const editing = request?.initial !== undefined;
   return (
-    <AppPromptContext.Provider value={{ confirmAction, chooseConfirmation, requestText }}>
+    <AppPromptContext.Provider value={{ confirmAction, chooseConfirmation, chooseGroups, requestText }}>
       {children}
       {request && (
         <Dialog
           ref={dialog}
           open
           className="modal app-prompt"
+          data-selection-reset={request.details?.selectionGroups ? "" : undefined}
           title={editing ? request.text : (request.details?.title ?? t(messages.appConfirmTitle))}
           onCloseRequest={() => finish(null)}
         >
@@ -145,11 +155,14 @@ export function AppPrompts({ children }: { children: ReactNode }) {
             <ConfirmationContent
               question={request.text}
               details={
-                request.details?.recipient && (
+                <>{request.details?.recipient && (
                   <p className="confirmation-detail">
                     <bdi>{request.details.recipient}</bdi>
                   </p>
-                )
+                )}
+                {request.details?.selectionGroups && <GroupedSelection groups={request.details.selectionGroups} selected={selected}
+                  onChange={setSelected} disclosureLabel={name=>t(messages.expandOrCollapse)+name}
+                  emptyLabel={t(messages.tableColumnsEmptyCategory)}/>}</>
               }
               confirmLabel={request.details?.submitLabel ?? t(messages.appConfirmTitle)}
               cancelLabel={t(messages.cancel)}
@@ -159,7 +172,8 @@ export function AppPrompts({ children }: { children: ReactNode }) {
                   {request.details.alternativeLabel}
                 </button>
               )}
-              onConfirm={() => finish("")}
+              confirmDisabled={!!request.details?.selectionGroups && !selected.length}
+              onConfirm={() => finish(request.details?.selectionGroups ? JSON.stringify(selected) : "")}
               onCancel={() => finish(null)}
             />
           )}

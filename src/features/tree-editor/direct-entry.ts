@@ -1,4 +1,5 @@
-import { propertyMeta } from "../../domain/properties/property-tree";
+import {propertyValues,withPropertyValues} from "../../domain/properties/multiple-property-values";
+import { propertyMeta, isPropertyTree, isProtectedPropertyRow, isCustomPropertyGroup, propertyCreationParent } from "../../domain/properties/property-tree";
 import { canonicalPropertyType, supportsPropertyExpression } from "../../domain/properties/property-types";
 import { propertyApplies } from "../../domain/properties/property-applicability";
 import type { PropertyDefinition } from "../../domain/properties/tree-properties";
@@ -18,8 +19,12 @@ import { permitsParentRelation } from "../../domain/trees/node-relations";
 
 export type EntryField = {
   value: string;
-  type: "text" | "select" | "number" | "multiline";
+  type: "text" | "select" | "selectText" | "number" | "multiline" | "date" | "file" | "link";
   options?: string[];
+  multiple?: boolean;
+  values?: string[];
+  definition?:PropertyDefinition;
+  writeValues?(values:string[]):Node;
   write(value: string): Node;
 };
 
@@ -32,7 +37,7 @@ function propertyPath(definitions: PropertyDefinition[], id: string): PropertyDe
   return [];
 }
 
-function changeProperty(props: Property[], path: PropertyDefinition[], value: string): Property[] {
+function changeProperty(props: Property[], path: PropertyDefinition[], value: string|string[]): Property[] {
   const [definition, ...rest] = path;
   const previous = props.find(({ id }) => id === definition.id);
   const property: Property = previous ?? {
@@ -43,7 +48,7 @@ function changeProperty(props: Property[], path: PropertyDefinition[], value: st
   };
   const next = rest.length
     ? { ...property, children: changeProperty(property.children, rest, value) }
-    : { ...property, value };
+    : Array.isArray(value)?withPropertyValues(property,value):definition.multiple?withPropertyValues(property,value?[value,...propertyValues(property).slice(1)]:propertyValues(property).slice(1)):{ ...property, value };
   return previous ? props.map((p) => (p === previous ? next : p)) : [...props, next];
 }
 
@@ -80,19 +85,28 @@ export function entryField(
   const schemaMode = definition.id === propertyMeta.defaultMode;
   const schemaType = node.props.find(p => p.id === propertyMeta.type)?.value || "text";
   const schemaModeValue = node.props.find(p => p.id === propertyMeta.defaultMode)?.value;
-  if (canonicalPropertyType(schemaType) === "heading" && [propertyMeta.options,propertyMeta.defaultMode,propertyMeta.defaultValue,propertyMeta.required,propertyMeta.readonly,propertyMeta.translatable].some(id=>definition.id===id)) return;
+  const schemaMultiple=node.props.find(p=>p.id===propertyMeta.multiple)?.value==="yes";
+  if (canonicalPropertyType(schemaType) === "heading" && [propertyMeta.options,propertyMeta.defaultMode,propertyMeta.defaultValue,propertyMeta.required,propertyMeta.readonly,propertyMeta.translatable,propertyMeta.multiple].some(id=>definition.id===id)) return;
+  if (schemaType === "file" && [propertyMeta.defaultMode,propertyMeta.defaultValue,propertyMeta.readonly,propertyMeta.translatable].some(id=>definition.id===id)) return;
+  if ((schemaType === "date" || schemaType === "link") && propertyMeta.translatable===definition.id) return;
+  if(definition.id===propertyMeta.multiple&&(schemaModeValue==="childrenSum"||schemaModeValue==="expression"||node.props.find(p=>p.id===propertyMeta.readonly)?.value==="yes"))return;
+  if(schemaMultiple&&definition.id===propertyMeta.readonly)return;
   return {
+    ...(definition.multiple?{multiple:true,values:propertyValues(previous),definition,writeValues:(values:string[])=>({...node,props:changeProperty(node.props,path,values)})}:{}),
     value: previous?.value ?? "",
-    type: canonicalPropertyType(definition.type) as EntryField["type"],
+    type: (definition.id === propertyMeta.defaultValue && (schemaType === "date" || schemaType === "link") && schemaModeValue === "constant" ? schemaType : canonicalPropertyType(definition.type)) as EntryField["type"],
     options: schemaMode ? definition.options.filter(option =>
-      (option !== "expression" || supportsPropertyExpression(schemaType)) &&
-      (option !== "childrenSum" || schemaType === "number")
+      (option !== "expression" || supportsPropertyExpression(schemaType)&&!schemaMultiple) &&
+      (option !== "childrenSum" || schemaType === "number"&&!schemaMultiple)
     ) : definition.options,
     write: (value) => {
       const props = changeProperty(node.props, path, value);
+      if (definition.id === propertyMeta.type && (value === "file" || value === "date" || value === "link")) {
+        return {...node,props:props.map(p=>[propertyMeta.options,propertyMeta.defaultMode,propertyMeta.defaultValue,propertyMeta.readonly,propertyMeta.translatable].some(id=>id===p.id)?{...p,value:[propertyMeta.readonly,propertyMeta.translatable].some(id=>id===p.id)?"no":""}:p)};
+      }
       if (definition.id === propertyMeta.type && value === "heading") {
-        return {...node,props:props.map(p=>[propertyMeta.options,propertyMeta.defaultMode,propertyMeta.defaultValue,propertyMeta.required,propertyMeta.readonly,propertyMeta.translatable].some(id=>id===p.id)
-          ? {...p,value:[propertyMeta.required,propertyMeta.readonly,propertyMeta.translatable].some(id=>id===p.id)?"no":""}:p)};
+        return {...node,props:props.map(p=>[propertyMeta.options,propertyMeta.defaultMode,propertyMeta.defaultValue,propertyMeta.required,propertyMeta.readonly,propertyMeta.translatable,propertyMeta.multiple].some(id=>id===p.id)
+          ? {...p,value:[propertyMeta.required,propertyMeta.readonly,propertyMeta.translatable,propertyMeta.multiple].some(id=>id===p.id)?"no":""}:p)};
       }
       if (definition.id === propertyMeta.type && (
         (schemaModeValue === "expression" && !supportsPropertyExpression(value)) ||
@@ -199,6 +213,13 @@ export function followingEntry(
   id: string,
   color: string,
 ): EntryDraft | undefined {
+  if (isPropertyTree(tree) && isProtectedPropertyRow(anchor)) {
+    const parentId = propertyCreationParent(tree.nodes,anchor.id);
+    // Enter within the fixed part of a schema creates a new editable
+    // property in the permitted group instead of an invalid fixed child.
+    const node=blankEntry(tree,parentId,id,color,"item");
+    return node ? {parentId, afterId:isCustomPropertyGroup(anchor)?null:children(tree.nodes,parentId).at(-1)?.id??null,node} : undefined;
+  }
   const firstChild = anchor.shortcutTo ? undefined : children(tree.nodes, anchor.id)[0];
   const parentId = firstChild ? anchor.id : anchor.parentId;
   const node = blankEntry(tree, parentId, id, color, levelIdFor(firstChild ?? anchor));

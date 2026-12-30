@@ -46,7 +46,7 @@ function ActiveTreeHeading({
   activeLanguage: string;
   system: boolean;
 }) {
-  const { activeType, $tr, tree, trees, user, propertySource } = useWorkspace();
+  const { activeType, $tr, tree, trees, user, propertySource, busy, refreshCurrentTree } = useWorkspace();
   const layout = useTreeHeadingFit();
   if (!tree) return null;
   const meta = isMetaTree(tree);
@@ -72,6 +72,8 @@ function ActiveTreeHeading({
     ? $tr(messages.systemLibraryTree)
     : displayTreeTypeName(activeType, activeLanguage, $tr);
 
+  const canRefresh = !system && !propertySource;
+  const refreshLabel = $tr(messages.refresh) + ": " + title;
   const countsLabel = $tr(messages.treeCountDetails);
   const total = <CountLabel count={tree.nodes.length} label={$tr(messages.nodes)} />;
   return (
@@ -84,10 +86,15 @@ function ActiveTreeHeading({
       <h1
         className="tree-title"
         title={title}
-        data-focus-entry=""
-        tabIndex={layout.fit === "scroll" ? 0 : -1}
+        data-focus-entry={canRefresh ? undefined : ""}
+        tabIndex={!canRefresh && layout.fit === "scroll" ? 0 : -1}
       >
-        <bdi ref={layout.title}>{title}</bdi>
+        {canRefresh ? (
+          <button type="button" className="tree-refresh-title" aria-label={refreshLabel}
+            title={refreshLabel} disabled={busy} data-focus-entry="" onClick={() => void refreshCurrentTree()}>
+            <bdi ref={layout.title}>{title}</bdi>
+          </button>
+        ) : <bdi ref={layout.title}>{title}</bdi>}
       </h1>
       <div className="workspace-tree-identity" ref={layout.identity} hidden={systemHeading}>
         {!systemHeading && (

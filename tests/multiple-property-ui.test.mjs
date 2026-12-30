@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import {act,create} from 'react-test-renderer';
+import {renderToString} from 'react-dom/server';
+import {PropertyValueFields} from '../src/features/tree-editor/components/fields/properties.tsx';
+import {MultiplePropertyInput} from '../src/features/tree-editor/components/fields/TypedPropertyInput.tsx';
+import {propertyValues,preserveMultipleDraftRows} from '../src/domain/properties/multiple-property-values.ts';
+import {normalizeProperties,validateDefinitions} from '../src/domain/properties/tree-properties.ts';
+import {entryField} from '../src/features/tree-editor/direct-entry.ts';
+import {applyBulkEdits} from '../src/domain/trees/bulk-edits.ts';
+import {dictionary,messages} from '../src/shared/i18n/translations.ts';
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const definition={id:'colors',name:'Colors',type:'text',options:[],children:[],multiple:true};
+const makeNode=(id,props=[])=>({id,name:id,kind:'item',parentId:null,order:0,image:'',description:'',color:'#123456',props});
+test('multiple property editor preserves ordered values, row removal, and old scalar fields',async()=>{
+ let renderer,edited;
+ const Probe=()=>{const [state,setState]=React.useState([{id:'colors',name:'Colors',value:'Red',children:[]}]);edited=state;return React.createElement(PropertyValueFields,{definitions:[definition],value:state,onChange:setState});};
+ await act(async()=>{renderer=create(React.createElement(Probe));});
+ const inputs=()=>renderer.root.findAllByType('input').filter(i=>i.props['aria-label']?.startsWith('Colors'));
+ const buttons=()=>renderer.root.findAllByType('button');
+ await act(async()=>buttons().find(b=>b.props.className?.includes('multiple-property-add')).props.onClick());
+ assert.equal(inputs().length,2);
+ await act(async()=>inputs()[1].props.onChange({target:{value:'Blue'}}));
+ assert.deepEqual(propertyValues(edited[0]),['Red','Blue']);
+ assert.equal(edited[0].value,'Red');
+ await act(async()=>buttons().find(b=>b.props['aria-label']?.endsWith(' 1')&&b.props.className==='icon-button').props.onClick());
+ assert.deepEqual(propertyValues(edited[0]),['Blue']);assert.equal(edited[0].value,'Blue');
+ await act(async()=>renderer.unmount());
+ const scalar=renderToString(React.createElement(PropertyValueFields,{definitions:[{...definition,multiple:false}],value:edited,onChange(){}}));
+ assert(!scalar.includes('multiple-property-add'));assert(scalar.includes('value="Blue"'));
+});
+test('typed repeated rows use native date and file inputs without changing scalar layout',()=>{
+ const date=renderToString(React.createElement(MultiplePropertyInput,{definition:{...definition,type:'date'},label:'Date',values:['2025-01-02','2025-03-04T12:15'],onChange(){}}));
+ assert.equal((date.match(/type="date"/g)||[]).length,2);assert.equal((date.match(/type="time"/g)||[]).length,2);
+ const file=renderToString(React.createElement(MultiplePropertyInput,{definition:{...definition,type:'file'},label:'File',values:['',''],onChange(){}}));
+ assert.equal((file.match(/type="file"/g)||[]).length,2);
+ for(const key of [messages.propertyMultipleValues,messages.propertyAddValue,messages.propertyRemoveValue])for(const locale of ['ar','en','de'])assert(dictionary[key][locale]);
+});
+test('inline and bulk list edits replace only the requested values and preserve sibling properties',()=>{
+ const definitions=validateDefinitions([definition,{id:'name2',name:'Comment',type:'text',options:[],children:[]}]);
+ const original=makeNode('one',[{id:'colors',name:'Colors',value:'Red',values:['Red','Blue'],children:[]},{id:'name2',name:'Comment',value:'Keep',children:[]}]);
+ const field=entryField(original,'p:colors',definitions);
+ assert(field.multiple);assert.deepEqual(field.values,['Red','Blue']);
+ const next=field.writeValues(['Green','Yellow']);
+ assert.deepEqual(propertyValues(next.props[0]),['Green','Yellow']);assert.equal(next.props[1].value,'Keep');
+ assert.deepEqual(propertyValues(field.write('Pink').props[0]),['Pink','Blue']);
+ const tree={id:'t',name:'Tree',type:'content',nodes:[original,makeNode('two')],propertyDefinitions:definitions};
+ const result=applyBulkEdits(tree,new Set(['one']),{properties:new Map([['colors',['Green','Yellow']]])},definitions);
+ const nodes=Array.isArray(result)?result:result.nodes;
+ assert.deepEqual(propertyValues(normalizeProperties(nodes,definitions)[0].props[0]),['Green','Yellow']);
+ assert.equal(nodes[0].props[1].value,'Keep');assert.deepEqual(nodes[1].props,[]);
+});
+
+test('duplicate draft rows immediately show validation and can be corrected without losing blanks',async()=>{
+ let renderer,edited;
+ const Probe=()=>{const [state,setState]=React.useState([{id:'colors',name:'Colors',value:'Red',values:['Red'],children:[]}]);edited=state;
+   let preview=state;try{preview=preserveMultipleDraftRows(normalizeProperties([makeNode('one',state)],[definition])[0].props,state,[definition]);}catch{}
+   return React.createElement(PropertyValueFields,{definitions:[definition],value:preview,onChange:setState});};
+ await act(async()=>{renderer=create(React.createElement(Probe));});
+ const inputs=()=>renderer.root.findAllByType('input').filter(i=>i.props['aria-label']?.startsWith('Colors'));
+ const add=()=>renderer.root.findAllByType('button').find(b=>b.props.className?.includes('multiple-property-add'));
+ const errors=()=>renderer.root.findAllByProps({role:'alert'});
+ await act(async()=>add().props.onClick());await act(async()=>add().props.onClick());
+ assert.equal(inputs().length,3);assert.equal(errors().length,0);
+ await act(async()=>inputs()[1].props.onChange({target:{value:'Red'}}));
+ assert.equal(errors().length,1);assert.throws(()=>normalizeProperties([makeNode('one',edited)],[definition]));
+ await act(async()=>inputs()[1].props.onChange({target:{value:'Reddish'}}));
+ assert.equal(errors().length,0);assert.equal(inputs().length,3);
+ assert.deepEqual(normalizeProperties([makeNode('one',edited)],[definition])[0].props[0].values,['Red','Reddish']);
+ await act(async()=>renderer.unmount());
+ for(const language of ['ar','de','en'])assert(dictionary[messages.duplicatePropertyValues][language]);
+});

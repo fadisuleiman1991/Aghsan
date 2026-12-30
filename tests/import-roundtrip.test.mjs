@@ -108,6 +108,12 @@ const records = [
   { Titel: "Root", ID: "a", Parent: "", Darstellung: "category", Budget: "14" },
   { Titel: "Child", ID: "b", Parent: "a", Darstellung: "item", Budget: "28" },
 ];
+// A terminology-only rename must still accept old and new human headers in every supported language.
+for (const label of ["التمثيل", "Representation", "Darstellung", "مستوى العقدة", "Node level", "Knotenebene"]) {
+  const detected=detectMapping(["name", label]);
+  assert.equal(detected.kind,label);
+  assert(!detected.properties.includes(label));
+}
 const mapping = detectMapping(Object.keys(records[0]));
 assert.equal(mapping.name, "Titel");
 const generic = previewImport(
@@ -168,6 +174,34 @@ const excel = await readImportSource(
 );
 assert(excel.metadata);
 assert.deepEqual(previewImport(excel, settings).nodes, tree.nodes);
+const multiValues=["7","-2","3.25"];
+const multiTree={...tree,propertyDefinitions:[{...tree.propertyDefinitions[0],multiple:true}],nodes:tree.nodes.map(n=>({...n,props:[{...n.props[0],value:multiValues[0],values:multiValues.slice()}]}))};
+for(const format of ["json","yaml"]){
+  const raw=exportObject(multiTree);
+  const source=await readImportSource(new File([format==="json"?JSON.stringify(raw):toYaml(raw)],"multiple."+format),format,settings);
+  const result=previewImport(source,settings);
+  assert.deepEqual(result.nodes,multiTree.nodes);
+  assert.deepEqual(result.definitions,multiTree.propertyDefinitions);
+}
+const duplicateMulti={...multiTree,nodes:multiTree.nodes.map(n=>({...n,props:[{...n.props[0],value:"7",values:["7","7.0"]}]}))};
+const duplicatePacket=exportObject(duplicateMulti);
+await assert.rejects(async()=>previewImport(await readImportSource(new File([JSON.stringify(duplicatePacket)],"duplicate-multiple.json"),"json",settings),settings));
+const subsetMulti=exportObject(multiTree,["name","p:p1"]);
+assert.deepEqual(subsetMulti.nodes[0]["p:p1"],multiValues);
+const subsetMultiSource=await readImportSource(new File([JSON.stringify(subsetMulti)],"partial-multiple.json"),"json",settings);
+const subsetMultiResult=previewImport(subsetMultiSource,settings);
+assert.deepEqual(subsetMultiResult.nodes[0].props[0].values,multiValues);
+assert.equal(subsetMultiResult.definitions[0].multiple,true);
+assert.equal(subsetMultiResult.definitions[0].type,"number");
+assert.match(toTxt(multiTree,{template:"{{name}}: {{p:p1}}",imageMode:"link"},location.origin),/7 · -2 · 3.25/);
+const longValues=Array.from({length:5},(_,i)=>`Part ${i} `+"🌿".repeat(4500));
+const longTree={...tree,propertyDefinitions:[{...tree.propertyDefinitions[0],type:"multiline",multiple:true}],nodes:[{...tree.nodes[0],props:[{...tree.nodes[0].props[0],value:longValues[0],values:longValues}]}]};
+await exportExcel(longTree,["name","p:p1"],false,"en");
+const longSource=await readImportSource(new File([blob],"multiple.xlsx"),"excel",settings);
+assert(longSource.metadata);
+assert.deepEqual(previewImport(longSource,settings).nodes[0].props[0].values,longValues);
+assert.deepEqual(previewImport(longSource,settings).definitions,longTree.propertyDefinitions);
+console.log("PASS multi-property structured round trips: arrays and types, partial mapping, textual display, XLSX continuation cells");
 const thresholdTree = {
   ...tree, type: "quiz",
   nodes: tree.nodes.map((n) => n.id === "root" ? { ...n, quizPassMinimum: 2.5,

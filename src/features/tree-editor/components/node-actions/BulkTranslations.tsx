@@ -28,9 +28,9 @@ export default function BulkTranslations({
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const fields: NodeField[] = nodes.flatMap((node) => {
     const seen = new Set<string>();
-    return nodeTranslationFields(node, definitions).flatMap((field) => {
-      const source = field.source.trim();
-      // The per-node translator stores a translation by source string.
+    return nodeTranslationFields(node, definitions, true).flatMap((field) => {
+      const source = field.source.trim() || "\0" + field.key;
+      // Nonblank values share a source translation; blank values are property-specific.
       if (seen.has(source)) return [];
       seen.add(source);
       return [
@@ -48,7 +48,7 @@ export default function BulkTranslations({
   return (
     <DataTranslationEditor
       fields={fields}
-      disabled={disabled || !fields.length}
+      disabled={disabled}
       read={(field, code) => {
         const node = byId.get(field.nodeId);
         return (

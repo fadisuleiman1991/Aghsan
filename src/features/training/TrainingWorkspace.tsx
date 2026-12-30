@@ -24,6 +24,7 @@ import SavedViews from "../tree-editor/components/toolbar/SavedViews";
 import Breadcrumb from "../tree-editor/components/Breadcrumb";
 import NodeDialog from "../tree-editor/components/node-actions/NodeDialog";
 import { NodeTypeProvider } from "../tree-editor/components/fields/NodeTypeProvider";
+import {foldSearchText} from "../../domain/filtering/search-text";
 import { messages } from "../../shared/i18n/translations";
 import ActionButton from "../../shared/ui/ActionButton";
 import Dialog from "../../shared/ui/Dialog";
@@ -81,7 +82,7 @@ function Tour({ onExit, onRestart }: { onExit: () => void; onRestart: () => void
   const savedViewCount = Array.isArray(savedViews) ? savedViews.length : 0;
   const currentMoveParent = work.tree?.nodes.find((n) => n.id === movedNodeId)?.parentId;
   const searched =
-    work.search.trim().toLocaleLowerCase() === t(messages.trainingWater).toLocaleLowerCase();
+    foldSearchText(work.search.trim()) === foldSearchText(t(messages.trainingWater));
   const expanded = work.expanded.has(closedBranchId);
   const visibleEditor = work.modal === "node";
   const review = completed.has(step);

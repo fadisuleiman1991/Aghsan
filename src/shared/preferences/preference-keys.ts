@@ -1,6 +1,9 @@
+import {normalizeStoredRichExpressions,validRichExpressionIds} from "../../domain/trees/rich-expressions";
 import { interfaceProfileKey, normalizeInterfaceProfiles } from "./interface-profiles";
 import { managedConfigKey, normalizeManagementConfig } from "./management-config";
 import { cleanExamRecord, cleanExamSettings, validExamHistory } from "./quiz-exam-history";
+import { maxLogicExpressions, maxLogicExpressionLength, maxLogicNameLength } from "../../domain/filtering/advanced-filter";
+import { normalizeLocalizedName } from "../../domain/library/localized-library-name";
 import { messages } from "../i18n/translations";
 import { displayProfileKey, normalizeDisplayProfile } from "../accounts/display-profile";
 // Preferences are isolated by account; they never modify shared tree content or permissions.
@@ -8,7 +11,7 @@ export function validPreferenceKey(key: unknown): key is string {
   return (
     typeof key === "string" &&
     key.length <= 180 &&
-    /^(account:(locale|library|showArchivedLibrary|folders|export|import|ocrForce|ocrLanguage|motion|displayProfile|appManagement|interfaceProfiles)|tree:[a-zA-Z0-9_-]+:(view|columns|export|exportColumns|views|propertyPanel|cardFaces|favorites|quizAnswers|quizExam|taskEffects|outlineFormat|slideFormat|taskBoardLayout|gridFlipOnClick|slideFlipOnClick|gridCardActionsDialogOnly|slideCardActionsDialogOnly))$/.test(
+    /^(account:(locale|library|showArchivedLibrary|folders|export|import|ocrForce|ocrLanguage|motion|displayProfile|appManagement|interfaceProfiles|richExpressions)|tree:[a-zA-Z0-9_-]+:(view|columns|operationsColumns|export|exportColumns|views|propertyPanel|cardFaces|logicExpressions|richExpressions|favorites|quizAnswers|quizExam|taskEffects|outlineFormat|slideFormat|taskBoardLayout|gridColumns|gridFlipOnClick|slideFlipOnClick|gridCardActionsDialogOnly|slideCardActionsDialogOnly|hideNodeShortcuts|value-sort-orders))$/.test(
       key,
     )
   );
@@ -17,6 +20,17 @@ const validNodeId = (id: unknown): id is string =>
   typeof id === "string" && id.length > 0 && id.length <= 100;
 
 export function validatePreferenceValue(value: unknown, key?: string) {
+  if(key?.endsWith(":richExpressions"))value=normalizeStoredRichExpressions(value,key==="account:richExpressions"?"general":"private");
+  if(key?.endsWith(":export")&&value&&typeof value==="object"&&Object.hasOwn(value,"expressionIds")&&
+      (value as {expressionIds?:unknown}).expressionIds!==undefined&&!validRichExpressionIds((value as {expressionIds?:unknown}).expressionIds))
+    throw Error(messages.unableToSavePreferences);
+  if(key?.endsWith(":export")&&value&&typeof value==="object"&&Object.hasOwn(value,"wordItemsBeforeCategories")&&
+      (value as {wordItemsBeforeCategories?:unknown}).wordItemsBeforeCategories!==undefined&&
+      typeof (value as {wordItemsBeforeCategories?:unknown}).wordItemsBeforeCategories!=="boolean")
+    throw Error(messages.unableToSavePreferences);
+
+  if (key?.endsWith(":gridColumns") && (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 8))
+    throw Error(messages.unableToSavePreferences);
   if (key === "account:showArchivedLibrary" && typeof value !== "boolean")
     throw Error(messages.unableToSavePreferences);
   if (
@@ -24,6 +38,10 @@ export function validatePreferenceValue(value: unknown, key?: string) {
       key?.endsWith(":gridCardActionsDialogOnly") || key?.endsWith(":slideCardActionsDialogOnly")) &&
     typeof value !== "boolean"
   )
+    throw Error(messages.unableToSavePreferences);
+  if (key?.endsWith(":hideNodeShortcuts") && typeof value !== "boolean" && !["all","without","only","linked"].includes(value as string))
+    throw Error(messages.unableToSavePreferences);
+  if (key?.endsWith(":value-sort-orders") && (!value || typeof value !== "object" || Array.isArray(value) || !Object.values(value).every(order => Array.isArray(order) && order.every(item => typeof item === "string"))))
     throw Error(messages.unableToSavePreferences);
   if (key === interfaceProfileKey) return JSON.stringify(normalizeInterfaceProfiles(value));
   if (key === managedConfigKey) return JSON.stringify(normalizeManagementConfig(value));
@@ -40,18 +58,22 @@ export function validatePreferenceValue(value: unknown, key?: string) {
   )
     throw Error(messages.unableToSavePreferences);
   if (key?.endsWith(":outlineFormat")) {
-    const format = value as { density?: string; spacing?: string; guides?: unknown } | undefined;
+    const format = value as { density?: string; spacing?: string; guides?: unknown; filteredHierarchy?: unknown; sortWithinTree?: unknown } | undefined;
     if (
       !format ||
       !["compact", "default", "roomy"].includes(format.density ?? "") ||
       !["narrow", "normal", "wide"].includes(format.spacing ?? "") ||
-      typeof format.guides !== "boolean"
+      typeof format.guides !== "boolean" ||
+      (format.filteredHierarchy !== undefined && typeof format.filteredHierarchy !== "boolean") ||
+      (format.sortWithinTree !== undefined && typeof format.sortWithinTree !== "boolean")
     )
       throw Error(messages.unableToSavePreferences);
     return JSON.stringify({
       density: format.density,
       spacing: format.spacing,
       guides: format.guides,
+      ...(format.filteredHierarchy !== undefined ? { filteredHierarchy: format.filteredHierarchy } : {}),
+      ...(format.sortWithinTree !== undefined ? { sortWithinTree: format.sortWithinTree } : {}),
     });
   }
   if (key?.endsWith(":slideFormat")) {
@@ -68,6 +90,11 @@ export function validatePreferenceValue(value: unknown, key?: string) {
       image: format.image,
       transition: format.transition,
     });
+  }
+  if (key?.endsWith(":logicExpressions")) {
+    if (!Array.isArray(value) || value.length > maxLogicExpressions || !value.every(item => item && typeof item.name === "string" && item.name.length <= maxLogicNameLength && typeof item.expression === "string" && item.expression.length <= maxLogicExpressionLength))
+      throw Error(messages.unableToSavePreferences);
+    return JSON.stringify(value.map(({name,expression,localizedName})=>({name,expression,...(localizedName?{localizedName:normalizeLocalizedName(localizedName,name,maxLogicNameLength)}:{})})));
   }
   if (key?.endsWith(":favorites")) {
     if (!Array.isArray(value) || !value.every(validNodeId))

@@ -1,5 +1,5 @@
 "use client";
-import { ClipboardCopy, GitBranch, Layers, SlidersHorizontal } from "lucide-react";
+import { ClipboardCopy, GitBranch, Layers, List } from "lucide-react";
 import { messages } from "../../../../shared/i18n/translations";
 import { translatedTreeText } from "../../../../domain/trees/translated-tree-text";
 import { isMetaTree } from "../../../../domain/meta/meta-tree";
@@ -8,17 +8,18 @@ import Dialog from "../../../../shared/ui/Dialog";
 import { useWorkspace } from "../../../../workspace/context";
 import { usePreferences } from "../../../preferences/preferences";
 import BulkActions from "./BulkActions";
+import NodeDetailsDialog from "./NodeDetailsDialog";
 import { CardBranchCount, CardOverflowEntries, useCardOperationSize } from "../cards/CardOperationExtras";
 
 export default function NodeOperations() {
   const {
     $tr,
     tree,
-    setSelected,
     openTree,
     ops,
     operationEntry,
     setOps,
+    openNodeOperation,
     canEdit,
     copyNode,
     depth,
@@ -27,6 +28,8 @@ export default function NodeOperations() {
   const { activeLanguage, dataDictionary } = usePreferences();
   const node = ops ? tree?.nodes.find((entry) => entry.id === ops) : undefined;
   if (!tree || !node) return null;
+  if (operationEntry === "details")
+    return <NodeDetailsDialog node={node} onClose={() => setOps(null)} onNavigate={(target) => openNodeOperation(target.id, "details")} />;
   if (canEdit && !(isMetaTree(tree) && node.id.startsWith("shared:")))
     return (
       <BulkActions
@@ -74,12 +77,11 @@ export default function NodeOperations() {
         </ActionButton>
         <ActionButton
           onClick={() => {
-            setSelected(node.id);
-            close();
+            openNodeOperation(node.id, "details");
           }}
         >
-          <SlidersHorizontal size={16} />
-          {$tr(messages.showProperties)}
+          <List size={16} />
+          {$tr(messages.fullDetails)}
         </ActionButton>
         {!node.id.startsWith("shared:") && (
           <ActionButton onClick={() => copyNode(node)}>

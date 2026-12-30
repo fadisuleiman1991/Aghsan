@@ -7,7 +7,7 @@ import {
   validateLanguagePack,
   validateLanguagePackData,
 } from "../../shared/i18n/language-packs";
-import { boundedJSON } from "../../infrastructure/ai/tree-translation";
+import { boundedJSON } from "../../infrastructure/http/bounded-json";
 
 const findPack = "SELECT value FROM user_preferences WHERE owner=? AND key=?";
 const packKeys = "key GLOB 'language-pack:*'";

@@ -1,10 +1,21 @@
 "use client";
+import { isForeignDialogTarget } from "../../../../shared/ui/dialog-event-boundary";
 import { useRef, useState } from "react";
 import type { ReactNode, DragEvent, RefObject } from "react";
 import { useSystemNodeContext } from "../../../app-management/SystemNodeContext";
 import { useWorkspace } from "../../../../workspace/context";
 import { hitBranchDrag } from "../../movement/branch-drag-hit";
 import { useTouchPickup } from "../../../../shared/ui/hooks/useTouchPickup";
+/** A card photo is part of the draggable body even when implemented as a
+ * preview button. Operational controls and real editable inputs remain
+ * independently interactive. */
+export function isCardPickupOrigin(target: EventTarget | null) {
+  return !(target as Element | null)?.closest?.(
+    "input,textarea,select,label,a,summary,[contenteditable=true]," +
+    "button:not(.media-image-preview-trigger),[role=button]:not(.studio-card-surface):not(.media-image-preview-trigger)," +
+    "audio,video,iframe,[role=slider],.task-check,.card-selection,.card-child-outline",
+  );
+}
 // The existing icon or card heading is the touch surface; no extra grip icon.
 export default function NodeDragHandle({
   id,
@@ -105,6 +116,12 @@ export default function NodeDragHandle({
     id,
     pickupCallbacks,
     pickupSuppress,
+    pickupSurface ? {
+      // The image or media can stop a bubbling touchstart. Capture at the
+      // card itself, but leave short taps and all excluded controls alone.
+      captureStart: true,
+      allowStart: isCardPickupOrigin,
+    } : undefined,
   );
   return (
     <div
@@ -117,6 +134,7 @@ export default function NodeDragHandle({
         (pickup.active ? " touch-pickup-active" : "")
       }
       onClickCapture={(e) => {
+        if (isForeignDialogTarget(e.target, e.currentTarget)) return;
         if (suppress.current || pickup.suppressClick.current) {
           pickup.suppressClick.current = false;
           suppress.current = false;
@@ -125,6 +143,7 @@ export default function NodeDragHandle({
         }
       }}
       onPointerDown={(e) => {
+        if (isForeignDialogTarget(e.target, e.currentTarget)) return;
         setTouchPointer(e.pointerType !== "mouse");
         if (
           !movable ||
@@ -142,6 +161,7 @@ export default function NodeDragHandle({
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
+        if (isForeignDialogTarget(e.target, e.currentTarget)) return;
         const state = gesture.current;
         if (!state) return;
         if (!state.active && Math.hypot(e.clientX - state.x, e.clientY - state.y) < 6) return;
@@ -156,6 +176,7 @@ export default function NodeDragHandle({
         updateTarget(e);
       }}
       onPointerUp={(e) => {
+        if (isForeignDialogTarget(e.target, e.currentTarget)) return;
         if (activation === "hold") return;
         const state = gesture.current;
         gesture.current = null;
@@ -171,7 +192,8 @@ export default function NodeDragHandle({
         if (e.currentTarget.hasPointerCapture(e.pointerId))
           e.currentTarget.releasePointerCapture(e.pointerId);
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(e) => {
+        if (isForeignDialogTarget(e?.target, e?.currentTarget)) return;
         if (activation === "hold") return;
         if (gesture.current?.active) finishNodeDrag();
         gesture.current = null;

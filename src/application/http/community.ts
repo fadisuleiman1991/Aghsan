@@ -1,3 +1,6 @@
+import {sqlFoldSearchText,sqlSearchQuery} from "../../infrastructure/cloudflare/search-sql";
+import { termsRequired,isUnblocked,unblockedSql } from "../../infrastructure/cloudflare/moderation-safety";
+import {usernameCandidate} from "../../shared/accounts/username";
 import { validCommunityPhoto } from "../../shared/accounts/community-photo";
 import { throttle } from "../accounts/account";
 import {
@@ -54,7 +57,7 @@ const profileJoins = `LEFT JOIN user_preferences d ON d.owner=u.id AND d.key=?
   LEFT JOIN user_preferences v ON v.owner=u.id AND v.key=?
   LEFT JOIN user_preferences p ON p.owner=u.id AND p.key=?`;
 const profileKeys = [displayProfileKey, communityVisibilityKey, communityPhotoKey];
-// SQLite lower() is ASCII-only; fold German letter pairs in the SQL search too.
+// Keep the established display sort order; search uses the shared accent folding.
 const fold = (value: string) =>
   `lower(replace(replace(replace(replace(${value},'Ä','ä'),'Ö','ö'),'Ü','ü'),'ẞ','ß'))`;
 const primaryName = "coalesce(json_extract(d.value,'$.primaryName'),'')";
@@ -89,7 +92,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   if (params.has("photo")) {
     const target = params.get("photo");
-    if (!validId(target)) return localizedFail("unavailable", language, 404);
+    if (!validId(target)||!await isUnblocked(id,target)) return localizedFail("unavailable", language, 404);
     const value = await db()
       .prepare(
         `SELECT ${profileSelect}, p.value FROM users u ${profileJoins}
@@ -111,18 +114,18 @@ export async function GET(request: Request) {
     );
   }
   if (params.has("q")) {
-    const q = (params.get("q") || "").trim().slice(0, 100).toLocaleLowerCase();
+    const {query:q,folds}=sqlSearchQuery((params.get("q") || "").trim().slice(0,100));
     if ([...q].length < 2) return reply({ people: [] });
     const data = await db()
       .prepare(
         `SELECT ${profileSelect} FROM users u ${profileJoins}
-      WHERE u.id<>? AND v.value='true' AND ${accountAvailableSql} AND CASE WHEN json_valid(d.value)
-      THEN instr(${fold(primaryName)},?)>0
-        OR (json_extract(d.value,'$.followLanguage')=1 AND instr(${fold(arabicName)},?)>0)
+      WHERE u.id<>? AND v.value='true' AND ${accountAvailableSql} AND ${unblockedSql("u.id","?")} AND CASE WHEN json_valid(d.value)
+      THEN instr(${sqlFoldSearchText(primaryName)},?)>0
+        OR (json_extract(d.value,'$.followLanguage')=1 AND instr(${sqlFoldSearchText(arabicName)},?)>0)
       ELSE 0 END
       ORDER BY ${fold(primaryName)},u.id LIMIT ?`,
       )
-      .bind(...profileKeys, id, suspensionKey, q, q, queryLimit)
+      .bind(...profileKeys, id, suspensionKey, id,id,folds,q,folds,q,queryLimit)
       .all<ProfileRow>();
     return reply({
       people: data.results.flatMap((row) => {
@@ -133,7 +136,7 @@ export async function GET(request: Request) {
   }
   if (params.has("peer")) {
     const peer = params.get("peer");
-    if (!validId(peer) || peer === id) return localizedFail("unavailable", language, 404);
+    if (!validId(peer) || peer === id||!await isUnblocked(id,peer)) return localizedFail("unavailable", language, 404);
     const data = await readContact(id, peer);
     const contact = parse<Contact>(data?.value);
     const profile = await readProfile(peer);
@@ -153,7 +156,7 @@ export async function GET(request: Request) {
       JOIN users u ON u.id=CASE WHEN c.owner=? THEN substr(c.key,?) ELSE c.owner END
       ${profileJoins}
       WHERE ((c.owner=? AND c.key GLOB ?) OR c.key=?) AND ${accountAvailableSql}
-      AND CASE WHEN json_valid(c.value) THEN json_extract(c.value,'$.state')<>'closed' ELSE 0 END
+      AND ${unblockedSql("u.id","?")} AND CASE WHEN json_valid(c.value) THEN json_extract(c.value,'$.state')<>'closed' ELSE 0 END
       ORDER BY c.updated DESC LIMIT ?`,
       )
       .bind(
@@ -164,6 +167,7 @@ export async function GET(request: Request) {
         prefixGlob,
         communityContactPrefix + id,
         suspensionKey,
+        id, id,
         inboxLimit,
       )
       .all<ProfileRow & { value: string }>();
@@ -184,8 +188,8 @@ export async function GET(request: Request) {
       }),
     });
   }
-  const profile = await readProfile(id);
-  return reply({ visible: !!profile?.visible, photo: !!profile?.photo });
+  const [profile, handle] = await Promise.all([readProfile(id),db().prepare("SELECT username FROM users WHERE id=?").bind(id).first<{username:string|null}>()]);
+  return reply({ visible: !!profile?.visible, photo: !!profile?.photo, ...(handle?.username?{username:handle.username}:{}) });
 }
 
 export async function POST(request: Request) {
@@ -199,6 +203,7 @@ export async function POST(request: Request) {
       action?: string;
       owner?: unknown;
       profile?: unknown;
+      username?: unknown;
       enabled?: unknown;
       base64?: unknown;
       peer?: unknown;
@@ -218,6 +223,7 @@ export async function POST(request: Request) {
     const upsert = (key: string, value: string) => prepareUpsert(key, value).run();
     const remove = (key: string) => prepareRemove(key).run();
     if (input.action === "profile") {
+      if(input.enabled===true||(typeof input.base64==="string")){const terms=await termsRequired(id);if(terms)return terms;}
       if (input.owner !== id) return localizedFail("unavailable", language, 409);
       const profile = normalizeDisplayProfile(input.profile);
       if (!profile) return localizedFail("nameRequired", language);
@@ -226,6 +232,16 @@ export async function POST(request: Request) {
       if (input.base64 !== undefined && input.base64 !== null && !validCommunityPhoto(input.base64))
         return localizedFail("photoError", language);
       const writes = [prepareUpsert(displayProfileKey, JSON.stringify(profile))];
+      let username:string|null|undefined;
+      if(input.username!==undefined){
+        const candidate=usernameCandidate(input.username);
+        if(!candidate.ok)return localizedFail(candidate.reason==="invalid"?"usernameInvalid":"usernameUnavailable",language,candidate.reason==="invalid"?400:409);
+        username=candidate.username;
+        await throttle("account-username:"+id,12);
+        // DB unique index arbitrates simultaneous claims; the whole profile
+        // transaction rolls back on conflict. Never query whose handle it is.
+        writes.push(db().prepare("UPDATE users SET username=? WHERE id=?").bind(username,id));
+      }
       if (input.base64 !== undefined) {
         await throttle("community-photo:" + id, 15);
         writes.push(
@@ -241,9 +257,10 @@ export async function POST(request: Request) {
             : prepareRemove(communityVisibilityKey),
         );
       await db().batch(writes);
-      return reply({ ok: true, profile });
+      return reply({ ok: true, profile, ...(username!==undefined?{username}:{}) });
     }
     if (input.action === "visibility") {
+      if(input.enabled===true){const terms=await termsRequired(id);if(terms)return terms;}
       if (typeof input.enabled !== "boolean") return localizedFail("error", language);
       const profile = await readProfile(id);
       if (input.enabled && (!profile || !person(profile)))
@@ -253,6 +270,7 @@ export async function POST(request: Request) {
       return reply({ ok: true });
     }
     if (input.action === "photo") {
+      if(typeof input.base64==="string"){const terms=await termsRequired(id);if(terms)return terms;}
       await throttle("community-photo:" + id, 15);
       const value = input.base64;
       if (value === null) {
@@ -271,6 +289,8 @@ export async function POST(request: Request) {
       !["request", "accept", "decline", "close", "message"].includes(input.action ?? "")
     )
       return localizedFail("unavailable", language, 404);
+    const blockingAction=["request","accept","message"].includes(input.action??"");
+    if(blockingAction){const terms=await termsRequired(id);if(terms)return terms;if(!await isUnblocked(id,peer))return localizedFail("unavailable",language,404);}
     const { owner, key } = pair(id, peer);
     const existing = await readContact(id, peer);
     const contact = parse<Contact>(existing?.value);
@@ -287,7 +307,7 @@ export async function POST(request: Request) {
         .prepare(
           `INSERT INTO user_preferences(owner,key,value,updated)
         SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM user_preferences WHERE key=? AND owner IN (?,?) AND value='true')=2
-        ON CONFLICT(owner,key) DO NOTHING`,
+        AND ${unblockedSql("?8","?9")} ON CONFLICT(owner,key) DO NOTHING`,
         )
         .bind(
           owner,
@@ -296,9 +316,10 @@ export async function POST(request: Request) {
           now,
           communityVisibilityKey,
           id,
-          peer,
+          peer,id,peer,
         )
         .run();
+      if(!await isUnblocked(id,peer))return localizedFail("unavailable",language,404);
       return reply({ ok: true });
     }
     if (!existing || !contact || contact.state === "closed")
@@ -326,6 +347,7 @@ export async function POST(request: Request) {
     const result = await db()
       .prepare(
         "UPDATE user_preferences SET value=?,updated=? WHERE owner=? AND key=? AND value=?" +
+          (blockingAction?` AND ${unblockedSql("?6","?7")}`: "") +
           (visibilityGuard
             ? " AND (SELECT COUNT(*) FROM user_preferences WHERE key=? AND owner IN (?,?) AND value='true')=2"
             : ""),
@@ -336,11 +358,13 @@ export async function POST(request: Request) {
         owner,
         key,
         existing.value,
+        ...(blockingAction?[id,peer]:[]),
         ...(visibilityGuard ? [communityVisibilityKey, id, peer] : []),
       )
       .run();
     return result.meta.changes ? reply({ ok: true }) : localizedFail("updated", language, 409);
   } catch (error) {
+    if(error instanceof Error&&/UNIQUE constraint failed: users\.username/i.test(error.message))return localizedFail("usernameUnavailable",language,409);
     return error instanceof Error && error.message === messages.tooManyAttempts
       ? localizedFail("rate", language, 429)
       : localizedFail("error", language);

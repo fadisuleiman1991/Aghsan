@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Node } from "../../../domain/trees/model";
+import { isForeignDialogTarget } from "../../../shared/ui/dialog-event-boundary";
 import type { Rect } from "../../../shared/motion/keyframes";
 
 type Point = Pick<Touch, "clientX" | "clientY">;
@@ -173,30 +174,19 @@ function createPinchPreview(stage:HTMLElement,card:HTMLElement|null,direction:Di
       const timing:KeyframeAnimationOptions={duration,easing:"cubic-bezier(.2,.7,.2,1)",fill:"forwards"};
       const startFrame={transform:transform(pose),opacity:from.outgoing};
       const finalFrame={transform:transform(target),opacity:to.outgoing};
-      // The parent arrives at its aspect-preserving fitted workspace size.
-      // Only a completed entry gets the requested half-opacity echo; never
-      // on cancellation/return. The children remain fully visible.
-      const pulse=fade&&direction==="in";
+      // Complete entry once: the outgoing parent fades as children arrive.
+      // Keep the longer fitted return flight unchanged for outward navigation.
       const returnFlight=fade&&direction==="out";
       const travelDuration=Math.max(280,Math.min(390,Math.round(240+Math.hypot(target.x-pose.x,target.y-pose.y)*.3)));
       const flightDuration=travelDuration+110;
-      const echoFade=1000;
-      const fullDuration=duration+echoFade;
-      const planeFrames=pulse?[
-        {...startFrame,offset:0,easing:"cubic-bezier(.2,.7,.2,1)"},
-        {...finalFrame,offset:duration/fullDuration},
-        // Two keyframes at the same offset deliberately make the reappearance
-        // instantaneous, then fade continuously for exactly one second.
-        {...finalFrame,opacity:.5,offset:duration/fullDuration,easing:"ease-out"},
-        {...finalFrame,offset:1}
-      ]:returnFlight?[
+      const planeFrames=returnFlight?[
         {...startFrame,offset:0,easing:"cubic-bezier(.25,.55,.3,1)"},
         {...finalFrame,opacity:from.outgoing,offset:travelDuration/flightDuration,easing:"ease-in"},
         {transform:transform({...target,scale:target.scale*.72}),opacity:0,offset:1}
       ]:[startFrame,finalFrame];
       const incomingTarget=direction==="in"?childBranchPose(base,viewport,fade?1:0):identity;
       animations=[
-        plane.animate(planeFrames,pulse||returnFlight?{duration:pulse?fullDuration:flightDuration,fill:"forwards",easing:"linear"}:timing),
+        plane.animate(planeFrames,returnFlight?{duration:flightDuration,fill:"forwards",easing:"linear"}:timing),
         incoming.animate([{transform:transform(incomingPose),opacity:from.incoming},{transform:transform(incomingTarget),opacity:to.incoming}],timing),
         ...(surroundings?[surroundings.animate([{opacity:from.outgoing},{opacity:to.outgoing}],timing)]:[])
       ];
@@ -249,7 +239,7 @@ export function useCardBranchZoom(surface: RefObject<HTMLElement | null>, option
     }
     function cardOf(touch: Touch) {
       const target=touch.target as Element|null;
-      if (!target?.closest || !canvas?.contains(target) ||
+      if (!target?.closest || !canvas?.contains(target) || isForeignDialogTarget(target, canvas) ||
         (target.closest(interactive) && !target.closest(".media-image-preview-trigger,.studio-card-surface"))) return undefined;
       const card=target.closest<HTMLElement>(cardSelector);
       return card && canvas?.contains(card) ? card : null;
@@ -335,7 +325,7 @@ export function useCardBranchZoom(surface: RefObject<HTMLElement | null>, option
     function cancel() {if(gesture&&latest.current.live)suppressUntil=Date.now()+400;revert();blocked=false;owned=false;}
     function interrupt(){if(gesture)cancel();else clearPreview();}
     function click(event:Event) {
-      if(latest.current.live&&(gesture||Date.now()<suppressUntil)){event.preventDefault();event.stopImmediatePropagation();}
+      if(!isForeignDialogTarget(event.target, canvas)&&latest.current.live&&(gesture||Date.now()<suppressUntil)){event.preventDefault();event.stopImmediatePropagation();}
     }
     function pointer(event:PointerEvent){if(event.pointerType==="mouse"){suppressUntil=0;if(!gesture)clearPreview();}}
     function additionalTouch(event:TouchEvent){if(gesture&&event.touches.length>2){revert();blocked=true;if(event.cancelable)event.preventDefault();}}

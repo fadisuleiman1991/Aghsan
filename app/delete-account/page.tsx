@@ -1,3 +1,4 @@
+import AccountErasurePanel from "../../src/features/accounts/components/AccountErasurePanel";
 import { legalCopy } from "../../src/shared/i18n/translations";
 export const metadata = { title: legalCopy.deletionTitle };
 const email = "fadi.sle@gmail.com";
@@ -23,8 +24,10 @@ export default function DeletionPage() {
         <nav style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
           <a href="/">{legalCopy.siteLink}</a>
           <a href="/privacy">{legalCopy.privacyLink}</a>
+          <a href="/terms">{legalCopy.termsLink}</a>
         </nav>
-        <section lang="ar">
+        <AccountErasurePanel />
+        <section lang="ar" dir="rtl">
           <h1>{legalCopy.deletionHeadingAr}</h1>
           <p>{legalCopy.deletionIntroAr}</p>
           <ol>

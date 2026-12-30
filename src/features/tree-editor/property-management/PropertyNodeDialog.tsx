@@ -1,9 +1,13 @@
 "use client";
+import { propertyTypeOptions } from "../../../shared/ui/PropertyTypeOptions";
+import LinkPropertyInput from "../components/fields/LinkPropertyInput";
+import DatePropertyInput from "../../../shared/ui/DatePropertyInput";
+import {CompactField, CompactFieldGroup} from "../../../shared/ui/CompactField";
 import { messages as m } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
 import { usePreferences } from "../../preferences/preferences";
 import FieldMenu from "../../../shared/ui/FieldMenu";
-import RequiredMark from "../../../shared/ui/RequiredMark";
+import AllowedValuesInput from "../../../shared/ui/AllowedValuesInput";
 import NameField from "../../../shared/ui/NameField";
 import { DialogAdvanced, DialogAdvancedToggle } from "../../../shared/ui/Dialog";
 import DataTranslationEditor from "../../../shared/ui/DataTranslationEditor";
@@ -13,7 +17,8 @@ import {
   updateDefinitionTranslation,
 } from "../../../domain/trees/manual-data-translations";
 import { defaultNodeLevels, nodeLevelLabel } from "../../../domain/trees/node-levels";
-import { canonicalPropertyType, propertyTypes, supportsPropertyExpression } from "../../../domain/properties/property-types";
+import ChoiceTextInput from "../../../shared/ui/ChoiceTextInput";
+import { canonicalPropertyType, duplicateAllowedValue, hasPropertyOptions, supportsPropertyExpression } from "../../../domain/properties/property-types";
 import {
   propertyMeta,
   propertyTreeDefinitions,
@@ -67,6 +72,7 @@ export default function PropertyNodeDialog() {
     );
   const type = String(canonicalPropertyType(get(propertyMeta.type) || (draft.kind === "category" ? "heading" : "text")));
   const heading = type === "heading";
+  const duplicateOptions=hasPropertyOptions(type)&&duplicateAllowedValue(get(propertyMeta.options))!==undefined;
   const mode = get(propertyMeta.defaultMode);
   const levels = propertySource.nodeLevels ?? defaultNodeLevels;
   const selectedLevels = get(propertyMeta.levels).split(/\r?\n/).filter(Boolean);
@@ -139,7 +145,6 @@ export default function PropertyNodeDialog() {
       })}
     </div>
   );
-  const optionsLabel = [m.text, m.multilineTextField, m.number, m.allowedValues, m.propertyHeadingOnly];
   if (fixed)
     return (
       <form onSubmit={submitNode}>
@@ -153,7 +158,7 @@ export default function PropertyNodeDialog() {
       </form>
     );
   return (
-    <form onSubmit={submitNode}>
+    <form onSubmit={event=>{if(duplicateOptions)event.preventDefault();else submitNode(event);}}>
       <DataTranslationEditor
         disabled={busy}
         fields={definitionTranslationFields([translated])}
@@ -169,52 +174,40 @@ export default function PropertyNodeDialog() {
           })
         }
       >
+        <CompactFieldGroup className="node-identity-fields property-definition-fields">
         <NameField
           label={$tr(m.propertyName)}
           autoFocus
           value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
-        <label>
-          {$tr(m.propertyType)}
+        <CompactField label={$tr(m.propertyType)}>
           <FieldMenu
             value={type}
             disabled={busy}
             onValueChange={(value) =>
               update({
                 [propertyMeta.type]: value,
-                ...(value === "heading" ? {[propertyMeta.options]:"",[propertyMeta.defaultMode]:"",[propertyMeta.defaultValue]:"",[propertyMeta.required]:"no",[propertyMeta.readonly]:"no",[propertyMeta.translatable]:"no"} :
+                ...(value === "heading" ? {[propertyMeta.multiple]:"no"} : {}),
+                ...(value === "file" ? {[propertyMeta.options]:"",[propertyMeta.defaultMode]:"",[propertyMeta.defaultValue]:"",[propertyMeta.readonly]:"no",[propertyMeta.translatable]:"no"} : (value === "date" || value === "link") ? {[propertyMeta.options]:"",[propertyMeta.defaultMode]:"",[propertyMeta.defaultValue]:"",[propertyMeta.readonly]:"no",[propertyMeta.translatable]:"no"} : value === "heading" ? {[propertyMeta.options]:"",[propertyMeta.defaultMode]:"",[propertyMeta.defaultValue]:"",[propertyMeta.required]:"no",[propertyMeta.readonly]:"no",[propertyMeta.translatable]:"no"} :
                 ((value !== "number" && mode === "childrenSum") || (mode === "expression" && !supportsPropertyExpression(value))
                   ? { [propertyMeta.defaultMode]: "", [propertyMeta.defaultValue]: "", [propertyMeta.readonly]: "no" }
                   : {})),
               })
             }
           >
-            {propertyTypes.map((key, i) => (
-              <option key={key} value={key}>
-                {$tr(optionsLabel[i])}
-              </option>
-            ))}
+            {propertyTypeOptions($tr)}
           </FieldMenu>
-        </label>
+        </CompactField>
         {!heading && <>
-        {type === "select" && (
-          <label>
-            <span>
-              {$tr(m.allowedValuesOnePerLine)}
-              <RequiredMark />
-            </span>
-            <textarea
-              required
-              rows={3}
-              value={get(propertyMeta.options)}
-              onChange={(e) => update({ [propertyMeta.options]: e.target.value })}
-            />
-          </label>
+        {hasPropertyOptions(type) && (
+          <AllowedValuesInput value={get(propertyMeta.options)} disabled={busy} t={$tr}
+            onChange={value=>update({[propertyMeta.options]:value})}/>
         )}
         {check(propertyMeta.required, m.propertyRequiredValue)}
-        <label>
-          {$tr(m.defaultFill)}
+        {check(propertyMeta.multiple, m.propertyMultipleValues, mode === "childrenSum" || mode === "expression" || get(propertyMeta.readonly) === "yes")}
+        {type !== "date" && type !== "file" && type !== "link" && mode !== "childrenSum" && check(propertyMeta.translatable, m.propertyTreeTranslatable)}
+        {type !== "file" && <CompactField label={$tr(m.defaultFill)}>
           <FieldMenu
             value={mode}
             disabled={busy}
@@ -224,39 +217,30 @@ export default function PropertyNodeDialog() {
                 [propertyMeta.defaultValue]: "",
                 [propertyMeta.readonly]: "no",
                 ...(value === "childrenSum" ? { [propertyMeta.translatable]: "no" } : {}),
+                ...(value === "childrenSum" || value === "expression" ? {[propertyMeta.multiple]:"no"} : {}),
               })
             }
           >
             <option value="">{$tr(m.noDefaultFill)}</option>
             <option value="constant">{$tr(m.constantValue)}</option>
             {(supportsPropertyExpression(type) || mode === "expression") && (
-              <option value="expression" disabled={!supportsPropertyExpression(type)}>{$tr(m.defaultValueExpression)}</option>
+              <option value="expression" disabled={!supportsPropertyExpression(type) || get(propertyMeta.multiple)==="yes"}>{$tr(type === "number" ? m.defaultValueFormula : m.defaultValueExpression)}</option>
             )}
-            {type === "number" && <option value="childrenSum">{$tr(m.sumOfChildValues)}</option>}
+            {type === "number" && <option value="childrenSum" disabled={get(propertyMeta.multiple)==="yes"}>{$tr(m.sumOfChildValues)}</option>}
           </FieldMenu>
-        </label>
-        {mode === "constant" && (
+        </CompactField>}
+        {mode === "constant" && (type === "link" ? <div className="compact-field-group"><span>{$tr(m.defaultValue)}</span><LinkPropertyInput label={$tr(m.defaultValue)} value={get(propertyMeta.defaultValue)} disabled={busy} onChange={value=>update({[propertyMeta.defaultValue]:value})}/></div> :
           <label>
             {$tr(m.defaultValue)}
-            {type === "select" ? (
-              <FieldMenu
-                value={get(propertyMeta.defaultValue)}
-                disabled={busy}
-                onValueChange={(value) => update({ [propertyMeta.defaultValue]: value })}
-              >
-                <option value="">{$tr(m.noValue)}</option>
-                {get(propertyMeta.options)
-                  .split(/\r?\n/)
-                  .map((option) => option.trim())
-                  .filter(Boolean)
-                  .map((option) => (
-                    <option key={option} value={option}>
-                      {findTranslation(draft.dataTranslations, option, activeLanguage) || option}
-                    </option>
-                  ))}
-              </FieldMenu>
+            {type === "date" ? <DatePropertyInput label={$tr(m.defaultValue)} value={get(propertyMeta.defaultValue)} disabled={busy} t={$tr} onValueChange={value=>update({[propertyMeta.defaultValue]:value})}/> : (type === "select" || type === "selectText") ? (
+              <ChoiceTextInput disabled={busy} value={get(propertyMeta.defaultValue)}
+                allowFreeText={type === "selectText"}
+                options={get(propertyMeta.options).split(/\r?\n/).map(v=>v.trim()).filter(Boolean)}
+                optionLabels={Object.fromEntries(get(propertyMeta.options).split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(v=>[v,findTranslation(draft.dataTranslations,v,activeLanguage)||v]))}
+                onValueChange={value=>update({[propertyMeta.defaultValue]:value})}/>
             ) : type === "multiline" ? (
               <textarea
+                dir="auto"
                 rows={4}
                 maxLength={10000}
                 disabled={busy}
@@ -265,6 +249,7 @@ export default function PropertyNodeDialog() {
               />
             ) : (
               <input
+                dir={type === "number" ? "ltr" : "auto"}
                 type={type === "number" ? "number" : "text"}
                 step={type === "number" ? "any" : undefined}
                 maxLength={10000}
@@ -286,13 +271,9 @@ export default function PropertyNodeDialog() {
           />
         )}
         {(mode === "constant" || mode === "expression") &&
-          check(propertyMeta.readonly, m.readOnlyValueUpdatesAutomatically)}
-        {viewSettings}
+          check(propertyMeta.readonly, m.readOnlyValueUpdatesAutomatically, get(propertyMeta.multiple)==="yes")}
         </>}
-        <DialogAdvancedToggle />
-        <DialogAdvanced>
-          <label>
-            {$tr(m.propertyAppliesTo)}
+          <CompactField label={$tr(m.propertyAppliesTo)}>
             <FieldMenu
               value={selectedLevels.length ? "selected" : "all"}
               onValueChange={(value) =>
@@ -304,7 +285,7 @@ export default function PropertyNodeDialog() {
               <option value="all">{$tr(m.propertyAllLevels)}</option>
               <option value="selected">{$tr(m.nodeLevels)}</option>
             </FieldMenu>
-          </label>
+          </CompactField>
           {selectedLevels.length > 0 && (
             <fieldset>
               <legend>{$tr(m.nodeLevels)}</legend>
@@ -326,15 +307,18 @@ export default function PropertyNodeDialog() {
               ))}
             </fieldset>
           )}
-          {!heading && mode !== "childrenSum" && check(propertyMeta.translatable, m.propertyTreeTranslatable)}
-        </DialogAdvanced>
+        </CompactFieldGroup>
+        {!heading && <>
+          <DialogAdvancedToggle />
+          <DialogAdvanced>{viewSettings}</DialogAdvanced>
+        </>}
         {nodeFormError && (
           <p role="alert" className="form-error">
             {nodeFormError}
           </p>
         )}
       </DataTranslationEditor>
-      <button className="button primary full" disabled={busy}>
+      <button className="button primary full" disabled={busy||duplicateOptions}>
         {$tr(m.applyNode)}
       </button>
     </form>

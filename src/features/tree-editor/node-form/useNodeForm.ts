@@ -2,6 +2,7 @@
 import { useAppPrompts } from "../../../shared/ui/AppPrompts";
 import { useState } from "react";
 import { uploadNodeAttachment } from "./upload-node-attachment";
+import {validateSiblingNames} from "../../../domain/trees/unique-node-path";
 import { validateNodeRelations } from "../../../domain/trees/node-relations";
 import { defaultNodeLevels, levelIdFor, nodeLevelRules } from "../../../domain/trees/node-levels";
 import { messages } from "../../../shared/i18n/translations";
@@ -130,11 +131,14 @@ export function useNodeForm({
       );
       if (!isMetaTree(tree)) {
         try {
+          validateSiblingNames(next,tree.nodes);
           validateNodeRelations(next, tree.relationTypes);
         } catch (error) {
           setNodeFormError($tr((error as Error).message));
           return;
         }
+      }
+      {
         const defs = tree.propertyDefinitions ?? inferDefinitions(tree.nodes);
         const [normalized] = normalizeProperties([draft], defs, children(tree.nodes, draft.id));
         const missing = missingRequiredProperties(normalized, defs);

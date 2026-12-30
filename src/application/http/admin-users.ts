@@ -1,3 +1,4 @@
+import {sqlFoldSearchText,sqlSearchQuery} from "../../infrastructure/cloudflare/search-sql";
 import { mailReady, throttle } from "../accounts/account";
 import {
   liveRecoveryTokenSql,
@@ -28,10 +29,10 @@ const awaitingRecovery = (value: string) => `CASE WHEN json_valid(${value}) THEN
   json_extract(${value},'$.status') IN ('pending','sending') AND
   coalesce(json_extract(${value},'$.administratorInitiated'),0) = 0 AND
   json_extract(${value},'$.requestedAt') >= ? ELSE 0 END`;
-const match = `(? = '' OR instr(lower(u.email), ?) > 0 OR instr(lower(
-  CASE WHEN json_valid(profile.value) THEN
+const profileNames=`CASE WHEN json_valid(profile.value) THEN
     coalesce(json_extract(profile.value,'$.primaryName'),'') || ' ' || coalesce(json_extract(profile.value,'$.arabicName'),'')
-  ELSE '' END), ?) > 0)`;
+  ELSE '' END`;
+const match = `(CASE WHEN ? = 1 THEN 1 WHEN ? = '' THEN 0 ELSE instr(${sqlFoldSearchText("u.email")}, ?) > 0 OR instr(${sqlFoldSearchText(profileNames)}, ?) > 0 END)`;
 
 type Row = {
   id: string;
@@ -61,11 +62,12 @@ export async function GET(request: Request) {
     const count = await recoveryCount.first<{ pending: number }>();
     return reply({ recoveryRequests: count?.pending ?? 0 });
   }
-  const query = (params.get("q") || "").trim().slice(0, 254).toLowerCase();
+  const rawQuery=(params.get("q") || "").trim().slice(0,254);
+  const {query,folds}=sqlSearchQuery(rawQuery);
   const page = Number(params.get("page") ?? 1);
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000)
     return fail(messages.invalidOperation);
-  const bindings = [displayProfileKey, suspensionKey, recoveryRequestKey, query, query, query];
+  const bindings = [displayProfileKey, suspensionKey, recoveryRequestKey, rawQuery?0:1, query, folds, query, folds, query];
   const [accounts, summary, requests] = await db().batch<
     Row | { total: number } | { pending: number }
   >([
@@ -134,6 +136,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   const account = await user(request);
   if (account?.role !== "admin" || !canWrite(account))
     return fail(messages.administratorsOnly, 403);
@@ -168,7 +171,7 @@ export async function POST(request: Request) {
     if (input.identityVerified !== true) return fail(messages.adminRecoveryVerifyFirst);
     try {
       await throttle("admin-manual-recovery:" + account.id + ":" + target.id, 4);
-      const result = await prepareManualRecoveryLink(target.id, new URL(request.url).origin);
+      const result = await prepareManualRecoveryLink(target.id, new URL(request.url).origin, startedAt);
       switch (result.status) {
         case "created":
           return reply({ recoveryLink: result.url, expires: result.expires });

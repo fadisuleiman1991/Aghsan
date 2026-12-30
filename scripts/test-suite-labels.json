@@ -1,92 +1,874 @@
 [
-{"id":"editing","title":{"ar":"تحرير الشجرة","de":"Baumbearbeitung","en":"Tree editing"},"suites":[
-["bulk-node-actions","عمليات العقد الجماعية","Knoten-Sammelaktionen","Bulk node actions"],
-["canvas-keyboard-navigation","التنقل بلوحة المفاتيح","Tastaturnavigation","Canvas keyboard navigation"],
-["delete-one-node","حذف عقدة منفردة","Einzelnen Knoten löschen","Single node deletion"],
-["direct-entry","التحرير المباشر","Direkteingabe","Inline editing"],
-["drag-behavior","سلوك السحب والإفلات","Ziehen und Ablegen","Drag and drop behavior"],
-["editor-shortcuts","اختصارات المحرر","Editor-Tastenkürzel","Editor shortcuts"],
-["movement","نقل العقد","Knoten verschieben","Node movement"],
-["node-levels","مستويات العقد","Knotenebenen","Node levels"],
-["tree-links","روابط العقد","Knotenverknüpfungen","Tree links"],
-["tree-search","البحث في الشجرة","Baumsuche","Tree search"],
-["tree-type","أنواع الأشجار","Baumtypen","Tree types"]]},
-{"id":"presentation","title":{"ar":"العرض والواجهة","de":"Ansicht und Oberfläche","en":"Views and interface"},"suites":[
-["action-hints","تلميحات العمليات","Aktionshinweise","Action hints"],
-["card-action-observation","مراقبة عمليات البطاقات","Kartenaktionsbeobachtung","Card action observation"],
-["card-faces-views","أوجه البطاقات والعروض","Kartenseiten und Ansichten","Card faces and views"],
-["card-touch-scroll","تمرير البطاقات باللمس","Touchscrollen von Karten","Card touch scrolling"],
-["column-header-drag","سحب رؤوس الأعمدة","Spaltenköpfe verschieben","Column header dragging"],
-["fixed-value-order","ترتيب القيم الثابتة","Reihenfolge fester Werte","Fixed value order"],
-["layout-contracts","قواعد تنسيق الواجهة","Layoutregeln","Layout contracts"],
-["localized-tree-display","عرض الأشجار المترجم","Lokalisierte Baumansicht","Localized tree display"],
-["motion","الحركات البصرية","Animationen","Motion"],
-["node-display","عرض العقد","Knotenanzeige","Node display"],
-["palette","لوحة الألوان","Farbpalette","Color palette"],
-["presentation-metadata-columns","أعمدة بيانات العرض","Metadatenspalten der Ansicht","Presentation metadata columns"],
-["sidebar-collapse","طي الشريط الجانبي","Seitenleiste einklappen","Sidebar collapse"],
-["table-columns","أعمدة الجدول","Tabellenspalten","Table columns"],
-["tree-heading-fit","ملاءمة عنوان الشجرة","Baumüberschrift einpassen","Tree heading fit"],
-["ui-primitives","عناصر الواجهة المشتركة","Gemeinsame Oberflächenelemente","UI primitives"],
-["view-format-dialog","مربع حوار تنسيق العرض","Dialog für Ansichtsformatierung","View format dialog"]]},
-{"id":"properties","title":{"ar":"الخصائص وبنية البيانات","de":"Eigenschaften und Datenstruktur","en":"Properties and data structure"},"suites":[
-["node-count-columns","أعمدة عدد العقد","Spalten für Knotenzahlen","Node count columns"],
-["properties","الخصائص","Eigenschaften","Properties"],
-["property-tree","شجرة الخصائص","Eigenschaftsbaum","Property tree"],
-["property-child-sums","مجاميع خصائص الأبناء","Summen der Unterknoteneigenschaften","Child property sums"],
-["property-defaults","القيم الافتراضية للخصائص","Standardwerte der Eigenschaften","Property defaults"],
-["property-levels-shortcuts","مستويات الخصائص والاختصارات","Eigenschaftsebenen und Verknüpfungen","Property levels and shortcuts"]]},
-{"id":"transfer","title":{"ar":"الاستيراد والتصدير والملفات","de":"Import, Export und Dateien","en":"Import, export and files"},"suites":[
-["backups","النسخ الاحتياطية","Sicherungen","Backups"],
-["code-file","ملفات الكود","Codedateien","Code files"],
-["export-layout","تنسيق التصدير","Exportlayout","Export layout"],
-["import-into-tree","الاستيراد إلى شجرة","Import in einen Baum","Import into tree"],
-["import-roundtrip","التصدير وإعادة الاستيراد","Export und Reimport","Import round trip"],
-["import-template-ui","واجهة قالب الاستيراد","Importvorlagen-Oberfläche","Import template UI"],
-["import-translation","استيراد الترجمات","Übersetzungsimport","Import translations"],
-["imports","صيغ الاستيراد","Importformate","Import formats"],
-["library-archive","أرشيف المكتبة","Bibliotheksarchiv","Library archive"],
-["localized-export","التصدير المترجم","Lokalisierter Export","Localized export"],
-["media-files","ملفات الوسائط","Mediendateien","Media files"],
-["office-preview-archive","أرشيف معاينة أوفيس","Office-Vorschauarchiv","Office preview archive"],
-["office","مستندات أوفيس","Office-Dokumente","Office documents"]]},
-{"id":"library","title":{"ar":"المكتبة والتعاون","de":"Bibliothek und Zusammenarbeit","en":"Library and collaboration"},"suites":[
-["community","المجتمع","Community","Community"],
-["library-touch","المكتبة على الشاشات اللمسية","Bibliothek auf Touchscreens","Library touch interaction"],
-["meta-tree","شجرة المكتبة","Bibliotheksbaum","Library tree"],
-["recent-trees","الأشجار الأخيرة","Zuletzt geöffnete Bäume","Recent trees"],
-["tree-activity","نشاط الشجرة","Baumaktivität","Tree activity"],
-["tree-collaboration","التعاون على الشجرة","Zusammenarbeit am Baum","Tree collaboration"]]},
-{"id":"learning","title":{"ar":"الأسئلة والاختبارات والمهام","de":"Fragen, Prüfungen und Aufgaben","en":"Questions, exams and tasks"},"suites":[
-["quiz-card-marks","علامات بطاقات الأسئلة","Punkte auf Fragekarten","Quiz card marks"],
-["quiz-exam-records","سجلات الامتحانات","Prüfungsaufzeichnungen","Exam records"],
-["quiz-exam","إجراء الامتحان","Prüfungsablauf","Exam workflow"],
-["quiz-tasks","الأسئلة والمهام","Fragen und Aufgaben","Quiz and tasks"],
-["task-board-drop","السحب في لوحة المهام","Ziehen in der Aufgabenübersicht","Task board dragging"],
-["training-tour","الجولة التدريبية","Einführungstour","Training tour"]]},
-{"id":"localization","title":{"ar":"اللغات والتفضيلات","de":"Sprachen und Einstellungen","en":"Languages and preferences"},"suites":[
-["custom-label-translations","ترجمة التسميات الخاصة","Übersetzung eigener Bezeichnungen","Custom label translations"],
-["language-pack-file","ملف حزمة اللغة","Sprachpaketdatei","Language pack file"],
-["language-packs","حزم اللغات","Sprachpakete","Language packs"],
-["locales","اختيار اللغة","Spracheinstellungen","Locales"],
-["preferences","التفضيلات","Einstellungen","Preferences"],
-["startup-preferences","بدء التطبيق وتفضيلاته","App-Start und Einstellungen","Startup preferences"],
-["translations","تغطية الترجمات","Übersetzungsabdeckung","Translation coverage"],
-["tree-translation-api","واجهة ترجمة الشجرة","Baumübersetzungs-API","Tree translation API"],
-["workspace-translation-audit","مراجعة ترجمات مكان العمل","Übersetzungsprüfung des Arbeitsbereichs","Workspace translation audit"]]},
-{"id":"administration","title":{"ar":"الحسابات والإدارة والنظام","de":"Konten, Verwaltung und System","en":"Accounts, administration and system"},"suites":[
-["admin-users-table","جدول المستخدمين","Benutzertabelle","Admin users table"],
-["admin-users","إدارة المستخدمين","Benutzerverwaltung","User administration"],
-["api","واجهة البرمجة","Programmierschnittstelle","API"],
-["check-app-update","التحقق من تحديث التطبيق","App-Update prüfen","App update check"],
-["home-screen-install","التثبيت على الشاشة الرئيسية","Installation auf dem Startbildschirm","Home screen installation"],
-["install-app-ui","واجهة تثبيت التطبيق","Installationsoberfläche","App installation UI"],
-["layer-boundaries","حدود الطبقات البرمجية","Architekturschichtgrenzen","Layer boundaries"],
-["profile-photo-save","حفظ صورة الحساب","Profilfoto speichern","Profile photo saving"],
-["system-tree-catalog","محتوى الأشجار المتقدمة","Katalog der Systembäume","Advanced tree catalog"],
-["system-tree-navigation","التنقل بين الأشجار المتقدمة","Navigation der Systembäume","Advanced tree navigation"],
-["system-tree-parity","تطابق الأشجار المتقدمة مع التطبيق","Abgleich von Systembäumen und Anwendung","Advanced tree parity"],
-["system-test-tree","شجرة اختبارات المشروع","Projekt-Testbaum","Project test tree"],
-["workspace-workflows","سير العمل في الواجهة","Arbeitsbereichsabläufe","Workspace workflows"],
-["workspace","مكان العمل","Arbeitsbereich","Workspace"]]}
+  {
+    "id": "editing",
+    "title": {
+      "ar": "تحرير الشجرة",
+      "de": "Baumbearbeitung",
+      "en": "Tree editing"
+    },
+    "suites": [
+      [
+        "assistant-structure",
+        "عمليات المساعد البنيوية",
+        "Assistenten-Strukturoperationen",
+        "Assistant structure operations"
+      ],
+      [
+        "bulk-node-actions",
+        "عمليات العقد الجماعية",
+        "Knoten-Sammelaktionen",
+        "Bulk node actions"
+      ],
+      [
+        "bulk-representation",
+        "التمثيل والوصف الجماعي",
+        "Sammelbearbeitung von Darstellung und Beschreibung",
+        "Bulk representation and description"
+      ],
+      [
+        "canvas-keyboard-navigation",
+        "التنقل بلوحة المفاتيح",
+        "Tastaturnavigation",
+        "Canvas keyboard navigation"
+      ],
+      [
+        "delete-one-node",
+        "حذف عقدة منفردة",
+        "Einzelnen Knoten löschen",
+        "Single node deletion"
+      ],
+      [
+        "direct-entry",
+        "التحرير المباشر",
+        "Direkteingabe",
+        "Inline editing"
+      ],
+      [
+        "drag-behavior",
+        "سلوك السحب والإفلات",
+        "Ziehen und Ablegen",
+        "Drag and drop behavior"
+      ],
+      [
+        "editor-shortcuts",
+        "اختصارات المحرر",
+        "Editor-Tastenkürzel",
+        "Editor shortcuts"
+      ],
+      [
+        "movement",
+        "نقل العقد",
+        "Knoten verschieben",
+        "Node movement"
+      ],
+      [
+        "node-levels",
+        "مستويات العقد",
+        "Knotenebenen",
+        "Node levels"
+      ],
+      [
+        "tree-links",
+        "روابط العقد",
+        "Knotenverknüpfungen",
+        "Tree links"
+      ],
+      [
+        "tree-search",
+        "البحث في الشجرة",
+        "Baumsuche",
+        "Tree search"
+      ],
+      [
+        "smart-search",
+        "البحث الذكي",
+        "Intelligente Suche",
+        "Smart search"
+      ],
+      [
+        "semantic-search",
+        "البحث الدلالي المحلي",
+        "Lokale semantische Suche",
+        "Local semantic search"
+      ],
+      [
+        "text-replacement",
+        "استبدال النصوص",
+        "Textersetzung",
+        "Text replacement"
+      ],
+      [
+        "rich-text",
+        "تحرير النص المنسق والروابط",
+        "Formatierter Text und Links",
+        "Rich text and links"
+      ],
+      [
+        "tree-type",
+        "أنواع الأشجار",
+        "Baumtypen",
+        "Tree types"
+      ],
+      [
+        "hierarchical-choice-ui",
+        "الاختيار الشجري المشترك",
+        "Gemeinsame hierarchische Auswahl",
+        "Shared hierarchical selection"
+      ]
+    ]
+  },
+  {
+    "id": "presentation",
+    "title": {
+      "ar": "العرض والواجهة",
+      "de": "Ansicht und Oberfläche",
+      "en": "Views and interface"
+    },
+    "suites": [
+      [
+        "application-settings-ui",
+        "إعدادات التطبيق",
+        "Anwendungseinstellungen",
+        "Application settings"
+      ],
+      [
+        "portable-settings",
+        "ملفات الإعدادات المحمولة",
+        "Portable Einstellungen",
+        "Portable settings"
+      ],
+      [
+        "tree-settings-transfer",
+        "نقل إعدادات الشجرة",
+        "Baumeinstellungen übertragen",
+        "Tree settings transfer"
+      ],
+      [
+        "action-hints",
+        "تلميحات العمليات",
+        "Aktionshinweise",
+        "Action hints"
+      ],
+      [
+        "card-action-observation",
+        "مراقبة عمليات البطاقات",
+        "Kartenaktionsbeobachtung",
+        "Card action observation"
+      ],
+      [
+        "card-faces-views",
+        "أوجه البطاقات والعروض",
+        "Kartenseiten und Ansichten",
+        "Card faces and views"
+      ],
+      [
+        "studio-preview-touch",
+        "معاينة الاستديو باللمس",
+        "Studio-Vorschau per Touch",
+        "Studio touch preview"
+      ],
+      [
+        "card-touch-scroll",
+        "تمرير البطاقات باللمس",
+        "Touchscrollen von Karten",
+        "Card touch scrolling"
+      ],
+      [
+        "column-header-drag",
+        "سحب رؤوس الأعمدة",
+        "Spaltenköpfe verschieben",
+        "Column header dragging"
+      ],
+      [
+        "fixed-value-order",
+        "ترتيب القيم الثابتة",
+        "Reihenfolge fester Werte",
+        "Fixed value order"
+      ],
+      [
+        "layout-contracts",
+        "قواعد تنسيق الواجهة",
+        "Layoutregeln",
+        "Layout contracts"
+      ],
+      [
+        "interface-icon-previews",
+        "معاينة أيقونات الواجهة",
+        "Vorschau der Oberflächensymbole",
+        "Interface icon previews"
+      ],
+      [
+        "localized-tree-display",
+        "عرض الأشجار المترجم",
+        "Lokalisierte Baumansicht",
+        "Localized tree display"
+      ],
+      [
+        "motion",
+        "الحركات البصرية",
+        "Animationen",
+        "Motion"
+      ],
+      [
+        "node-display",
+        "عرض العقد",
+        "Knotenanzeige",
+        "Node display"
+      ],
+      [
+        "palette",
+        "لوحة الألوان",
+        "Farbpalette",
+        "Color palette"
+      ],
+      [
+        "presentation-metadata-columns",
+        "أعمدة بيانات العرض",
+        "Metadatenspalten der Ansicht",
+        "Presentation metadata columns"
+      ],
+      [
+        "sidebar-collapse",
+        "طي الشريط الجانبي",
+        "Seitenleiste einklappen",
+        "Sidebar collapse"
+      ],
+      [
+        "table-columns",
+        "أعمدة الجدول",
+        "Tabellenspalten",
+        "Table columns"
+      ],
+      [
+        "table-column-format",
+        "تنسيق أعمدة الجدول",
+        "Formatierung von Tabellenspalten",
+        "Table column formatting"
+      ],
+      [
+        "tree-heading-fit",
+        "ملاءمة عنوان الشجرة",
+        "Baumüberschrift einpassen",
+        "Tree heading fit"
+      ],
+      [
+        "ui-primitives",
+        "عناصر الواجهة المشتركة",
+        "Gemeinsame Oberflächenelemente",
+        "UI primitives"
+      ],
+      [
+        "view-format-dialog",
+        "مربع حوار تنسيق العرض",
+        "Dialog für Ansichtsformatierung",
+        "View format dialog"
+      ],
+      [
+        "rich-expression-views",
+        "حفظ عروض التعابير الغنية",
+        "Gespeicherte Ausdrucksansichten",
+        "Rich-expression saved views"
+      ],
+      [
+        "rich-expression-manager",
+        "إدارة مكتبات التعابير",
+        "Ausdrucksbibliotheken verwalten",
+        "Expression library management"
+      ],
+      [
+        "rich-expression-library",
+        "مكتبة التعابير العامة والخاصة",
+        "Allgemeine und private Ausdrucksbibliothek",
+        "General and private expression library"
+      ]
+    ]
+  },
+  {
+    "id": "properties",
+    "title": {
+      "ar": "الخصائص وبنية البيانات",
+      "de": "Eigenschaften und Datenstruktur",
+      "en": "Properties and data structure"
+    },
+    "suites": [
+      [
+        "node-count-columns",
+        "أعمدة عدد العقد",
+        "Spalten für Knotenzahlen",
+        "Node count columns"
+      ],
+      [
+        "properties",
+        "الخصائص",
+        "Eigenschaften",
+        "Properties"
+      ],
+      [
+        "unique-expression-names",
+        "أسماء التعبيرات الفريدة",
+        "Eindeutige Ausdrucksnamen",
+        "Unique expression names"
+      ],
+      [
+        "multiple-property-projection",
+        "تكرار عرض القيم المتعددة",
+        "Mehrwertige Anzeigeprojektion",
+        "Multiple-property projection"
+      ],
+      [
+        "multi-filter-dismiss",
+        "إغلاق فلتر القيم المتعددة",
+        "Mehrfachfilter schließen",
+        "Multiple-choice filter dismissal"
+      ],
+      [
+        "multiple-property-values",
+        "بنية القيم المتعددة",
+        "Mehrfachwertstruktur",
+        "Multiple property value model"
+      ],
+      [
+        "typed-property-values",
+        "التاريخ والملف",
+        "Datum und Datei",
+        "Date and file properties"
+      ],
+      [
+        "multiple-property-ui",
+        "تحرير القيم المتعددة",
+        "Mehrfachwerte bearbeiten",
+        "Multiple property value editing"
+      ],
+      [
+        "property-tree",
+        "شجرة الخصائص",
+        "Eigenschaftsbaum",
+        "Property tree"
+      ],
+      [
+        "property-child-sums",
+        "مجاميع خصائص الأبناء",
+        "Summen der Unterknoteneigenschaften",
+        "Child property sums"
+      ],
+      [
+        "property-defaults",
+        "القيم الافتراضية للخصائص",
+        "Standardwerte der Eigenschaften",
+        "Property defaults"
+      ],
+      [
+        "property-levels-shortcuts",
+        "مستويات الخصائص والاختصارات",
+        "Eigenschaftsebenen und Verknüpfungen",
+        "Property levels and shortcuts"
+      ],
+      [
+        "bulk-image-attachments",
+        "ربط الصور بالعقد",
+        "Sammelbildzuordnung",
+        "Bulk image assignment"
+      ]
+    ]
+  },
+  {
+    "id": "transfer",
+    "title": {
+      "ar": "الاستيراد والتصدير والملفات",
+      "de": "Import, Export und Dateien",
+      "en": "Import, export and files"
+    },
+    "suites": [
+      [
+        "backups",
+        "النسخ الاحتياطية",
+        "Sicherungen",
+        "Backups"
+      ],
+      [
+        "code-file",
+        "ملفات الكود",
+        "Codedateien",
+        "Code files"
+      ],
+      [
+        "export-layout",
+        "تنسيق التصدير",
+        "Exportlayout",
+        "Export layout"
+      ],
+      [
+        "document-pagination",
+        "تحسين توزيع المستندات",
+        "Dokumentpaginierung",
+        "Document pagination"
+      ],
+      [
+        "external-links",
+        "الروابط الخارجية",
+        "Externe Links",
+        "External links"
+      ],
+      [
+        "external-source-library",
+        "مكتبة الروابط حسب المصدر",
+        "Linkbibliothek nach Quelle",
+        "External source library"
+      ],
+      [
+        "semantic-classification",
+        "التصنيف الذكي للروابط الخارجية",
+        "Intelligente Kategorisierung externer Links",
+        "Semantic external-link classification"
+      ],
+      [
+        "external-source-reconciliation",
+        "مطابقة وأرشفة المصادر الخارجية",
+        "Abgleich und Archivierung externer Quellen",
+        "External source reconciliation and archive"
+      ],
+      [
+        "import-into-tree",
+        "الاستيراد إلى شجرة",
+        "Import in einen Baum",
+        "Import into tree"
+      ],
+      [
+        "import-modes",
+        "طرق الاستيراد والملفات المرتبطة",
+        "Importmodi und verknüpfte Dateien",
+        "Import modes and referenced files"
+      ],
+      [
+        "unified-import-path",
+        "الاستيراد الموحّد بالمسار",
+        "Einheitlicher Import nach Pfad",
+        "Unified path import"
+      ],
+      [
+        "import-safety",
+        "سلامة الاستيراد",
+        "Import-Sicherheit",
+        "Import safety"
+      ],
+      [
+        "import-roundtrip",
+        "التصدير وإعادة الاستيراد",
+        "Export und Reimport",
+        "Import round trip"
+      ],
+      [
+        "import-template-ui",
+        "واجهة قالب الاستيراد",
+        "Importvorlagen-Oberfläche",
+        "Import template UI"
+      ],
+      [
+        "import-translation",
+        "استيراد الترجمات",
+        "Übersetzungsimport",
+        "Import translations"
+      ],
+      [
+        "imports",
+        "صيغ الاستيراد",
+        "Importformate",
+        "Import formats"
+      ],
+      [
+        "library-archive",
+        "أرشيف المكتبة",
+        "Bibliotheksarchiv",
+        "Library archive"
+      ],
+      [
+        "localized-export",
+        "التصدير المترجم",
+        "Lokalisierter Export",
+        "Localized export"
+      ],
+      [
+        "media-files",
+        "ملفات الوسائط",
+        "Mediendateien",
+        "Media files"
+      ],
+      [
+        "office-preview-archive",
+        "أرشيف معاينة أوفيس",
+        "Office-Vorschauarchiv",
+        "Office preview archive"
+      ],
+      [
+        "office",
+        "مستندات أوفيس",
+        "Office-Dokumente",
+        "Office documents"
+      ],
+      [
+        "google-source-oauth",
+        "ربط Google للقراءة فقط",
+        "Schreibgeschützte Google-Verbindung",
+        "Read-only Google source connection"
+      ],
+      [
+        "google-sync-profiles",
+        "ملفات تحديث مصادر Google",
+        "Google-Quellenaktualisierungsprofile",
+        "Google source refresh profiles"
+      ],
+      [
+        "assistant-management",
+        "إدارة البيانات بأمان",
+        "Sichere Datenverwaltung",
+        "Safe assistant data management"
+      ]
+    ]
+  },
+  {
+    "id": "library",
+    "title": {
+      "ar": "المكتبة والتعاون",
+      "de": "Bibliothek und Zusammenarbeit",
+      "en": "Library and collaboration"
+    },
+    "suites": [
+      [
+        "community",
+        "المجتمع",
+        "Community",
+        "Community"
+      ],
+      [
+        "library-touch",
+        "المكتبة على الشاشات اللمسية",
+        "Bibliothek auf Touchscreens",
+        "Library touch interaction"
+      ],
+      [
+        "meta-tree",
+        "شجرة المكتبة",
+        "Bibliotheksbaum",
+        "Library tree"
+      ],
+      [
+        "recent-trees",
+        "الأشجار الأخيرة",
+        "Zuletzt geöffnete Bäume",
+        "Recent trees"
+      ],
+      [
+        "tree-activity",
+        "نشاط الشجرة",
+        "Baumaktivität",
+        "Tree activity"
+      ],
+      [
+        "tree-collaboration",
+        "التعاون على الشجرة",
+        "Zusammenarbeit am Baum",
+        "Tree collaboration"
+      ],
+      [
+        "tree-permissions-dialog",
+        "مربع حوار صلاحيات الشجرة",
+        "Dialog für Baumberechtigungen",
+        "Tree permissions dialog"
+      ],
+      [
+        "permission-groups",
+        "مجموعات الصلاحيات",
+        "Berechtigungsgruppen",
+        "Permission groups"
+      ],
+      [
+        "permission-groups-ui",
+        "واجهة شجرة الصلاحيات",
+        "Berechtigungsbaum-Oberfläche",
+        "Permission tree UI"
+      ],
+      [
+        "scoped-property-patches",
+        "تعديل الخصائص المقيّد",
+        "Eingeschränkte Eigenschaftsänderungen",
+        "Scoped property patches"
+      ],
+      [
+        "legacy-grants-in-groups",
+        "ترحيل المنح إلى المجموعات",
+        "Überführung der Freigaben in Gruppen",
+        "Group-only grant migration"
+      ],
+      [
+        "permission-operation-matrix-ui",
+        "مصفوفة صلاحيات العمليات",
+        "Vorgangsberechtigungsmatrix",
+        "Operation permissions UI"
+      ],
+      [
+        "permission-structural-patch",
+        "صلاحيات العمليات البنيوية",
+        "Berechtigungen für Strukturänderungen",
+        "Structural permissions"
+      ],
+      [
+        "permission-structural-ui",
+        "واجهة الصلاحيات البنيوية",
+        "Oberfläche der Strukturrechte",
+        "Structural permissions UI"
+      ]
+    ]
+  },
+  {
+    "id": "learning",
+    "title": {
+      "ar": "الأسئلة والاختبارات والمهام",
+      "de": "Fragen, Prüfungen und Aufgaben",
+      "en": "Questions, exams and tasks"
+    },
+    "suites": [
+      [
+        "quiz-card-marks",
+        "علامات بطاقات الأسئلة",
+        "Punkte auf Fragekarten",
+        "Quiz card marks"
+      ],
+      [
+        "quiz-exam-records",
+        "سجلات الامتحانات",
+        "Prüfungsaufzeichnungen",
+        "Exam records"
+      ],
+      [
+        "quiz-exam",
+        "إجراء الامتحان",
+        "Prüfungsablauf",
+        "Exam workflow"
+      ],
+      [
+        "quiz-tasks",
+        "الأسئلة والمهام",
+        "Fragen und Aufgaben",
+        "Quiz and tasks"
+      ],
+      [
+        "task-board-drop",
+        "السحب في لوحة المهام",
+        "Ziehen in der Aufgabenübersicht",
+        "Task board dragging"
+      ],
+      [
+        "training-tour",
+        "الجولة التدريبية",
+        "Einführungstour",
+        "Training tour"
+      ]
+    ]
+  },
+  {
+    "id": "localization",
+    "title": {
+      "ar": "اللغات والتفضيلات",
+      "de": "Sprachen und Einstellungen",
+      "en": "Languages and preferences"
+    },
+    "suites": [
+      [
+        "unique-label-dialogs",
+        "حوارات الأسماء الفريدة",
+        "Dialoge für eindeutige Namen",
+        "Unique name dialogs"
+      ],
+      [
+        "custom-label-translations",
+        "ترجمة التسميات الخاصة",
+        "Übersetzung eigener Bezeichnungen",
+        "Custom label translations"
+      ],
+      [
+        "language-pack-file",
+        "ملف حزمة اللغة",
+        "Sprachpaketdatei",
+        "Language pack file"
+      ],
+      [
+        "language-packs",
+        "حزم اللغات",
+        "Sprachpakete",
+        "Language packs"
+      ],
+      [
+        "locales",
+        "اختيار اللغة",
+        "Spracheinstellungen",
+        "Locales"
+      ],
+      [
+        "preferences",
+        "التفضيلات",
+        "Einstellungen",
+        "Preferences"
+      ],
+      [
+        "draft-lifecycle",
+        "دورة حياة المسودات",
+        "Lebenszyklus der Entwürfe",
+        "Draft lifecycle"
+      ],
+      [
+        "preference-reset-selection",
+        "إعادة ضبط التفضيلات الانتقائية",
+        "Selektives Zurücksetzen der Einstellungen",
+        "Selective preference reset"
+      ],
+      [
+        "startup-preferences",
+        "بدء التطبيق وتفضيلاته",
+        "App-Start und Einstellungen",
+        "Startup preferences"
+      ],
+      [
+        "translations",
+        "تغطية الترجمات",
+        "Übersetzungsabdeckung",
+        "Translation coverage"
+      ],
+      [
+        "tree-translation-api",
+        "واجهة ترجمة الشجرة",
+        "Baumübersetzungs-API",
+        "Tree translation API"
+      ],
+      [
+        "workspace-translation-audit",
+        "مراجعة ترجمات مكان العمل",
+        "Übersetzungsprüfung des Arbeitsbereichs",
+        "Workspace translation audit"
+      ]
+    ]
+  },
+  {
+    "id": "administration",
+    "title": {
+      "ar": "الحسابات والإدارة والنظام",
+      "de": "Konten, Verwaltung und System",
+      "en": "Accounts, administration and system"
+    },
+    "suites": [
+      [
+        "account-erasure",
+        "حذف الحساب وبياناته",
+        "Konto- und Datenlöschung",
+        "Account and data erasure"
+      ],
+      [
+        "admin-users-table",
+        "جدول المستخدمين",
+        "Benutzertabelle",
+        "Admin users table"
+      ],
+      [
+        "admin-users",
+        "إدارة المستخدمين",
+        "Benutzerverwaltung",
+        "User administration"
+      ],
+      [
+        "external-signin",
+        "المصادقة الخارجية وتسجيل الدخول",
+        "Externe Authentifizierung und Anmeldung",
+        "External identity sign-in"
+      ],
+      [
+        "password-recovery-flow",
+        "استعادة كلمة المرور عبر البريد",
+        "Passwortwiederherstellung per E-Mail",
+        "Email password recovery flow"
+      ],
+      [
+        "api",
+        "واجهة البرمجة",
+        "Programmierschnittstelle",
+        "API"
+      ],
+      [
+        "check-app-update",
+        "التحقق من تحديث التطبيق",
+        "App-Update prüfen",
+        "App update check"
+      ],
+      [
+        "home-screen-install",
+        "التثبيت على الشاشة الرئيسية",
+        "Installation auf dem Startbildschirm",
+        "Home screen installation"
+      ],
+      [
+        "install-app-ui",
+        "واجهة تثبيت التطبيق",
+        "Installationsoberfläche",
+        "App installation UI"
+      ],
+      [
+        "layer-boundaries",
+        "حدود الطبقات البرمجية",
+        "Architekturschichtgrenzen",
+        "Layer boundaries"
+      ],
+      [
+        "profile-photo-save",
+        "حفظ صورة الحساب",
+        "Profilfoto speichern",
+        "Profile photo saving"
+      ],
+      [
+        "system-tree-catalog",
+        "محتوى الأشجار المتقدمة",
+        "Katalog der Systembäume",
+        "Advanced tree catalog"
+      ],
+      [
+        "system-tree-navigation",
+        "التنقل بين الأشجار المتقدمة",
+        "Navigation der Systembäume",
+        "Advanced tree navigation"
+      ],
+      [
+        "system-tree-parity",
+        "تطابق الأشجار المتقدمة مع التطبيق",
+        "Abgleich von Systembäumen und Anwendung",
+        "Advanced tree parity"
+      ],
+      [
+        "system-test-tree",
+        "شجرة اختبارات المشروع",
+        "Projekt-Testbaum",
+        "Project test tree"
+      ],
+      [
+        "workspace-workflows",
+        "سير العمل في الواجهة",
+        "Arbeitsbereichsabläufe",
+        "Workspace workflows"
+      ],
+      [
+        "promo-video",
+        "اختيار فيديو نمو الشجرة",
+        "Auswahl des Baumwachstumsvideos",
+        "Tree-growth video selection"
+      ],
+      [
+        "workspace",
+        "مكان العمل",
+        "Arbeitsbereich",
+        "Workspace"
+      ],
+      [
+        "users-origin-filter",
+        "تصفية وعمليات شجرة المستخدمين",
+        "Filter und Aktionen des Benutzerbaums",
+        "Users origin filters and operations"
+      ]
+    ]
+  }
 ]

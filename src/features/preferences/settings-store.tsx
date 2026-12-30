@@ -1,6 +1,8 @@
 "use client";
 import { startupRequestDeadline } from "../../infrastructure/browser/startup-request";
-import { displayProfileKey } from "../../shared/accounts/display-profile";
+import { applyPreferenceReset, parsePreferenceReset, type PreferenceResetItem } from "../../shared/preferences/reset-preferences";
+import { parsePortableSettings, portablePreferenceChanges, readPortableDeviceSettings, type PortableSettings, type TransferMode } from "../../shared/preferences/portable-settings";
+import { validPreferenceKey } from "../../shared/preferences/preference-keys";
 import { propertyPresentationPreference } from "../../domain/properties/property-tree";
 import { messages } from "../../shared/i18n/translations";
 import React, { createContext, useContext, useRef, useState, useCallback } from "react";
@@ -15,8 +17,9 @@ const Context = createContext({
   load: async (_owner: string | null) => {},
   set: (_key: string, _value: any) => {},
   adoptSaved: (_owner: string, _key: string, _value: unknown) => {},
-  reset: async () => {},
-  resetTree: async (_treeId: string) => {},
+  reset: async (_selection: readonly PreferenceResetItem[]) => {},
+  resetTree: async (_treeId: string, _selection: readonly PreferenceResetItem[]) => {},
+  importPortableSettings: async (_bundle: PortableSettings, _mode: TransferMode, _treeId?: string): Promise<void> => { throw Error(messages.unableToSavePreferences); },
 });
 export function SettingsStore({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState({
@@ -26,6 +29,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
     error: "",
   });
   const current = useRef(state);
+  const resetting = useRef(false);
   current.current = state;
   const generation = useRef(0),
     queue = useRef(Promise.resolve()),
@@ -122,7 +126,7 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
   }, []);
   const set = useCallback((key: string, value: any) => {
     const s = current.current;
-    if (!s.ready) return;
+    if (!s.ready || resetting.current) return;
     value = typeof value === "function" ? value(s.values[key]) : value;
     const values = { ...s.values, [key]: value };
     current.current = { ...s, values };
@@ -190,95 +194,147 @@ export function SettingsStore({ children }: { children: React.ReactNode }) {
       else localStorage.removeItem(outboxKey);
     } catch {}
   }, []);
-  const resetTree = useCallback(async (treeId: string) => {
-    if (!/^[a-zA-Z0-9_-]+$/.test(treeId) || !current.current.ready) return;
-    const owner = current.current.owner,
-      prefix = "tree:" + treeId + ":";
-    // Drain queued writes before deleting; unrelated pending preferences still save.
-    for (const [key, timer] of timers.current) {
-      if (key.startsWith(prefix)) {
-        clearTimeout(timer);
-        timers.current.delete(key);
-      }
-    }
-    await queue.current.catch(() => {});
-    if (owner) {
-      const r = await fetch("/api/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "resetTree", owner, treeId }),
-      });
-      if (!r.ok) throw Error(messages.unableToSavePreferences);
-    }
-    if (current.current.owner !== owner) return;
-    const withoutTree = (values: Values) =>
-      Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith(prefix)));
-    const values = withoutTree(current.current.values);
+  const resetSelected = useCallback(async (selection: readonly PreferenceResetItem[], treeId?: string) => {
+    const chosen = parsePreferenceReset(selection, treeId);
+    if (!chosen || !current.current.ready || resetting.current) return;
+    if (treeId && !/^[a-zA-Z0-9_-]+$/.test(treeId)) return;
+    const owner = current.current.owner, gen = generation.current;
+    const cacheKey = "aghsan-settings:" + (owner || "guest");
+    const outboxKey = "aghsan-outbox:" + (owner || "guest");
+    resetting.current = true;
     try {
-      const cacheKey = "aghsan-settings:" + (owner || "guest"),
-        outboxKey = "aghsan-outbox:" + (owner || "guest");
-      localStorage.setItem(cacheKey, JSON.stringify(values));
-      localStorage.setItem(
-        outboxKey,
-        JSON.stringify(withoutTree(JSON.parse(localStorage.getItem(outboxKey) || "{}"))),
-      );
-      localStorage.removeItem("aghsan-columns-v1:" + (owner || "guest") + ":" + treeId);
-    } catch {}
-    current.current = { ...current.current, values, error: "" };
-    setState(current.current);
-  }, []);
-  const reset = useCallback(async () => {
-    const displayProfile = current.current.values[displayProfileKey];
-    generation.current++;
-    timers.current.forEach(clearTimeout);
-    timers.current.clear();
-    await queue.current.catch(() => {});
-    if (current.current.owner) {
-      const owner = current.current.owner;
-      let profilePending = false;
-      try {
-        const outbox = JSON.parse(localStorage.getItem("aghsan-outbox:" + owner) || "{}");
-        profilePending = Object.hasOwn(outbox, displayProfileKey);
-      } catch {}
-      if (profilePending && displayProfile) {
-        const profileResponse = await fetch("/api/preferences", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ owner, key: displayProfileKey, value: displayProfile }),
+      // Finish all prior writes rather than discarding unselected/partially reset values.
+      timers.current.forEach(clearTimeout);
+      timers.current.clear();
+      await queue.current.catch(() => {});
+      if (current.current.owner !== owner || generation.current !== gen) return;
+      let pending: Values = {};
+      try { pending = JSON.parse(localStorage.getItem(outboxKey) || "{}"); } catch {}
+      const values = applyPreferenceReset(current.current.values, chosen, treeId);
+      if (owner) {
+        for (const [key, value] of Object.entries(pending)) {
+          if (!validPreferenceKey(key)) continue;
+          if (current.current.owner !== owner || generation.current !== gen) return;
+          const response = await fetch("/api/preferences", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ owner, key, value }),
+          });
+          if (!response.ok) throw Error(messages.unableToSavePreferences);
+          delete pending[key];
+          try { localStorage.setItem(outboxKey, JSON.stringify(pending)); } catch {}
+        }
+        const response = await fetch("/api/preferences", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: treeId ? "resetTree" : "reset", owner, treeId, selection: chosen }),
         });
-        if (!profileResponse.ok) throw Error(messages.unableToSavePreferences);
+        if (!response.ok) throw Error(messages.unableToSavePreferences);
+        const { changes } = await response.json() as { changes?: Values };
+        if (changes && typeof changes === "object") for (const [key, value] of Object.entries(changes)) {
+          if (value === null) delete values[key]; else values[key] = value;
+        }
       }
-      const r = await fetch("/api/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset", owner }),
-      });
-      if (!r.ok) throw Error(messages.unableToSavePreferences);
-    }
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i)!;
-      if (
-        (k.startsWith("aghsan-settings:") &&
-          k === "aghsan-settings:" + (current.current.owner || "guest")) ||
-        k.startsWith("aghsan-columns-v1:" + (current.current.owner || "guest") + ":") ||
-        k === "aghsan-library-view:" + (current.current.owner || "guest") ||
-        ["aghsan-language", "aghsan-theme", "aghsan-device", "aghsan-update-snooze"].includes(k)
-      )
-        keys.push(k);
-    }
-    keys.forEach((k) => localStorage.removeItem(k));
-    localStorage.removeItem("aghsan-outbox:" + (current.current.owner || "guest"));
-    setState((s) => ({
-      ...s,
-      values: displayProfile ? { [displayProfileKey]: displayProfile } : {},
-      error: "",
-    }));
-    window.dispatchEvent(new Event("aghsan-settings-reset"));
+      if (current.current.owner !== owner || generation.current !== gen) return;
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify(values));
+        localStorage.setItem(outboxKey, JSON.stringify(pending));
+        const legacyPrefix = "aghsan-columns-v1:" + (owner || "guest") + ":";
+        if (chosen.includes("columns")) {
+          const keys: string[] = [];
+          for (let i=0; i<localStorage.length; i++) {
+            const key=localStorage.key(i)!;
+            if (treeId ? key === legacyPrefix + treeId : key.startsWith(legacyPrefix)) keys.push(key);
+          }
+          keys.forEach(key=>localStorage.removeItem(key));
+        }
+        if (!treeId && chosen.includes("library")) localStorage.removeItem("aghsan-library-view:" + (owner || "guest"));
+        if (!treeId && chosen.includes("locale")) {
+          localStorage.removeItem("aghsan-language"); localStorage.removeItem("aghsan-theme");
+        }
+        if (!treeId && chosen.includes("device")) {
+          localStorage.removeItem("aghsan-device"); localStorage.removeItem("aghsan-update-snooze");
+        }
+      } catch {}
+      current.current = { ...current.current, values, error: "" };
+      setState(current.current);
+      if (!treeId && chosen.includes("locale")) window.dispatchEvent(new Event("aghsan-locale-reset"));
+      if (!treeId && chosen.includes("device")) window.dispatchEvent(new Event("aghsan-device-reset"));
+    } catch (error) {
+      if (current.current.owner === owner && generation.current === gen) setState(old => ({ ...old, error: messages.unableToSyncPreferencesChangesAreSaved }));
+      throw error;
+    } finally { resetting.current = false; }
   }, []);
+  const importPortableSettings = useCallback(async (bundle: PortableSettings, mode: TransferMode, treeId?: string) => {
+    const clean = parsePortableSettings(bundle, treeId === undefined ? "application" : "tree");
+    if (!current.current.ready || resetting.current) throw Error(messages.unableToSavePreferences);
+    // Validate the entire incoming file before cancelling timers or changing persisted state.
+    portablePreferenceChanges(current.current.values, clean, mode, treeId);
+    const owner = current.current.owner, gen = generation.current;
+    const cacheKey = "aghsan-settings:" + (owner || "guest"), outboxKey = "aghsan-outbox:" + (owner || "guest");
+    const stillCurrent = () => current.current.owner === owner && generation.current === gen;
+    resetting.current = true;
+    try {
+      timers.current.forEach(clearTimeout);
+      timers.current.clear();
+      await queue.current.catch(() => {});
+      if (!stillCurrent()) throw Error(messages.unableToSavePreferences);
+      let pending: Values = {};
+      try { pending = JSON.parse(localStorage.getItem(outboxKey) || "{}"); } catch {}
+      const values = {...current.current.values};
+      const changes = portablePreferenceChanges(values, clean, mode, treeId);
+      for (const [key,value] of Object.entries(changes)) {
+        if (value === undefined) delete values[key]; else values[key] = value;
+      }
+      if (owner) {
+        for (const [key,value] of Object.entries(pending)) {
+          if (!validPreferenceKey(key)) continue;
+          if (!stillCurrent()) throw Error(messages.unableToSavePreferences);
+          const response = await fetch("/api/preferences", {
+            method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({owner,key,value}),
+          });
+          if(!response.ok) throw Error(messages.unableToSavePreferences);
+          delete pending[key];
+          try { localStorage.setItem(outboxKey,JSON.stringify(pending)); } catch {}
+        }
+        const response = await fetch("/api/preferences", {
+          method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"importSettings",owner,bundle:clean,mode,treeId}),
+        });
+        if(!response.ok) throw Error(messages.unableToSavePreferences);
+        const result = await response.json() as {changes:Values;removed:string[]};
+        for(const [key,value] of Object.entries(result.changes)) {
+          if(result.removed.includes(key)) delete values[key]; else values[key]=value;
+        }
+      }
+      if (!stillCurrent()) throw Error(messages.unableToSavePreferences);
+      try {
+        localStorage.setItem(cacheKey,JSON.stringify(values));
+        localStorage.setItem(outboxKey,JSON.stringify(pending));
+        if(treeId!==undefined) {
+          if(mode==="replace"||Object.hasOwn(clean.values,"columns")) localStorage.removeItem("aghsan-columns-v1:"+(owner||"guest")+":"+treeId);
+          if(mode==="replace"||Object.hasOwn(clean.values,"operationsColumns")) localStorage.removeItem("aghsan-operations-columns-v1:"+(owner||"guest")+":"+treeId);
+        }
+        if(treeId===undefined&&(mode==="replace"||Object.hasOwn(clean.values,"library"))) localStorage.removeItem("aghsan-library-view:"+(owner||"guest"));
+        if(treeId===undefined&&(mode==="replace"||Object.hasOwn(clean.values,"locale"))) {
+          localStorage.removeItem("aghsan-language");localStorage.removeItem("aghsan-theme");
+        }
+        if(treeId===undefined&&(mode==="replace"||clean.device!==undefined)) {
+          const device = mode==="merge"?{...readPortableDeviceSettings(),...clean.device}:clean.device??{};
+          localStorage.setItem("aghsan-device",JSON.stringify(device));
+        }
+      } catch {}
+      current.current = {...current.current,values,error:""};
+      setState(current.current);
+      if (treeId===undefined&&mode==="replace") window.dispatchEvent(new Event("aghsan-locale-reset"));
+      if (treeId===undefined&&(mode==="replace"||clean.device!==undefined)) window.dispatchEvent(new Event("aghsan-device-import"));
+    } catch (error) {
+      if(stillCurrent())setState(old=>({...old,error:messages.unableToSyncPreferencesChangesAreSaved}));
+      throw error;
+    }finally{resetting.current=false;}
+  }, []);
+  const reset = useCallback((selection: readonly PreferenceResetItem[]) => resetSelected(selection), [resetSelected]);
+  const resetTree = useCallback((treeId: string, selection: readonly PreferenceResetItem[]) => resetSelected(selection, treeId), [resetSelected]);
   return (
     <Context.Provider
-      value={{ ...state, provided: true, isolated: false, load, set, adoptSaved, reset, resetTree }}
+      value={{ ...state, provided: true, isolated: false, load, set, adoptSaved, reset, resetTree, importPortableSettings }}
     >
       {children}
     </Context.Provider>
@@ -309,15 +365,11 @@ export function TransientSettings({
             [key]: typeof value === "function" ? value(old[key]) : value,
           })),
         adoptSaved: (_owner, key, value) => setValues((old) => ({ ...old, [key]: value })),
-        reset: async () => {
-          setValues({});
-        },
-        resetTree: async (id) => {
-          setValues((old) =>
-            Object.fromEntries(
-              Object.entries(old).filter(([key]) => !key.startsWith("tree:" + id + ":")),
-            ),
-          );
+        reset: async (selection) => { setValues(old => applyPreferenceReset(old, selection)); },
+        resetTree: async (id, selection) => { setValues(old => applyPreferenceReset(old, selection, id)); },
+        importPortableSettings: async (bundle, mode, id) => {
+          const changes=portablePreferenceChanges(values,bundle,mode,id);
+          setValues(old=>{const next={...old};for(const [key,value] of Object.entries(changes)){if(value===undefined)delete next[key];else next[key]=value;}return next;});
         },
       }}
     >
@@ -394,8 +446,13 @@ export function useDeviceState<T>(
       if (key in data) setState(data[key]);
     } catch {}
     const reset = () => setState(initial);
-    window.addEventListener("aghsan-settings-reset", reset);
-    return () => window.removeEventListener("aghsan-settings-reset", reset);
+    const loadImported = () => {
+      try { const data=JSON.parse(localStorage.getItem("aghsan-device")||"{}");setState(Object.hasOwn(data,key)?data[key]:initial); } catch {setState(initial);}
+    };
+    const target = typeof window === "undefined" ? undefined : window;
+    target?.addEventListener?.("aghsan-device-reset", reset);
+    target?.addEventListener?.("aghsan-device-import",loadImported);
+    return () => {target?.removeEventListener?.("aghsan-device-reset", reset);target?.removeEventListener?.("aghsan-device-import",loadImported);};
   }, [key]);
   return [
     state,

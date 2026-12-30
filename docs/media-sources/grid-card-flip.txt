@@ -1,0 +1,7 @@
+Introductory video, AR/DE/EN, desktop and mobile, release 3.8.40.
+The kitchen card flips to its back face and returns to the front. The actual
+demo data shown in the captured node details are: 5 direct children, 202
+descendants, quantity 1. Mobile card is enlarged editorially for legibility.
+The entire underlying AAC audio stream is preserved bit-for-bit, and the
+promotional growth clips are unchanged. The visual edit is confined to the grid
+scene; the source audio provenance remains in intro-water-drop.txt.

@@ -1,3 +1,4 @@
+import { mockMenuDocument, mockOpenPopoverDocument } from "./helpers/ui-controls.mjs";
 import { columnSortableDom } from "./helpers/column-sortable-dom.mjs";
 import { registerHooks } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
@@ -32,6 +33,7 @@ registerHooks({
 
 import test from "node:test";
 
+mockMenuDocument();
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = (run) => {
   run();
@@ -972,10 +974,13 @@ test("fullscreen keeps edit and selection controls visible when disabled", async
   const {default: CanvasActions} =
     await import("../src/features/tree-editor/components/toolbar/CanvasActions.tsx");
   let changes = 0;
-  let renderer;
+  let renderer,profileStore;
+  const {TransientSettings,useSettings}=await import("../src/features/preferences/settings-store.tsx");
+  const {defaultInterfaceProfiles,changeInterfaceFeature,interfaceProfileKey}=await import("../src/shared/preferences/interface-profiles.ts");
+  function ProfileProbe(){profileStore=useSettings();return null;}
   const rows = visibleOutline(tree.nodes, null, new Set());
   const view = (fullscreen, canEdit, mode = "table") =>
-    h(WorkspaceContext.Provider, {
+    h(TransientSettings,{owner:"test"},h(ProfileProbe),h(WorkspaceContext.Provider, {
       value: {
         tree, canEdit, view: mode, expanded: new Set(), multiIds: new Set(),
         visibleRows: rows, outlineRows: rows, levelNodes: [parent, tail],
@@ -983,7 +988,7 @@ test("fullscreen keeps edit and selection controls visible when disabled", async
       },
     }, h(AppPromptContext.Provider, {
       value: { confirmAction: async () => true, chooseConfirmation: async () => null },
-    }, h(DirectEntryProvider, null, h(CanvasActions, { fullscreen }))));
+    }, h(DirectEntryProvider, null, h(CanvasActions, { fullscreen })))));
   const entry = () => renderer.root.findAllByProps({ "data-direct-entry-toggle": "" })[0];
   const selection = () => renderer.root.findAllByProps({ "data-tree-select-all": true })[0];
   await act(() => { renderer = create(view(true, false)); });
@@ -997,10 +1002,17 @@ test("fullscreen keeps edit and selection controls visible when disabled", async
   await act(() => entry().props.onClick());
   assert.equal(entry().props["aria-pressed"], true);
   assert.equal(selection().props.disabled, true);
+  await act(()=>profileStore.set(interfaceProfileKey,changeInterfaceFeature(defaultInterfaceProfiles,"advanced","inlineEditing",false)));
+  assert.equal(entry().props["aria-pressed"],true,"disabling the feature must not strand the active editor");
   await act(() => entry().props.onClick());
+  assert.equal(entry(),undefined,"the entry control disappears once the active editor is closed");
   assert.equal(selection().props.disabled, false);
+  await act(()=>profileStore.set(interfaceProfileKey,defaultInterfaceProfiles));
+  assert.equal(entry().props.disabled,false);
+
   await act(() => renderer.update(view(true, true, "grid")));
-  assert.equal(entry().props.disabled, true);
+  assert.equal(entry(), undefined, "cards have no inline direct editor");
+  assert.equal(renderer.root.findAllByProps({ "data-card-expression-toggle": "" }).length,0,"expression definition manager belongs to settings, not the card toolbar");
   assert.equal(selection().props.disabled, false);
   await act(() => renderer.update(view(false, false)));
   assert.equal(entry(), undefined);
@@ -1097,20 +1109,106 @@ test("direct-entry select options use localized presentation labels and commit c
         h(DirectEntryProvider,null,h(DirectEntryToggle),h(Rows))));
     }
     let ui;
-    await act(()=>{ui=create(h(Harness),{createNodeMock:element=>element.type==="select"?{tagName:"SELECT",focus(){},scrollIntoView(){}}:null});});
+    const restorePopover=mockOpenPopoverDocument();
+    await act(()=>{ui=create(h(Harness),{createNodeMock:element=>element.type==="input"?{tagName:"INPUT",value:yes[language],setSelectionRange(){},focus(){},scrollIntoView(){}}:null});});
     await act(()=>ui.root.findByProps({"data-direct-entry-toggle":""}).props.onClick());
     const cell=ui.root.findByProps({"data-entry-column":"p:flag"});
     assert.equal(cell.props["aria-label"],"Flag: "+yes[language]);
     await act(()=>cell.props.onClick());
-    const select=ui.root.findByType("select");
-    const options=select.findAllByType("option");
-    assert.deepEqual(options.map(x=>[x.props.value,x.props.children]),[
-      ["",dictionary[m.noValue2]?.[language]??m.noValue2],["yes",yes[language]],["no",no[language]]
-    ]);
-    assert.equal(select.props.value,"yes");
-    await act(()=>select.props.onChange({currentTarget:{value:"no"},nativeEvent:{}}));
-    await act(()=>select.props.onBlur({relatedTarget:null}));
+    const input=()=>ui.root.findAllByType("input").find(n=>n.props["data-entry-editor"]==="");
+    assert.equal(input().props.value,yes[language]);
+    await act(()=>input().props.onChange({currentTarget:{value:"impossible"},nativeEvent:{}}));
+    assert.equal(input().props.value,"impossible");
+    await act(()=>input().props.onChange({currentTarget:{value:no[language].slice(0,1)},nativeEvent:{}}));
+    const option=ui.root.findAllByProps({"data-choice-value":"no"}).find(x=>x.type==="button");
+    assert(option,"typing matches the localized label");
+    assert(!ui.root.findAllByProps({"data-choice-value":"yes"}).length);
+    await act(()=>option.props.onClick());
+    assert.equal(input().props.value,no[language]);
+    await act(()=>input().props.onBlur({relatedTarget:null}));
     assert.equal(saved[0].props[0].value,"no");
     await act(()=>ui.unmount());
+    restorePopover();
   }
+});
+
+test("multiline name paste adds ordered siblings atomically without intercepting text properties", async () => {
+  let saved = tree.nodes;
+  let commits = 0;
+  let error;
+  let blocked = false;
+  function Rows() {
+    const { rows } = useDirectEntry();
+    return rows.flatMap(({ node: n }) => ["name", "description"].map((key) =>
+      h(EntryCell, { key: n.id + key, node: n, column: key, columns: ["name", "description"], label: key })));
+  }
+  function Harness({ searchActive = false, canEdit = true }) {
+    const [nodes, set] = useState(tree.nodes);
+    const [expanded, setExpanded] = useState(new Set([parent.id]));
+    const rows = visibleOutline(nodes, null, expanded);
+    return h(WorkspaceContext.Provider, { value: {
+      tree: { ...tree, nodes }, canEdit, busy: false, searchActive, view: "tree",
+      scope: null, displayScope: null, visibleRows: rows, outlineRows: rows, definitions: defs,
+      displayLimit: 200, canvasRef: { current: null }, activeType: { color: child.color },
+      expanded, setExpanded, setSelected() {}, setDisplayLimit() {},
+      setError(value) { error = value; }, $tr: (text) => text,
+      commit(next) { if (blocked) return false; commits++; saved = next; set(next); return true; },
+    } }, h(AppPromptContext.Provider, { value: {} },
+      h(DirectEntryProvider, null, h(DirectEntryToggle), h(Rows))));
+  }
+  let view;
+  await act(() => { view = create(h(Harness)); });
+  const button = (id, key) => view.root.findAllByType("button").find((b) =>
+    b.props["data-entry-node"] === id && b.props["data-entry-column"] === key);
+  const input = () => view.root.findAll((n) => n.type === "textarea" && "data-entry-editor" in n.props)[0];
+  const clickName = (id) => act(() => button(id, "name").props.onClick());
+  const paste = async (value) => {
+    let prevented = false;
+    await act(() => input().props.onPaste?.({
+      clipboardData: { getData: () => value },
+      preventDefault() { prevented = true; }, stopPropagation() {},
+    }));
+    return prevented;
+  };
+  await act(() => view.root.findByProps({ "data-direct-entry-toggle": "" }).props.onClick());
+  await clickName(parent.id);
+  assert.equal(await paste("One"), false);
+  assert.equal(await paste("One\n"), false);
+  assert.equal(await paste("  One\r\n\r\n Two \rThree"), true);
+  assert.equal(commits, 1);
+  assert.deepEqual(flatten(saved).map(({ node }) => node.name), ["Parent", "One", "Two", "Three", "Child", "Tail"]);
+  assert(saved.filter((n) => ["One", "Two", "Three"].includes(n.name)).every((n) => n.parentId === parent.id && n.kind === "item"));
+  await clickName(tail.id);
+  await act(() => input().props.onKeyDown({ key: "Enter", nativeEvent: {}, preventDefault() {}, stopPropagation() {} }));
+  assert.equal(input().props.value, "");
+  assert.equal(await paste("Four\nFive"), true);
+  assert.equal(commits, 2);
+  assert(saved.filter((n) => ["Four", "Five"].includes(n.name)).every((n) => n.parentId === null && n.kind === "category"));
+  assert.deepEqual(flatten(saved).map(({ node }) => node.name), ["Parent", "One", "Two", "Three", "Child", "Tail", "Four", "Five"]);
+  await clickName(parent.id);
+  assert.equal(await paste("One\nSix"), true);
+  assert.equal(error, messages.duplicateSiblingName);
+  assert.equal(commits, 2, "duplicate must not add a partial batch");
+  assert.equal(await paste("Seven\n" + "x".repeat(201)), true);
+  assert.equal(error, messages.directEntryPasteNameTooLong);
+  assert.equal(commits, 2);
+  blocked = true;
+  assert.equal(await paste("Eight\nNine"), true);
+  assert.equal(commits, 2);
+  assert.equal(input().props.value, "Parent", "rejected commit keeps the editor open");
+  blocked = false;
+  await act(() => view.update(h(Harness, { searchActive: true })));
+  assert.equal(await paste("Ten\nEleven"), true);
+  assert.equal(error, messages.directEntryCannotAdd);
+  assert.equal(commits, 2);
+  await act(() => view.update(h(Harness)));
+  await act(() => button(parent.id, "description").props.onClick());
+  assert.equal(input().props.onPaste, undefined);
+  await act(() => input().props.onChange({ currentTarget: { value: "First\nSecond" } }));
+  await act(() => input().props.onBlur({ relatedTarget: null }));
+  assert.equal(saved.find(({ id }) => id === parent.id).description, "First\nSecond");
+  assert.equal(saved.length, 8);
+  await act(() => view.update(h(Harness, { canEdit: false })));
+  assert.equal(input(), undefined);
+  await act(() => view.unmount());
 });

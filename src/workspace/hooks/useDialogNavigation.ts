@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import type { SetStateAction } from "react";
 import type { CardOperationContext } from "../../features/tree-editor/card-action-fit";
-export type NodeOperationEntry = "edit" | "delete";
+export type NodeOperationEntry = "edit" | "delete" | "details";
 type Location = {
   modal: string | null;
   modalInstance?: number;

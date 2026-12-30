@@ -16,7 +16,7 @@ import { useModifierBranchMovement } from "./useModifierBranchMovement";
 
 export function useTreeKeyboardShortcuts(enabled = true) {
   useModifierBranchMovement(enabled);
-  const { tree, canEdit, busy, modal, ops, selected, setOps, layoutHistory, clipboard, cancelCut } = useWorkspace();
+  const { tree, canEdit, busy, modal, ops, selected, setOps, layoutHistory, clipboard, cancelCut, filterContextIds, filterEligibleIds } = useWorkspace();
   const {
     config: { shortcuts },
   } = useManagementConfig();
@@ -45,7 +45,7 @@ export function useTreeKeyboardShortcuts(enabled = true) {
       if (isControlShortcut(action)) {
         const workspace = target.closest(".workspace") ?? document.querySelector(".workspace");
         const fullscreen = workspace?.querySelector("[data-workspace-fullscreen]");
-        const area = fullscreen?.querySelector(".workspace-fullscreen-toolbar") ?? workspace;
+        const area = fullscreen?.querySelector(".workspace-fullscreen-toolbar, .workspace-command-bar") ?? workspace;
         const buttons =
           area?.querySelectorAll<HTMLButtonElement>(
             `button[data-shortcut-control="${action}"]:not(:disabled)`,
@@ -78,10 +78,10 @@ export function useTreeKeyboardShortcuts(enabled = true) {
       }
       if (action === "search") {
         const fullscreen = document.querySelector("[data-workspace-fullscreen]");
-        if (fullscreen) document.dispatchEvent(new Event(fullscreenSearchShortcut));
+        if (fullscreen && !fullscreen.hasAttribute("data-workspace-fullscreen-wide")) document.dispatchEvent(new Event(fullscreenSearchShortcut));
         else {
           const workspace = target.closest(".workspace") ?? document;
-          const desktopMenu = workspace.querySelector(".desktop-application-menu");
+          const desktopMenu = !fullscreen && workspace.querySelector(".desktop-application-menu");
           if (
             desktopMenu &&
             !desktopMenu.dispatchEvent(new Event(desktopSearchShortcut, { cancelable: true }))
@@ -89,7 +89,7 @@ export function useTreeKeyboardShortcuts(enabled = true) {
             event.preventDefault();
             return;
           }
-          const field = workspace.querySelector<HTMLElement>(
+          const field = (fullscreen ?? workspace).querySelector<HTMLElement>(
             ".workspace-toolbar .workspace-search-field :is(input,button,select)",
           );
           if (!field) return;
@@ -102,7 +102,7 @@ export function useTreeKeyboardShortcuts(enabled = true) {
       if (action === "selectAll") {
         if (!canEdit) return;
         const area =
-          document.querySelector("[data-workspace-fullscreen] .workspace-fullscreen-toolbar") ??
+          document.querySelector("[data-workspace-fullscreen] :is(.workspace-fullscreen-toolbar, .workspace-command-bar)") ??
           document.querySelector(".tree-workspace");
         const checkbox = [
           ...(area?.querySelectorAll<HTMLInputElement>("[data-tree-select-all]") ?? []),
@@ -114,6 +114,7 @@ export function useTreeKeyboardShortcuts(enabled = true) {
       }
       const id = target.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId ?? selected;
       const anchor = activeTree.nodes.find((node) => node.id === id);
+      if(id&&(filterContextIds?.has(id)||(filterEligibleIds&&!filterEligibleIds.has(id)))&&["nodeMenu","copy","cut","paste","duplicate"].includes(action))return;
       if (action === "nodeMenu") {
         if (!anchor) return;
         event.preventDefault();
@@ -174,6 +175,7 @@ export function useTreeKeyboardShortcuts(enabled = true) {
     cancelCut,
     commands,
     nodeCommands,
+    filterContextIds,filterEligibleIds,
     shortcuts,
   ]);
 }

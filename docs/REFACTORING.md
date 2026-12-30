@@ -304,3 +304,136 @@ against displaying an empty switch.
   practical user guides are unchanged.
 - Centralized the existing install text and kept browser-native picker and bidirectional template content in scope of focused tests.
 - Next successful web milestone: **410**.
+
+## Catch-up: milestones 410, 420, 430, 440, 450, 460 and 470
+
+- Confirmed successful web publications for all seven milestones. Keep v477
+  (`5baf8b99a6941bb6f222fcaed2e1db18a0a40f07`, app 3.6.67) as the rollback
+  checkpoint; no previous release or database is replaced.
+- Reviewed the full inventory across routes, application services, domain,
+  workspace, features, shared UI, infrastructure, database, worker, Android
+  wrapper and tests. The inventory found zero upward domain runtime imports.
+  The recent changes concentrated in property schemas and projections, activity,
+  card settings, saved expressions, and shared UI/presentation controls.
+- Isolated the shared card-expression ID registry from the face migration.
+  Kept the deterministic collision suffixes, legacy restoration data, layout
+  order, cache, link semantics and independent face settings unchanged. Each
+  face usage query now resolves a view once. Consolidated the existing effective
+  column-order translation without removing stable language-pack keys and moved
+  the legacy expression label into the shared translation catalog.
+- The full baseline suite exposed five failures: outdated toolbar/card fixtures,
+  three local CSS geometry variables incorrectly classified as palette colors,
+  and ambiguous duplicate translation keys. Updated the tests to exercise the
+  current expression manager and face controls, assert locally defined geometry,
+  and recognize the exact logical-filter grammar tokens. Added a collision,
+  immutability and linked/independent face regression case. No user-data,
+  schema, permissions, native wrapper or on-screen behavior change.
+- Updated all three model references together, retaining the existing 1–84 order
+  and adding models 85–89 for the new activity and expression/Studio structures.
+  Integrated the relevant user-facing workflows into the existing sections of
+  all three guides, with sequential text and PDF checks.
+- Full suite: 315 passed; TypeScript check passed. The browser preview remains
+  unavailable in this environment, so interaction tests are not physical-device
+  or viewport measurement evidence.
+- Next successful web milestone: **480**.
+
+## Catch-up: milestones 480, 490, 500, 510 and 520
+
+- Verified successful web deployments at v480 (`33ac0aac85fb`), v490
+  (`6874533b05ce`), v500 (`a4e03c16f5d9`), v510 (`5a8458effe2b`)
+  and v520 (`41099c3c52e579b44a140f89f6ec14376e2354b4`, app 3.7.10).
+  The last is the rollback checkpoint. No earlier release is replaced.
+- Re-ran the complete architecture inventory over the app routes, application,
+  domain, features, shared UI and styles, workspace, storage, worker, Android
+  wrapper, build scripts and tests. The inventory found zero higher-layer
+  runtime imports from domain modules. Since v478, the changes are concentrated
+  in property definitions and type templates, portable settings, path-matched
+  import, multiple values, card layouts, and the workspace.
+- Unify the width-only desktop viewport hook used by the workspace, card
+  settings, Studio, training and system trees, keeping the 761px breakpoint
+  and previous workspace exports. Independent mouse/touch gestures remain
+  unaffected. Share Studio gesture dispatch between ordinary media and
+  system-source previews, retaining their distinct file permissions and
+  the mobile preview versus desktop entry action.
+- Reuse the same scalar field inventory and labels for new and existing
+  rows in matched-import preview. The exact field order, merge/replace
+  semantics, path identity, and candidate validation stay unchanged.
+  No schema migration, user records, security policy or Android change.
+- Synchronized the 96-model references (89 retained, seven added structured
+  types, not seven new tables) and practical guides in Arabic, German and
+  English with web v520: type templates, multiple values, portable settings,
+  matched import/ZIP, card formatting and the desktop Studio UI. The six
+  PDFs were reopened, checked for extraction and visually reviewed.
+- The targeted desktop/card/import/layout regression tests passed (38);
+  TypeScript and the full suite passed (405).
+- Next successful web milestone: **530**.
+
+## Milestone 530 (catch-up on v532)
+
+- Verified successful deployment v530 (`2fb1c8d4ec1a25e9a4bbed6b52583412b437d8b3`),
+  then used v532 (`198489bcb7346abda87cc71c24722a0bd4ca9617`, app 3.7.22)
+  as the rollback checkpoint. Earlier releases remain unchanged.
+- Re-ran the complete architecture inventory over the source and build layers.
+  Domain modules had zero higher-layer runtime imports. Compared the changes
+  since v522 with the complete repository inventory.
+- Reuse normalized rich-text sidecars and card-zone settings instead of computing
+  them twice. Preserve canonical text and property values, card layouts, and
+  independent face settings.
+- Harden manual recovery-link preparation against delayed concurrent requests:
+  a newer live link issued during a competing request is not silently invalidated.
+  Retain atomic compare-and-swap and explicit sequential rotation.
+- Treat blank optional link values, including an empty structured link, as absent.
+  Accept a bare valid hostname with HTTPS implied, but reject malformed or unsafe
+  destinations and caption-only values. Required-property validation is unchanged.
+  Regression coverage exercises a fresh link definition and blank node save via
+  the workspace controller as well as typed values and duplicate identity.
+- Updated the 103-model references (seven additional structured models, not new
+  tables) and practical guides in Arabic, German and English, covering text
+  formatting, hyperlinks, presence filters, replacement preview, and card zones.
+  Reopened all six PDFs and visually checked their new pages.
+- Next successful web milestone: **540**.
+- TypeScript and the full test suite passed (428/428); the account recovery
+  regression suite also passed five consecutive runs. The workspace controller
+  test is not a physical-device UI test.
+
+## Milestones 540, 550 and 560 (combined catch-up)
+
+- Verified successful hosted revisions 540 (`267d60d93026dcfecbc6f357aa394332a1c02ed1`),
+  550 (`18187b6326b09edff44b5c7a25e873e4c42c4031`) and 560
+  (`f3d97bf9c0edf6e1b7a6f7c5ab69cb2de89a5fa0`, app 3.7.50). The latter is the
+  rollback checkpoint. The catch-up reviews the changes since the last
+  documented cycle against the now-current source, rather than rebuilding
+  individual historical releases.
+- Read-only architectural inventory on v559 confirmed no higher-layer runtime
+  imports from domain modules. Reviewed assistant and external-source boundaries,
+  scope/permission and preview checks, bounded provider output, trial budget,
+  typed multiple values, import safety and duplicate identity. The focused
+  regression suite passed 77/77. Actual Google connection remains disabled;
+  provider metadata retention/revocation and restricted scope requirements are
+  independent from this maintenance cycle.
+- v560 updated the three-language user guides and data-model references through
+  109 models, including six durable records/fields for email grants, Google
+  connection generation, OAuth state, trial budget, refresh profiles and
+  encrypted previews. This count is not a count of database tables. All six
+  PDFs were rendered and visually inspected. v560 passed 507/507 automated tests,
+  and the live desktop mouse import actions and duplicate/classification
+  review dialogs were checked without saving user data.
+- Move the shared bounded UTF-8 JSON stream reader out of AI translation into
+  the neutral HTTP infrastructure layer. Five existing callers now import that
+  helper directly; the historical export is retained with identical function
+  identity. Byte limits, error messages, cancellation and decoding semantics
+  are unchanged. Add regression coverage for header and streamed byte limits,
+  split UTF-8, malformed bodies and cancellation. The focused suite passed
+  34/34. No route limit, persistence, permission, user data or Android change.
+- Defer wider checksum refactoring: distinct identity and preview digest
+  preimages must remain stable. A separate assistant request-size hardening
+  review is appropriate only with validated limits for large local-command
+  trees. Do not introduce behavior changes merely for maintenance.
+- Full TypeScript and automated verification passed: 508/508 tests in 111 test files.
+- Next successful web milestone: **570**.
+
+## Milestone 570 (catch-up on v573)
+
+- Verified successful web deployments v570 (`0d8feb8d490801c9926a171036fd47996652d810`) and v573 (`5fb472c4df5f71629b356bb0c01581c768293313`, 3.7.63). v573 is rollback baseline. Full architecture inventory includes the application, domain, features, shared UI, workspace, infrastructure, routes, worker, Android wrapper, scripts and tests; zero higher-layer runtime imports from domain. The v561–v573 delta was reviewed, including draft deletion receipts, external-source preview guards, filtered hierarchy, strict image-only import, library projections, permission groups, revision/media gates and scoped proposals. 541/541 baseline tests passed with the project's TypeScript loader, and TypeScript passed.
+- Reuse the property-picker branch template for eligible tree/folder selection and import destinations. The selected ID and eligibility constraints remain unchanged; branches only organize the display. Rename the Arabic group terminology consistently. No permission/visibility policy, user records, backend schema or Android package change in this maintenance release. Wider permission policy is a separate ongoing feature and is not enabled in this release.
+- Synchronized all three model references up to 122 models (110–117 durable records; 118–122 structured transfer/projection models); existing metadata and view fields documented, Code Tree catalog regenerated. All six new model PDF pages rendered and checked. Practical guides reflect the new chooser. Next successful milestone: **580**.

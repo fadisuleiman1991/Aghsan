@@ -1,11 +1,12 @@
 "use client";
 import { useAppPrompts } from "../../../shared/ui/AppPrompts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { NameVariants } from "../../../domain/library/localized-library-name";
 import { api } from "../../../infrastructure/browser/workspace-api";
 import { messages } from "../../../shared/i18n/translations";
 import type { User } from "../../../shared/accounts/user";
-import type { Node } from "../../../domain/trees/model";
+import { inferDefinitions } from "../../../domain/properties/tree-properties";
+import { selectableTreeTypes,type Node,type Tree } from "../../../domain/trees/model";
 import type { Run, Setter, Refresh, Translate } from "../../../workspace/contracts";
 
 import type { RequestLeave, OpenTree } from "../../../workspace/contracts";
@@ -79,6 +80,8 @@ export function useTreeActions({
       semantics: "content",
     }),
     [newTree, setNewTree] = useState({ name: "", type: "content", folder: "" });
+  const latestTypeCopy=useRef({tree,user,owned,canEdit,dirty,types});
+  latestTypeCopy.current={tree,user,owned,canEdit,dirty,types};
   async function persistTree(current: NonNullable<typeof tree>) {
     const result = await api(
       isMetaTree(current)
@@ -132,8 +135,9 @@ export function useTreeActions({
       setFuture([]);
       setMultiIds(new Set());
       clearClipboard();
-    } else if (result.typeChanged) {
-      // Keep ordinary filters, but retire rules specific to the old type.
+    } else if (result.typeChanged && (types.find(type=>type.id===current.type)?.semantics??current.type)!=="tasks") {
+      // Keep ordinary filters; status remains valid across task-type changes.
+      // If the target does not offer task semantics, retire only status rules.
       setFilters(({ status: _status, ...remaining }) => remaining);
       setSort((previous) => retainSortColumns(previous, (key) => key !== "status"));
       setSearchOptions((previous) =>
@@ -172,6 +176,7 @@ export function useTreeActions({
         ...newTree,
         nameVariants,
         folder: newTree.folder || null,
+        useTypeDefaults: true,
         ...treeCreationExample(includeExample, newTree.type, types, $tr, exampleOptions),
       });
       setModal(null);
@@ -214,6 +219,43 @@ export function useTreeActions({
       await workspace();
       await openTree(t.id, true);
       setModal(null);
+    });
+  }
+  /** The review provides the exact source snapshot and selected target. A
+   * copy never modifies, saves, or discards the original's current edits. */
+  async function saveAsType(targetType:string,snapshot:Tree):Promise<boolean>{
+    const account=user?.id;
+    const selectedType=selectableTreeTypes(types,snapshot.type).find(type=>type.id===targetType);
+    const signature=(type:typeof selectedType)=>type?JSON.stringify([type.id,type.semantics,"schemaVersion" in type?type.schemaVersion:undefined]):"";
+    const selectedSignature=signature(selectedType);
+    const stillCurrent=()=>{
+      const current=latestTypeCopy.current;
+      return !!selectedSignature&&!!account&&current.user?.id===account&&!current.user?.must_change&&current.tree===snapshot&&
+        current.owned&&current.canEdit&&!isMetaTree(snapshot)&&targetType!==snapshot.type&&
+        signature(selectableTreeTypes(current.types,snapshot.type).find(type=>type.id===targetType))===selectedSignature;
+    };
+    if(!stillCurrent()||!protect()){setError(messages.treeTypeChangeStale);return false;}
+    const name=await requestText($tr(messages.treeTypeChangeCopy),snapshot.name+$tr(messages.copy),$tr(messages.newCopyName));
+    if(!name?.trim())return false;
+    if(!stillCurrent()){setError(messages.treeTypeChangeStale);return false;}
+    return run(async()=>{
+      if(!stillCurrent())throw Error(messages.treeTypeChangeStale);
+      const keepSource=latestTypeCopy.current.dirty;
+      const t=await api("/api/trees",{
+        name:name.trim(),type:targetType,color:snapshot.color,folder:snapshot.owner===account?snapshot.folder:null,
+        nodes:snapshot.nodes,propertyDefinitions:snapshot.propertyDefinitions??inferDefinitions(snapshot.nodes),taskStages:snapshot.taskStages??null,
+        examPlan:snapshot.examPlan,nodeLevels:snapshot.nodeLevels,relationTypes:snapshot.relationTypes,
+        // Existing tree schema is complete. Do not silently merge the selected
+        // type's default template or introduce newly required fields.
+        useTypeDefaults:false,
+      });
+      if(typeof t.id!=="string"||!t.id)throw Error(messages.couldNotCompleteTheOperation);
+      if(latestTypeCopy.current.user?.id!==account)return;
+      if(stillCurrent())setModal(null);
+      await workspace().catch(()=>{});
+      // Opening the copy is safe only while the original is unchanged and clean.
+      if(!keepSource&&stillCurrent()&&!latestTypeCopy.current.dirty)await openTree(t.id,true);
+      setNotice(messages.treeTypeChangeCopyCreated);
     });
   }
   async function detach(n: Node, saveDraft: boolean): Promise<string | null> {
@@ -265,6 +307,7 @@ export function useTreeActions({
     save,
     createTree,
     saveAs,
+    saveAsType,
     detach,
     visibility,
   };

@@ -1,4 +1,6 @@
 "use client";
+import { useContext } from "react";
+import { WorkspaceContext } from "../../../../workspace/context";
 import ExpressionInput from "../../../../shared/ui/ExpressionInput";
 import { messages } from "../../../../shared/i18n/translations";
 import { definitionColumns, type PropertyDefinition } from "../../../../domain/properties/tree-properties";
@@ -24,11 +26,12 @@ export default function PropertyDefaultExpressionInput({ definitionId, definitio
   onChange: (expression: string) => void;
 }) {
   const { t, activeLanguage } = usePreferences();
+  const treeId=useContext(WorkspaceContext)?.tree?.id;
   const references = [
     ...(definitionType === "number" ? [] : Object.entries(standardReferences).map(([key, token]) => ({ key, label: t(token) }))),
     ...definitionColumns(definitions, "", activeLanguage).filter((c) => c.definition.id !== definitionId && (definitionType !== "number" || c.definition.type === "number")),
   ];
-  return <ExpressionInput label={t(messages.defaultValueExpression)} required
+  return <ExpressionInput savedUse={{treeId,mode:"property",keys:definitionColumns(definitions).filter(c=>c.definition.id!==definitionId&&c.definition.type==="number").map(c=>c.key)}} label={t(definitionType==="number"?messages.defaultValueFormula:messages.defaultValueExpression)} required
     value={value} onChange={onChange} maxLength={2000} references={references}
     referenceGroups={groupedPropertyFields(references, definitions, t, false, activeLanguage)} />;
 }

@@ -1,6 +1,8 @@
+import type { ObservedFreeChoice } from "../filtering/mixed-choice-values";
 import type { FilterType } from "../filtering/filtering";
 import { messages } from "../../shared/i18n/translations";
 import type { Node } from "./model";
+import { librarySummaryKeys, librarySummaryLabels, librarySummaryType, librarySummaryValue } from "../meta/library-tree-metadata";
 import {
   allowedParentRelationsColumn,
   childRelationsColumn,
@@ -18,6 +20,7 @@ export type PresentationField = {
   type: FilterType;
   options: string[];
   optionLabels?: Record<string, string>;
+  freeChoices?: () => readonly ObservedFreeChoice[];
   swatches?: boolean;
 };
 
@@ -38,7 +41,11 @@ type ColumnContext = {
   typeNames: ReadonlyMap<string, string>;
   translate(message: string): string;
   originalName(node: Node): string;
+  libraryCountValue?(node:Node):number|undefined;
+  metadataDates?: Intl.DateTimeFormat;
   countValue?(node: Node, key: NodeCountColumn): string;
+  depthValue?(node: Node): string;
+  positionValue?(node: Node): string;
 };
 
 function select(options: string[], optionLabels: Record<string, string>): PresentationField {
@@ -108,6 +115,12 @@ export function presentationMetadataColumns(ctx: ColumnContext) {
       .join(" · ") || "";
   const meta: Column[] = [
     {
+      key: "metaNodeCount",
+      label: t(messages.libraryContentNodeCount),
+      text: node => String((ctx.libraryCountValue?ctx.libraryCountValue(node):node.metaNodeCount) ?? ""),
+      field: {type:"number",options:[]},
+    },
+    {
       key: "metaVisibility",
       label: t(messages.visibility),
       text: (node) =>
@@ -145,6 +158,7 @@ export function presentationMetadataColumns(ctx: ColumnContext) {
       label: t(messages.collabReceivedColumn),
       text: (node) => permissionText(node.metaPermissionReceived),
     },
+    ...librarySummaryKeys.map((key): Column => ({key,label:t(librarySummaryLabels[key]),text:node=>key==="metaOwnerName"&&node.metaSummary!==undefined&&node.id.startsWith("tree:")&&!node.metaSummary.metaOwnerName?t(messages.libraryTreeOwnerSelf):librarySummaryValue(node,key,ctx.metadataDates),filterValue:node=>key==="metaOwnerName"&&node.metaSummary!==undefined&&node.id.startsWith("tree:")&&!node.metaSummary.metaOwnerName?t(messages.libraryTreeOwnerSelf):librarySummaryValue(node,key),field:{type:librarySummaryType(key),options:[]}})),
   ];
   const counts: Column[] = ctx.countValue
     ? nodeCountColumns.map((key) => ({
@@ -154,13 +168,23 @@ export function presentationMetadataColumns(ctx: ColumnContext) {
         field: { type: "number", options: [] },
       }))
     : [];
+  const depth: Column[] = ctx.depthValue ? [{
+    key: "depth", label: t(messages.depth), text: ctx.depthValue,
+    field: {type:"number", options:[]},
+  }] : [];
+  const position: Column[] = ctx.positionValue ? [{
+    key: "nodePosition", label: t(messages.nodePosition), text: ctx.positionValue,
+    field: {type:"text", options:[]},
+  }] : [];
   return {
-    byKey: new Map([original, ...relations, ...meta, temporary, ...counts].map((column) => [column.key, column])),
+    byKey: new Map([original, ...relations, ...meta, temporary, ...depth, ...position, ...counts].map((column) => [column.key, column])),
     leadingKeys: [
       ...(ctx.showShortcutOriginal ? [original.key] : []),
       ...(relationLabels.size ? relations.map(({ key }) => key) : []),
     ],
     afterKindKeys: [
+      ...depth.map(({key})=>key),
+      ...position.map(({key})=>key),
       ...(ctx.meta ? meta.map(({ key }) => key) : ["description", temporary.key]),
       ...counts.map(({ key }) => key),
     ],

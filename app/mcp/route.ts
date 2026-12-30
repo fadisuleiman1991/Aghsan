@@ -1,4 +1,9 @@
 import { config, reply, db, random, digest } from "../../src/infrastructure/cloudflare/server";
+import { accountAvailableSql,suspensionKey } from "../../src/infrastructure/cloudflare/account-access";
+import { parseGoogleConfiguration,googleLiveIntegrationReady } from "../../src/infrastructure/external-sources/google-oauth";
+import { checkDueGoogleProfiles,googleConnection } from "../../src/application/http/google-sync-profiles";
+import { readConnectedPage } from "../../src/application/http/google-sources";
+import type { User } from "../../src/shared/accounts/user";
 import { maintenance, listBackups, backupSummary } from "../../src/application/backups/backups";
 // Sites dispatch supplies verified caller headers; a public visitor is never sufficient.
 export async function POST(r: Request) {
@@ -36,6 +41,11 @@ export async function POST(r: Request) {
                 properties: {},
                 additionalProperties: false,
               },
+            },
+            {
+              name: "google_sync_check_due",
+              description: "Check only the verified Site owner's explicitly scheduled, due Google source profiles. Reads at most the first page of authorized metadata and prepares encrypted previews for later approval in Aghsan. Returns counts only. Never imports, deletes, archives, or transmits metadata to AI.",
+              inputSchema: { type: "object", properties: {}, additionalProperties: false },
             },
             {
               name: "backup_status",
@@ -92,6 +102,16 @@ export async function POST(r: Request) {
           expiresAt: new Date(expires).toISOString(),
           singleUse: true,
         };
+      } else if (input.params?.name === "google_sync_check_due") {
+        const args=input.params?.arguments??{};
+        if(typeof args!=="object"||Array.isArray(args)||Object.keys(args).length)throw Error("No arguments accepted");
+        const settings=parseGoogleConfiguration(config());
+        if(!googleLiveIntegrationReady(config())||!settings||settings.testEmail!==email.toLowerCase())data={configured:false,checked:0,partial:0,failed:0,skipped:0,pending:0,added:0,duplicates:0};
+        else{
+          const account=await db().prepare("SELECT u.id,u.email,u.role,u.must_change,u.email_verified FROM users u WHERE lower(u.email)=? AND u.role='admin' AND u.must_change=0 AND "+accountAvailableSql).bind(email.toLowerCase(),suspensionKey).first<User>();
+          if(!account)throw Error("Active owner account required");
+          data={configured:true,...await checkDueGoogleProfiles(account,settings,await googleConnection(account.id),(source,generation)=>readConnectedPage(account.id,settings,source,undefined,generation))};
+        }
       } else if (input.params?.name === "backup_maintenance") data = await maintenance();
       else if (input.params?.name === "backup_status")
         data = {

@@ -52,6 +52,49 @@ function cloneAppearance(source: HTMLElement, doc: Document) {
       element.removeAttribute(attribute);
     element.classList.remove("motion-dragging", "touch-pickup-active");
   }
+  // The carried card is outside Grid/Slides CSS and outside lazy-image
+  // intersection observers. Preserve the active face, including ordinary
+  // thumbnails and their small-card or slide-cover sizing, not just Studio.
+  if (source.getAttribute("data-card-face") || source.getAttribute("data-card-studio-active")) {
+    clone.style.display = "flex";
+    clone.style.flexDirection = "column";
+    const originalImages = source.querySelectorAll<HTMLImageElement>("img");
+    const copiedImages = clone.querySelectorAll<HTMLImageElement>("img");
+    originalImages.forEach((image, index) => {
+      const copy = copiedImages[index];
+      if (!copy) return;
+      copy.loading = "eager";
+      if (image.currentSrc) {
+        copy.src = image.currentSrc;
+        copy.removeAttribute("srcset");
+        copy.removeAttribute("sizes");
+      }
+      const style = doc.defaultView?.getComputedStyle(image);
+      const rect = image.getBoundingClientRect();
+      if (rect.width && rect.height) Object.assign(copy.style, {
+        boxSizing: "border-box", width: rect.width + "px", height: rect.height + "px",
+        minWidth: rect.width + "px", maxWidth: rect.width + "px",
+        minHeight: rect.height + "px", maxHeight: rect.height + "px",
+        flex: "none", objectFit: style?.objectFit, objectPosition: style?.objectPosition,
+        padding: style?.padding, margin: style?.margin,
+      });
+    });
+    // Preserve the viewport of a scrolled card so its visible image stays at
+    // the same location in the detached carry.
+    const originals = source.querySelectorAll<HTMLElement>(".grid-card-scroll, .slide-card-scroll");
+    const copies = clone.querySelectorAll<HTMLElement>(".grid-card-scroll, .slide-card-scroll");
+    originals.forEach((body, index) => {
+      const copy = copies[index];
+      if (!copy) return;
+      const style = doc.defaultView?.getComputedStyle(body);
+      if (style) Object.assign(copy.style, { display: style.display, flexDirection: style.flexDirection });
+      const { scrollLeft, scrollTop } = body;
+      if (scrollLeft || scrollTop) doc.defaultView?.requestAnimationFrame?.(() => {
+        copy.scrollLeft = scrollLeft;
+        copy.scrollTop = scrollTop;
+      });
+    });
+  }
   clone.style.setProperty("transform", "none");
   clone.style.width = `${box.width}px`;
   clone.style.height = `${box.height}px`;

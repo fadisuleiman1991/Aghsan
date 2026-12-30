@@ -213,3 +213,8 @@ input.node-selection {
 .outline-depth-guides:dir(rtl) {
   --ui-tree-guide-direction: to left;
 }
+
+/* Keep the selection, disclosure and move controls compact without shrinking row height. */
+.outline .outline-row { column-gap: var(--ui-space-3); }
+.outline-row > .node-selection, .table-node > .node-selection { margin: 0; }
+.outline-row > .branch-movement-trigger { inline-size: 24px; min-inline-size: 24px; padding-inline: 0; }

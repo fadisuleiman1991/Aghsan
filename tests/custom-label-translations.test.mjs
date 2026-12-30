@@ -68,3 +68,51 @@ test("existing task types survive the additive migration; translations persist s
   assert.equal(libraryName({name:row.name,localizedName:JSON.parse(row.localized_name)},"de"),"Fehler");
   db.close();
 });
+
+test("named tree definitions reject canonical and localized duplicates without losing legacy identities",async()=>{
+ const {messages}=await import('../src/shared/i18n/translations.ts');
+ const {canonicalListName,duplicateListName,newDuplicateListName,newDuplicateLocalizedListName}=await import('../src/domain/trees/unique-list-name.ts');
+ assert.equal(canonicalListName('  Cafe\u0301  '),'café');
+ assert.equal(duplicateListName(['Café','CAFE\u0301']),'CAFE\u0301');
+ assert.equal(duplicateListName(['Cafe','Café']),undefined);
+ const legacy=[{id:'a',name:'Review'},{id:'b',name:'review'}];
+ assert.equal(newDuplicateListName([...legacy].reverse(),legacy),undefined);
+ assert.ok(newDuplicateListName([...legacy,{id:'c',name:'REVIEW'}],legacy));
+ assert.ok(newDuplicateListName([{id:'b',name:'review'},{id:'c',name:'review'}],legacy));
+ assert.equal(newDuplicateListName([{...legacy[0],name:'Revised'},legacy[1]],legacy),undefined);
+ assert.ok(newDuplicateLocalizedListName([{id:'a',name:'Review',localizedName:local('Review','Prüfung')},{id:'b',name:'Prüfung'}]));
+
+ const level=(id,label,localizedName)=>({id,label,...(localizedName?{localizedName}:{})});
+ const base=[{id:'category'},{id:'item'}];
+ for(const visible of ['صنف','Category','Kategorie','عنصر','Item','Element','Category (folder)','Element (Blatt)'])
+  assert.throws(()=>validateNodeLevels([base[0],level('custom',visible),base[1]]),{message:messages.duplicateNamedEntry});
+ const colliding=[level('category','Group'),level('custom','GROUP'),base[1]];
+ assert.throws(()=>validateNodeLevels(colliding),{message:messages.duplicateNamedEntry});
+ const importedLegacy=validateNodeLevels(colliding,true);
+ assert.deepEqual(importedLegacy,colliding,'stored legacy names remain readable');
+ assert.deepEqual(validateNodeLevels(colliding,importedLegacy),colliding);
+ assert.throws(()=>validateNodeLevels([...colliding,level('other','group')],importedLegacy),{message:messages.duplicateNamedEntry});
+ assert.equal(validateNodeLevels([colliding[0],level('custom','Next'),base[1]],importedLegacy)[1].id,'custom');
+ assert.throws(()=>validateNodeLevels([level('category','Group',local('Group','Kategorie')),level('custom','Other',local('Other','KATEGORIE')),base[1]]),{message:messages.duplicateNamedEntry});
+
+ const rels=[{id:'rel-a',label:'Café'},{id:'rel-b',label:'CAFE\u0301'}];
+ assert.throws(()=>normalizeRelationTypes(rels),{message:messages.duplicateRelationType});
+ assert.deepEqual(normalizeRelationTypes(rels,true),rels);
+ assert.deepEqual(normalizeRelationTypes(rels,rels),rels);
+ assert.throws(()=>normalizeRelationTypes([...rels,{id:'new',label:'Café'}],rels),{message:messages.duplicateRelationType});
+ assert.equal(normalizeRelationTypes([rels[0],{...rels[1],label:'Other'}],rels)[1].id,'rel-b');
+ assert.throws(()=>normalizeRelationTypes([{id:'a',label:'Review',localizedName:local('Review','Prüfung')},{id:'b',label:'Prüfung'}]),{message:messages.duplicateRelationType});
+
+ const id1='stage-11111111-1111-1111-1111-111111111111',id2='stage-22222222-2222-2222-2222-222222222222';
+ const stage={labels:{},before:[{id:id1,name:'Review'}],after:[{id:id2,name:' review '}]};
+ for(const visible of ['قيد التنفيذ','In progress','In Bearbeitung','Done','Offen'])
+  assert.throws(()=>validateTaskStages({labels:{},before:[{id:id1,name:visible}],after:[]}),{message:messages.duplicateNamedEntry});
+ assert.throws(()=>validateTaskStages(stage),{message:messages.duplicateNamedEntry});
+ const {readTaskStages}=await import('../src/domain/trees/task-stages.ts');
+ const legacyStage=readTaskStages(JSON.stringify(stage));
+ assert.equal(legacyStage.before[0].id,id1);assert.equal(legacyStage.after[0].name,'review');
+ assert.deepEqual(validateTaskStages(legacyStage,legacyStage),legacyStage);
+ assert.throws(()=>validateTaskStages({...legacyStage,labels:{done:'REVIEW'}},legacyStage),{message:messages.duplicateNamedEntry});
+ assert.equal(validateTaskStages({...legacyStage,after:[{id:id2,name:'Later'}]},legacyStage).after[0].id,id2);
+ assert.throws(()=>validateTaskStages({labels:{},before:[{id:id1,name:'Review'}],after:[],localizedNames:{[id1]:local('Review','Erledigt')}}),{message:messages.duplicateNamedEntry});
+});

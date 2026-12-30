@@ -9,6 +9,30 @@
   if (typeof NativeFiles.shareTree === 'function') {
     window.aghsanShareTree = function(url) { return NativeFiles.shareTree(token, url); };
   }
+  if (typeof NativeFiles.readSharedChunk === 'function' && typeof NativeFiles.releaseSharedFile === 'function') {
+    // Native only exposes opaque IDs for the content URIs the user explicitly shared.
+    // Reading starts from the Preview button, not when the share Intent arrives.
+    window.aghsanReadSharedFile = async function(metadata) {
+      if (!metadata || !/^[a-f0-9-]{36}$/.test(metadata.id) ||
+          typeof metadata.name !== 'string' || typeof metadata.mime !== 'string' ||
+          !Number.isSafeInteger(metadata.size) || metadata.size < 1 || metadata.size > 32*1024*1024) throw Error('shared file');
+      const parts = [];
+      for (let offset=0; offset<metadata.size; offset+=32768) {
+        const encoded=NativeFiles.readSharedChunk(token,metadata.id,offset);
+        if(typeof encoded!=='string'||encoded.length>44000)throw Error('shared file');
+        const binary=atob(encoded), size=Math.min(32768,metadata.size-offset);
+        if(binary.length!==size)throw Error('shared file');
+        const bytes=new Uint8Array(size);
+        for(let i=0;i<size;i++)bytes[i]=binary.charCodeAt(i);
+        parts.push(bytes);
+        if((offset/32768)%8===7)await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      return new File(parts,metadata.name,{type:metadata.mime});
+    };
+    window.aghsanReleaseSharedFile = function(id) {
+      if(typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id))NativeFiles.releaseSharedFile(token,id);
+    };
+  }
   if (typeof NativeFiles.closeApp === 'function') {
     window.aghsanRequestClose = function() {
       const request = new Event('aghsan:native-close', {cancelable: true});
@@ -22,8 +46,10 @@
     event.preventDefault();
     try {
       const blob = await (await fetch(link.href)).blob();
-      if (!NativeFiles.begin(token, link.download || 'aghsan-export', blob.type, blob.size)) throw Error('export');
+      if (blob.size > 32*1024*1024) throw Error('export');
       const bytes = new Uint8Array(await blob.arrayBuffer());
+      // No await after begin: overlapping clicks cannot interleave chunks.
+      if (!NativeFiles.begin(token, link.download || 'aghsan-export', blob.type, blob.size)) return;
       for (let offset = 0; offset < bytes.length; offset += 32768) {
         let binary = '';
         for (const byte of bytes.subarray(offset, offset + 32768)) binary += String.fromCharCode(byte);
@@ -31,6 +57,7 @@
       }
       NativeFiles.finish(token);
     } catch (error) { NativeFiles.failed(token); }
+
   }, true);
   const open = window.open;
   window.open = function(url, target) {

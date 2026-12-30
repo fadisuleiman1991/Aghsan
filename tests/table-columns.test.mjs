@@ -89,7 +89,7 @@ assert.equal(normalizeColumns({fitContent:'yes',simpleHeader:'yes'},keys).simple
 assert.equal(moveColumn(normalizeColumns({fitContent:true,simpleHeader:true},keys),'description','image',keys,false).fitContent,true);
 
 
-// Layout updates are not data changes: sizing must scan only when its input changes.
+// Layout updates are not data changes: fitting is a one-shot request.
 test("column fitting scans once per content change and reuses measured text",async()=>{
   const {default: React}=await import('react');
   const {act,create}=await import('react-test-renderer');
@@ -100,9 +100,12 @@ test("column fitting scans once per content change and reuses measured text",asy
   globalThis.ResizeObserver=class {observe(){} disconnect(){}};
   globalThis.getComputedStyle=()=>({font:'14px sans-serif'});
   const table={ownerDocument:{createElement(){canvases++; return {getContext(){return {measureText(s){measured++;return {width:s.length*8}}}}}}},querySelectorAll(){return []},querySelector(){return null}};
-  const columns={ordered:['name'],pinned:[],widths:{},setWidths(){},fitContent:true};
+  let fitRequest;
   const scan=text=>measure=>{scans++;return {name:measure(text)+measure(text)+40}};
   function Probe({measure}) {
+    const [state,setState]=React.useState({widths:{},fitContent:true});
+    fitRequest=()=>setState(previous=>({...previous,fitContent:true}));
+    const columns={ordered:['name'],pinned:[],...state,setWidths:widths=>setState({widths,fitContent:false})};
     layout=useTableColumnLayout(columns,'table','example',true,measure);
     return React.createElement('table',{ref:layout.tableRef});
   }
@@ -116,6 +119,11 @@ test("column fitting scans once per content change and reuses measured text",asy
     assert.equal(scans,1,'resize preview does not rescan all content');
     await act(async()=>layout.previewWidth('name',undefined));
     await act(async()=>ui.update(React.createElement(Probe,{measure:scan('longer example')})));
+    assert.equal(scans,1); assert.equal(layout.renderedWidth('name'),200);
+    await act(async()=>layout.adjustWidth('name',150));
+    assert.equal(layout.renderedWidth('name'),150);
+    assert.equal(scans,1);
+    await act(async()=>fitRequest());
     assert.equal(scans,2); assert.equal(measured,2); assert.equal(canvases,1);
     assert.equal(layout.renderedWidth('name'),264);
   } finally {
@@ -123,4 +131,16 @@ test("column fitting scans once per content change and reuses measured text",asy
     globalThis.ResizeObserver=previousObserver;
     globalThis.getComputedStyle=previousStyle;
   }
+});
+
+test("mobile table pinch zoom is bounded and does not change logical column widths", async()=>{
+  const {tablePinchScale,tablePresentationScale}=await import("../src/features/tree-editor/hooks/useTablePinchZoom.ts");
+  assert.equal(tablePinchScale(1,100,150),1);
+  assert.equal(tablePinchScale(1,100,50),.5);
+  assert.equal(tablePinchScale(.1,12,120),1);
+  assert.equal(tablePinchScale(1,100,500),1);
+  assert.equal(tablePinchScale(1,100,1),.1);
+  assert.equal(tablePinchScale(1,0,500),1);
+  assert.equal(tablePresentationScale({dataset:{tableZoom:"1.5"}}),1.5);
+  assert.equal(tablePresentationScale(null),1);
 });

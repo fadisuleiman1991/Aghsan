@@ -1,4 +1,5 @@
-import type { Tree } from "../../domain/trees/model";
+import { isMetaTree } from "../../domain/meta/meta-tree";
+import type { Node, Tree } from "../../domain/trees/model";
 export type Draft = {
   key: string;
   owner: string;
@@ -32,6 +33,33 @@ async function transact<T>(
     db.close();
   }
 }
+/** Collaboration rows and grants are server-derived, not draftable edits.
+ * Avoid persisting inbound titles/owners/counts in device recovery drafts. */
+function recoveryTree(tree: Tree): Tree {
+  if (!isMetaTree(tree)) return tree;
+  return { ...tree, nodes: tree.nodes.filter(node=>!node.id.startsWith("shared:"))
+    .map(node=>{const {metaPermissionGiven,metaPermissionReceived,...own}=node;return own;}) };
+}
+
+/** A local library draft contains owned staged rows only. A changed inbound
+ * grant is not part of the own-library fingerprint, so the current authorized
+ * server projection must replace all historical inbound/permission metadata. */
+export function restoreLibraryDraftRows(fresh: Tree, staged: readonly Node[]): Node[] {
+  const originals=new Map(fresh.nodes.filter(node=>!node.id.startsWith("shared:")).map(node=>[node.id,node]));
+  const owned=staged.filter(node=>!node.id.startsWith("shared:")).map(node=>{
+    const current=originals.get(node.id);
+    const source=current??(node.metaSource?originals.get(node.metaSource):undefined);
+    let metaSummary=source?.metaSummary;
+    if(!current&&metaSummary){
+      const {metaTreeId,metaUpdated,metaVersion,metaOwnerName,...summary}=metaSummary;
+      metaSummary=summary;
+    }
+    return {...node,metaPermissionGiven:current?.metaPermissionGiven,metaPermissionReceived:undefined,
+      metaNodeCount:node.kind==="item"?(source?source.metaNodeCount:0):undefined,
+      metaSummary:node.kind==="item"?metaSummary:undefined};
+  });
+  return [...owned,...fresh.nodes.filter(node=>node.id.startsWith("shared:"))];
+}
 export const draftKey = (owner: string, treeId: string) => owner + ":" + treeId;
 export const saveDraft = (owner: string, tree: Tree) =>
   transact("readwrite", (s) =>
@@ -41,7 +69,7 @@ export const saveDraft = (owner: string, tree: Tree) =>
       treeId: tree.id,
       updated: Date.now(),
       baseVersion: tree.version,
-      tree,
+      tree: recoveryTree(tree),
     } satisfies Draft),
   );
 export const removeDraft = (owner: string, treeId: string) =>
@@ -49,6 +77,7 @@ export const removeDraft = (owner: string, treeId: string) =>
 export async function listDrafts(owner: string) {
   return (await transact<Draft[]>("readonly", (s) => s.getAll()))
     .filter((d) => d.owner === owner)
+    .map(d=>isMetaTree(d.tree)?{...d,tree:recoveryTree(d.tree)}:d)
     .sort((a, b) => b.updated - a.updated);
 }
 

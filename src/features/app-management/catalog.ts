@@ -43,7 +43,8 @@ export const commandNames: Record<EditableCommand | "copy" | "cut" | "paste", st
 export const headerControlNames: Record<HeaderControl, string> = {
   language: m.languageSettings,
   theme: m.interfaceTheme,
-  help: m.userGuide,
+  help: m.generalInformation,
+  promo: m.aboutVideos,
   home: m.home,
 };
 export const viewTabNames: Record<ViewTab, string> = {

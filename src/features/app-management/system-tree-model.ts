@@ -1,4 +1,4 @@
-import { catalog } from "../../shared/i18n/translations";
+import { catalog, messages } from "../../shared/i18n/translations";
 import type { Tree } from "../../domain/trees/model";
 import { arrangeOperationNodes, normalizeOperationPositions } from "./operation-layout";
 import type { ManagementConfig, ToolbarSize } from "../../shared/preferences/management-config";
@@ -15,6 +15,8 @@ import { addInterfaceConditions } from "./interface-conditions";
 import { buildInterfaceTree } from "./system-interface-tree";
 import { buildOperationsTree } from "./system-operations-tree";
 import { buildTestTree } from "./system-test-tree";
+import { projectPermissionAssetTree } from "../collaboration/permission-asset-tree";
+import { projectAdminUsersTree } from "./system-users-tree";
 import { buildCodeTree } from "./system-code-tree";
 
 export { knownSystemCodePath } from "./system-code-catalog";
@@ -30,6 +32,9 @@ export function makeSystemTree(
   layoutSize: ToolbarSize = "desktop",
   displayLanguage?: string,
 ) {
+  if ((kind === "code" || kind === "users") && !canReadSource) throw Error(messages.administratorsOnly);
+  if(kind==="users") return projectAdminUsersTree([],t,displayLanguage??"ar");
+  if(kind==="permissions") return projectPermissionAssetTree({folders:[],groups:[]},[],t);
   const builder = createSystemTreeBuilder(
     kind,
     t,
@@ -43,7 +48,25 @@ export function makeSystemTree(
   else if (kind === "operations") buildOperationsTree(builder);
   else if (kind === "tests") buildTestTree(builder, t, displayLanguage);
   else buildCodeTree(builder, t);
-  const { nodes, entries, propertyDefinitions, sourceReview } = builder.finish();
+  const { nodes: allNodes, entries, propertyDefinitions, sourceReview } = builder.finish();
+  // Interface documentation also contains shortcuts to the restricted workspace.
+  // Remove those occurrences from non-admin projections, including their descendants.
+  const hidden = new Set<string>();
+  if (kind === "interface" && !canReadSource) {
+    for (const id of ["system-picker-code", "menu-tools-system-code", "sidebar-origin-code", "type-origin-schema-code", "system-picker-users", "menu-tools-system-users", "sidebar-origin-users", "type-origin-schema-users"]) hidden.add(id);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const node of allNodes) {
+        if (!hidden.has(node.id) && ((node.parentId && hidden.has(node.parentId)) || (node.shortcutTo && hidden.has(node.shortcutTo)))) {
+          hidden.add(node.id);
+          changed = true;
+        }
+      }
+    }
+    for (const id of hidden) entries.delete(id);
+  }
+  const nodes = allNodes.filter(node => !hidden.has(node.id));
   const tree: Tree = {
     id: "system-" + kind,
     owner: systemTreeOwner,

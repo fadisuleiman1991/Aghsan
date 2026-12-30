@@ -1,3 +1,4 @@
+import {canonicalListName} from "./unique-list-name";
 import { messages } from "../../shared/i18n/translations";
 import { children, descendants, flatten, nodeIndex, validateNodes, type Node } from "./model";
 
@@ -23,9 +24,11 @@ export function toggleNodeSelection(
   previous: ReadonlySet<string>,
   id: string,
   includeBranch: boolean,
+  eligible?: ReadonlySet<string>,
 ) {
-  const next = new Set(previous);
-  const branch = includeBranch ? descendants(nodes, id) : new Set([id]);
+  const next=new Set([...previous].filter(key=>!eligible||eligible.has(key)));
+  if(eligible&&!eligible.has(id))return next;
+  const branch = new Set([...(includeBranch ? descendants(nodes, id) : new Set([id]))].filter(key=>!eligible||eligible.has(key)));
   const all = [...branch].every((key) => previous.has(key));
   if (!previous.has(id)) branch.forEach((key) => next.add(key));
   else if (branch.size > 1 && all) {
@@ -44,25 +47,37 @@ export function nodeActionTargets(nodes: Node[], selected: ReadonlySet<string>, 
   );
 }
 
+/** Resolve a dragged selection only once, then reuse the same relocation plan
+ * for hover previews and the eventual drop. No full node array is copied until
+ * a caller actually materializes a candidate. */
+export function createSelectedBranchDropPlanner(nodes: Node[], selected: ReadonlySet<string>) {
+  const roots = selectedBranchRoots(nodes, selected);
+  const moved = new Set(roots.map((node) => node.id));
+  const carried = new Set<string>();
+  for (const root of roots) for (const id of descendants(nodes, root.id)) carried.add(id);
+  return {
+    roots,
+    plan(target: Node | null, zone: "before" | "inside" | "after") {
+      if (target && carried.has(target.id)) throw Error(messages.aNodeCannotBeMovedIntoItself);
+      const parent = zone === "inside" ? (target?.id ?? null) : (target?.parentId ?? null);
+      const siblings = children(nodes, parent).filter((node) => !moved.has(node.id));
+      const before = !target || zone === "inside"
+        ? undefined
+        : zone === "before"
+          ? target.id
+          : siblings[siblings.findIndex((node) => node.id === target.id) + 1]?.id;
+      return planSelectedRelocation(nodes, roots, moved, carried, parent, before);
+    },
+  };
+}
+
 export function dropSelectedBranches(
   nodes: Node[],
   selected: ReadonlySet<string>,
   target: Node | null,
   zone: "before" | "inside" | "after",
 ) {
-  const roots = selectedBranchRoots(nodes, selected);
-  const moved = new Set(roots.map((node) => node.id));
-  if (target && roots.some((node) => descendants(nodes, node.id).has(target.id)))
-    throw Error(messages.aNodeCannotBeMovedIntoItself);
-  const parent = zone === "inside" ? (target?.id ?? null) : (target?.parentId ?? null);
-  const siblings = children(nodes, parent).filter((node) => !moved.has(node.id));
-  const before =
-    !target || zone === "inside"
-      ? undefined
-      : zone === "before"
-        ? target.id
-        : siblings[siblings.findIndex((node) => node.id === target.id) + 1]?.id;
-  return relocateSelectedBranches(nodes, selected, parent, before);
+  return createSelectedBranchDropPlanner(nodes, selected).plan(target, zone).apply();
 }
 
 export function selectedBranchNodes(nodes: Node[], roots: readonly Node[]) {
@@ -80,6 +95,51 @@ function resetSiblingOrders(nodes: Node[], groups: Map<string | null, Node[]>) {
   );
 }
 
+function planSelectedRelocation(
+  nodes: Node[],
+  roots: Node[],
+  moved: ReadonlySet<string>,
+  carried: ReadonlySet<string>,
+  parent: string | null,
+  before?: string,
+) {
+  const index = nodeIndex(nodes);
+  const noChange = { parent, siblings: children(nodes, parent), changed: false, apply: (_validate?: (nodes: Node[]) => Node[]) => nodes };
+  if (!roots.length) return noChange;
+  if (parent && !index.byId.has(parent)) throw Error(messages.parentNotFound);
+  if (parent && carried.has(parent)) throw Error(messages.aNodeCannotBeMovedIntoItself);
+  const current = children(nodes, parent);
+  const dest = current.filter((node) => !moved.has(node.id));
+  const position =
+    before === undefined ? dest.length : dest.findIndex((node) => node.id === before);
+  if (position < 0) throw Error(messages.invalidDropPosition);
+  const manual = current.some((node) => node.preserveSiblingOrder);
+  const proposed = [...dest.slice(0, position), ...roots, ...dest.slice(position)];
+  if (!manual) proposed.sort((a, b) => Number(a.kind === "item") - Number(b.kind === "item"));
+  if (roots.every((node) => node.parentId === parent) &&
+    current.every((node, i) => node.id === proposed[i].id)) return noChange;
+  return {
+    parent,
+    siblings: proposed,
+    changed: true,
+    // Source sibling groups and full validation are only necessary on commit.
+    apply(validate: (nodes: Node[]) => Node[] = validateNodes) {
+      const groups = new Map<string | null, Node[]>();
+      for (const id of new Set(roots.map((node) => node.parentId).concat(parent))) {
+        groups.set(id, id === parent ? proposed : children(nodes, id).filter((node) => !moved.has(node.id)));
+      }
+      return validate(
+        resetSiblingOrders(
+          nodes.map((node) => (moved.has(node.id)
+            ? { ...node, parentId: parent, preserveSiblingOrder: manual ? true : undefined }
+            : node)),
+          groups,
+        ),
+      );
+    },
+  };
+}
+
 export function relocateSelectedBranches(
   nodes: Node[],
   selected: ReadonlySet<string>,
@@ -89,37 +149,9 @@ export function relocateSelectedBranches(
 ) {
   const roots = selectedBranchRoots(nodes, selected);
   const moved = new Set(roots.map((node) => node.id));
-  const index = nodeIndex(nodes);
-  if (!roots.length) return nodes;
-  if (parent && !index.byId.has(parent)) throw Error(messages.parentNotFound);
-  if (parent && roots.some((node) => descendants(nodes, node.id).has(parent)))
-    throw Error(messages.aNodeCannotBeMovedIntoItself);
-  const groups = new Map<string | null, Node[]>();
-  for (const id of new Set(roots.map((node) => node.parentId).concat(parent))) {
-    groups.set(
-      id,
-      children(nodes, id).filter((node) => !moved.has(node.id)),
-    );
-  }
-  const dest = groups.get(parent)!;
-  const position =
-    before === undefined ? dest.length : dest.findIndex((node) => node.id === before);
-  if (position < 0) throw Error(messages.invalidDropPosition);
-  const current = children(nodes, parent);
-  const manual = current.some((node) => node.preserveSiblingOrder);
-  const proposed = [...dest.slice(0, position), ...roots, ...dest.slice(position)];
-  if (!manual) proposed.sort((a, b) => Number(a.kind === "item") - Number(b.kind === "item"));
-  if (roots.every((node) => node.parentId === parent) &&
-    current.every((node, i) => node.id === proposed[i].id)) return nodes;
-  groups.set(parent, proposed);
-  return validate(
-    resetSiblingOrders(
-      nodes.map((node) => (moved.has(node.id)
-        ? { ...node, parentId: parent, preserveSiblingOrder: manual ? true : undefined }
-        : node)),
-      groups,
-    ),
-  );
+  const carried = new Set<string>();
+  for (const root of roots) for (const id of descendants(nodes, root.id)) carried.add(id);
+  return planSelectedRelocation(nodes, roots, moved, carried, parent, before).apply(validate);
 }
 
 export function moveSelectedBlock(
@@ -233,6 +265,26 @@ export function cloneSelectedBranches(
     ...(meta ? { metaVisibility: "private", metaPending: false } : {}),
     parentId: rootIds.has(node.id) ? parentOf(node) : idMap.get(node.parentId!)!,
   }));
+  if(!meta){
+    const used=new Map<string|null,Set<string>>();
+    const names=(parent:string|null)=>{
+      let group=used.get(parent);
+      if(!group){group=new Set();used.set(parent,group);}
+      return group;
+    };
+    for(const n of destination)if(!n.shortcutTo)names(n.parentId).add(canonicalListName(n.name));
+    for(const n of copies)if(!n.shortcutTo){
+      const group=names(n.parentId);
+      const original=n.name.trim();
+      let next=original;
+      for(let index=2;group.has(canonicalListName(next));index++){
+        const suffix=" ("+index+")";
+        next=original.slice(0,200-suffix.length)+suffix;
+      }
+      if(next!==n.name){n.name=next;n.temporaryLevel=undefined;}
+      group.add(canonicalListName(next));
+    }
+  }
   const copiedRoots = new Map(
     copies
       .filter((node) => rootByCopyId.has(node.id))

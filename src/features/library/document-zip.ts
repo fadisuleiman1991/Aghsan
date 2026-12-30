@@ -151,5 +151,6 @@ export function documentZipLayout(files: Record<string, Uint8Array>, localizedRo
     documents,
     generated: marked,
     skipped: keys.some((path) => !accepted.includes(path) && !path.includes("/.aghsan/")),
+    skippedPaths: keys.filter(path=>!accepted.includes(path)&&!path.includes("/.aghsan/")),
   };
 }

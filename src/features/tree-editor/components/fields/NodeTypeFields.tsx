@@ -1,4 +1,5 @@
 "use client";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import { useId } from "react";
 import { Trash2 } from "lucide-react";
@@ -44,9 +45,8 @@ export default function NodeTypeFields({
     if (draft.kind !== "item") return null;
     const stages = orderedTaskStages(tree?.taskStages);
     return (
-      <label>
-        {$tr(messages.taskStatusLabel)}
-        <FieldMenu
+      <CompactField label={$tr(messages.taskStatusLabel)}>
+              <FieldMenu
           value={currentTaskStage(draft, stages).id}
           onValueChange={(id) => {
             const stage = stages.find((candidate) => candidate.id === id);
@@ -59,7 +59,7 @@ export default function NodeTypeFields({
             </option>
           ))}
         </FieldMenu>
-      </label>
+      </CompactField>
     );
   }
   if (activeType?.semantics !== "quiz") return null;
@@ -67,9 +67,8 @@ export default function NodeTypeFields({
     return (
       <fieldset className="quiz-editor">
         <legend>{$tr(messages.quizType)}</legend>
-        <label>
-          {$tr(messages.quizPassMinimum)}
-          <input
+        <CompactField label={$tr(messages.quizPassMinimum)}>
+              <input
             type="number"
             min={0}
             max={maxQuizPassMinimum}
@@ -81,7 +80,7 @@ export default function NodeTypeFields({
             }}
           />
           <small className="action-hint">{$tr(messages.quizPassMinimumHint)}</small>
-        </label>
+        </CompactField>
       </fieldset>
     );
   const q = draft.quiz ?? emptyQuiz;
@@ -94,9 +93,8 @@ export default function NodeTypeFields({
     <fieldset className="quiz-editor">
       <legend>{$tr(messages.quizType)}</legend>
       <div className="form-grid">
-        <label>
-          {$tr(messages.quizPoints)}
-          <input
+        <CompactField label={$tr(messages.quizPoints)}>
+              <input
             type="number"
             min={0}
             max={100000}
@@ -104,10 +102,9 @@ export default function NodeTypeFields({
             value={q.points}
             onChange={(event) => update({ points: Number(event.target.value) })}
           />
-        </label>
-        <label>
-          {$tr(messages.quizKind)}
-          <FieldMenu
+        </CompactField>
+        <CompactField label={$tr(messages.quizKind)}>
+              <FieldMenu
             value={q.kind}
             onValueChange={(fieldValue) => {
               const kind = fieldValue as Quiz["kind"];
@@ -124,7 +121,7 @@ export default function NodeTypeFields({
               </option>
             ))}
           </FieldMenu>
-        </label>
+        </CompactField>
       </div>
       <label>
         {$tr(messages.quizPrompt)}
@@ -209,15 +206,14 @@ export default function NodeTypeFields({
           </button>
         </fieldset>
       ) : (
-        <label>
-          {$tr(messages.quizCorrect)}
-          <input
+        <CompactField label={$tr(messages.quizCorrect)}>
+              <input
             dir={direction}
             value={q.correct}
             maxLength={maxAnswerLength}
             onChange={(event) => update({ correct: event.target.value })}
           />
-        </label>
+        </CompactField>
       )}
       <label>
         {$tr(messages.quizCorrectExplanation)}

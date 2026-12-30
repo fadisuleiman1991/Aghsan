@@ -1,9 +1,15 @@
 "use client";
-import FieldMenu from "../../../../shared/ui/FieldMenu";
+import LinkPropertyInput from "../fields/LinkPropertyInput";
+import DatePropertyInput from "../../../../shared/ui/DatePropertyInput";
+import FilePropertyInput from "../fields/FilePropertyInput";
+import ChoiceTextInput from "../../../../shared/ui/ChoiceTextInput";
+import { usePreferences } from "../../../preferences/preferences";
+import { findTranslation } from "../../../../domain/trees/manual-data-translations";
 import type { PropertyDefinition } from "../../../../domain/properties/tree-properties";
 import { messages } from "../../../../shared/i18n/translations";
 import { useWorkspace } from "../../../../workspace/context";
 import BulkField from "./BulkField";
+import {MultiplePropertyInput} from "../fields/TypedPropertyInput";
 
 export default function BulkPropertyFields({
   definitions,
@@ -14,13 +20,14 @@ export default function BulkPropertyFields({
   ancestorLocked = false,
 }: {
   definitions: PropertyDefinition[];
-  values: ReadonlyMap<string, string>;
-  set: (id: string, value?: string) => void;
+  values: ReadonlyMap<string, string|string[]>;
+  set: (id: string, value?: string|string[]) => void;
   disabledSums: boolean;
   prefix?: string;
   ancestorLocked?: boolean;
 }) {
   const { $tr } = useWorkspace();
+  const { activeLanguage } = usePreferences();
   return (
     <>
       {definitions.map((def) => {
@@ -33,27 +40,19 @@ export default function BulkPropertyFields({
               label={label}
               enabled={value !== undefined}
               locked={locked || (def.defaultMode === "childrenSum" && disabledSums)}
-              onToggle={() => set(def.id, value === undefined ? "" : undefined)}
+              onToggle={() => set(def.id, value === undefined ? (def.multiple?[]:"") : undefined)}
             >
-              {def.type === "select" ? (
-                <FieldMenu
-                  aria-label={label}
-                  value={value ?? ""}
-                  onValueChange={(fieldValue) => set(def.id, fieldValue)}
-                >
-                  <option value="">{$tr(messages.noValue)}</option>
-                  {def.options.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </FieldMenu>
+              {def.multiple ? <MultiplePropertyInput definition={def} label={label} values={Array.isArray(value)?value:typeof value==="string"&&value?[value]:[]} disabled={locked} onChange={values=>set(def.id,values)}/> : def.type === "date" ? <DatePropertyInput label={label} value={typeof value==="string"?value:""} disabled={locked} t={$tr} onValueChange={v=>set(def.id,v)}/> : def.type === "link" ? <LinkPropertyInput label={label} value={typeof value==="string"?value:""} disabled={locked} onChange={v=>set(def.id,v)}/> : def.type === "file" ? <FilePropertyInput label={label} value={typeof value==="string"?value:""} disabled={locked} t={$tr} onValueChange={v=>set(def.id,v)}/> : (def.type === "select" || def.type === "selectText") ? (
+                <ChoiceTextInput aria-label={label} value={typeof value==="string"?value:""} options={def.options}
+                  allowFreeText={def.type === "selectText"}
+                  optionLabels={Object.fromEntries(def.options.map(v=>[v,findTranslation(def.dataTranslations,v,activeLanguage)||v]))}
+                  onValueChange={value=>set(def.id,value)}/>
               ) : def.type === "multiline" ? (
                 <textarea
                   aria-label={label}
                   rows={3}
                   maxLength={10000}
-                  value={value ?? ""}
+                  value={typeof value==="string"?value:""}
                   onChange={(e) => set(def.id, e.target.value)}
                 />
               ) : (
@@ -61,7 +60,7 @@ export default function BulkPropertyFields({
                   aria-label={label}
                   type={def.type === "number" ? "number" : "text"}
                   step={def.type === "number" ? "any" : undefined}
-                  value={value ?? ""}
+                  value={typeof value==="string"?value:""}
                   maxLength={10000}
                   onChange={(e) => set(def.id, e.target.value)}
                 />

@@ -82,8 +82,18 @@ function desktopSurface(code=source(menuPath)) {
   return surface;
 }
 const nested = {
+  "view/desktopViewFormat/formatGridView/frontFace":["cardFormatStyle","cardFormatVisibility","cardFormatOrder"],
+  "view/desktopViewFormat/formatGridView/backFace":["cardFormatStyle","cardFormatVisibility","cardFormatOrder"],
+  "view/desktopViewFormat/formatSlideView/frontFace":["cardFormatStyle","cardFormatVisibility","cardFormatOrder"],
+  "view/desktopViewFormat/formatSlideView/backFace":["cardFormatStyle","cardFormatVisibility","cardFormatOrder"],
+
+  "view/desktopViewFormat":["formatOutlineView","formatTableView","formatGridView","formatSlideView"],
+  "view/desktopViewFormat/formatTableView":["tableColumnFormatOptions","tableColumnVisibilityOptions","tableColumnOrderOptions","tableColumnFilterSortOptions","propertyOperationsTable"],
+  "view/desktopViewFormat/formatGridView":["formatGeneralSettings","frontFace","backFace"],
+  "view/desktopViewFormat/formatSlideView":["formatGeneralSettings","frontFace","backFace"],
   "file/desktopOpen":["browseTrees","dynamic:libraryName(entry, activeLanguage)","noRecentTrees"],
   "file/export":["dynamic:label"],
+  "file/folderOperations":["dynamic:folderPath(app.folders,folder.id,activeLanguage)"],
   "file/import":["importAsANewTree","desktopImportIntoTree"],
   "view/dataTranslationReview":["dynamic:name","dataTranslationReviewReport","dataTranslationReviewOff"],
   "view/nodeShortcutDisplay":["dynamic:shortcutModeLabels[mode]"],
@@ -126,22 +136,27 @@ test("desktop menu operations match interface tree locations in both directions"
   const {systemTreeOptions}=await import("../src/features/app-management/system-tree-options.ts");
   const {tree}=make("interface");
   checkDesktop(desktopSurface(),tree.nodes);
+  assert.equal(tree.nodes.find(n=>n.id==="operation-type-delete")?.parentId,"dialog-tree-ops");
+  assert(!tree.nodes.some(n=>n.id==="tree-actions-type-delete"),"no duplicate delete operation");
+  assert(!tree.nodes.some(n=>n.parentId==="dialog-tree-types"&&n.name===m.deleteTreeType),"no direct delete in type management");
   const picker=parse("src/features/app-management/SystemTreePicker.tsx");
   let rendersOptions=false;
   function scan(n){
-    if(ts.isCallExpression(n)&&n.expression.getText()==="systemTreeOptions.map")rendersOptions=true;
+    if(ts.isCallExpression(n)&&n.expression.getText()==="group.items.map")rendersOptions=true;
     ts.forEachChild(n,scan);
   }
   scan(picker);assert.ok(rendersOptions,"Picker no longer renders registered options");
-  const canonical=tree.nodes.filter(n=>n.parentId==="dialog-system-trees");
-  const aliases=tree.nodes.filter(n=>n.parentId==="menu-tools-system-trees");
+  const canonical=tree.nodes.filter(n=>n.parentId?.startsWith("system-picker-section-"));
+  const aliases=tree.nodes.filter(n=>n.parentId?.startsWith("menu-tools-system-section-"));
   assert.deepEqual(sorted(canonical.map(n=>n.id)),sorted(systemTreeOptions.map(o=>"system-picker-"+o.id)));
   assert.deepEqual(sorted(aliases.map(n=>n.shortcutTo)),sorted(canonical.map(n=>n.id)));
-  for(const {id,label} of systemTreeOptions){
+  for(const {id,label,section} of systemTreeOptions){
     assert.equal(canonical.find(n=>n.id==="system-picker-"+id)?.name,label);
     assert.equal(aliases.find(n=>n.id==="menu-tools-system-"+id)?.name,label);
     const sidebarAlias=tree.nodes.find(n=>n.id==="sidebar-origin-"+id);
-    assert.equal(sidebarAlias?.parentId,"sidebar-origin-trees");
+    assert.equal(sidebarAlias?.parentId,"sidebar-origin-section-"+section);
+    assert.equal(canonical.find(n=>n.id==="system-picker-"+id)?.parentId,"system-picker-section-"+section);
+    assert.equal(aliases.find(n=>n.id==="menu-tools-system-"+id)?.parentId,"menu-tools-system-section-"+section);
     assert.equal(sidebarAlias?.shortcutTo,"system-picker-"+id);
     assert.equal(sidebarAlias?.name,label);
   }
@@ -199,7 +214,7 @@ function actionButtonKeys(root) {
 function checkButtons(keys,nodes,parent,equivalent,only) {
   const actual=sorted(keys.map(k=>m[equivalent[k]??k]));
   assert.ok(actual.every(Boolean),"Unknown operation label");
-  const documented=nodes.filter(n=>n.parentId===parent&&(!only||n.id.startsWith(only)));
+  const documented=nodes.filter(n=>n.parentId===parent&&(!only||only.test(n.id)));
   assert.deepEqual(actual,sorted(documented.map(n=>n.name)),"Missing/invented operation in "+parent);
 }
 test("fullscreen action popover matches the corresponding shortcut branch",()=>{
@@ -214,10 +229,14 @@ test("fullscreen action popover matches the corresponding shortcut branch",()=>{
 });
 test("tree actions dialog matches actual action buttons including conditional permissions",()=>{
   const file=parse("src/features/tree-editor/components/tree-settings/TreeOpsDialog.tsx");
-  checkButtons(actionButtonKeys(file),make("interface").tree.nodes,"dialog-tree-ops",{
+  const keys=actionButtonKeys(file);
+  // The canonical labeled ShareTreeButton is itself the visible action.
+  function scan(n){if(ts.isJsxSelfClosingElement(n)&&n.tagName.getText()==="ShareTreeButton"&&prop(n,"tree")?.getText()==="tree")keys.push("shareTree");ts.forEachChild(n,scan);}
+  scan(file);
+  checkButtons(keys,make("interface").tree.nodes,"dialog-tree-ops",{
     libraryUnarchiveItem:"libraryArchiveItem",publishPublicly:"requestPublication",
     makePrivate:"requestPublication",awaitingAdministratorApproval:"requestPublication",
-  },"tree-actions-");
+  },/^(?:tree-actions-|operation-type-delete$)/);
 });
 test("library metadata columns use projected model fields and their tree-type group",async()=>{
   const {presentationMetadataColumns}=await import("../src/domain/trees/presentation-columns.ts");
@@ -225,7 +244,8 @@ test("library metadata columns use projected model fields and their tree-type gr
   const ctx={meta:true,showShortcutOriginal:false,relationLabels:new Map(),typeIds:[],typeNames:new Map(),translate:s=>s,originalName:()=>""};
   const api= presentationMetadataColumns(ctx);
   const fields = api.afterKindKeys.filter(key=>key.startsWith("meta"));
-  const expected=["metaVisibility","metaType","metaArchived","metaPermissionGiven","metaPermissionReceived"];
+  const {librarySummaryKeys,librarySummaryType}=await import("../src/domain/meta/library-tree-metadata.ts");
+  const expected=["metaNodeCount","metaVisibility","metaType","metaArchived","metaPermissionGiven","metaPermissionReceived",...librarySummaryKeys];
   assert.deepEqual(sorted(fields),sorted(expected));
   const model = parse("src/domain/trees/model.ts");
   const declared = new Set();
@@ -242,9 +262,10 @@ test("library metadata columns use projected model fields and their tree-type gr
   }
   projection.forEach(collect);
   for(const key of fields){
-    assert.equal(tableColumnGroup(key),"treeType",key);
-    assert.ok(declared.has(key),"Column absent in Node model: "+key);
-    assert.ok(produced.has(key),"Column absent in server projection: "+key);
+    const summary=librarySummaryKeys.includes(key);
+    assert.equal(tableColumnGroup(key),summary && (librarySummaryType(key)!=="number"||key==="metaVersion")?"metadata":"treeType",key);
+    assert.ok(declared.has(summary?"metaSummary":key),"Column absent in Node model: "+key);
+    assert.ok(produced.has(summary?"metaSummary":key),"Column absent in server projection: "+key);
     assert.ok(api.byKey.has(key),"Column without value renderer: "+key);
   }
   assert.ok(presentationMetadataColumns({...ctx,meta:false}).afterKindKeys.every(key=>!key.startsWith("meta")));
@@ -295,7 +316,7 @@ test("interface semantic representations keep dialogs beneath operations and ver
     assert.deepEqual(tree.nodeLevels.map(l=>l.id),expected);
     assert.deepEqual(tree.nodes.filter(n=>n.parentId==="system-app").map(n=>n.id),["interface-header","interface-sidebar","interface-workspace"]);
     validateNodes(tree.nodes.map(n=>({...n,image:""}))); // System source refs are virtual, not user uploads.
-    for(const id of ["dialog-results","dialog-tree-creation-info","dialog-import-info","dialog-export-info","dialog-full-details","dialog-interface-mode","dialog-system-trees"]){
+    for(const id of ["dialog-results","dialog-tree-creation-info","dialog-import-info","dialog-export-info","dialog-account-settings-info","dialog-community-info","dialog-full-details","dialog-interface-mode","dialog-system-trees"]){
       const node=byId.get(id);
       assert.ok(node,id);assert.notEqual(node.description,t(m.systemDescriptionAdvanced),"Unrelated library description: "+id);
     }

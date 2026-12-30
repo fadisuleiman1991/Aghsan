@@ -12,22 +12,28 @@ import CanvasActions from "../../features/tree-editor/components/toolbar/CanvasA
 import FavoriteNodes from "../../features/tree-editor/components/toolbar/FavoriteNodes";
 import SavedViews from "../../features/tree-editor/components/toolbar/SavedViews";
 import SearchControl from "../../features/tree-editor/components/toolbar/SearchControl";
-import TreeActions from "../../features/tree-editor/components/toolbar/TreeActions";
+import TreeActions, { TreeOperationsControl } from "../../features/tree-editor/components/toolbar/TreeActions";
 import { WorkspaceTranslationAuditButton } from "./WorkspaceTranslationAudit";
 import TreeProgress from "../../features/tree-editor/components/toolbar/TreeProgress";
 
 export default function WorkspaceToolbar({
   desktop = false,
   fullscreenControl,
+  wideFullscreen = false,
+  leadingControl,
   readOnlySystem = false,
   layoutOptions,
+  layoutOperations,
 }: {
   desktop?: boolean;
   fullscreenControl?: ReactNode;
+  wideFullscreen?: boolean;
+  leadingControl?: ReactNode;
   readOnlySystem?: boolean;
   layoutOptions?: ReactNode;
+  layoutOperations?: ReactNode;
 }) {
-  const { tree, owned, layoutHistory, canToggleNodeShortcuts, openPropertyTree } = useWorkspace();
+  const { tree, owned, selectionOnly, layoutHistory, canToggleNodeShortcuts, openPropertyTree } = useWorkspace();
   const { shows } = useInterfaceProfile();
   const { config } = useManagementConfig();
   const size = desktop ? "desktop" : "compact";
@@ -47,6 +53,8 @@ export default function WorkspaceToolbar({
   const utilityControls = { favorites, savedViews, translation, results: progress };
   const shortcutIds = placedUtilities(config, size, "primary", true).filter(shows);
   const secondaryIds = placedUtilities(config, size, "secondary", true).filter(shows);
+  const desktopFullscreenLayout = desktop && !!fullscreenControl;
+  const treeOps = !readOnlySystem && !layoutHistory ? <TreeOperationsControl iconOnly /> : layoutOperations;
   const shortcuts = (
     <div className="workspace-view-shortcuts" data-focus-group="view-actions">
       {shortcutIds.map((id) => (
@@ -57,7 +65,7 @@ export default function WorkspaceToolbar({
           <ShortcutVisibilityControl />
         </span>
       )}
-      {fullscreenControl}
+      {(!desktopFullscreenLayout || !wideFullscreen) && fullscreenControl}
     </div>
   );
 
@@ -81,7 +89,7 @@ export default function WorkspaceToolbar({
     selection:
       desktop && (owned || hasViewControls) ? (
         <div className="workspace-context-row" data-focus-group="view-actions">
-          {owned && (
+          {(owned||selectionOnly) && (
             <div className="workspace-selection-tools">
               <CanvasActions labeled part="selection" />
             </div>
@@ -104,8 +112,8 @@ export default function WorkspaceToolbar({
       <div className="workspace-actions-row">
         {!desktop && <SearchControl />}
         {!desktop && secondaryShortcuts}
-        {(!readOnlySystem || layoutHistory || typeof openPropertyTree === "function") && (
-          <TreeActions labeled={desktop} layoutOptions={layoutOptions} readOnlySystem={readOnlySystem} />
+        {(!readOnlySystem || layoutHistory || layoutOptions || layoutOperations || desktopFullscreenLayout || typeof openPropertyTree === "function") && (
+          <TreeActions labeled={desktop} layoutOptions={layoutOptions || (!desktopFullscreenLayout && layoutOperations) ? <>{layoutOptions}{!desktopFullscreenLayout && layoutOperations}</> : undefined} readOnlySystem={readOnlySystem} operationsOverride={desktopFullscreenLayout ? treeOps ?? null : undefined} fullscreenControl={desktopFullscreenLayout && wideFullscreen ? fullscreenControl : undefined} />
         )}
       </div>
     ),
@@ -117,6 +125,7 @@ export default function WorkspaceToolbar({
       className="workspace-toolbar workspace-command-bar"
       data-custom-group-order={(desktop && !usesDefaultOrder) || undefined}
     >
+      {leadingControl}
       {(desktop ? config.groups : (["views", "edit"] as const)).map((group) => (
         <Fragment key={group}>{rows[group]}</Fragment>
       ))}

@@ -1,3 +1,4 @@
+import { populatedPropertyValues } from "./multiple-property-values";
 import { messages } from "../../shared/i18n/translations";
 import type { Node, Property } from "../trees/model";
 import { defaultNodeLevels, levelIdFor, type NodeLevel } from "../trees/node-levels";
@@ -62,7 +63,7 @@ export function missingRequiredProperties(
       if (!propertyApplies(def, node)) continue;
       const value = values.find((p) => p.id === def.id);
       const label = prefix ? prefix + " / " + def.name : def.name;
-      if (def.required && !value?.value.trim()) missing.push({ id: def.id, label });
+      if (def.required && !populatedPropertyValues(value).length) missing.push({ id: def.id, label });
       visit(def.children, value?.children ?? [], label);
     }
   }

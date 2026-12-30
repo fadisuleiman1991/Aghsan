@@ -1,3 +1,4 @@
+import { isUnblocked } from "./moderation-safety";
 import {
   displayProfileKey,
   normalizeDisplayProfile,
@@ -17,8 +18,10 @@ export const isCollaborationRole = (role: unknown): role is CollaborationRole =>
   role === "read" || role === "propose" || role === "edit";
 
 // Every access mutation checks the individual tree grant again in its UPDATE/INSERT.
+export const directRoleSql = (tree: string, user: string) =>
+  `(SELECT role FROM effective_tree_grants WHERE tree_id=${tree} AND user_id=${user})`;
 export const effectiveRoleSql = (tree: string, user: string) =>
-  `(SELECT role FROM tree_grants WHERE tree_id=${tree} AND user_id=${user})`;
+  `(SELECT role FROM effective_broad_tree_grants WHERE tree_id=${tree} AND user_id=${user})`;
 
 export const activeAccountSql = (
   user: string,
@@ -38,7 +41,7 @@ export async function treeAccess(tree: TreeAccessRow, u: User | null): Promise<T
       .first<{ role: CollaborationRole | null }>();
     if (isCollaborationRole(row?.role)) return row.role;
   }
-  return tree.visibility === "public" || (u?.role === "admin" && !!tree.pending) ? "read" : null;
+  return (tree.visibility === "public" && (!u||await isUnblocked(u.id,tree.owner))) || (u?.role === "admin" && !!tree.pending) ? "read" : null;
 }
 
 export type TreeCollaborator = { userId: string; name: string; role: CollaborationRole };
@@ -50,11 +53,11 @@ export function collaborationName(value: string | null | undefined): string {
   }
 }
 
-export async function readTreeCollaborators(treeId: string): Promise<TreeCollaborator[]> {
+export async function readTreeCollaborators(treeId: string, ownerView=false): Promise<TreeCollaborator[]> {
   const rows = await db()
     .prepare(
       `SELECT u.id AS userId, p.value AS profile, g.role
-    FROM tree_grants g JOIN users u ON u.id=g.user_id JOIN trees t ON t.id=g.tree_id
+    FROM ${ownerView?"effective_broad_tree_grants":"effective_tree_grants"} g JOIN users u ON u.id=g.user_id JOIN trees t ON t.id=g.tree_id
     LEFT JOIN user_preferences p ON p.owner=u.id AND p.key=?2
     WHERE g.tree_id=?1 AND u.id<>t.owner AND ${activeAccountSql("u.id")}`,
     )

@@ -47,7 +47,6 @@ export default function InterfaceProfileSettings() {
         <DialogAdvancedToggle />
         <DialogAdvanced>
           <h3 className="settings-group-label">{$tr(m.customizeInterfaceModes)}</h3>
-          <p className="action-hint">{$tr(m.interfaceModeHint)}</p>
           <div
             role="group"
             aria-label={$tr(m.customizeInterfaceModes)}
@@ -64,6 +63,7 @@ export default function InterfaceProfileSettings() {
               <label className="inline-preference-check" key={feature}>
                 <input
                   type="checkbox"
+                  data-interface-feature={feature}
                   checked={profile.shown[edit].includes(feature)}
                   onChange={(event) => {
                     const visible = event.currentTarget.checked;

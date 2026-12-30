@@ -8,6 +8,15 @@ process.env.NEXT_PUBLIC_AGHSAN_BUILD_ID ||= new Date().toISOString();
 if (!["dev", "build"].includes(command)) throw new Error("Expected dev or build.");
 const { verifyCatalog } = await import("./generate-test-tree.mjs");
 verifyCatalog();
+if (command === "build") {
+  const { updateQualityMetrics } = await import("./update-quality-metrics.mjs");
+  updateQualityMetrics();
+  const overview = spawnSync("python", [fileURLToPath(new URL("./render-feature-overview.py", import.meta.url))], {
+    stdio: "inherit",
+  });
+  if (overview.error) throw overview.error;
+  if (overview.status !== 0) process.exit(overview.status ?? 1);
+}
 await import("./generate-code-tree.mjs");
 
 if (command === "build") {

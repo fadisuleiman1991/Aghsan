@@ -1,4 +1,4 @@
-import { mockMenuDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
+import { mockMenuDocument, mockOpenPopoverDocument, menuDocument, makePromptWrapper, optionsOf } from "./helpers/ui-controls.mjs";
 import {registerHooks} from 'node:module';
 import {readFileSync,existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -176,17 +176,22 @@ const faces={front:[{key:'image',showName:false,expression:''},{key:'p:text',sho
 memory.set('tree:t:cardFaces',JSON.stringify(faces));
 const cardContext={...controller,tree:{id:'t',nodes:[clean],propertyDefinitions:schema},view:'grid',owned:false,cardFace:'image',selected:null,multiIds:new Set(),$tr:x=>x,activeType:{semantics:'content'}};
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:{...clean,image:'/image.jpg'}})))});
-assert.equal(liveRoot(instance).findAllByType('img').length,1);assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findByType('bdi').children[0],'translated\nمرحبا');assert.equal(liveRoot(instance).findAllByType('strong')[0].children[0],'Word');assert.equal(liveRoot(instance).findAllByType('h3').length,1);
+assert.equal(liveRoot(instance).findAllByType('img').length,1);assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findAllByType('bdi').at(-1).children[0],'translated\nمرحبا');assert.equal(liveRoot(instance).findAllByType('strong')[0].findByType('bdi').children[0],'Word');assert.equal(liveRoot(instance).findAllByType('h3').length,1);
 await act(async()=>instance.root.findByType('article').props.onClick());
 assert.equal(instance.root.findByType('article').props['data-card-face'],'front','clicking the card body does not flip it');
 assert.equal(instance.root.findAllByProps({className:'card-face-toggle'}).length,0,'title is not a flip control');
 await act(async()=>instance.root.findByProps({className:'card-face-indicator'}).props.onClick({stopPropagation(){}}));await finishCardFlip(instance);assert.equal(liveRoot(instance).findAllByType('img').length,0);await act(async()=>instance.unmount());
-await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor)))});
-const field=instance.root.findByProps({'data-field-key':'card-template-front'});
-await act(async()=>field.props.onChange({target:{value:'Value:\n{{p:text}}'}}));
+memory.set('tree:t:cardFaces',JSON.stringify({...faces,expressionLibrary:[{id:'value',name:'Value expression',expression:'Value:\n{{p:text}}'}]}));
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor,{section:'front',faceMode:'visibility'})))});
+assert.equal(instance.root.findAllByProps({'data-card-expression-name':''}).length,0);
+assert.equal(instance.root.findAllByProps({'data-add-card-expression':''}).length,0);
+const selectedValue=instance.root.findByProps({'data-column-category-key':'card-expr:value'}).findByType('input');
+assert.equal(selectedValue.props.checked,false);
+await act(()=>selectedValue.props.onChange({target:{checked:true}}));
 const configuredFaces=JSON.parse(memory.get('tree:t:cardFaces'));
-assert.equal(configuredFaces.templates.front,'Value:\n{{p:text}}');
+assert.equal(configuredFaces.expressionLibrary[0].expression,'Value:\n{{p:text}}');
 assert.equal(configuredFaces.front[1].expression,faces.front[1].expression,'legacy formatting remains as the fallback');
+assert.ok(configuredFaces.front.some(f=>f.key==='card-expr:value'&&!f.hidden),'selecting saved expression places it without editing definition');
 await act(async()=>instance.unmount());
 console.log('PASS card UI: persisted front/back fields, hidden name, image presence per face, labels, multiline template rendering and editing');
 const inspectorDrag={current:null};const inspectorContext={...cardContext,owned:true,drag:inspectorDrag};
@@ -200,15 +205,121 @@ const separateTitles={showBackTitle:false,front:[{key:'name',showName:true,expre
 memory.set('tree:t:cardFaces',JSON.stringify(separateTitles));
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(NodeCard,{node:clean})))});
 assert.equal(liveRoot(instance).findByType('h3').findByType('bdi').children[0],'translated','front title is the actual node name');
-assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findByType('bdi').children[0],'Name in content: translated');
+assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findAllByType('bdi').at(-1).children[0],'Name in content: translated');
 await act(async()=>instance.root.findByProps({className:'card-face-indicator'}).props.onClick({stopPropagation(){}}));assert.equal(instance.root.findByType('article').props['data-card-face'],'front');assert(flipSurface(instance).props.className.includes('card-flip-out'));
 let animationElement={};await act(async()=>flipSurface(instance).props.onAnimationEnd({target:animationElement,currentTarget:animationElement}));
 assert.equal(instance.root.findByType('article').props['data-card-face'],'back');assert(flipSurface(instance).props.className.includes('card-flip-in'));assert.equal(liveRoot(instance).findAllByType('h3').length,0,'back title can be hidden');assert.equal(liveRoot(instance).findByProps({className:'card-face-content'}).findAllByType('bdi')[0].children[0],'translated','name remains in content when back title is hidden');
 await act(async()=>flipSurface(instance).props.onAnimationEnd({target:animationElement,currentTarget:animationElement}));assert(flipSurface(instance).props.className.includes('card-flip-idle'));await act(async()=>instance.unmount());
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:cardContext},React.createElement(CardFacesEditor)))});
-await act(async()=>instance.root.findByProps({'data-card-title-setting':'back'}).props.onChange({target:{checked:true}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).showBackTitle,true);assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[0].expression,'Name in content: {{name}}');await act(async()=>instance.unmount());
+await act(async()=>instance.root.findByProps({'data-card-title-setting':'back'}).findByType('input').props.onChange({target:{checked:true}}));assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).showBackTitle,true);assert.equal(JSON.parse(memory.get('tree:t:cardFaces')).front[0].expression,'Name in content: {{name}}');await act(async()=>instance.unmount());
 await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...cardContext,cardFace:'description'}},React.createElement(NodeCard,{node:clean})))});assert.equal(liveRoot(instance).findByType('h3').findByType('bdi').children[0],'translated');await act(async()=>instance.unmount());
 console.log('PASS independent card titles: fixed front name, optional back title, repeated name in content, persisted setting and outgoing/midpoint/incoming flip phases');
+
+// Visibility is a face-local preference and Studio remains a pure image face.
+const childBranch={...clean,id:"nested-child",name:"Nested child",parentId:clean.id,kind:"category"};
+const grandchild={...clean,id:"nested-grandchild",name:"Nested grandchild",parentId:childBranch.id,kind:"item"};
+const childContext={...cardContext,tree:{...cardContext.tree,nodes:[clean,childBranch,grandchild]}};
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:childContext},React.createElement(CardFacesEditor,{section:"front",faceMode:"visibility"})))});
+await act(async()=>instance.root.findByProps({"data-column-category-key":"nodeChildren"}).findByType("input").props.onChange({target:{checked:true}}));
+assert.equal(JSON.parse(memory.get("tree:t:cardFaces")).front.some(f=>f.key==="nodeChildren"&&!f.hidden),true);
+const nameRow=instance.root.findByProps({"data-column-category-key":"name"});
+const {default:FieldMenu}=await import("../src/shared/ui/FieldMenu.tsx");
+const {default:ColorField}=await import("../src/shared/ui/ColorField.tsx");
+await act(async()=>nameRow.findByProps({"data-card-text-format":"bold"}).props.onClick());
+await act(async()=>nameRow.findByProps({"data-card-text-format":"underline"}).props.onClick());
+await act(async()=>nameRow.findByProps({"data-card-text-format":"italic"}).props.onClick());
+await act(async()=>nameRow.findByProps({"data-card-text-format":"strike"}).props.onClick());
+await act(async()=>nameRow.findByType(ColorField).props.onValueChange("#aabbcc"));
+await act(async()=>nameRow.findAllByType(FieldMenu).find(menu=>menu.props.className==="card-font-size").props.onValueChange("18"));
+await act(async()=>nameRow.findByProps({"data-card-align":"end"}).props.onClick());
+// The grouped narrow controls edit the very same field as the wide buttons.
+const compactAlign=nameRow.findAllByType(FieldMenu).find(menu=>menu.props.className.includes("card-compact-align-menu"));
+assert.deepEqual(optionsOf(compactAlign),["start","center","end"]);
+await act(async()=>compactAlign.props.onValueChange("center"));
+assert.equal(JSON.parse(memory.get("tree:t:cardFaces")).front.find(f=>f.key==="name").format.align,"center");
+await act(async()=>compactAlign.props.onValueChange("end"));
+const {CardTypographyMenu}=await import("../src/features/tree-editor/components/cards/CardFacesEditor.tsx");
+const {DropdownMenu}=await import("radix-ui");
+const typography=()=>nameRow.findByType(CardTypographyMenu);
+const menuRoot=()=>typography().findByType(DropdownMenu.Root);
+const restoreMenuDoc=mockOpenPopoverDocument();
+const previousTimers={setTimeout:window.setTimeout,clearTimeout:window.clearTimeout};
+window.setTimeout=setTimeout;window.clearTimeout=clearTimeout;
+try{
+  await act(async()=>menuRoot().props.onOpenChange(true));
+  assert.equal(menuRoot().props.open,true);
+  const mark=key=>typography().findAllByType(DropdownMenu.CheckboxItem).find(item=>item.props["data-card-menu-mark"]===key);
+  assert.equal(mark("bold").props.checked,true);
+  let prevent=false;mark("bold").props.onSelect({preventDefault(){prevent=true;}});
+  assert.equal(prevent,true,"a checkable text menu keeps open for multiple marks");
+  await act(async()=>mark("bold").props.onCheckedChange(false));
+  assert.equal(menuRoot().props.open,true);
+  assert.equal(JSON.parse(memory.get("tree:t:cardFaces")).front.find(f=>f.key==="name").format.bold,false);
+  assert.equal(mark("italic").props.checked,true);
+  await act(async()=>mark("bold").props.onCheckedChange(true));
+  await act(async()=>menuRoot().props.onOpenChange(false));
+  assert.equal(menuRoot().props.open,false);
+}finally{Object.assign(window,previousTimers);restoreMenuDoc();}
+const nameStyle=JSON.parse(memory.get("tree:t:cardFaces")).front.find(f=>f.key==="name").format;
+assert.deepEqual(nameStyle,{color:"#aabbcc",fontSize:18,align:"end",bold:true,italic:true,underline:true,strike:true});
+await act(async()=>instance.unmount());
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:childContext},React.createElement(CardFacesEditor,{section:"front",faceMode:"order"})))});
+assert.equal(instance.root.findAllByProps({"data-card-order-zone":"middle"}).length,1);
+const orderRow=instance.root.findByProps({"data-card-order-key":"name"});
+const zoneMenu=orderRow.findAllByType(FieldMenu).find(menu=>menu.props.className.includes("card-field-zone-menu"));
+assert.equal(orderRow.findAllByProps({"data-card-list-style":"bullet"}).length,0);
+const centerTools=instance.root.findByProps({"data-card-zone-tools":"middle"});
+assert.equal(centerTools.findByProps({"data-card-list-style":"bullet"}).props["aria-pressed"],false);
+await act(async()=>centerTools.findByProps({"data-card-list-style":"bullet"}).props.onClick());
+await act(async()=>centerTools.findAllByType(FieldMenu).find(menu=>menu.props.className.includes("card-line-spacing")).props.onValueChange("2"));
+assert.deepEqual(JSON.parse(memory.get("tree:t:cardFaces")).zoneFormats.front.middle,{listStyle:"bullet",lineSpacing:2});
+assert.equal(JSON.parse(memory.get("tree:t:cardFaces")).front.find(f=>f.key==="name").format.listStyle,undefined);
+const {AlignStartHorizontal,AlignCenterHorizontal,AlignEndHorizontal}=await import("lucide-react");
+assert.deepEqual(optionsOf(zoneMenu),["top","middle","bottom"]);
+assert.deepEqual(React.Children.toArray(zoneMenu.props.children).map(option=>option.props.children.props.children[0].type),[AlignStartHorizontal,AlignCenterHorizontal,AlignEndHorizontal]);
+await act(async()=>zoneMenu.props.onValueChange("middle"));
+assert.equal(JSON.parse(memory.get("tree:t:cardFaces")).front.find(f=>f.key==="name").zone,"middle");
+await act(async()=>instance.unmount());
+await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:childContext},React.createElement(NodeCard,{node:clean})))});
+const center=liveRoot(instance).findByProps({"data-card-content-zone":"middle"});
+const list=center.findByProps({"data-card-zone-list":"bullet"});
+assert.equal(list.type,"ul");assert.equal(list.findAllByType("li").length,1);
+assert.deepEqual(center.props.style,{lineHeight:2});
+assert.deepEqual(liveRoot(instance).findAllByType("div").filter(el=>el.props["data-card-content-zone"]).map(el=>el.props["data-card-content-zone"]),["top","middle","bottom"]);
+assert.equal(liveRoot(instance).findAllByProps({role:"region"}).length,1,"all three positions keep one card scroll region");
+assert.equal(center.findByType("p").props.style.textAlign,"end");
+assert.equal(center.findByType("p").props.style.fontWeight,700);
+assert.equal(center.findByType("p").props.style.textDecorationLine,"underline line-through");
+assert.equal(center.findByType("p").props.style.color,"#aabbcc");
+assert.equal(center.findByType("p").props.style.fontSize,"18px");
+assert.equal(center.findByType("p").props.style.fontStyle,"italic");
+assert.equal(liveRoot(instance).findByProps({"data-card-child-id":childBranch.id}).props["data-card-child-depth"],0);
+assert.equal(liveRoot(instance).findAllByProps({"data-card-child-id":grandchild.id}).length,0);
+await act(async()=>liveRoot(instance).findByProps({"data-card-child-id":childBranch.id}).findByType("button").props.onClick({stopPropagation(){}}));
+assert.equal(liveRoot(instance).findByProps({"data-card-child-id":grandchild.id}).props["data-card-child-depth"],1);
+await act(async()=>instance.root.findByProps({className:"card-face-indicator"}).props.onClick({stopPropagation(){}}));
+await finishCardFlip(instance);
+assert.equal(liveRoot(instance).findAllByProps({className:"card-child-outline"}).length,0);
+await act(async()=>instance.unmount());
+// Group numbering counts only displayed property rows, including a child
+// outline as one row; legacy field list settings remain stored but do not
+// introduce extra bullet markers inside the group.
+const groupFaces=JSON.parse(memory.get("tree:t:cardFaces"));
+const rows=[{key:"name",showName:false,expression:"",zone:"middle",format:{listStyle:"bullet"}},
+  {key:"description",showName:false,expression:"",zone:"middle"},
+  {key:"image",showName:false,expression:"",zone:"middle",hidden:true},
+  {key:"nodeChildren",showName:false,expression:"",zone:"middle"}];
+const groupFace={...groupFaces,front:rows,back:rows,zoneFormats:{front:{middle:{listStyle:"number",lineSpacing:1.5}},back:{middle:{listStyle:"number",lineSpacing:2}}}};
+memory.set("tree:t:cardFaces",JSON.stringify({...groupFace,slides:groupFace}));
+for(const mode of ["grid","slides"])for(const face of ["name","description"]){
+  await act(async()=>{instance=create(React.createElement(WorkspaceContext.Provider,{value:{...childContext,view:mode,cardFace:face}},React.createElement(NodeCard,{node:clean})))});
+  const group=liveRoot(instance).findByProps({"data-card-zone-list":"number"});
+  assert.equal(group.type,"ol");assert.equal(group.children.filter(child=>child.type==="li").length,3);
+  assert.equal(group.findAllByProps({"data-list-style":"bullet"}).length,0);
+  assert.equal(liveRoot(instance).findByProps({"data-card-content-zone":"middle"}).props.style.lineHeight,face==="name"?1.5:2);
+  await act(async()=>instance.unmount());
+}
+memory.set("tree:t:cardFaces",JSON.stringify(groupFaces));
 
 function liveRoot(instance){return instance.root.findAllByProps({className:"card-live-face"})[0]||instance.root;}
 

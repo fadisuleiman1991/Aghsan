@@ -39,7 +39,6 @@ export default function BulkActionMenu({
   single,
   canAddChild,
   navigable,
-  extraEdit,
   extraAdvanced,
   shortcutOnly,
 }: {
@@ -50,7 +49,6 @@ export default function BulkActionMenu({
   single: boolean;
   canAddChild: boolean;
   navigable?: ReactNode;
-  extraEdit?: ReactNode;
   extraAdvanced?: ReactNode;
   shortcutOnly?: boolean;
 }) {
@@ -61,12 +59,7 @@ export default function BulkActionMenu({
   const groups: { label: string; entries: MenuEntry[]; extra?: ReactNode; before?: ReactNode }[] = [
     {
       label: messages.editData,
-      extra: (
-        <>
-          {extraEdit}
-          {translation}
-        </>
-      ),
+      extra: translation,
       entries: [
         ["edit", single ? messages.editData : messages.editSelected, Pencil],
         ["child", single ? messages.addBranch : messages.bulkAddChildren, Plus, !canAddChild],

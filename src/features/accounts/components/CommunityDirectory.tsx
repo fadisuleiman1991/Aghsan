@@ -11,8 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import ModerationControls from "./ModerationControls";
 import { useWorkspace } from "../../../workspace/context";
 import ActionButton from "../../../shared/ui/ActionButton";
+import {foldSearchText} from "../../../domain/filtering/search-text";
+import SearchField from "../../../shared/ui/SearchField";
 import { useAppPrompts } from "../../../shared/ui/AppPrompts";
 import { communityText } from "../../../shared/i18n/community-copy";
 import {
@@ -34,7 +37,7 @@ export default function CommunityDirectory() {
   const [peer, setPeer] = useState<string | null>(null);
   const [messages, setMessages] = useState<CommunityMessage[]>([]);
   const [draft, setDraft] = useState("");
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<boolean | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const eligible = !!user && !user.must_change;
@@ -93,7 +96,7 @@ export default function CommunityDirectory() {
     setDraft("");
   }
   async function search() {
-    if (working || [...query.trim()].length < 2) return;
+    if (working || [...foldSearchText(query.trim())].length < 2) return;
     setWorking(true);
     setError("");
     try {
@@ -147,6 +150,7 @@ export default function CommunityDirectory() {
       setWorking(false);
     }
   }
+  function blocked(person:string){setResults(old=>old?.filter(x=>x.id!==person)??null);setContacts(old=>old.filter(x=>x.id!==person));if(peer===person){setPeer(null);setMessages([]);setDraft("");}}
   const portrait = (person: CommunityPerson) => (
     <span className="community-avatar" aria-hidden="true">
       {person.photo ? <img src={communityPhotoUrl(person.id)} alt="" /> : <UserRound size={17} />}
@@ -156,7 +160,7 @@ export default function CommunityDirectory() {
   const active = contacts.find((item) => item.id === peer && item.state === "active");
   return (
     <div className="community-directory">
-      <p className="action-hint">{t("privateLink")}</p>
+      {visible === false && <small className="muted" role="status">{t("profileHidden")}</small>}
       <form
         className="community-search"
         role="search"
@@ -165,18 +169,12 @@ export default function CommunityDirectory() {
           void search();
         }}
       >
-        <input
-          type="search"
-          aria-label={t("search")}
-          placeholder={t("searchHint")}
-          maxLength={100}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <SearchField value={query} onValueChange={setQuery} label={t("search")} placeholder={t("searchHint")}
+          clearLabel={t("clearSearch")} maxLength={100} type="search" />
         <ActionButton
           type="submit"
           className="button"
-          disabled={working || [...query.trim()].length < 2}
+          disabled={working || [...foldSearchText(query.trim())].length < 2}
         >
           <Search size={16} aria-hidden="true" />
           {t("search")}
@@ -194,6 +192,7 @@ export default function CommunityDirectory() {
             <li key={person.id}>
               {portrait(person)}
               <bdi>{communityName(person, language)}</bdi>
+              <ModerationControls kind="user" target={person.id} onBlocked={()=>blocked(person.id)}/>
               {!contacts.some((item) => item.id === person.id) && (
                 <ActionButton
                   className="button"
@@ -230,6 +229,7 @@ export default function CommunityDirectory() {
             <li key={person.id}>
               {portrait(person)}
               <bdi>{communityName(person, language)}</bdi>
+              <ModerationControls kind="user" target={person.id} onBlocked={()=>blocked(person.id)}/>
               {person.state === "active" ? (
                 <>
                   <ActionButton

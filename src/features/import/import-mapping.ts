@@ -1,5 +1,6 @@
+import { addImportIssue, type ImportIssue } from "./import-safety";
 import { isValidNodeMediaReference } from "../../domain/trees/example-media";
-import { messages } from "../../shared/i18n/translations";
+import { catalog, messages } from "../../shared/i18n/translations";
 import { dataColors } from "../../shared/theme/colors";
 import type { Node, Property } from "../../domain/trees/model";
 import { validateNodes } from "../../domain/trees/model";
@@ -73,16 +74,19 @@ export const importFields = [
   "image",
   "depth",
 ] as const;
+export const importLevelHeaders=["التمثيل", "Representation", "Darstellung", ...Object.values(catalog.representation)];
 const aliases: Record<(typeof importFields)[number], string[]> = {
   name: ["__name", "name", "الاسم", "اسم", "Name", "Titel"],
   id: ["__id", "id", "المعرف", "المعرّف", "ID"],
   parentId: ["__parent", "parentId", "parent", "الأصل", "الاصل", "Parent", "Übergeordnet"],
-  kind: ["__kind", "kind", "التمثيل", "نوع", "type", "Representation", "Darstellung"],
+  kind: ["__kind", "kind", importLevelHeaders[0], "نوع", "type", ...importLevelHeaders.slice(1)],
   description: ["__description", "description", "الوصف", "Description", "Beschreibung"],
   color: ["__color", "color", "اللون", "Color", "Farbe"],
   image: ["__image", "image", "الصورة", "Image", "Bild"],
   depth: ["depth", "level", "العمق", "المستوى", "Tiefe", "Ebene"],
 };
+export const importImageAliases=aliases.image;
+export const importPathAliases=["path","full path","مسار","المسار","المسار الكامل","pfad","vollständiger pfad"];
 export function detectMapping(columns: string[]): ImportMapping {
   const match = (field: (typeof importFields)[number]) =>
     aliases[field]
@@ -117,6 +121,8 @@ export function recordsToNodes(
   origin: string,
   warnings: string[] = [],
   images: Record<string, string> = {},
+  issues: ImportIssue[] = [],
+  presence?: import("./import-match").ImportPresence,
 ): Node[] {
   const text = (row: Record<string, unknown>, key: string) =>
     key && row[key] != null
@@ -124,7 +130,13 @@ export function recordsToNodes(
         ? JSON.stringify(row[key])
         : String(row[key])
       : "";
-  const rows = records.filter((r) => text(r, mapping.name).trim());
+  const rowNumbers = new Map(records.map((row,index)=>[row,index+1]));
+  const rows = records.filter((r) => {
+    if(text(r,mapping.name).trim())return true;
+    if(Object.values(r).some(v=>v!=null&&String(v).trim()))
+      addImportIssue(issues,"repair",messages.importSafetyMissingName,String(rowNumbers.get(r)),r,messages.importSafetySkipped);
+    return false;
+  });
   if (!rows.length) throw Error(messages.importNameFieldRequired);
   const ids = new Map<string, string>(),
     names = new Map<string, string | null>();
@@ -133,16 +145,27 @@ export function recordsToNodes(
       id = sourceId || crypto.randomUUID();
     if (ids.has(id)) throw Error(messages.duplicateImportedIds);
     ids.set(id, id);
-    const name = text(r, mapping.name).trim();
+    const name = text(r, mapping.name).trim(), affected=String(rowNumbers.get(r))+" · "+name;
+    const truncate=(value:string,length:number,field:string)=>{
+      const result=value.slice(0,length).toWellFormed();
+      if(result!==value)addImportIssue(issues,"repair",messages.importSafetyTruncated,affected+" / "+field,value,result);
+      return result;
+    };
     names.set(name, names.has(name) ? null : id);
     const props: Property[] = mapping.properties
-      .filter((k) => r[k] !== undefined && r[k] !== null)
-      .map((k) => ({
-        id: k.startsWith("p:") ? k.slice(2) : crypto.randomUUID(),
-        name: k.startsWith("p:") ? k.slice(2) : k,
-        value: text(r, k).slice(0, 10000),
-        children: [],
-      }));
+      .filter((k) => r[k] !== undefined && (r[k] !== null || !!presence))
+      .map((k) => {
+        const raw=r[k];
+        const values=!["quiz","relationTypes","nodeLevels","taskStages","dataTranslations","allowedParentRelationTypeIds","allowedChildRelationTypeIds","props"].includes(k)&&Array.isArray(raw)&&raw.every(v=>typeof v==="string"||typeof v==="number"||typeof v==="boolean")
+          ? raw.map(v=>truncate(String(v),10000,k)) : undefined;
+        return {
+          id: k.startsWith("p:") ? k.slice(2) : crypto.randomUUID(),
+          name: k.startsWith("p:") ? k.slice(2) : k,
+          value: values!==undefined?(values[0]??""):truncate(text(r,k),10000,k),
+          ...(values!==undefined?{values}:{}),
+          children: [],
+        };
+      });
     const rawImage = text(r, mapping.image),
       image = normalizeImage(rawImage, origin);
     if (
@@ -155,10 +178,11 @@ export function recordsToNodes(
       props.push({
         id: crypto.randomUUID(),
         name: "Imported image",
-        value: rawImage.slice(0, 10000),
+        value: truncate(rawImage,10000,messages.image),
         children: [],
       });
       warnings.push(messages.anExternalImageCouldNotBeLinked);
+      addImportIssue(issues,"repair",messages.anExternalImageCouldNotBeLinked,affected,rawImage,"Imported image");
     }
     const kind = text(r, mapping.kind).trim().toLocaleLowerCase();
     const category = [
@@ -171,15 +195,24 @@ export function recordsToNodes(
     ]
       .map((v) => v.toLocaleLowerCase())
       .includes(kind);
+    if(mapping.kind&&kind&&!category&&![mapping.itemValue,"item",messages.item,"element","eintrag"].map(v=>v.toLocaleLowerCase()).includes(kind))
+      addImportIssue(issues,"repair",messages.importSafetyUnknownKind,affected,kind,messages.item);
+    if(presence)presence[id]={
+      fields:["description","color","image","kind"].filter(field=>{
+        const column=mapping[field as "description"|"color"|"image"|"kind"];
+        return !!column&&Object.hasOwn(r,column)&&r[column]!=="";
+      }),
+      properties:mapping.properties.filter(k=>r[k]!==undefined&&r[k]!=="").map(k=>[k.startsWith("p:")?k.slice(2):k]),
+    };
+    const inputColor=text(r,mapping.color);
+    if(inputColor&&!/^#[0-9a-f]{6}$/i.test(inputColor))
+      addImportIssue(issues,"repair",messages.importSafetyColor,affected,inputColor,dataColors.node);
     return {
       id,
       parentId: null,
       kind: category ? "category" : "item",
-      name: name.slice(0, 200),
-      description: (text(r, mapping.description) || (name.length > 200 ? name : "")).slice(
-        0,
-        20000,
-      ),
+      name: truncate(name,200,messages.name),
+      description: truncate(text(r,mapping.description)||(name.length>200?name:""),20000,messages.description),
       color: /^#[0-9a-f]{6}$/i.test(text(r, mapping.color))
         ? text(r, mapping.color)
         : dataColors.node,
@@ -198,13 +231,18 @@ export function recordsToNodes(
       if (parent) {
         const found = ids.get(parent) || names.get(parent);
         if (found) n.parentId = found;
-        else warnings.push(messages.importParentMissingOrAmbiguous + n.name);
+        else {
+          warnings.push(messages.importParentMissingOrAmbiguous+n.name);
+          addImportIssue(issues,"repair",messages.importParentMissingOrAmbiguous,n.name,parent,messages.treeRoot);
+        }
       }
     } else if (mapping.depth) {
       const raw = Number(text(r, mapping.depth));
       const depth = Number.isFinite(raw)
         ? Math.max(0, Math.min(Math.floor(raw), depthStack.length))
         : 0;
+      if (!Number.isFinite(raw)||depth!==raw)
+        addImportIssue(issues,"repair",messages.importSafetyDepth,n.name,text(r,mapping.depth),depth);
       n.parentId = depth ? depthStack[depth - 1] || null : null;
       depthStack.length = depth;
       depthStack.push(n.id);
@@ -218,7 +256,10 @@ export function recordsToNodes(
       if (!explicitKind || n.kind === "category") {
         if (parent.kind === "item") {
           parent.kind = "category";
-          if (explicitKind) warnings.push(messages.aParentWasConvertedIntoACategory);
+          if (explicitKind) {
+            warnings.push(messages.aParentWasConvertedIntoACategory);
+            addImportIssue(issues,"repair",messages.aParentWasConvertedIntoACategory,parent.name,messages.item,messages.category);
+          }
         }
       }
     }
@@ -234,6 +275,7 @@ export function recordsToNodes(
     if (parent.kind === "item") {
       parent.kind = "category";
       warnings.push(messages.aParentWasConvertedIntoACategory);
+      addImportIssue(issues,"repair",messages.aParentWasConvertedIntoACategory,parent.name,messages.item,messages.category);
     }
     pending.push(parent);
   }

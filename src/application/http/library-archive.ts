@@ -1,3 +1,4 @@
+import { termsRequired } from "../../infrastructure/cloudflare/moderation-safety";
 import { z } from "zod";
 import { canWrite, fail, reply, user } from "../../infrastructure/cloudflare/server";
 import { archiveByteLimit, decodeLibraryArchive } from "../../domain/library/library-archive";
@@ -71,6 +72,7 @@ export async function POST(r: Request) {
       return reply(archivePreview(decodeLibraryArchive(await readLimited(r, archiveByteLimit))));
     }
     if (action === "import" && contentType.startsWith("multipart/form-data;")) {
+      const terms=await termsRequired(u!.id);if(terms)return terms;
       const raw = await readLimited(r, archiveByteLimit + 135000);
       const form = await new Response(raw, { headers: { "Content-Type": contentType } }).formData();
       const file = form.get("archive"),
@@ -84,7 +86,7 @@ export async function POST(r: Request) {
     return fail(messages.invalidOperation);
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
-    if (msg === messages.libraryArchiveTooLarge) return fail(msg, 413);
+    if (msg === messages.libraryArchiveTooLarge || msg === messages.libraryArchiveServerLimit) return fail(msg, 413);
     if (
       [
         messages.invalidLibraryArchive,

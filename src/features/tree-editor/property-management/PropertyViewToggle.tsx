@@ -1,5 +1,5 @@
 "use client";
-import { Eye, EyeOff, Pin, PinOff, Type } from "lucide-react";
+import { Eye, EyeOff, Pin, PinOff, Tag } from "lucide-react";
 import { propertyViewBooleanIds, propertyViewMeta as m } from "../../../domain/properties/property-tree";
 
 const names = new Set<string>([m.gridFrontName, m.gridBackName, m.slidesFrontName, m.slidesBackName]);
@@ -11,11 +11,14 @@ export function isPropertyViewToggleColumn(key: string) {
 export default function PropertyViewToggle({ id, label, active, disabled, onToggle }: {
   id: string; label: string; active: boolean; disabled?: boolean; onToggle: () => void;
 }) {
-  const Icon = id === m.tablePinned ? (active ? PinOff : Pin) : names.has(id) ? Type : active ? Eye : EyeOff;
+  const isName = names.has(id);
+  const Icon = id === m.tablePinned ? (active ? PinOff : Pin) : active ? Eye : EyeOff;
   return <button type="button" className="icon-button property-view-toggle" aria-label={label}
     title={label} aria-pressed={active} disabled={disabled}
     onClick={event => { event?.stopPropagation(); if (!disabled) onToggle(); }}
     onDoubleClick={event => event.stopPropagation()}>
-    <Icon size={16} aria-hidden="true" />
+    {isName ? <Tag size={16} aria-hidden="true" data-property-name-icon={active ? "shown" : "hidden"}>
+      {!active && <path d="M2 22 22 2" data-property-name-slash="" />}
+    </Tag> : <Icon size={16} aria-hidden="true" />}
   </button>;
 }

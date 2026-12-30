@@ -57,8 +57,11 @@ const select = () => act(async () => {
 const discovery = () => instance.root.findByProps({className:'inline-preference-check'}).findByType('input');
 const toggle=checked=>act(async()=>discovery().props.onChange({currentTarget:{checked}}));
 await mount();
+assert.equal(find('small',p=>p.children===messages.accountUsernameHelp),undefined,'username guidance no longer consumes space in the profile');
+assert.equal(find('p',p=>p.children===messages.communityVisibilityHelp),undefined,'discoverability guidance moved to the information icon');
 await fillName();
 await select();
+assert.ok(find('p',p=>p.role==='status'&&p.children===messages.accountPhotoPendingSave),'pending photo save state stays visible');
 await toggle(true);
 assert.ok(find('img',p=>p.src==='data:image/jpeg;base64,fixture'));
 assert.deepEqual(requests, [], 'a preview and the visibility switch do not write before Save');

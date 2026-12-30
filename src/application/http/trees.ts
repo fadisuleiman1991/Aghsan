@@ -1,9 +1,12 @@
+import { termsRequired } from "../../infrastructure/cloudflare/moderation-safety";
+import { assertAvailableTreeName,treeNameConflict } from "../../infrastructure/cloudflare/owner-tree-name";
+import { recordTreeDeletion } from "../draft-lifecycle";
+import {allowedCollaborativeMedia} from "../../infrastructure/cloudflare/tree-media-access";
 import { summarizeTreeActivity } from "../../domain/trees/activity";
 import { activityRevisionGuard, activityStatements } from "../../infrastructure/cloudflare/tree-activity";
 import { saveCollaborativeEdit } from "../tree-collaboration-service";
 import {
   validatePropertyLevels,
-  validateRequiredPropertyChanges,
 } from "../../domain/properties/property-applicability";
 import {
   mergeRelationTypes,
@@ -12,7 +15,7 @@ import {
 } from "../../domain/trees/node-relations";
 import { normalizeNodeLevels, validateRankedTree } from "../../domain/trees/node-levels";
 import { normalizeExamPlan } from "../../domain/trees/quiz-exam-plan";
-import { validateTaskStages } from "../../domain/trees/task-stages";
+import { validateTaskStages, readTaskStages } from "../../domain/trees/task-stages";
 import { attachNodeAudit, separateNodeAudit, stampNodeAudit } from "../../domain/trees/node-audit";
 import { readAuditActor } from "../../infrastructure/cloudflare/audit-actor";
 import { validateNameVariants } from "../../domain/library/localized-library-name";
@@ -25,7 +28,6 @@ import { messages } from "../../shared/i18n/translations";
 import {
   validateDefinitions,
   inferDefinitions,
-  normalizeProperties,
   resolveProperties,
   mergePropertySchemas,
 } from "../../domain/properties/tree-properties";
@@ -44,6 +46,8 @@ import {
   readExamPlan,
 } from "../../infrastructure/cloudflare/server";
 import { validateNodes, baseTypes, descendants, treeColor } from "../../domain/trees/model";
+import { validateSiblingNames } from "../../domain/trees/unique-node-path";
+import { validateTreeCandidate } from "../../domain/trees/validate-tree-candidate";
 async function availableTreeType(type: unknown, owner: string) {
   if (typeof type !== "string" || !type) return false;
   return (
@@ -56,37 +60,105 @@ async function availableTreeType(type: unknown, owner: string) {
       .first())
   );
 }
+/** Validation for new trees is shared by POST and read-only import preflight. */
+async function prepareCreation(b: any, owner: string) {
+  if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
+    return fail(messages.treeNameRequired);
+  if (
+    b.folder &&
+    !(await db()
+      .prepare("SELECT id FROM folders WHERE id=? AND owner=?")
+      .bind(b.folder, owner)
+      .first())
+  )
+    return fail(messages.folderNotFound);
+  if (!(await availableTreeType(b.type, owner))) return fail(messages.treeTypeNotFound);
+  const variants = validateNameVariants(b.nameVariants);
+  const taskStages = validateTaskStages(b.taskStages);
+  const color = treeColor(b.color);
+  const rawNodes = validateNodes(b.nodes || []);
+  const nodeLevels = normalizeNodeLevels(b.nodeLevels);
+  const relationTypes = normalizeRelationTypes(b.relationTypes);
+  let propertyDefinitions =
+    b.propertyDefinitions === undefined
+      ? inferDefinitions(rawNodes)
+      : validateDefinitions(b.propertyDefinitions);
+  let sourceNodes = rawNodes;
+  if (b.useTypeDefaults === true || b.propertyDefinitions === undefined) {
+    const type = await db().prepare("SELECT property_schema FROM tree_types WHERE id=? AND owner=?")
+      .bind(b.type, owner).first<{property_schema:string}>();
+    const defaults = type ? validateDefinitions(JSON.parse(type.property_schema), true) : [];
+    if (defaults.length) {
+      const merged = mergePropertySchemas(defaults, propertyDefinitions, rawNodes);
+      propertyDefinitions = merged.propertyDefinitions;
+      sourceNodes = merged.nodes;
+    }
+  }
+  const candidate = validateTreeCandidate({
+    nodes: sourceNodes, priorDefinitions: propertyDefinitions, nodeLevels, relationTypes,
+  });
+  const {nodes} = candidate;
+  if (!(await allowedCollaborativeMedia(owner,"",nodes))) return fail(messages.invalidFilePropertyValue,403);
+  const nameKey = await assertAvailableTreeName(owner,b.name);
+  return {...candidate, nameKey, variants, taskStages, color, examPlan: normalizeExamPlan(b.examPlan)};
+}
+
+async function prepareOwnedUpdate(b: any, t: any, owner: string) {
+  if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
+    return fail(messages.invalidName);
+  if (t.version !== b.version) return fail(messages.saveConflictReloadTree, 409);
+  if (b.type !== undefined && b.type !== t.type && !(await availableTreeType(b.type, owner)))
+    return fail(messages.treeTypeNotFound);
+  if (
+    b.folder &&
+    !(await db().prepare("SELECT id FROM folders WHERE id=? AND owner=?").bind(b.folder, owner).first())
+  ) return fail(messages.invalidFolder);
+  const previous = separateNodeAudit(await readAuditedNodes(t));
+  const baseline = resolveProperties(t, validateNodes(previous.nodes));
+  const [priorLevels, priorRelations, priorExam] = await Promise.all([
+    readNodeLevels(t), readRelationTypes(t), readExamPlan(t),
+  ]);
+  const candidate = validateTreeCandidate({
+    nodes: b.nodes, definitions: b.propertyDefinitions, priorDefinitions: baseline.propertyDefinitions,
+    nodeLevels: b.nodeLevels === undefined ? priorLevels : b.nodeLevels,
+    relationTypes: b.relationTypes === undefined ? priorRelations : b.relationTypes,
+    baseline: baseline.nodes, priorNodeLevels:priorLevels, priorRelationTypes:priorRelations,
+  });
+  if (!(await allowedCollaborativeMedia(owner,t.id,candidate.nodes))) return fail(messages.invalidFilePropertyValue,403);
+  const type = b.type ?? t.type;
+  const color = b.color === undefined ? t.color : treeColor(b.color);
+  const taskStages = b.taskStages === undefined ? (t.task_stages ?? null)
+    : JSON.stringify(validateTaskStages(b.taskStages,readTaskStages(t.task_stages)) ?? null);
+  const variants = b.nameVariants === undefined ? undefined : validateNameVariants(b.nameVariants);
+  const examPlan = b.examPlan === undefined ? priorExam : normalizeExamPlan(b.examPlan);
+  const nameKey = await assertAvailableTreeName(owner,b.name,t);
+  return {...candidate, nameKey, previous, baseline, priorLevels, priorRelations, priorExam, type, color, taskStages, variants, examPlan};
+}
+
 export async function POST(r: Request) {
   try {
     safe(r);
     const u = await user(r);
     if (!canWrite(u)) return fail(messages.signInAndChangeTemporaryPassword, 401);
     const b: any = await r.json();
-    if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
-      return fail(messages.treeNameRequired);
-    if (
-      b.folder &&
-      !(await db()
-        .prepare("SELECT id FROM folders WHERE id=? AND owner=?")
-        .bind(b.folder, u!.id)
-        .first())
-    )
-      return fail(messages.folderNotFound);
-    if (!(await availableTreeType(b.type, u!.id))) return fail(messages.treeTypeNotFound);
-    const variants = validateNameVariants(b.nameVariants);
-    const taskStages = validateTaskStages(b.taskStages);
-    const color = treeColor(b.color);
-    const rawNodes = validateNodes(b.nodes || []);
-    const nodeLevels = normalizeNodeLevels(b.nodeLevels);
-    validateRankedTree(rawNodes, nodeLevels);
-    const relationTypes = normalizeRelationTypes(b.relationTypes);
-    validateNodeRelations(rawNodes, relationTypes);
-    const propertyDefinitions =
-      b.propertyDefinitions === undefined
-        ? inferDefinitions(rawNodes)
-        : validateDefinitions(b.propertyDefinitions);
-    validatePropertyLevels(propertyDefinitions, nodeLevels);
-    const nodes = normalizeProperties(rawNodes, propertyDefinitions);
+    if (b.action === "validateImport") {
+      // Only authenticate/read the exact destination; never create records or
+      // stage uploads as a side effect of candidate validation.
+      if (!Array.isArray(b.nodes)) return fail(messages.invalidTreeData);
+      if (b.targetId !== undefined) {
+        if (typeof b.targetId !== "string" || !b.targetId) return fail(messages.onlyTheOwnerCanEditThisTree,403);
+        const t = await ownerTree(b.targetId, u);
+        if (!t) return fail(messages.onlyTheOwnerCanEditThisTree,403);
+        const prepared = await prepareOwnedUpdate(b,t,u!.id);
+        return prepared instanceof Response ? prepared : reply({ok:true});
+      }
+      const prepared = await prepareCreation(b,u!.id);
+      return prepared instanceof Response ? prepared : reply({ok:true});
+    }
+    const terms=await termsRequired(u!.id);if(terms)return terms;
+    const prepared = await prepareCreation(b,u!.id);
+    if (prepared instanceof Response) return prepared;
+    const {nodes,propertyDefinitions,nodeLevels,relationTypes,variants,taskStages,color,examPlan,nameKey} = prepared;
     const id = crypto.randomUUID();
     const now = Date.now();
     const actor = nodes.length ? await readAuditActor(u!.id, u!.email) : undefined;
@@ -95,17 +167,18 @@ export async function POST(r: Request) {
       stampNodeAudit(nodes, [], {}, now, actor),
       nodeLevels,
       relationTypes,
-      normalizeExamPlan(b.examPlan),
+      examPlan,
     );
     const insert = db()
       .prepare(
-        "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,media_refs,property_schema,task_stages,version,updated) VALUES (?,?,?,?,?,?,'private',0,?,?,?,?,1,?)",
+        "INSERT INTO trees(id,owner,folder,name,name_key,type,color,visibility,pending,data,media_refs,property_schema,task_stages,version,updated) VALUES (?,?,?,?,?,?,?,'private',0,?,?,?,?,1,?)",
       )
       .bind(
         id,
         u!.id,
         b.folder || null,
         b.name.trim(),
+        nameKey,
         b.type,
         color,
         stored.data,
@@ -127,6 +200,7 @@ export async function POST(r: Request) {
     ]);
     return reply({ id }, 201);
   } catch (e) {
+    if(treeNameConflict(e))return fail(messages.duplicateNamedEntry,409);
     return fail(e instanceof Error ? e.message : messages.createFailed);
   }
 }
@@ -155,12 +229,14 @@ export async function PUT(r: Request) {
       if (u!.role !== "admin") return fail(messages.administratorsOnly, 403);
       const t = await db().prepare("SELECT * FROM trees WHERE id=?").bind(b.id).first<any>();
       if (!t) return fail(messages.notFound, 404);
+      if(b.action==="approve"){const terms=await termsRequired(t.owner);if(terms)return terms;}
       await updateTreeSharing(t.id, u!.id, b.action === "approve" ? "public" : "private", 0);
       return reply({ ok: true });
     }
     const t = await ownerTree(b.id, u);
     if (!t) {
       if (b.action !== undefined) return fail(messages.onlyTheOwnerCanEditThisTree, 403);
+      const terms=await termsRequired(u!.id);if(terms)return terms;
       return await saveCollaborativeEdit(r, u!, b);
     }
     if (b.action === "moveFolder") {
@@ -194,6 +270,7 @@ export async function PUT(r: Request) {
         : fail(messages.saveConflict, 409);
     }
     if (b.action === "transfer") {
+      const terms=await termsRequired(u!.id);if(terms)return terms;
       const source = await ownerTree(b.sourceId, u);
       if (!source || source.id === t.id) return fail(messages.invalidSource, 403);
       if (t.version !== b.version || source.version !== b.sourceVersion)
@@ -229,6 +306,9 @@ export async function PUT(r: Request) {
         branch,
       );
       const next = validateNodes([...destNodes, ...merged.nodes]);
+      // A moved branch may contain unchanged legacy sibling collisions; only
+      // forbid a new collision of the incoming root in its destination.
+      validateSiblingNames(next,[...destNodes,...merged.nodes.filter(n=>n.id!==ids.get(root.id))]);
       const [destLevels, sourceLevels] = await Promise.all([
         readNodeLevels(t),
         readNodeLevels(source),
@@ -315,6 +395,7 @@ export async function PUT(r: Request) {
       return reply({ id: ids.get(root.id) });
     }
     if (b.action === "requestPublic") {
+      const terms=await termsRequired(u!.id);if(terms)return terms;
       await updateTreeSharing(t.id, u!.id, null, 1);
       return reply({ ok: true });
     }
@@ -323,6 +404,7 @@ export async function PUT(r: Request) {
       return reply({ ok: true });
     }
     if (b.action === "detach") {
+      const terms=await termsRequired(u!.id);if(terms)return terms;
       if (t.version !== b.version) return fail(messages.treeChangedBeforeMove, 409);
       const data = separateNodeAudit(await readAuditedNodes(t));
       const resolved = resolveProperties(t, validateNodes(data.nodes));
@@ -330,6 +412,7 @@ export async function PUT(r: Request) {
       const root = nodes.find((n) => n.id === b.nodeId);
       if (!root) return fail(messages.nodeNotFound);
       if (root.shortcutTo) return fail(messages.cannotDetachShortcut);
+      const nameKey=await assertAvailableTreeName(u!.id,root.name);
       const set = descendants(nodes, root.id);
       const branch = nodes
         .filter((n) => set.has(n.id))
@@ -365,11 +448,12 @@ export async function PUT(r: Request) {
       const result = await db().batch([
         db()
           .prepare(
-            "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,media_refs,property_schema,task_stages,version,updated) SELECT ?,owner,folder,?,type,color,'private',0,?,?,?,task_stages,1,? FROM trees WHERE id=? AND version=?",
+            "INSERT INTO trees(id,owner,folder,name,name_key,type,color,visibility,pending,data,media_refs,property_schema,task_stages,version,updated) SELECT ?,owner,folder,?,?,type,color,'private',0,?,?,?,task_stages,1,? FROM trees WHERE id=? AND version=?",
           )
           .bind(
             id,
             root.name,
+            nameKey,
             destStored.data,
             destStored.mediaRefs,
             JSON.stringify(resolved.propertyDefinitions),
@@ -404,55 +488,22 @@ export async function PUT(r: Request) {
       if (!result[0].meta.changes) return fail(messages.saveConflict, 409);
       return reply({ id });
     }
-    if (typeof b.name !== "string" || !b.name.trim() || b.name.length > 200)
-      return fail(messages.invalidName);
-    if (t.version !== b.version) return fail(messages.saveConflictReloadTree, 409);
-    if (b.type !== undefined && b.type !== t.type && !(await availableTreeType(b.type, u!.id)))
-      return fail(messages.treeTypeNotFound);
-    const type = b.type ?? t.type;
-    const previous = separateNodeAudit(await readAuditedNodes(t));
-    const baseline = resolveProperties(t, validateNodes(previous.nodes));
-    const propertyDefinitions =
-      b.propertyDefinitions === undefined
-        ? baseline.propertyDefinitions
-        : validateDefinitions(b.propertyDefinitions, baseline.propertyDefinitions);
-    const nodes = normalizeProperties(validateNodes(b.nodes), propertyDefinitions);
-    if (
-      b.folder &&
-      !(await db()
-        .prepare("SELECT id FROM folders WHERE id=? AND owner=?")
-        .bind(b.folder, u!.id)
-        .first())
-    )
-      return fail(messages.invalidFolder);
-    const color = b.color === undefined ? t.color : treeColor(b.color);
-    const taskStages =
-      b.taskStages === undefined
-        ? (t.task_stages ?? null)
-        : JSON.stringify(validateTaskStages(b.taskStages) ?? null);
-    const variants =
-      b.nameVariants === undefined ? undefined : validateNameVariants(b.nameVariants);
+    if(t.visibility==="public"||t.pending||await db().prepare("SELECT 1 FROM permission_group_trees WHERE tree_id=? LIMIT 1").bind(t.id).first()){const terms=await termsRequired(u!.id);if(terms)return terms;}
+    const prepared = await prepareOwnedUpdate(b,t,u!.id);
+    if (prepared instanceof Response) return prepared;
+    const {nodes,propertyDefinitions,nodeLevels,relationTypes,previous,baseline,priorLevels,priorRelations,priorExam,type,color,taskStages,variants,examPlan,nameKey} = prepared;
     const now = Date.now();
     const actor = nodes.length ? await readAuditActor(u!.id, u!.email) : undefined;
     const audited = stampNodeAudit(nodes, baseline.nodes, previous.nodeAudit, now, actor);
-    const [priorLevels, priorRelations, priorExam] = await Promise.all([
-      readNodeLevels(t), readRelationTypes(t), readExamPlan(t),
-    ]);
-    const nodeLevels = b.nodeLevels === undefined ? priorLevels : normalizeNodeLevels(b.nodeLevels);
-    validateRankedTree(nodes, nodeLevels);
-    const relationTypes = b.relationTypes === undefined ? priorRelations : normalizeRelationTypes(b.relationTypes);
-    validateNodeRelations(nodes, relationTypes);
-    validatePropertyLevels(propertyDefinitions, nodeLevels);
-    validateRequiredPropertyChanges(nodes, baseline.nodes, propertyDefinitions);
-    const examPlan = b.examPlan === undefined ? priorExam : normalizeExamPlan(b.examPlan);
     const stored = await storeNodes(t.id, audited, nodeLevels, relationTypes, examPlan);
     const marker = crypto.randomUUID();
     const update = db()
       .prepare(
-        "UPDATE trees SET name=?,folder=?,type=?,color=?,data=?,media_refs=?,property_schema=?,task_stages=?,version=version+1,updated=?,last_op=? WHERE id=? AND owner=? AND version=?",
+        "UPDATE trees SET name=?,name_key=COALESCE(?,name_key),folder=?,type=?,color=?,data=?,media_refs=?,property_schema=?,task_stages=?,version=version+1,updated=?,last_op=? WHERE id=? AND owner=? AND version=?",
       )
       .bind(
         b.name.trim(),
+        nameKey,
         b.folder || null,
         type,
         color,
@@ -489,6 +540,7 @@ export async function PUT(r: Request) {
         })
       : fail(messages.treeEditedInAnotherWindow, 409);
   } catch (e) {
+    if(treeNameConflict(e))return fail(messages.duplicateNamedEntry,409);
     return fail(e instanceof Error ? e.message : messages.editFailed);
   }
 }
@@ -497,14 +549,28 @@ export async function DELETE(r: Request) {
     safe(r);
     const u = await user(r);
     const b: any = await r.json();
+    if (!canWrite(u) || typeof b.id !== "string" || !b.id)
+      return fail(messages.onlyOwnerCanDelete, 403);
+    // A hard deletion receipt proves the authenticated owner deleted this exact
+    // tree. D1 reports cascaded activity/grant rows in meta.changes, so a
+    // successful delete can have changes > 1. Never interpret that as denial.
+    // The receipt also makes retry safe for stale clients that saw a failed
+    // response to a successful deletion. An unrelated or still-present tree
+    // cannot satisfy this predicate.
+    const receiptSql = "SELECT tree_id FROM draft_tree_deletions WHERE owner=? AND tree_id=? AND NOT EXISTS (SELECT 1 FROM trees WHERE id=?)";
+    const receipt = () => db().prepare(receiptSql).bind(u!.id, b.id, b.id);
     const t = await ownerTree(b.id, u);
-    if (!t) return fail(messages.onlyOwnerCanDelete, 403);
-    await db().batch([
-      db().prepare("DELETE FROM trees WHERE id=? AND owner=?").bind(b.id, u!.id),
-      db().prepare("DELETE FROM tree_chunks WHERE tree_id=?").bind(b.id),
-      deleteLibraryName("tree", u!.id, b.id),
+    if (!t) return await receipt().first()
+      ? reply({ ok: true })
+      : fail(messages.onlyOwnerCanDelete, 403);
+    const [, , , , proof] = await db().batch([
+      recordTreeDeletion(u!.id, t.id),
+      db().prepare("DELETE FROM trees WHERE id=? AND owner=?").bind(t.id, u!.id),
+      db().prepare("DELETE FROM tree_chunks WHERE tree_id=? AND NOT EXISTS (SELECT 1 FROM trees WHERE id=?)").bind(t.id, t.id),
+      deleteLibraryName("tree", u!.id, t.id),
+      receipt(),
     ]);
-    return reply({ ok: true });
+    return proof.results.length === 1 ? reply({ ok: true }) : fail(messages.onlyOwnerCanDelete, 403);
   } catch (e) {
     return fail(String(e));
   }

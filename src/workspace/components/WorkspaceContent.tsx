@@ -7,6 +7,7 @@ import { NodeTypeProvider } from "../../features/tree-editor/components/fields/N
 import Breadcrumb from "../../features/tree-editor/components/Breadcrumb";
 import TreeCanvas from "../../features/tree-editor/components/TreeCanvas";
 import TreeHeading from "../../features/tree-editor/components/TreeHeading";
+import TextReplacementPreview from "./TextReplacementPreview";
 import WorkspaceFooter from "./WorkspaceFooter";
 import WorkspaceToolbar from "./WorkspaceToolbar";
 import { DirectEntryProvider } from "../../features/tree-editor/components/DirectEntry";
@@ -103,12 +104,13 @@ export default function WorkspaceContent({ desktop = false }: { desktop?: boolea
     <NodeTypeProvider key={tree.id}>
       <DirectEntryProvider>
         <TreeFullscreen>
-          {(control) => (
+          {(control, compactFullscreen, leadingControl, wideFullscreen) => (
             <>
               <TreeHeading desktop={desktop} />
-              <WorkspaceToolbar desktop={desktop} fullscreenControl={control} />
+              {!compactFullscreen && <WorkspaceToolbar desktop={desktop} fullscreenControl={control} leadingControl={leadingControl} wideFullscreen={wideFullscreen} />}
               <Breadcrumb />
               <TreeCanvas desktop={desktop} />
+              <TextReplacementPreview />
               <WorkspaceFooter />
             </>
           )}

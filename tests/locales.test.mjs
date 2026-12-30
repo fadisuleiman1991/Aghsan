@@ -55,13 +55,16 @@ for (const lang of supportedLanguages) {
   for (const entry of Object.values(dictionary))
     assert.equal(typeof entry[lang === "ar" ? "en" : lang], "string");
 }
-assert.equal(getLocale("unknown"), locales.de);
+assert.equal(getLocale("unknown"), locales.en);
 assert.equal(languageFromHeader("de-DE,de;q=0.9,en;q=0.8"), "de");
 assert.equal(languageFromHeader("ar-SY,en-US;q=0.7"), "ar");
 assert.equal(languageFromHeader("fr-FR, EN-GB;q=0.8,de;q=0.4"), "en");
 assert.equal(languageFromHeader("ar;q=0.2, en;q=0.9"), "en");
-assert.equal(languageFromHeader("en;q=0, fr-FR"), "de");
-assert.equal(languageFromHeader(null), "de");
+assert.equal(languageFromHeader("en;q=0, fr-FR"), "en");
+assert.equal(languageFromHeader("fr-FR,ja;q=0.8"), "en");
+assert.equal(languageFromHeader("fr-FR,de;q=0.8,en;q=0.7"), "de");
+assert.equal(languageFromHeader("fr-FR,ar-MA;q=0.8"), "ar");
+assert.equal(languageFromHeader(null), "en");
 assert.equal(locales.en.direction, "ltr");
 assert.equal(locales.de.direction, "ltr");
 assert.notEqual(locales.ar.fontStack, locales.en.fontStack);
@@ -98,8 +101,10 @@ for (const file of [...sourceFiles("src/workspace"), ...sourceFiles("src/feature
   const layoutCode = file === "src/features/tree-editor/components/cards/NodeCard.tsx"
     ? code.replace('<div className="card-face-template" dir="auto">', '<div className="card-face-template">')
     : code;
+  // Content inputs may select direction by actual text without altering layout.
+  const structuralCode=layoutCode.replace(/<(?:input|textarea)\b[^>]*?\bdir="auto"/g,match=>match.replace('dir="auto"',''));
   assert(
-    !layoutCode.includes('dir="auto"'),
+    !structuralCode.includes('dir="auto"'),
     file + ": content-driven block alignment",
   );
   assert(

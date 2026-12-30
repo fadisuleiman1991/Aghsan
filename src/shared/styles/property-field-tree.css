@@ -1,10 +1,11 @@
 /* Property trees share the ordinary tree's disclosure glyph and logical
    indentation; row-specific actions keep their own layout and semantics. */
 .property-field-branch, .property-field-row { min-inline-size: 0; }
+.property-field-branch { --property-field-disclosure-width:20px; --property-field-line-gap:var(--ui-space-4); }
 .property-field-line {
   display: flex;
   align-items: center;
-  gap: var(--ui-space-4);
+  gap: var(--property-field-line-gap);
   min-inline-size: 0;
 }
 .property-field-line > .property-field-row {
@@ -13,8 +14,8 @@
 .property-field-line > .property-field-disclosure,
 .property-field-line > .property-field-leaf {
   flex: none;
-  inline-size: 20px;
-  min-inline-size: 20px;
+  inline-size: var(--property-field-disclosure-width);
+  min-inline-size: var(--property-field-disclosure-width);
   block-size: 28px;
   min-block-size: 28px;
   padding: 0;
@@ -28,6 +29,28 @@
 }
 .property-field-descendants[hidden] { display: none; }
 .property-field-row > bdi, .property-field-row > strong { overflow-wrap: anywhere; }
+/* A property picker uses the same branch scaffold without changing ordinary menus.
+   Keep the disclosure beside the name; the check mark is at the logical end. */
+.property-field-menu .property-field-line {
+  display:grid; grid-template-columns:var(--property-field-disclosure-width) minmax(0,1fr);
+  gap: var(--ui-space-2);
+}
+.property-field-menu .property-field-row > .preference-menu-option {
+  inline-size:100%; min-inline-size:0; box-sizing:border-box;
+  display:grid; grid-template-columns:minmax(0,1fr) 1rem;
+  gap:var(--ui-space-2); padding-inline:var(--ui-space-2);
+}
+.property-field-menu .property-field-row > .preference-menu-option > .preference-menu-check {
+  grid-column:2; grid-row:1; justify-self:end;
+}
+.property-field-menu .property-field-row > .preference-menu-option > span:last-child {
+  grid-column:1; grid-row:1; min-inline-size:0; justify-self:start;
+}
+.property-field-menu .property-field-row > .property-field-menu-category { min-block-size:0; font-size:.875rem; padding-block:var(--ui-space-3); cursor:default; }
+/* Each child advances by the same compact disclosure track and gap.
+   Root documents and root folders keep identical label/check tracks in LTR and RTL. */
+.property-field-menu .property-field-descendants { padding-inline-start:calc(var(--property-field-disclosure-width) + var(--ui-space-2)); }
+.property-field-menu .property-field-disclosure:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
 .property-field-selection .check-label { min-inline-size: 0; overflow-wrap: anywhere; }
 .property-field-selection .property-field-row > label { margin: 0; }
 .property-field-selection .property-field-line { margin-block: var(--ui-space-3); }
@@ -47,16 +70,16 @@ html[dir="ltr"] .property-field-disclosure > svg { transform: none; }
 .view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.view-format-fields, .grid-format-fields, .slide-format-fields, .card-setting-sections, .card-template-editor) {
   gap: var(--ui-space-4);
 }
-.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-order-region {
+:is(.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]), .app-prompt[data-selection-reset], .export-settings) :is(.table-settings-panel, .card-faces-editor) .column-order-region {
   margin-block: var(--ui-space-4);
 }
-.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-order-region h3 {
+:is(.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]), .app-prompt[data-selection-reset], .export-settings) :is(.table-settings-panel, .card-faces-editor) .column-order-region h3 {
   margin-block: 0;
 }
-.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-order-row {
+:is(.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]), .app-prompt[data-selection-reset], .export-settings) :is(.table-settings-panel, .card-faces-editor) .column-order-row {
   padding-block: 0;
 }
-.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) :is(.table-settings-panel, .card-faces-editor) .column-visibility-option {
+:is(.view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]), .app-prompt[data-selection-reset], .export-settings) :is(.table-settings-panel, .card-faces-editor) .column-visibility-option {
   padding-block: var(--ui-space-2);
   margin-block: 0;
 }
@@ -77,3 +100,137 @@ html[dir="ltr"] .property-field-disclosure > svg { transform: none; }
 .view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-studio-gestures label { margin-block: 0; }
 .view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-settings-actions { padding-block-start: var(--ui-space-4); }
 .view-format-dialog:is([data-view-format="table"], [data-view-format="grid"], [data-view-format="slides"]) .card-faces-editor .card-side-settings { margin-block: 0; padding-block: var(--ui-space-4); }
+
+.view-format-dialog .card-general-format .card-faces-editor[data-card-format-section="general"] {border:0; margin:0; padding:0;}
+.view-format-dialog .card-general-format .card-faces-editor .card-settings-actions {padding:0; border:0;}
+.view-format-dialog .card-general-format {gap:var(--ui-space-2);}
+.card-side-settings .card-face-title-choice {display:block;}
+.card-side-settings .card-side-copy {display:flex;align-items:center;justify-content:space-between;inline-size:100%;}
+
+.view-format-dialog:is([data-view-format="grid"],[data-view-format="slides"]) .card-faces-editor:is([data-card-format-section="front"],[data-card-format-section="back"]),
+.view-format-dialog:is([data-view-format="grid"],[data-view-format="slides"]) .card-faces-editor :is(.card-side-settings,.card-template-editor,.single-card-expression) { border:0; margin:0; padding:0; min-inline-size:0; }
+.card-studio-gesture-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:var(--ui-space-8); }
+.card-studio-gestures { padding-inline-start:var(--ui-space-8); }
+.card-studio-gesture-row .button { inline-size:100%; min-inline-size:0; }
+
+/* General card settings have a single rhythm in either direction. The
+   selector occupies its own trailing track rather than stretching under
+   the count label; wrapping long German labels never clips their text. */
+.view-format-dialog .card-general-format { --card-settings-row-height:44px; gap:0; }
+.view-format-dialog .card-general-format :is(.view-format-fields,.card-faces-editor,.card-settings-actions) { display:grid; gap:0; margin:0; padding:0; }
+.view-format-dialog .card-general-format :is(.view-format-fields > label,.settings-check-row,.card-settings-actions .card-reset-trigger) {
+  display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:var(--ui-space-8); width:100%; min-inline-size:0; min-block-size:var(--card-settings-row-height); box-sizing:border-box; margin:0; padding:var(--ui-space-3) var(--ui-space-9); border:0; font-size:.9375rem; line-height:1.2; text-align:start;
+}
+.view-format-dialog .card-general-format :is(.settings-check-row > bdi,.card-count-setting > bdi,.card-reset-trigger > span) {flex:1; min-inline-size:0; overflow-wrap:anywhere; text-align:start;}
+.view-format-dialog .card-general-format .card-count-setting > .field-menu-trigger {flex:0 0 min(42%,8.5rem); width:auto; min-inline-size:0; font-size:inherit; min-block-size:34px; padding-block:var(--ui-space-3);}
+.view-format-dialog .card-general-format .card-reset-trigger > svg { flex:none; inline-size:18px; block-size:18px; }
+.view-format-dialog .single-card-expression { display:grid; gap:var(--ui-space-2); }
+.view-format-dialog .single-card-expression .card-template-editor { border:0; padding:0; margin:0; gap:var(--ui-space-3); }
+.view-format-dialog .single-card-expression .property-expression-field > label { margin:0; padding:0; }
+.view-format-dialog .single-card-expression .expression-reference-tree { border:0; margin:0; padding:0; }
+
+.compact-setting-icon {display:inline-flex;align-items:center;gap:var(--ui-space-5);}
+.view-format-dialog .card-general-format .card-count-setting.compact-field-row {display:flex;flex-wrap:wrap;}
+.view-format-dialog .card-general-format .card-count-setting .compact-field-control > .field-menu-trigger {width:100%;flex:1 1 auto;}
+
+/* Face controls already live in their own dialog: retain semantic fieldsets, not their default frames. */
+.card-faces-editor :is(.card-side-settings,.card-studio-normal-fields), .single-card-expression .card-template-editor {border:0;padding:0;margin:0;min-inline-size:0;}
+
+/* Horizontal leaf chips share the same invisible disclosure track as branch items. */
+.property-field-descendants > .expression-reference-leaves {padding-inline-start:calc(var(--property-field-disclosure-width) + var(--property-field-line-gap));}
+/* Grouped confirmation uses the same rows without a trailing pin action. */
+[data-grouped-selection] .column-category-header { grid-template-columns: minmax(0,1fr); }
+[data-grouped-selection] .column-order-row > .column-visibility-option { flex: 1 1 auto; }
+
+/* Measure each actual property row, including its branch indentation. Wide
+   rows retain separate Word-like buttons; narrow rows use two grouped menus,
+   with the label and toolbar remaining on the same line. */
+.table-settings-panel .column-order-row.card-field-visibility-row[data-column-category-key] { display:flex; flex-wrap:nowrap; gap:var(--ui-space-3); container:card-format-row / inline-size; }
+.card-field-visibility-row > .column-visibility-option { flex:1 1 0; min-inline-size:0; overflow-wrap:anywhere; }
+
+.card-expression-visibility{min-inline-size:0;display:grid;gap:var(--ui-space-3)}
+.card-expression-level-scope,.card-expression-level-caption{margin-inline-start:var(--ui-space-16);min-inline-size:0;overflow-wrap:anywhere}
+.card-expression-level-scope > summary,.card-expression-level-overview > summary{cursor:pointer;line-height:1.55}
+.card-expression-level-scope[open],.card-expression-level-overview[open]{display:grid;gap:var(--ui-space-4)}
+.card-expression-level-scope :is(.compact-field,.inline){margin-block-start:var(--ui-space-3);min-inline-size:0}
+.logic-saved-expressions[data-card-expression-list]:empty{display:none}
+.card-expression-summary{display:grid;flex:1;min-inline-size:0;gap:var(--ui-space-2);overflow-wrap:anywhere}
+.card-expression-summary small,.card-expression-level-caption,.card-expression-level-placements small{color:var(--muted);font-size:.875em}
+.card-expression-level-overview{border:1px solid var(--border);border-radius:var(--ui-space-4);padding:var(--ui-space-8);min-inline-size:0}
+.card-expression-level-placements{margin-block:var(--ui-space-4);padding-inline-start:var(--ui-space-16)}
+.card-expression-level-placements li{overflow-wrap:anywhere}
+.card-expression-level-placements small{display:block}
+
+.card-field-tools,.card-text-tools { display:flex; align-items:center; flex-wrap:nowrap; gap:var(--ui-space-2); min-inline-size:0; }
+.card-field-tools { flex:0 0 auto; max-inline-size:100%; }
+/* Keep the table pin at the exact same trailing position as its category pin. */
+.table-settings-panel .table-column-visibility-row[data-column-category-key] > .column-settings-pin { flex:0 0 var(--ui-space-40); inline-size:var(--ui-space-40); }
+.card-text-tools { max-inline-size:100%; }
+.card-text-tools .field-menu-trigger,.card-format-button {
+  flex:none; inline-size:26px; min-inline-size:26px; block-size:28px; min-block-size:28px;
+  padding:0; display:inline-flex; align-items:center; justify-content:center;
+  gap:0; border:1px solid var(--border); border-radius:4px;
+  background:transparent; color:inherit; line-height:1;
+}
+.card-text-tools .card-font-size { inline-size:40px; min-inline-size:40px; font-size:.75rem; }
+.card-text-tools .card-font-size > svg { inline-size:12px; }
+.card-text-tools .color-field-trigger > svg { display:none; }
+.card-text-tools .color-field-trigger .color-field-swatch,.card-format-color-swatch { inline-size:15px; block-size:15px; border:1px solid var(--border); border-radius:3px; }
+.card-format-button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
+.card-format-button:disabled { opacity:.45; }
+.card-format-button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+html[dir="rtl"] .card-align-button:is([data-card-align="start"],[data-card-align="end"]) > svg,
+html[dir="rtl"] [data-card-horizontal-icon]:is([data-card-horizontal-icon="start"],[data-card-horizontal-icon="end"]) { transform:scaleX(-1); }
+.card-order-zone { margin-block:var(--ui-space-4); }
+.card-order-zone-header { display:flex; align-items:center; gap:var(--ui-space-3); }
+.card-order-zone-header > h3 { margin:0; padding-block:var(--ui-space-3); }
+.card-field-zone-menu { border-color:transparent; background:transparent; flex:none; min-inline-size:0; inline-size:36px; font-size:.8125rem; padding:0; gap:0; justify-content:center; }
+.card-field-zone-menu.field-menu-trigger { border-color:transparent; background:transparent; }
+.card-field-zone-menu.field-menu-trigger > svg { display:none; }
+.card-field-zone-menu.field-menu-trigger:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.card-field-zone-menu > span { min-inline-size:0; overflow:hidden; }
+.card-style-menu-caption { display:inline-flex; align-items:center; gap:var(--ui-space-4); min-inline-size:0; }
+.card-style-menu-caption > svg { flex:none; }
+.card-icon-field-menu > span .card-style-menu-name { display:none; }
+.card-icon-field-menu > svg { inline-size:11px; }
+.card-compact-format-tools { display:none; align-items:center; flex-wrap:nowrap; gap:var(--ui-space-2); }
+.card-text-tools .card-compact-align-menu,.card-text-tools .card-compact-menu-trigger { inline-size:32px; min-inline-size:32px; }
+.card-compact-menu-trigger[data-card-format-menu-active] { border-color:var(--accent); color:var(--accent); }
+.card-text-tools .card-line-spacing { inline-size:32px; min-inline-size:32px; }
+@container card-format-row (max-width: 560px) {
+  .card-text-tools .card-inline-format-tool { display:none; }
+  .card-compact-format-tools { display:inline-flex; }
+}
+/* Only explicitly formatted value text receives list markers. Logical marker
+   padding follows application direction, while each value keeps its bidi isolation. */
+.formatted-field-list { display:block; min-inline-size:0; max-inline-size:100%; list-style-position:inside; padding:0; margin:0; }
+.formatted-field-list[data-list-style="bullet"] { list-style-type:disc; }
+.formatted-field-list[data-list-style="number"] { list-style-type:decimal; }
+.formatted-field-list-item { display:list-item; overflow-wrap:anywhere; white-space:pre-wrap; }
+
+[data-field-line-spacing] { display:inline-block; max-inline-size:100%; min-inline-size:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+.card-order-format-tools { display:flex; flex:0 0 auto; align-items:center; gap:var(--ui-space-2); }
+.card-order-format-tools .card-format-button,.card-order-format-tools .card-line-spacing {
+  display:inline-flex; flex:none; align-items:center; justify-content:center;
+  inline-size:26px; min-inline-size:26px; block-size:28px; min-block-size:28px;
+  padding:0; gap:0; line-height:1;
+}
+.card-order-format-tools .card-line-spacing > svg { display:none; }
+.card-order-format-tools .card-format-button, .card-order-format-tools .card-zone-spacing-icon { border-color:transparent; background:transparent; }
+.card-order-format-tools .card-zone-spacing-icon:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+
+/* The menu's selected SVG sits inside two caption spans unlike the list
+   buttons. Center the 15px icon itself, not the inherited text baseline. */
+.card-order-format-tools .card-zone-spacing-icon > span,
+.card-order-format-tools .card-zone-spacing-icon .card-style-menu-caption {
+  display:flex; flex:none; align-items:center; justify-content:center;
+  inline-size:15px; block-size:15px; gap:0; line-height:1;
+}
+.card-order-format-tools .card-format-button > svg,
+.card-order-format-tools .card-zone-spacing-icon .card-style-menu-caption > svg {
+  display:block; flex:none; inline-size:15px; block-size:15px;
+}
+.card-order-format-tools .card-zone-spacing-active { color:var(--accent); }
+
+.card-text-tools-compact > .card-compact-format-tools { display:inline-flex; }

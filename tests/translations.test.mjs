@@ -15,6 +15,23 @@ for (const [key, copy] of Object.entries(catalog)) {
   assert.equal(dictionary[copy.ar], copy, `${key}: duplicate Arabic source message`);
 }
 assert.deepEqual(legalCopy.privacySections.map((section) => section.lang), languages);
+assert.deepEqual(legalCopy.termsSections.map((section) => section.lang), languages);
+for (const section of legalCopy.privacySections) {
+  const content = section.items.flat().join(" ");
+  for (const token of ["Brevo", "OpenAI", "Cloudflare", "D1", "R2", "Limited Use", "fadi.sle@gmail.com"])
+    assert.ok(content.includes(token), `${section.lang}: missing current provider/processing disclosure ${token}`);
+  assert.ok(section.items.every(([title, copy]) => title.trim() && copy.trim()));
+}
+for (const section of legalCopy.termsSections) {
+  assert.ok(section.items.length >= 5 && section.items.every(([title, copy]) => title.trim() && copy.trim()));
+  assert.ok(section.items.flat().join(" ").includes("fadi.sle@gmail.com"));
+}
+for (const page of ["app/privacy/page.tsx", "app/delete-account/page.tsx", "src/features/accounts/components/AccountDialog.tsx"]) {
+  assert.ok(readFileSync(page, "utf8").includes('href="/terms"'), `${page}: terms page must remain findable`);
+}
+const termsPage = readFileSync("app/terms/page.tsx", "utf8");
+assert.ok(termsPage.includes('href="/privacy"') && termsPage.includes('href="/delete-account"') && termsPage.includes('mailto:fadi.sle@gmail.com'));
+
 
 function paths(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -25,7 +42,7 @@ function paths(dir) {
 const nonCopy = new Set([
   // Input aliases and punctuation are part of the import format, not UI copy.
   "الاسم", "اسم", "المعرف", "المعرّف", "الأصل", "الاصل", "التمثيل",
-  "نوع", "الوصف", "اللون", "الصورة", "العمق", "المستوى", "، ",
+  "نوع", "الوصف", "اللون", "الصورة", "العمق", "المستوى", "، ", "مسار", "المسار", "المسار الكامل",
 ]);
 function technicalImportToken(file, text, node) {
   return (file === "src/features/import/import-mapping.ts" && ts.isArrayLiteralExpression(node.parent) && nonCopy.has(text)) ||

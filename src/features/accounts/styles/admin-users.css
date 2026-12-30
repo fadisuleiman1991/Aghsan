@@ -13,7 +13,7 @@
   align-items: center;
   gap: var(--ui-space-8);
 }
-.admin-accounts-search > input {
+.admin-accounts-search > .library-search {
   flex: 1 1 12rem;
   min-inline-size: 0;
 }
@@ -258,3 +258,11 @@
   --badge-border: var(--warning-border);
   --badge-text: var(--warning-text);
 }
+
+/* Keep the server-side account navigation in the standard system workspace. */
+.system-users-navigation {
+  padding: var(--ui-space-8) var(--ui-space-12);
+  flex-shrink: 0;
+  gap: var(--ui-space-6);
+}
+.system-users-navigation p { margin: 0; }

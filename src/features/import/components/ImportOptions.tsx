@@ -1,5 +1,5 @@
 "use client";
-import { useDialogAdvanced } from "../../../shared/ui/Dialog";
+import {CompactField, CompactFieldGroup} from "../../../shared/ui/CompactField";
 import FieldMenu from "../../../shared/ui/FieldMenu";
 import { messages } from "../../../shared/i18n/translations";
 import { useWorkspace } from "../../../workspace/context";
@@ -10,13 +10,13 @@ import { groupedPropertyFields } from "../../tree-editor/property-field-tree";
 import { PropertyFieldBranch, PropertyFieldBranches } from "../../../shared/ui/PropertyFieldBranches";
 import { importPropertyFieldTree } from "../import-field-tree";
 export default function ImportOptions() {
-  const { $tr, definitions, importFlow } = useWorkspace();
+  const { $tr, definitions, importFlow, tree } = useWorkspace();
   const { activeLanguage } = usePreferences();
-  const advanced = useDialogAdvanced();
   const {
     importSettings: s,
     setImportSettings: set,
     importSource: source,
+    importFormat,
     ocrLanguage,
     setOcrLanguage,
     forceOcr,
@@ -35,6 +35,8 @@ export default function ImportOptions() {
     depth: $tr(messages.depthWithoutParent),
   };
   const m = s.mapping;
+  const sourcePropertyGroups = source ? [{id:"source",label:$tr(messages.properties),
+    fields:importPropertyFieldTree(source.columns,source.definitions??[],[],activeLanguage)}] : [];
   const templateDefinitions = importTarget === "current" ? definitions ?? [] : [];
   const { references: customReferences, definitionKey } = importTemplatePropertyReferences(templateDefinitions, activeLanguage);
   const templateReferences = [
@@ -45,9 +47,53 @@ export default function ImportOptions() {
     { key: "props", label: $tr(messages.customProperties) },
     ...customReferences,
   ];
+  const textSettings = !source || !source.columns.length;
+  const showOcr = ["pdf", "image", "zip"].includes(importFormat) || !!source && ["pdf", "image"].includes(source.format);
+  const showForceOcr = ["pdf", "zip"].includes(importFormat) || source?.format === "pdf";
   return (
-    <details className="import-options" open={!!source || !!advanced?.expanded}>
-      <summary>{$tr(messages.importSettingsAndFieldMapping)}</summary>
+    <div className="import-options">
+      <CompactFieldGroup columns={2} className="import-format-fields">
+        {textSettings && (
+          <CompactField className="compact-numeric-field" label={$tr(messages.indentationSpacesTab)}>
+            <input type="number" min="1" max="16" value={s.indent}
+              onChange={e=>set({...s,indent:Math.min(16,Math.max(1,Number(e.target.value)||4))})}/>
+          </CompactField>
+        )}
+        {(!source || source.format === "excel") && (
+          <CompactField className="compact-numeric-field" label={$tr(messages.excelHeaderRow)}>
+            <input type="number" min="1" max="1000" value={s.headerRow}
+              onChange={e=>set({...s,headerRow:Math.min(1000,Math.max(1,Number(e.target.value)||1))})}/>
+          </CompactField>
+        )}
+        {(!source || source.format === "pdf") && (
+          <CompactField className="compact-numeric-field" label={$tr(messages.pdfHeadingFontSize0ToDisable)}>
+            <input type="number" min="0" max="72" value={s.headingSize}
+              onChange={e=>set({...s,headingSize:Math.min(72,Math.max(0,Number(e.target.value)||0))})}/>
+          </CompactField>
+        )}
+        {(!source || source.format === "pdf") && (
+          <CompactField className="compact-numeric-field" label={$tr(messages.pdfPageColumns)}>
+            <FieldMenu value={s.documentColumns} onValueChange={fieldValue=>set({...s,documentColumns:Number(fieldValue)})}>
+              {[1,2,3,4].map(n=><option key={n}>{n}</option>)}
+            </FieldMenu>
+          </CompactField>
+        )}
+        {showOcr && (
+          <CompactField label={$tr(messages.ocrLanguage)}>
+            <FieldMenu value={ocrLanguage} onValueChange={setOcrLanguage}>
+              <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
+              <option value="eng">{$tr(messages.english)}</option>
+              <option value="deu+eng">{$tr(messages.germanEnglish)}</option>
+            </FieldMenu>
+          </CompactField>
+        )}
+        {showForceOcr && (
+          <label className="check-label">
+            <input type="checkbox" checked={forceOcr} onChange={e=>setForceOcr(e.target.checked)}/>
+            {$tr(source?.format==="pdf"?messages.forcePdfOcr:messages.readEveryPdfPageVisuallyOcr)}
+          </label>
+        )}
+      </CompactFieldGroup>
       {source?.metadata && (
         <label className="check-label">
           <input
@@ -70,6 +116,7 @@ export default function ImportOptions() {
                     <label className="property-field-mapping-row">
                       <bdi>{name}</bdi>
                       <FieldMenu value={m[k]} aria-label={labels[k]}
+                        propertyGroups={sourcePropertyGroups}
                         onValueChange={(fieldValue) => set({ ...s, useMetadata: false, mapping: { ...m, [k]: fieldValue } })}>
                         <option value="">{$tr(messages.notMapped)}</option>
                         {source.columns.map(c => <option key={c} value={c}>{c}</option>)}
@@ -79,13 +126,12 @@ export default function ImportOptions() {
               </PropertyFieldBranch>
             ))}
           </div>
-          <label>
-            {$tr(messages.valueMeaningCategory)}
+          <CompactField label={$tr(messages.valueMeaningCategory)}>
             <input
               value={m.categoryValue}
               onChange={(e) => set({ ...s, useMetadata: false, mapping: { ...m, categoryValue: e.target.value } })}
             />
-          </label>
+          </CompactField>
           <div className="property-field-selection import-field-properties">
             <PropertyFieldBranch name={$tr(messages.fieldsImportedAsCustomProperties)}
               label={$tr(messages.expandOrCollapse) + $tr(messages.fieldsImportedAsCustomProperties)}
@@ -105,83 +151,10 @@ export default function ImportOptions() {
           </div>
         </>
       )}
-      {source && ["pdf", "image"].includes(source.format) && (
-        <div className="mapping-grid">
-          <label>
-            {$tr(messages.ocrLanguage)}
-            <FieldMenu
-              value={ocrLanguage}
-              onValueChange={(fieldValue) => setOcrLanguage(fieldValue)}
-            >
-              <option value="ara+eng">{$tr(messages.arabicEnglish)}</option>
-              <option value="eng">{$tr(messages.english)}</option>
-              <option value="deu+eng">{$tr(messages.germanEnglish)}</option>
-            </FieldMenu>
-          </label>
-          {source.format === "pdf" && (
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={forceOcr}
-                onChange={(e) => setForceOcr(e.target.checked)}
-              />
-              {$tr(messages.forcePdfOcr)}
-            </label>
-          )}
-        </div>
-      )}
-      <div className="mapping-grid">
-        {(!source || source.format === "excel") && (
-          <label>
-            {$tr(messages.excelHeaderRow)}
-            <input
-              type="number"
-              min="1"
-              max="1000"
-              value={s.headerRow}
-              onChange={(e) =>
-                set({
-                  ...s,
-                  headerRow: Math.min(1000, Math.max(1, Number(e.target.value) || 1)),
-                })
-              }
-            />
-          </label>
-        )}
-        {(!source || source.format === "pdf") && (
-          <label>
-            {$tr(messages.pdfHeadingFontSize0ToDisable)}
-            <input
-              type="number"
-              min="0"
-              max="72"
-              value={s.headingSize}
-              onChange={(e) =>
-                set({
-                  ...s,
-                  headingSize: Math.min(72, Math.max(0, Number(e.target.value) || 0)),
-                })
-              }
-            />
-          </label>
-        )}
-        {(!source || source.format === "pdf") && (
-          <label>
-            {$tr(messages.pdfPageColumns)}
-            <FieldMenu
-              value={s.documentColumns}
-              onValueChange={(fieldValue) => set({ ...s, documentColumns: Number(fieldValue) })}
-            >
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </FieldMenu>
-          </label>
-        )}
-        {(!source || !source.columns.length) && (
-          <>
+      {textSettings && (
             <ExpressionInput
               label={$tr(messages.fieldTemplateMatchExport)}
+              savedUse={{treeId:tree?.id,mode:"import",keys:templateReferences.map(f=>f.key)}}
               className="property-expression-input import-field-template"
               rows={2}
               value={s.template}
@@ -192,25 +165,8 @@ export default function ImportOptions() {
               adjacentTokenSeparator=" | "
               placeholder="{{name}} | {{description}} | {{p:Property}}"
             />
-            <label>
-              {$tr(messages.indentationSpacesTab)}
-              <input
-                type="number"
-                min="1"
-                max="16"
-                value={s.indent}
-                onChange={(e) =>
-                  set({
-                    ...s,
-                    indent: Math.min(16, Math.max(1, Number(e.target.value) || 4)),
-                  })
-                }
-              />
-            </label>
-          </>
-        )}
-      </div>
+      )}
       {source?.text && <pre className="import-sample">{source.text.slice(0, 1600)}</pre>}
-    </details>
+    </div>
   );
 }

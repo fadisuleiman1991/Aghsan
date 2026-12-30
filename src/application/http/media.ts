@@ -1,9 +1,11 @@
+import { termsRequired } from "../../infrastructure/cloudflare/moderation-safety";
 import { messages } from "../../shared/i18n/translations";
 import { env } from "cloudflare:workers";
 import { db, user, canWrite, fail, reply } from "../../infrastructure/cloudflare/server";
 import {
   mediaReadableInTreeSql,
   treeMediaReferenceSql,
+  scopedMediaReadGuard, scopedProposalOwnerMediaGuard,
 } from "../../infrastructure/cloudflare/tree-media-access";
 import {
   identifyMedia,
@@ -18,6 +20,7 @@ export async function POST(r: Request) {
   const u = await user(r);
   if (!canWrite(u)) return fail(messages.pleaseLogIn, 401);
   if (r.headers.get("origin") !== new URL(r.url).origin) return fail(messages.forbiddenOrigin, 403);
+  const terms=await termsRequired(u!.id);if(terms)return terms;
   if (Number(r.headers.get("content-length") || 0) > maxMediaBytes + 65536)
     return fail(messages.attachmentTooLarge, 413);
   let file: FormDataEntryValue | null;
@@ -58,8 +61,13 @@ export async function POST(r: Request) {
       .bind(id, u!.id, mime)
       .run();
   } catch {
-    // Don't delete here: an ambiguous database failure may have committed the
-    // metadata already. The backup/cleanup workflow can identify orphans.
+    // A concurrent account erasure must not recreate its media. Only delete
+    // this newly generated object when authoritative metadata proves both
+    // the account tombstone and absence of the just-created media record.
+    try {
+      const erased=await db().prepare("SELECT user_id FROM account_erasure_jobs WHERE user_id=? AND NOT EXISTS(SELECT 1 FROM media WHERE id=?)").bind(u!.id,id).first();
+      if(erased)await bucket.delete(id);
+    } catch { /* an ambiguous database/storage failure is left for cleanup */ }
     console.error("[media] attachment metadata write failed");
     return fail(messages.nodeAttachmentRecordUnavailable, 503);
   }
@@ -76,6 +84,7 @@ async function serve(r: Request, head: boolean) {
     .first<{ owner: string; mime: string }>();
   if (!m) return fail(messages.notFound, 404);
   const u = await user(r);
+  let scopedGuard:(()=>Promise<boolean>)|null=null;
   if (u?.id !== m.owner) {
     const readableRef = await db()
       .prepare(
@@ -86,21 +95,27 @@ async function serve(r: Request, head: boolean) {
       )
       .bind(u?.id || "", id, "/api/media?id=" + id)
       .first();
-    if (!readableRef) return fail(messages.notAllowed, 403);
+    if(!readableRef){
+      if(canWrite(u))try{scopedGuard=await scopedMediaReadGuard(u!.id,id,url.searchParams.get("treeId"))??await scopedProposalOwnerMediaGuard(u!.id,id);}catch{/* deny on unexpected policy/data errors */}
+      if(!scopedGuard)return fail(messages.notAllowed,403);
+    }
   }
   const bucket = env.BUCKET!,
     rangeHeader = head ? null : r.headers.get("range");
   const metadata = head || rangeHeader ? await bucket.head(id) : null;
   if ((head || rangeHeader) && !metadata) return fail(messages.notFound, 404);
   const range = metadata && rangeHeader ? mediaRange(rangeHeader, metadata.size) : null;
-  if (rangeHeader && !range)
+  if (rangeHeader && !range){
+    if(scopedGuard&&(!canWrite(await user(r))||!await scopedGuard().catch(()=>false)))return fail(messages.notAllowed,403);
     return new Response(null, {
       status: 416,
-      headers: { "Content-Range": "bytes */" + metadata!.size },
+      headers: { "Content-Range": "bytes */" + metadata!.size, ...(scopedGuard?{"Cache-Control":"private, no-store"}:{}) },
     });
+  }
   const file = head ? null : await bucket.get(id, range ? { range } : undefined);
   const info = metadata || file;
   if (!info || (!head && !file)) return fail(messages.notFound, 404);
+  if(scopedGuard&&(!canWrite(await user(r))||!await scopedGuard().catch(()=>false)))return fail(messages.notAllowed,403);
   const kind = mediaKind(m.mime),
     mime = kind === "file" ? "application/octet-stream" : m.mime;
   const headers = new Headers({
@@ -112,7 +127,7 @@ async function serve(r: Request, head: boolean) {
     "Content-Length": String(range?.length ?? info.size),
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "private, max-age=300",
+    "Cache-Control": scopedGuard?"private, no-store":"private, max-age=300",
   });
   if (range)
     headers.set(

@@ -25,7 +25,8 @@
   .breadcrumb {
     padding-inline: var(--ui-space-20);
   }
-  .content-search input {
+  .content-search > input,
+  .content-search > .numeric-range-filter > input {
     width: 130px;
   }
   .tree-heading h1 {
@@ -95,7 +96,8 @@
     padding: var(--ui-space-7);
     font-size: 0.8rem;
   }
-  .content-search input {
+  .content-search > input,
+  .content-search > .numeric-range-filter > input {
     width: 120px;
   }
   .breadcrumb {

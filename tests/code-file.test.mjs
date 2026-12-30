@@ -76,6 +76,10 @@ test("source endpoint denies anonymous, non-admin and restricted accounts, and r
     return next(s, c);
   } });
   const { GET } = await import("../app/api/code-file/route.ts");
+  const { GET: readTree } = await import("../src/application/http/tree-reading.ts");
+  const directTree = () => readTree(new Request("https://example.test/api/trees?id=system-code", {headers: {Cookie:"tree_session="+"a".repeat(64)}}));
+  assert.equal((await directTree()).status,404,"virtual code tree never resolved through database API");
+
   const sourcePath = "app/api/code-file/route.ts";
   const request = (path, session = true) => new Request("https://example.test/api/code-file?path=" + encodeURIComponent(path), {
     headers: session ? { Cookie: "tree_session=" + "a".repeat(64) } : {},

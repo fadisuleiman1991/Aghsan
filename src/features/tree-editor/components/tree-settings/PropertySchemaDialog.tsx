@@ -1,18 +1,25 @@
 "use client";
+import { propertyTypeOptions } from "../../../../shared/ui/PropertyTypeOptions";
+import LinkPropertyInput from "../fields/LinkPropertyInput";
+import DatePropertyInput from "../../../../shared/ui/DatePropertyInput";
+import {CompactField} from "../../../../shared/ui/CompactField";
 import { DialogAdvanced, DialogAdvancedToggle } from "../../../../shared/ui/Dialog";
 import { useAppPrompts } from "../../../../shared/ui/AppPrompts";
 import FieldMenu from "../../../../shared/ui/FieldMenu";
 import DataTranslationEditor from "../../../../shared/ui/DataTranslationEditor";
 import {
   definitionTranslationFields,
+  findTranslation,
   definitionTranslationValue,
   updateDefinitionTranslation,
 } from "../../../../domain/trees/manual-data-translations";
 import { messages } from "../../../../shared/i18n/translations";
 import RequiredMark from "../../../../shared/ui/RequiredMark";
+import AllowedValuesInput from "../../../../shared/ui/AllowedValuesInput";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { supportsPropertyExpression } from "../../../../domain/properties/property-types";
+import ChoiceTextInput from "../../../../shared/ui/ChoiceTextInput";
+import { duplicateAllowedValue, hasPropertyOptions, supportsPropertyExpression } from "../../../../domain/properties/property-types";
 import type { PropertyDefinition, PropertyType } from "../../../../domain/properties/tree-properties";
 import {
   normalizeProperties,
@@ -69,27 +76,22 @@ function SchemaFields({
                     onChange={(e) => update(i, { name: e.target.value })}
                   />
                 </label>
-                <label>
-                  {$tr(messages.propertyType)}
-                  <FieldMenu
+                <CompactField label={$tr(messages.propertyType)}>
+              <FieldMenu
                     value={d.type}
                     onValueChange={(fieldValue) =>
                       update(i, {
                         type: fieldValue as PropertyType,
-                        ...(fieldValue === "heading" ? {options:[],defaultMode:undefined,defaultValue:undefined,readOnly:false,required:false,translatable:false} :
+                        ...(fieldValue === "date" || fieldValue === "file" || fieldValue === "link" ? {options:[],defaultMode:undefined,defaultValue:undefined,readOnly:false,translatable:false} : fieldValue === "heading" ? {multiple:false,options:[],defaultMode:undefined,defaultValue:undefined,readOnly:false,required:false,translatable:false} :
                         ((d.defaultMode === "childrenSum" && fieldValue !== "number") || (d.defaultMode === "expression" && !supportsPropertyExpression(fieldValue))
                           ? { defaultMode: undefined, defaultValue: "", readOnly: false }
                           : {})),
                       })
                     }
                   >
-                    <option value="text">{$tr(messages.text)}</option>
-                    <option value="multiline">{$tr(messages.multilineTextField)}</option>
-                    <option value="number">{$tr(messages.number)}</option>
-                    <option value="select">{$tr(messages.allowedValues)}</option>
-                    <option value="heading">{$tr(messages.propertyHeadingOnly)}</option>
+                    {propertyTypeOptions($tr)}
                   </FieldMenu>
-                </label>
+                </CompactField>
                 <button
                   type="button"
                   className="icon-button danger schema-remove"
@@ -100,9 +102,8 @@ function SchemaFields({
                 </button>
               </div>
               <div className="form-grid">
-                <label>
-                  {$tr(messages.propertyAppliesTo)}
-                  <FieldMenu
+                <CompactField label={$tr(messages.propertyAppliesTo)}>
+              <FieldMenu
                     value={d.levelIds ? "selected" : "all"}
                     onValueChange={(choice) =>
                       update(i, {
@@ -114,7 +115,7 @@ function SchemaFields({
                     <option value="all">{$tr(messages.propertyAllLevels)}</option>
                     <option value="selected">{$tr(messages.propertySelectedLevels)}</option>
                   </FieldMenu>
-                </label>
+                </CompactField>
                 {d.type !== "heading" && <label className="check-label inline-preference-check">
                   <input
                     type="checkbox"
@@ -151,28 +152,18 @@ function SchemaFields({
                   })}
                 </fieldset>
               )}
-              {d.type === "select" && (
-                <label>
-                  <span>
-                    {$tr(messages.allowedValuesOnePerLine)}
-                    <RequiredMark />
-                  </span>
-                  <textarea
-                    required
-                    rows={3}
-                    value={d.options.join("\n")}
-                    onChange={(e) => update(i, { options: e.target.value.split("\n") })}
-                  />
-                </label>
+              {d.type!=="heading"&&<label className="check-label"><input type="checkbox" checked={!!d.multiple} disabled={d.readOnly||d.defaultMode==="expression"||d.defaultMode==="childrenSum"} onChange={e=>update(i,{multiple:e.target.checked})}/>{$tr(messages.propertyMultipleValues)}</label>}
+              {hasPropertyOptions(d.type) && (
+                <AllowedValuesInput value={d.options.join("\n")} t={$tr}
+                  onChange={value=>update(i,{options:value.split(/\r?\n/)})}/>
               )}
             </>
           )}
-          {advanced && d.type !== "heading" && (
+          {advanced && d.type !== "heading" && d.type !== "file" && (
             <>
               <div className="form-grid">
-                <label>
-                  {$tr(messages.defaultFill)}
-                  <FieldMenu
+                <CompactField label={$tr(messages.defaultFill)}>
+              <FieldMenu
                     value={d.defaultMode || "none"}
                     onValueChange={(fieldValue) =>
                       update(i, {
@@ -189,28 +180,23 @@ function SchemaFields({
                     <option value="none">{$tr(messages.noDefaultFill)}</option>
                     <option value="constant">{$tr(messages.constantValue)}</option>
                     {(supportsPropertyExpression(d.type) || d.defaultMode === "expression") && (
-                      <option value="expression" disabled={!supportsPropertyExpression(d.type)}>
+                      <option value="expression" disabled={!supportsPropertyExpression(d.type)||!!d.multiple}>
                         {$tr(messages.expressionFromOtherProperties)}
                       </option>
                     )}
                     {d.type === "number" && (
-                      <option value="childrenSum">{$tr(messages.sumOfChildValues)}</option>
+                      <option value="childrenSum" disabled={!!d.multiple}>{$tr(messages.sumOfChildValues)}</option>
                     )}
                   </FieldMenu>
-                </label>
-                {d.defaultMode === "constant" && (
+                </CompactField>
+                {d.defaultMode === "constant" && (d.type === "link" ? <div className="compact-field-group"><span>{$tr(messages.defaultValue)}</span><LinkPropertyInput label={$tr(messages.defaultValue)} value={d.defaultValue||""} onChange={defaultValue=>update(i,{defaultValue})}/></div> :
                   <label>
                     {$tr(messages.defaultValue)}
-                    {d.type === "select" ? (
-                      <FieldMenu
-                        value={d.defaultValue || ""}
-                        onValueChange={(fieldValue) => update(i, { defaultValue: fieldValue })}
-                      >
-                        <option value="">{$tr(messages.noValue)}</option>
-                        {d.options.filter(Boolean).map((option) => (
-                          <option key={option}>{option}</option>
-                        ))}
-                      </FieldMenu>
+                    {d.type === "date" ? <DatePropertyInput label={$tr(messages.defaultValue)} value={d.defaultValue||""} t={$tr} onValueChange={defaultValue=>update(i,{defaultValue})}/> : (d.type === "select" || d.type === "selectText") ? (
+                      <ChoiceTextInput value={d.defaultValue || ""} options={d.options}
+                        allowFreeText={d.type === "selectText"}
+                        optionLabels={Object.fromEntries(d.options.map(v=>[v,findTranslation(d.dataTranslations,v,activeLanguage)||v]))}
+                        onValueChange={defaultValue=>update(i,{defaultValue})}/>
                     ) : d.type === "multiline" ? (
                       <textarea
                         rows={4}
@@ -241,23 +227,16 @@ function SchemaFields({
                   </p>
                 </>
               )}
-              {d.defaultMode === "childrenSum" && (
-                <p className="action-hint">{$tr(messages.childSumExplanation)}</p>
-              )}
               {(d.defaultMode === "constant" || d.defaultMode === "expression") && (
                 <label className="check-label">
                   <input
                     type="checkbox"
                     checked={!!d.readOnly}
+                    disabled={!!d.multiple}
                     onChange={(e) => update(i, { readOnly: e.target.checked })}
                   />
                   {$tr(messages.readOnlyValueUpdatesAutomatically)}
                 </label>
-              )}
-              {(d.defaultMode === "constant" || d.defaultMode === "expression") && (
-                <p className="action-hint">
-                  {$tr(messages.editableValuesAreFilledInitiallyAndKeep)}
-                </p>
               )}
             </>
           )}
@@ -306,11 +285,13 @@ export default function PropertySchemaDialog() {
   const [draft, setDraft] = useState(() => structuredClone(definitions)),
     [error, setError] = useState("");
   if (!tree) return null;
+  const duplicateOptions=definitionEntries(draft).some(({definition:d})=>
+    hasPropertyOptions(d.type)&&duplicateAllowedValue(d.options)!==undefined);
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        if (busy) return;
+        if (busy||duplicateOptions) return;
         try {
           const schema = validateDefinitions(draft, definitions);
           validatePropertyLevels(schema, tree.nodeLevels);
@@ -381,7 +362,7 @@ export default function PropertySchemaDialog() {
         </DialogAdvanced>
       </DataTranslationEditor>
       {canEdit && (
-        <button className="button primary full" disabled={busy}>
+        <button className="button primary full" disabled={busy||duplicateOptions}>
           {$tr(messages.applyTreeProperties)}
         </button>
       )}

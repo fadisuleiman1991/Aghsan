@@ -2,7 +2,7 @@
 import { Fragment } from "react";
 import { interfaceItemHidden } from "../../features/app-management/interface-layout";
 import { useManagementConfig } from "../../features/app-management/useManagementConfig";
-import { ArrowLeft, Info, Menu } from "lucide-react";
+import { ArrowLeft, Menu } from "lucide-react";
 import AghsanMark from "../../shared/ui/AghsanMark";
 import { canonicalPropertySourceId, propertyTreeBackLabel } from "../../domain/properties/property-tree";
 import { messages } from "../../shared/i18n/translations";
@@ -12,6 +12,7 @@ import { usePreferences } from "../../features/preferences/preferences";
 import { useWorkspace } from "../context";
 import LanguageMenu from "../../features/preferences/components/LanguageMenu";
 import ThemeOptions from "../../features/preferences/components/ThemeOptions";
+import { GeneralHelpButton, MainVideoButton } from "./HelpDialog";
 
 export default function WorkspaceHeader({ system = false }: { system?: boolean } = {}) {
   const {
@@ -22,10 +23,10 @@ export default function WorkspaceHeader({ system = false }: { system?: boolean }
     dirty,
     user,
     busy,
-    setModal,
     goHome,
     trees,
     openSaveOptions,
+    refreshCurrentTree,
     propertySource,
     returnToPropertySource,
   } = useWorkspace();
@@ -72,7 +73,14 @@ export default function WorkspaceHeader({ system = false }: { system?: boolean }
         <span className="workspace-name">{$tr(messages.workspace)}</span>
         <span className="slash">/</span>
         <strong>
-          <bdi>{title || $tr(messages.overview)}</bdi>
+          {tree && !system && !propertySource ? (
+            <button type="button" className="tree-refresh-title"
+              aria-label={$tr(messages.refresh) + ": " + title}
+              title={$tr(messages.refresh) + ": " + title}
+              disabled={busy} onClick={() => void refreshCurrentTree()}>
+              <bdi>{title}</bdi>
+            </button>
+          ) : <bdi>{title || $tr(messages.overview)}</bdi>}
         </strong>
         {tree && !system && !isMetaTree(tree) && !propertySource && (
           <span className="visibility">
@@ -108,18 +116,8 @@ export default function WorkspaceHeader({ system = false }: { system?: boolean }
                 />
               )}
               {id === "theme" && <ThemeOptions />}
-              {!system && id === "help" && (
-                <button
-                  type="button"
-                  className="icon-button"
-                  title={$tr(messages.userGuide)}
-                  aria-label={$tr(messages.userGuide)}
-                  aria-haspopup="dialog"
-                  onClick={() => setModal("help")}
-                >
-                  <Info size={19} aria-hidden="true" />
-                </button>
-              )}
+              {id === "help" && <GeneralHelpButton local={system} />}
+              {id === "promo" && <MainVideoButton />}
               {id === "home" && (
                 <button
                   type="button"

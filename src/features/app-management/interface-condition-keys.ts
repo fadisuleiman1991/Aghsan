@@ -20,3 +20,12 @@ export function isInterfaceConditionColumn(treeId: string | undefined, key: stri
 export function isRetiredInterfaceConditionColumn(key: string) {
   return retiredInterfaceConditionColumns.some(id=>id===key);
 }
+
+// The icon belongs to each interface occurrence, not its shortcut target.
+export const interfaceIconProperty = "sys-icon";
+export function isInterfaceIconColumn(treeId: string | undefined, key: string) {
+  return treeId === "system-interface" && key === "p:" + interfaceIconProperty;
+}
+export function isInterfaceOccurrenceColumn(treeId: string | undefined, key: string) {
+  return isInterfaceConditionColumn(treeId, key) || isInterfaceIconColumn(treeId, key);
+}

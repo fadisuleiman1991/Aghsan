@@ -98,6 +98,7 @@ test("interface positions are complete, distinct, and reflected in the system tr
   assert.deepEqual(defaultConfig.viewTabs, ["tree", "table", "grid", "slides"]);
   const previous = normalizeManagementConfig({ viewTabs: ["tree", "grid", "table", "slides"] });
   assert.deepEqual(previous.viewTabs, defaultConfig.viewTabs, "migrate the old default");
+  assert.deepEqual(normalizeManagementConfig({headerControls:["language","theme","help","home"]}).headerControls,defaultConfig.headerControls);
 
   const custom = normalizeManagementConfig({
     headerControls: ["home", "home", "nonsense"],
@@ -107,12 +108,15 @@ test("interface positions are complete, distinct, and reflected in the system tr
     hidden:{desktop:["translation"],compact:["results"]},
     shortcuts:{save:"digit2"},
   });
-  assert.deepEqual(custom.headerControls, ["home","language","theme","help"]);
+  assert.deepEqual(custom.headerControls, ["home","language","theme","help","promo"]);
   assert.deepEqual(custom.viewTabs, ["slides","table","tree","grid"]);
   assert.equal(interfacePositionsMatch(custom,defaultConfig),false);
   const {tree}=makeSystemTree("interface", t, custom);
   const beneath = id=>tree.nodes.filter(n=>n.parentId===id).map(n=>n.id);
-  assert.deepEqual(beneath("interface-header"), ["header-home","header-locale","header-theme","header-help","interface-desktop-menu","header-property-source"]);
+  assert.deepEqual(beneath("interface-header"), ["header-home","header-locale","header-theme","header-help","header-promo","interface-desktop-menu","header-property-source"]);
+  assert.deepEqual(beneath("header-help"),["information-features","information-uses","information-download","information-help"]);
+  assert.deepEqual(beneath("desktop-menu-help").slice(0,4),["menu-help-features","menu-help-uses","menu-help-download","menu-help-guide"]);
+
   assert.ok(beneath("group-edit").includes("header-system-properties"));
   assert.deepEqual(beneath("interface-desktop-menu"),
     ["file","edit","view","tools","settings","help"].map(id => "desktop-menu-" + id));
@@ -129,8 +133,8 @@ test("selected interface nodes move together only to supported positions", async
   const {moveInterfaceItems, secondaryUtilityNode, placedUtilities} = await import("../src/features/app-management/interface-layout.ts");
   const defaultConfig=defaultManagementConfig();
   const header=moveInterfaceItems(defaultConfig,["header-locale","header-theme"],"header-home","after","desktop");
-  assert.deepEqual(header.headerControls,["help","home","language","theme"]);
-  assert.deepEqual(defaultConfig.headerControls,["language","theme","help","home"]);
+  assert.deepEqual(header.headerControls,["help","promo","home","language","theme"]);
+  assert.deepEqual(defaultConfig.headerControls,["language","theme","help","promo","home"]);
   for(const [ids,target] of [
     [["dialog-node"],"dialog-tree"],
     [["header-help"],"toolbar-tree"],
@@ -172,7 +176,7 @@ test("layout visibility cannot hide recovery controls, restores positions and ke
 });
 
 test("code file extensions are read-only node properties and never assigned to folders", () => {
-  const {tree}=makeSystemTree("code",t,config);
+  const {tree}=makeSystemTree("code",t,config,{},true);
   const extension=node=>node.props.find(prop=>prop.id==="sys-extension")?.value;
   const definition=tree.propertyDefinitions.find(prop=>prop.id==="sys-extension");
   assert.equal(definition.type,"select");
@@ -187,11 +191,11 @@ test("code file extensions are read-only node properties and never assigned to f
   for(const kind of ["interface","operations"]){
     assert.ok(!makeSystemTree(kind,t,config).tree.propertyDefinitions.some(prop=>prop.id==="sys-extension"));
   }
-  assert.ok(tree.nodes.every(node=>!node.image),"file extension must not grant access to the code");
+  assert.throws(()=>makeSystemTree("code",t,config),"file extensions do not bypass admin requirement");
 });
 
 test("code file roles are separate from extensions; only file nodes receive a role", () => {
-  const {tree}=makeSystemTree("code",t,config);
+  const {tree}=makeSystemTree("code",t,config,{},true);
   const fields=(path)=>Object.fromEntries(tree.nodes.find(node=>node.id==="file-"+path).props.map(prop=>[prop.id,prop.value]));
   assert.equal(fields("app/page.tsx")["sys-file-role"],"interface");
   assert.equal(fields("app/api/code-file/route.ts")["sys-file-role"],"server");
@@ -210,14 +214,16 @@ test("code file roles are separate from extensions; only file nodes receive a ro
 });
 
 test("code tree keeps private source access separate from its structural catalog", () => {
-  const ordinary = makeSystemTree("code", t, config, {}, false);
+  assert.throws(()=>makeSystemTree("code", t, config, {}, false));
   const admin = makeSystemTree("code", t, config, {}, true);
-  assert.deepEqual(ordinary.tree, {
-    ...admin.tree,
-    nodes: admin.tree.nodes.map(node => ({ ...node, image: "" })),
-  });
-  assert.deepEqual(ordinary.entries, admin.entries);
   assert.deepEqual(admin.sourceReview.missing, []);
+  const publicInterface=makeSystemTree("interface",t,config,{},false);
+  const adminInterface=makeSystemTree("interface",t,config,{},true);
+  for(const id of ["system-picker-code","menu-tools-system-code","sidebar-origin-code","type-origin-schema-code","system-picker-users","menu-tools-system-users","sidebar-origin-users","type-origin-schema-users"]){
+    assert(adminInterface.tree.nodes.some(n=>n.id===id));
+    assert(!publicInterface.tree.nodes.some(n=>n.id===id||n.shortcutTo===id));
+    assert(!publicInterface.entries.has(id));
+  }
   const file = admin.tree.nodes.find(node => node.id === "file-src/features/app-management/system-code-tree.ts");
   assert.equal(file.parentId, "dir-src/features/app-management");
   assert.equal(systemSourcePath(file.image), "src/features/app-management/system-code-tree.ts");
@@ -276,12 +282,12 @@ test("current advanced trees include updated features and real sources in every 
       ["code", ["file-src/domain/trees/activity.ts", "file-src/domain/trees/quiz-exam-plan.ts",
         "file-src/features/app-management/system-interface-tree.ts"]],
     ]) {
-      const {tree, sourceReview} = makeSystemTree(kind, translate, config, {}, false, "compact", language);
+      const {tree, sourceReview} = makeSystemTree(kind, translate, config, {}, kind==="code", "compact", language);
       assert.deepEqual(sourceReview.missing, [], kind + ":" + language);
       for (const id of ids) {
         const node = tree.nodes.find(node => node.id === id);
         assert.ok(node?.name?.trim(), kind + ":" + id);
-        assert.equal(node.image, "");
+        if(kind!=="code") assert.equal(node.image, "");
       }
     }
   }
@@ -306,7 +312,7 @@ test("interface selection is limited to movable originals and never grants movem
 
 test("generated origin trees use the stem type without changing destination IDs", () => {
   for (const kind of ["interface","operations","code","tests"]) {
-    const {tree}=makeSystemTree(kind,t,config);
+    const {tree}=makeSystemTree(kind,t,config,{},kind==="code");
     assert.equal(tree.type,"stem");
     assert.equal(tree.id,"system-"+kind);
     assert.equal(tree.version,0);

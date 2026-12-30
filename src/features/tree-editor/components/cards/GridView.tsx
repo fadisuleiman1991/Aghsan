@@ -15,6 +15,8 @@ export default function GridView({
   const {
     view,
     levelNodes,
+    levelOccurrences,
+    repeatedSortKey,
     displayLimit,
     nodeDropTarget,
     drag,
@@ -27,6 +29,8 @@ export default function GridView({
     previewLevel?.nodes ?? levelNodes ?? [],
     previewLevel?.taskBoard ?? !!taskBoard,
   );
+  const regularIds=new Set(regularGridNodes.map(node=>node.id));
+  const regularOccurrences=!previewLevel&&repeatedSortKey?levelOccurrences.filter(({node})=>regularIds.has(node.id)):regularGridNodes.map(node=>({node,occurrence:undefined}));
   const grid = useRef<HTMLDivElement>(null);
   const boardVisible=previewLevel?.taskBoard ?? taskBoard;
   // The actual parent card must exist in the preview even if it is beyond the
@@ -76,11 +80,12 @@ export default function GridView({
       <>
         {(!boardVisible || !!regularGridNodes.length) && (
           <div ref={grid} className="grid-view" style={gridStyle}>
-            {regularGridNodes.slice(0,previewLimit).map((n) => (
-              <React.Fragment key={n.id}>
+            {regularOccurrences.slice(0,previewLimit).map(({node:n,occurrence}) => (
+              <React.Fragment key={occurrence?.id??n.id}>
                 {
                   <NodeCard
                     node={n}
+                    occurrence={occurrence}
                     onShowDetails={onShowDetails}
                     onOpenFullDetails={onOpenFullDetails}
                     inspector={false}

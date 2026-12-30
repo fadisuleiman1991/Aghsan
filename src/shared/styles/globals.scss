@@ -2,6 +2,7 @@
 /* Keep import order: component rules, responsive rules, direction, then viewport layout and compact controls. */
 @use "./base.css";
 @use "../../features/library/styles/library.css";
+@use "./search-field.css";
 @use "../../workspace/styles/workspace.css";
 @use "../../features/tree-editor/styles/outline.css";
 @use "../../features/tree-editor/styles/node-card";
@@ -87,6 +88,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.compact-field-error {
+  display: block;
+  padding: var(--ui-space-6) var(--ui-space-8);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 
 .import-language-row {
   display: grid;
@@ -111,3 +119,84 @@
   justify-content: space-between;
   gap: var(--ui-space-8);
 }
+
+.rich-text-field{position:relative;display:flex;align-items:flex-start;gap:4px;min-width:0}
+.rich-text-field textarea{flex:1;min-width:0}
+.rich-text-expand{flex:none}
+.rich-text-reference-palette{max-block-size:25%;overflow:auto;min-block-size:0}
+dialog.rich-text-dialog {
+  inline-size: min(96vw, 1000px);
+  max-inline-size: 96vw;
+  block-size: min(92dvh, 720px);
+  max-block-size: calc(100dvh - 2 * var(--ui-dialog-viewport-inset));
+}
+.rich-text-dialog > .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-8);
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--ui-dialog-padding);
+}
+.rich-text-dialog > .dialog-body > :not(.rich-text-panes) { flex: none; }
+.rich-text-toolbar {
+  display: flex;
+  gap: var(--ui-space-4);
+  align-items: center;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  padding-block-end: var(--ui-space-6);
+  border-bottom: 1px solid var(--border);
+}
+.rich-text-toolbar .rich-text-select { width:auto;max-width:120px;min-width:0;height:32px }
+.rich-text-toolbar .rich-color { display:flex;flex-direction:row;align-items:center;gap:var(--ui-space-2);margin:0 }
+.rich-color input {width:24px;height:30px;padding:2px}
+.rich-link-row {margin:0}
+.rich-link-row input {min-width:140px;flex:1}
+.rich-text-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 0;
+  min-block-size: min(220px, 30dvh);
+  min-inline-size: 0;
+  gap: var(--ui-dialog-gap);
+  margin: 0;
+}
+.rich-text-dialog .rich-text-panes :is(label, section) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin: 0;
+}
+.rich-text-panes :is(label,section) > span { flex: none; }
+.rich-text-dialog .rich-text-panes textarea,
+.rich-text-preview {
+  flex: 1 1 0;
+  min-block-size: 0;
+  min-inline-size: 0;
+  block-size: auto;
+  inline-size: 100%;
+  overflow: auto;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  margin: 0;
+}
+.rich-text-preview {border:1px solid var(--border);border-radius:8px;padding:var(--ui-space-8)}
+.rich-text-value{white-space:pre-wrap;overflow-wrap:anywhere}
+.rich-text-value a{color:var(--accent);text-decoration:underline;pointer-events:auto}
+@media (max-width:640px) {
+  .rich-text-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    min-block-size: min(220px, 32dvh);
+  }
+}
+
+.property-link-value { color:var(--accent); text-decoration:underline; overflow-wrap:anywhere; cursor:pointer; }
+.link-property-input { min-inline-size:0; }
+.link-property-input input { min-inline-size:0; }

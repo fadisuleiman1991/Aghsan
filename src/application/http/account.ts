@@ -1,9 +1,14 @@
+import { identityCapabilities } from "../accounts/external-signin";
+import { semanticProvider, treeEditProviderEnabled } from "../../infrastructure/ai/semantic-classification";
 import * as cloudflare from "cloudflare:workers";
 import { requestPasswordRecovery } from "../accounts/password-recovery";
 import { recoveryRequestKey } from "../../infrastructure/cloudflare/recovery-settings";
+import { accountAvailableSql, suspensionKey } from "../../infrastructure/cloudflare/account-access";
 import { messages } from "../../shared/i18n/translations";
 import {
   db,
+  config,
+  canWrite,
   user,
   reply,
   fail,
@@ -17,8 +22,10 @@ export async function GET(r: Request) {
   const u = await user(r);
   return reply({
     emailEnabled: mailReady(),
+    ...await identityCapabilities(r,u?.id),
     verified: !!u?.email_verified,
-    aiEnabled: !!(await import("../../infrastructure/cloudflare/server")).config().OPENAI_API_KEY,
+    aiEnabled: !!canWrite(u) && u?.role === "admin" && treeEditProviderEnabled(config()),
+    semanticClassificationEnabled: !!canWrite(u) && u?.role === "admin" && !!semanticProvider(config()),
   });
 }
 export async function POST(r: Request) {
@@ -48,12 +55,26 @@ export async function POST(r: Request) {
       return reply({ ok: true, message: messages.ifTheEmailIsRegisteredAReset });
     }
     if (
-      !["verify", "reset"].includes(b.action) ||
+      !["verify", "reset", "checkReset"].includes(b.action) ||
       typeof b.token !== "string" ||
       !/^[a-f0-9]{64}$/.test(b.token)
     )
       return fail(messages.invalidLink);
-    await throttle("consume:" + (r.headers.get("cf-connecting-ip") || "unknown"), 30);
+    const ip = r.headers.get("cf-connecting-ip") || "unknown";
+    // A non-consuming TLS POST checks the high-entropy token without placing it
+    // into the request URL or revealing any identifying account information.
+    // The following reset transaction independently rechecks every condition.
+    if (b.action === "checkReset") {
+      await throttle("check-reset:" + ip, 60);
+      const token = await digest(b.token);
+      const current = await db().prepare(`SELECT 1 FROM account_tokens t
+        JOIN users u ON u.id=t.user_id
+        WHERE t.token=? AND t.purpose='reset' AND t.used IS NULL
+          AND t.expires>? AND ${accountAvailableSql}`)
+        .bind(token, Date.now(), suspensionKey).first();
+      return current ? reply({ ok: true }) : fail(messages.theLinkHasExpiredOrWasAlready, 410);
+    }
+    await throttle("consume:" + ip, 30);
     const token = await digest(b.token),
       claim = crypto.randomUUID(),
       now = Date.now();
@@ -81,9 +102,10 @@ export async function POST(r: Request) {
     const result = await db().batch([
       db()
         .prepare(
-          "UPDATE account_tokens SET used=? WHERE token=? AND purpose='reset' AND used IS NULL AND expires>?",
+          `UPDATE account_tokens SET used=? WHERE token=? AND purpose='reset' AND used IS NULL
+          AND expires>? AND EXISTS (SELECT 1 FROM users u WHERE u.id=account_tokens.user_id AND ${accountAvailableSql})`,
         )
-        .bind(claim, token, now),
+        .bind(claim, token, Date.now(), suspensionKey),
       db()
         .prepare(
           "UPDATE users SET salt=?,hash=?,must_change=0 WHERE id=(SELECT user_id FROM account_tokens WHERE token=? AND used=?)",

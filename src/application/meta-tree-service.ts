@@ -1,3 +1,7 @@
+import { hasAcceptedTerms } from "../infrastructure/cloudflare/moderation-safety";
+import {TreeNameConflict} from "../infrastructure/cloudflare/owner-tree-name";
+import { canonicalListName,newDuplicateListName } from "../domain/trees/unique-list-name";
+import { recordTreeDeletion } from "./draft-lifecycle";
 import {
   projectManagementCollaborations,
   sharedMetaTreeId,
@@ -9,6 +13,8 @@ import {
   db,
   hex,
   readNodes,
+  readLibraryNodeCounts,
+  readLibraryTreeSummaries,
   readNodeLevels,
   readRelationTypes,
   storeNodes,
@@ -16,7 +22,9 @@ import {
 import { archivedLibraryFolders, treeArchivedInLibrary } from "../domain/library/archive-state";
 import { libraryNodes } from "../domain/library/library-movement";
 import { dataColors } from "../shared/theme/colors";
-import { metaTreeId, validateMetaNodes } from "../domain/meta/meta-tree";
+import { allowedOwnedMedia } from "../infrastructure/cloudflare/tree-media-access";
+import { normalizeProperties, type PropertyDefinition } from "../domain/properties/tree-properties";
+import { metaTreeId, validateMetaNodes, validateMetaProperties, libraryContentCounts } from "../domain/meta/meta-tree";
 import { baseTypes, treeColor, type Node, type Tree } from "../domain/trees/model";
 import { validateNameVariants } from "../domain/library/localized-library-name";
 import {
@@ -57,13 +65,14 @@ async function snapshot(owner: string) {
   );
   return { folders, trees, revision, preferences, versions, fingerprint };
 }
-function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>): Tree {
+function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>, counts?: ReadonlyMap<string,number>, summaries?: ReadonlyMap<string,import("../domain/meta/library-tree-metadata").LibraryTreeMetadata>): Tree {
   const details = JSON.parse(state.preferences[detailsKey] || "{}");
   const hiddenFolders = archivedLibraryFolders(state.folders);
   const resources = new Map([
     ...state.folders.map((folder: any) => ["folder:" + folder.id, folder] as const),
     ...state.trees.map((tree: any) => ["tree:" + tree.id, tree] as const),
   ]);
+  const propertyDefinitions: PropertyDefinition[] = details.propertyDefinitions ?? [];
   const nodes = libraryNodes(
     state.folders,
     state.trees,
@@ -71,17 +80,18 @@ function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>): Tre
   ).map((n) => {
     const resource = resources.get(n.id)!;
     const localized = parseLibraryName(state.preferences["library-name:" + n.id] || "");
-    const dataTranslations =
-      localized?.source === n.name && Object.keys(localized.variants).length
-        ? [{ source: n.name, values: localized.variants }]
-        : undefined;
+    const annotation = details.nodes?.[n.id] ?? {};
+    const dataTranslations = [
+      ...(localized?.source === n.name && Object.keys(localized.variants).length ? [{source:n.name,values:localized.variants}] : []),
+      ...(annotation.dataTranslations ?? []).filter((row: any) => row.source !== n.name),
+    ];
     return {
       ...n,
-      ...details.nodes?.[n.id],
-      dataTranslations,
-      props: [],
-      description: "",
-      image: "",
+      ...(dataTranslations.length ? {dataTranslations} : {}),
+      props: annotation.props ?? [],
+      description: annotation.description ?? "",
+      descriptionRichText: annotation.descriptionRichText,
+      image: annotation.image ?? "",
       done: false,
       id: n.id,
       parentId: n.parentId,
@@ -99,6 +109,8 @@ function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>): Tre
             metaVisibility: resource.pending ? "requestPublic" : resource.visibility,
             metaPending: !!resource.pending,
             metaType: resource.type,
+            metaNodeCount: counts?.get(resource.id),
+            metaSummary: summaries?.get(resource.id),
           }
         : {}),
     };
@@ -111,16 +123,20 @@ function asTree(owner: string, state: Awaited<ReturnType<typeof snapshot>>): Tre
     folder: null,
     visibility: "private",
     pending: 0,
-    nodes,
+    nodes: normalizeProperties(nodes,propertyDefinitions),
     version: state.revision,
     updated: 0,
     color: details.color || null,
-    propertyDefinitions: [],
+    propertyDefinitions,
     metaSnapshot: state.fingerprint,
   };
 }
 export async function readMetaTree(owner: string) {
-  return projectManagementCollaborations(asTree(owner, await snapshot(owner)), owner);
+  const state=await snapshot(owner);
+  const [counts,summaries]=await Promise.all([readLibraryNodeCounts(state.trees),readLibraryTreeSummaries(state.trees)]);
+  const projected=await projectManagementCollaborations(asTree(owner,state,counts,summaries),owner);
+  const totals=libraryContentCounts(projected.nodes);
+  return {...projected,nodes:projected.nodes.map(node=>({...node,metaNodeCount:totals.get(node.id)}))};
 }
 
 export async function saveMetaTree(owner: string, body: any, role = "user") {
@@ -128,7 +144,7 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
   if (body.id !== metaTreeId(owner) || body.metaSnapshot !== state.fingerprint)
     return { conflict: true };
   // Shared catalog entries are derived; never persist or copy a foreign tree via this writable library.
-  const input = validateMetaNodes(
+  const raw = validateMetaNodes(
     Array.isArray(body.nodes)
       ? body.nodes.filter(
           (n: unknown) =>
@@ -140,11 +156,13 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
         )
       : body.nodes,
   );
-  if (input.some((n) => n.metaSource && sharedMetaTreeId(n.metaSource)))
+  if (raw.some((n) => n.metaSource && sharedMetaTreeId(n.metaSource)))
     throw Error(messages.invalidOperation);
-  if (body.propertyDefinitions?.length || input.some((n) => n.props.length))
-    throw Error(messages.advancedManagementUsesActualLibraryFieldsOnly);
-  const propertyDefinitions: never[] = [];
+  const previous = asTree(owner,state);
+  const { nodes: input, propertyDefinitions } = validateMetaProperties(
+    raw, body.propertyDefinitions ?? previous.propertyDefinitions ?? [], previous.nodes, previous.propertyDefinitions,
+  );
+  if (!(await allowedOwnedMedia(owner,input))) throw Error(messages.invalidFilePropertyValue);
   const customTypes = await db()
     .prepare(
       "SELECT id FROM tree_types WHERE owner=? OR id IN (SELECT type FROM trees WHERE visibility='public')",
@@ -162,7 +180,9 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
     if (n.metaType && !allowedTypes.has(n.metaType)) throw Error(messages.treeTypeNotFound);
   }
   const color = treeColor(body.color);
-  const current = new Map(asTree(owner, state).nodes.map((n) => [n.id, n]));
+  const current = new Map(previous.nodes.map((n) => [n.id, n]));
+  const expandsUGC=input.some(n=>n.kind==="item"&&(!current.has(n.id)||(!!n.metaVisibility&&n.metaVisibility!=="private"&&n.metaVisibility!==current.get(n.id)?.metaVisibility)));
+  if(expandsUGC&&!await hasAcceptedTerms(owner))throw Error(messages.termsAcceptanceRequired);
   for (const n of input) {
     if (n.id.startsWith("folder:") || n.id.startsWith("tree:")) {
       if (!current.has(n.id) || current.get(n.id)!.kind !== n.kind)
@@ -184,6 +204,8 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
     id: ids.get(n.id)!,
     parentId: n.parentId ? ids.get(n.parentId)! : null,
   }));
+  const finalTrees=nodes.filter(n=>n.kind==="item").map(n=>({id:n.id.slice(5),name:n.name}));
+  if(newDuplicateListName(finalTrees,state.trees))throw new TreeNameConflict();
   const token = crypto.randomUUID(),
     now = Date.now();
   const guard = "EXISTS (SELECT 1 FROM library_state WHERE owner=? AND operation=?)";
@@ -230,7 +252,10 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
   for (const n of nodes) {
     const id = n.id.slice(n.id.indexOf(":") + 1),
       parent = n.parentId?.slice(7) || null;
-    notes[n.id] = {};
+    notes[n.id] = {
+      props:n.props, description:n.description, descriptionRichText:n.descriptionRichText,
+      image:n.image, dataTranslations:n.dataTranslations?.filter(row=>row.source!==n.name),
+    };
     const resourceKind = n.kind === "category" ? "folder" : "tree";
     const previousName = parseLibraryName(state.preferences["library-name:" + n.id] || "");
     // A meta node represents a library title, not a second copy of its translations.
@@ -293,11 +318,12 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
           statements.push(
             db()
               .prepare(
-                "UPDATE trees SET name=?,folder=?,color=?,type=?,visibility=?,pending=?,version=version+1,updated=? WHERE id=? AND owner=? AND " +
+                "UPDATE trees SET name=?,name_key=COALESCE(?,name_key),folder=?,color=?,type=?,visibility=?,pending=?,version=version+1,updated=? WHERE id=? AND owner=? AND " +
                   guard,
               )
               .bind(
                 n.name,
+                canonicalListName(old.name)===canonicalListName(n.name)?null:canonicalListName(n.name),
                 parent,
                 nextColor,
                 type,
@@ -339,7 +365,7 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
         statements.push(
           db()
             .prepare(
-              "INSERT INTO trees(id,owner,folder,name,type,color,visibility,pending,data,media_refs,property_schema,version,updated) SELECT ?,?,?,?,?,?,?,?,?,?,?,1,? WHERE " +
+              "INSERT INTO trees(id,owner,folder,name,name_key,type,color,visibility,pending,data,media_refs,property_schema,version,updated) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,1,? WHERE " +
                 guard,
             )
             .bind(
@@ -347,6 +373,7 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
               owner,
               parent,
               n.name,
+              canonicalListName(n.name),
               type,
               n.color,
               visibility,
@@ -378,6 +405,7 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
         .bind(t.id, owner, token),
     );
     statements.push(
+      recordTreeDeletion(owner, t.id, { sql: guard, binds: [owner, token] }),
       db()
         .prepare("DELETE FROM trees WHERE id=? AND owner=? AND " + guard)
         .bind(t.id, owner, owner, token),
@@ -394,9 +422,13 @@ export async function saveMetaTree(owner: string, body: any, role = "user") {
         .bind(f.id, owner, owner, token),
     );
   }
+  const details = JSON.stringify({nodes:notes,propertyDefinitions,color});
+  // D1 permits 2 MB per row. Reject oversized personal annotations before
+  // any mutation instead of truncating their values or partially saving.
+  if(new TextEncoder().encode(details).length>1_800_000) throw Error(messages.requestTooLarge);
   for (const [key, value] of [
     ["account:libraryOrder", JSON.stringify(order)],
-    [detailsKey, JSON.stringify({ nodes: notes, propertyDefinitions, color })],
+    [detailsKey, details],
   ])
     statements.push(
       db()

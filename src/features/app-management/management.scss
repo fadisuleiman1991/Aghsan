@@ -25,6 +25,21 @@
   vertical-align: middle;
   margin-inline-end: 0.3rem;
 }
+.system-icon-value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-4);
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: middle;
+}
+.system-icon-value > svg {
+  flex: none;
+}
+.system-icon-value > bdi {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
 .system-tree-shell .workspace-header-actions {
   flex: none;
 }
@@ -161,6 +176,10 @@
   max-block-size: 65dvh;
   margin-inline: auto;
   object-fit: contain;
+}
+.code-video-preview {
+  inline-size: 100%;
+  block-size: auto;
 }
 .code-file-download {
   margin-block-start: var(--ui-space-12);

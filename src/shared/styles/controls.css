@@ -92,6 +92,20 @@
   font-size: 0.9rem;
 }
 
+.import-preview-media-row {
+  display:flex;
+  align-items:center;
+  gap:var(--ui-space-8);
+  margin-block-end:var(--ui-space-8);
+  overflow-wrap:anywhere;
+}
+.import-preview-media {
+  flex:0 0 auto;
+  inline-size:3rem;
+  block-size:3rem;
+  object-fit:contain;
+}
+
 .plan-preview {
   background: var(--bg);
   padding: var(--ui-space-16);
@@ -141,8 +155,9 @@
 .search-control .content-search {
   min-width: 0;
 }
-.search-control .content-search input,
-.search-control .content-search :is(select, .field-menu-trigger) {
+.search-control .content-search > input,
+.search-control .content-search > .numeric-range-filter > input,
+.search-control .content-search > :is(select, .field-menu-trigger) {
   width: clamp(8rem, 15vw, 13rem);
 }
 .advanced-filter {
@@ -256,6 +271,21 @@
   padding-inline-start: 1rem;
   border-inline-start: 1px solid var(--border);
 }
+.property-value-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ui-space-6);
+  min-inline-size: 0;
+}
+.property-value-name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.property-value-title > .property-type {
+  flex: none;
+  max-inline-size: 60%;
+  overflow-wrap: anywhere;
+}
 .property-type {
   font-size: 0.8rem;
 }
@@ -267,8 +297,9 @@
   .search-control .content-search {
     flex: 1;
   }
-  .search-control .content-search input,
-  .search-control .content-search :is(select, .field-menu-trigger) {
+  .search-control .content-search > input,
+  .search-control .content-search > .numeric-range-filter > input,
+  .search-control .content-search > :is(select, .field-menu-trigger) {
     width: 100%;
   }
   .search-control .advanced-filter > summary span {
@@ -523,7 +554,7 @@ fieldset.typed-property {
   min-inline-size: 0;
 }
 
-.logic-filter-binding-header {
+.logic-filter-heading {
   display: flex;
   align-items: center;
   gap: var(--ui-space-5);
@@ -563,3 +594,101 @@ fieldset.typed-property {
   font-weight: 600;
   color: var(--muted);
 }
+
+
+/* Align actions with the actual input row, not with the field caption. */
+.field-control-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-5);
+  min-inline-size: 0;
+}
+.field-control-actions > input { flex: 1; min-inline-size: 0; }
+.field-control-actions > .icon-button { flex: none; }
+.field-action-row { display: grid; gap: var(--ui-space-5); margin-block: var(--ui-space-8); }
+.field-action-row > label { margin-block: 0; }
+.logic-filter-keywords { display: grid; gap: var(--ui-space-8); margin-block: var(--ui-space-10); }
+.logic-filter-keywords dt { font-weight: 600; }
+.logic-filter-keywords dd { margin: 0; overflow-wrap: anywhere; }
+
+.expression-reference-leaves { display:flex; flex-wrap:wrap; align-items:start; gap:var(--ui-space-3); min-inline-size:0; }
+.dialog-body .settings-check-row, .settings-check-row { position:relative; display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:var(--ui-space-8); margin:0; padding:var(--ui-space-4) var(--ui-space-9); min-block-size:2.5rem; border-radius:.45rem; cursor:pointer; font-size:.9375rem; }
+.settings-check-row > input { position:absolute; inline-size:1px; block-size:1px; opacity:0; margin:0; }
+.settings-check-mark { display:inline-flex; flex:none; color:var(--accent); visibility:hidden; }
+.settings-check-row > input:checked ~ .settings-check-mark { visibility:visible; }
+.settings-check-row:has(input:disabled) { color:var(--muted); cursor:default; opacity:.65; }
+.settings-check-row:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:-2px; }
+.card-general-format .view-format-fields > label { display:flex; align-items:center; justify-content:space-between; gap:var(--ui-space-8); padding:var(--ui-space-4) var(--ui-space-9); margin:0; min-block-size:2.5rem; }
+.card-general-format .card-faces-editor[data-card-format-section="general"] { margin:0; gap:var(--ui-space-2); }
+.card-general-format .card-settings-actions { display:grid; gap:var(--ui-space-2); margin:0; padding:0; border:0; }
+.card-general-format .card-settings-actions .card-reset-trigger { inline-size:100%; justify-content:space-between; border:0; background:transparent; min-block-size:2.5rem; }
+
+.logic-saved-expressions {display:grid;gap:var(--ui-space-3);min-inline-size:0;}
+.logic-saved-expression {display:flex;align-items:center;gap:var(--ui-space-4);min-inline-size:0;}
+.logic-saved-expression > bdi {flex:1;overflow-wrap:anywhere;min-inline-size:0;}
+.export-group > summary {cursor:pointer;font-weight:600;}
+
+.choice-text-field { display:flex; align-items:center; gap:var(--ui-space-6); min-inline-size:0; width:100%; }
+.choice-text-field > input { flex:1; min-inline-size:0; width:0; }
+.choice-text-field > .choice-text-options { flex:none; inline-size:var(--ui-control-height); min-inline-size:var(--ui-control-height); padding-inline:0; justify-content:center; }
+.choice-text-field > .choice-text-options > span { display:none; }
+
+.choice-text-inline {gap:0;min-width:0;}
+.choice-text-inline > input {width:100%;}
+.choice-text-suggestions { min-inline-size:min(var(--radix-popover-trigger-width),var(--radix-popover-content-available-width)); max-inline-size:min(24rem,var(--radix-popover-content-available-width)); max-height:min(15rem,var(--radix-popover-content-available-height)); overflow:auto; }
+.choice-text-suggestions [role="option"] { display:flex; text-align:start; inline-size:100%; overflow-wrap:anywhere; }
+.choice-text-suggestions [data-highlighted="true"] { background:var(--hover); outline:1px solid var(--accent); outline-offset:-1px; }
+.choice-text-no-match {margin:0;padding:6px 10px;}
+
+.date-property-input {
+  display:grid;
+  grid-template-columns:minmax(0, 3fr) minmax(0, 2fr);
+  gap:var(--ui-space-4);
+  align-items:center;
+  min-inline-size:0;
+  inline-size:100%;
+}
+.date-property-input > input { min-inline-size:0; inline-size:100%; margin:0; box-sizing:border-box; }
+.date-property-trigger.field-menu-trigger {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:var(--ui-space-4);
+  inline-size:100%;
+  min-inline-size:0;
+  margin:0;
+  white-space:nowrap;
+  overflow:hidden;
+}
+.date-property-trigger > svg { flex:none; }
+.date-property-trigger > bdi { min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.date-property-popover { inline-size:min(19rem,var(--radix-popover-content-available-width)); max-inline-size:calc(100vw - 16px); padding:var(--ui-space-6); }
+.file-property-input {display:flex;flex-wrap:wrap;align-items:center;gap:.25rem;min-width:0;}
+
+.property-menu-group-label {
+  color:var(--muted);
+  font-size:.75rem;
+  font-weight:600;
+  padding:var(--ui-space-3) var(--ui-space-8);
+  line-height:1.2;
+}
+
+.multiple-property-values {display:grid;gap:var(--ui-space-4);min-inline-size:0;}
+.multiple-property-row {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:var(--ui-space-4);min-inline-size:0;}
+.multiple-property-row > :first-child {min-inline-size:0;max-inline-size:100%;}
+.multiple-property-row > .icon-button {align-self:center;}
+.multiple-property-add {justify-self:start;display:flex;align-items:center;gap:var(--ui-space-4);margin:0;}
+.multiple-property-display {display:grid;gap:var(--ui-space-3);min-inline-size:0;}
+.multiple-property-trigger {display:flex;align-items:center;gap:var(--ui-space-4);min-inline-size:0;}
+.multiple-property-trigger > svg {flex:none;}
+.multiple-property-summary {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-inline-size:0;flex:1;}
+.multiple-property-popover {display:grid;gap:var(--ui-space-6);inline-size:min(21rem,var(--radix-popover-content-available-width));max-inline-size:calc(100vw - 16px);max-block-size:var(--radix-popover-content-available-height);overflow:auto;}
+.multiple-property-field {display:flex;flex-direction:column;gap:var(--ui-space-6);margin:var(--ui-space-16) 0;font-size:.925rem;color:var(--text-secondary);min-inline-size:0;}
+.dialog-body .multiple-property-field {margin-block:var(--ui-space-12);}
+
+.settings-check-row:has([data-filtered-hierarchy-setting]) { flex-wrap:nowrap; align-items:center; }
+.settings-check-row:has([data-filtered-hierarchy-setting]) > bdi { min-inline-size:0; flex:1; }
+.filtered-parent-setting-label { display:flex; align-items:center; gap:var(--ui-space-8); min-inline-size:0; white-space:nowrap; }
+.filtered-parent-setting-label > svg { flex:none; }
+.filtered-parent-setting-label > span { min-inline-size:0; overflow:hidden; text-overflow:ellipsis; }
+.settings-check-row:has([data-filtered-hierarchy-setting]) > .settings-check-mark { flex:none; align-self:center; }

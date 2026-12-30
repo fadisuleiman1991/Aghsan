@@ -1,5 +1,7 @@
 # Shared interface architecture
 
+Shared-component inventory: [العربية](UI-COMPONENTS-AR.md) · [English](UI-COMPONENTS-EN.md) · [Deutsch](UI-COMPONENTS-DE.md).
+
 | Concern                           | Source of truth                                       |
 | --------------------------------- | ----------------------------------------------------- |
 | Interface messages                | src/shared/i18n/translations.ts                       |
@@ -125,3 +127,24 @@ promoted to the former parent; it does not run the delete-branch command.
 A branch cut is a reversible clipboard preview: the affected branches disappear
 from the outline and table, but the model stays intact until paste. Cancel cut
 restores the rows. Copy and text-field clipboard behavior are unchanged.
+
+## General taskbar operation reachability
+
+Every independent operation should have a general route from the desktop application menu or the phone's corresponding tree, view, library, or settings toolbar. Contextual row/card controls remain shortcuts to the same operation. Do not copy a dialog, bypass an availability check, or silently change the active view or target. A menu entry may open a shared operation menu or selector; individual dialog parameters do not need duplicate buttons in the global bar.
+
+| Operation family | Desktop general route | Phone general route | Scope |
+| --- | --- | --- | --- |
+| Open/create trees and folders; library refresh and folder operations | File → Open/New tree/New folder/Refresh libraries/Folder operations; folder chooser uses full localized path and exposes indent/outdent | Library drawer → tree, folder, and refresh controls; Folder operations → Indent/outdent | Existing signed-in, archive-visibility and busy checks. Arbitrary destination drag/drop stays on its target; folder movement uses the explicitly selected folder. |
+| Import, structured/document export, presentation export | File → Import/Export/Export current view | Tree operations → Import/Export/Export current view | Format menus only control formatting; current view action dispatches to existing tree print, grid print options, slide print, or Excel table export. Archive scope remains independent. |
+| Current tree library indent/outdent | File → Indent and outdent tree in library | Tree operations → Indent and outdent tree in library | Existing library movement model; active user, actual owned/public catalog membership, versioned movement and validation. Not movement of nodes inside a tree. |
+| Share, tree copy, archive, publication, type/name/folder/color, activity, permissions | File plus Edit → Tree settings | Tree operations | No visibility or ownership change from simply sharing a URL; existing permission/owner checks remain. Type and property fields belong inside their dialogs. |
+| Save, undo/redo, node add/edit/delete, clipboard, duplicate, bulk editing and descendants, full details and favorite | Edit → selected Node operations, with direct edit shortcuts retained | Tree operations → Node operations plus existing add/save/history controls | Selected or checked nodes only; reuse the current node/bulk menu and its validation. |
+| Branch indent/outdent | Edit → Node operations → Indent/outdent | Tree operations → Node operations → Indent/outdent | Ordinary editable tree/table hierarchy, not filtered-context, flat/shortcut projection, direct-entry, read-only system or restricted layouts. The existing row menu owns adaptation and movement validation. |
+| Four representations, view formatting, expand/collapse, parent navigation, select all, clear selection, direct entry | View and Edit menus | View tabs, selection and view tools on top of the canvas | View-specific controls apply to the visible representation. The select-all checkbox also clears all when checked; field editing, swipe, pinch, drag and media controls depend on their current target. |
+| Search, filters, sorting, named views, favorites, translations, shortcut visibility, fullscreen | View menu and table settings | Application view toolbar and view settings, including fullscreen More | Profile settings and projection/record permissions stay authoritative; query and filter parameters stay in their shared controls. |
+| Schema and expressions, assistant, source classification/deduplication | Edit → Tree settings / Tools; Settings → Application settings | Tree operations and Library settings | Tree type, source eligibility, owner and edit rights preserved. Preview/apply steps and confirmation remain inside operation dialogs. |
+| Task and quiz results, progress/exams | Tools → results; selected node editing via Edit | Results shortcut; selected node menu | Only the matching tree type. Answering a quiz, changing an individual task status, and opening an asset require the actual target rather than a duplicate global command. |
+| Personal settings, account/recovery, app settings/installation/update, archived library, admin operations, technical trees | Settings/Tools → relevant shared settings or management dialog | Library settings; system-tree navigation | Existing account, role, profile and data-readiness gates preserved. A system tree's special actions keep their authorized system context. |
+| Help, features/use cases, video/guide downloads and training | Help menu and main information/video controls | Header information/video and Library settings | Shared content/dialog actions; device/language defaults stay unchanged. |
+
+This review covers the registered application-menu and toolbar operations, the mobile Tree Operations and library routes, and the shared node/context action menus. It does not redefine a pointer gesture, editor field, selected media action, quiz answer control, mandatory confirmation, or dialog parameter as an independent global operation. Operation availability can still depend on profile settings, the current tree/view, selection and rights. Interface-tree parity tests compare actual menu locations, operation labels, shortcuts, action availability evidence, tree actions, fullscreen actions and toolbar groups; route tests invoke the actual mobile and desktop action handlers. Native device focus and browser printing still require a real-device smoke test.

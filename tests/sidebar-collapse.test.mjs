@@ -126,6 +126,23 @@ assert.deepEqual(draftPrompts,[meta.id]);
 assert.equal(homeCount,1);
 await act(async()=>instance.unmount());
 console.log('PASS advanced library uses standard Home navigation and preserves the unsaved-changes guard');
+// Tree-history traversal uses the same real leave decision. A cancel neither
+// fetches nor changes the current tree; a draft is persisted before returning.
+fetchPaths.length=0;storedDrafts.length=0;draftPrompts.length=0;
+await act(async()=>{instance=create(React.createElement(LibraryHomeProbe));});
+await act(async()=>setDirty(true));
+let historyResult;
+await act(async()=>{historyResult=navigation.openHistoryTree(meta.id);});
+assert(navigation.leaveOpen);assert.equal(fetchPaths.length,0);
+await act(async()=>navigation.cancelLeave());assert.equal(await historyResult,'cancelled');
+assert.equal(activeTree.id,sample.id);
+await act(async()=>{historyResult=navigation.openHistoryTree(meta.id);});
+await act(async()=>navigation.resolveLeave('draft'));
+assert.equal(await historyResult,'opened');assert.equal(activeTree.id,meta.id);
+assert.deepEqual(storedDrafts,[sample.id]);assert.deepEqual(fetchPaths,['/api/meta']);
+await act(async()=>instance.unmount());
+console.log('PASS Back uses actual dirty-navigation cancel and draft confirmation');
+
 
 const {TransientSettings} = await import('../src/features/preferences/settings-store.tsx');
 const {useShowArchivedLibrary} = await import('../src/features/library/hooks/useShowArchivedLibrary.ts');
@@ -137,17 +154,23 @@ const {default:LibraryCatalog} = await import('../src/features/library/component
 const {default:CompactLibrary}=await import('../src/features/library/components/CompactLibrary.tsx');
 const {baseTypes}=await import('../src/domain/trees/model.ts');
 const {systemTreeOptions}=await import('../src/features/app-management/system-tree-options.ts');
-const stemFixture={...desktopContext,types:baseTypes,trees:[{...sample,id:"custom-stem",type:"stem",name:"Custom origin"}]};
+const stemFixture={...desktopContext,user:{id:"u",role:"user",must_change:0},types:baseTypes,trees:[{...sample,id:"custom-stem",type:"stem",name:"Custom origin"}]};
 const openedStem=[];
 const stemRoute=id=>openedStem.push(id);
-function StemProbe({compact=false,search=""}) {
-  return React.createElement(WorkspaceContext.Provider,{value:{...stemFixture,librarySearch:search}},
+function StemProbe({compact=false,search="", user=stemFixture.user}) {
+  return React.createElement(WorkspaceContext.Provider,{value:{...stemFixture,user,librarySearch:search}},
     compact?React.createElement(CompactLibrary,{onOpenSystemTree:stemRoute,activeSystemTree:"tests"}):
       React.createElement(LibraryCatalog,{view:"type",onOpenSystemTree:stemRoute,activeSystemTree:"tests"}));
 }
 await act(async()=>{instance=create(React.createElement(StemProbe));});
 const treeButtons=()=>instance.root.findAllByType('button').filter(b=>b.props['data-library-system-tree']);
-assert.deepEqual(treeButtons().map(b=>b.props['data-library-system-tree']),systemTreeOptions.map(o=>o.id));
+assert.deepEqual(treeButtons().map(b=>b.props['data-library-system-tree']),systemTreeOptions.filter(o=>o.id!=="code"&&o.id!=="users").map(o=>o.id));
+for (const user of [null,{id:"u",role:"user",must_change:0},{id:"a",role:"admin",must_change:1},{id:"a",role:"admin",must_change:0}]) {
+  await act(async()=>instance.update(React.createElement(StemProbe,{user})));
+  assert.equal(treeButtons().some(b=>b.props['data-library-system-tree']==="code"),user?.role==="admin"&&!user.must_change);
+  assert.equal(treeButtons().some(b=>b.props['data-library-system-tree']==="permissions"),!!user&&!user.must_change);
+}
+await act(async()=>instance.update(React.createElement(StemProbe)));
 assert.ok(instance.root.findByProps({'aria-label':'Custom origin'}));
 assert.equal(treeButtons().find(b=>b.props['data-library-system-tree']==='tests').props['aria-current'],'page');
 await act(async()=>treeButtons().find(b=>b.props['data-library-system-tree']==='properties').props.onClick());
@@ -259,4 +282,128 @@ assert.deepEqual(selectLibraryTrees(entries, { scope, language: 'ar', search: 'Ø
 assert.deepEqual(selectLibraryTrees(entries, { scope, language: 'ar', search: 'ROOT', archive: { mode: 'active', folders } }), [activeTree]);
 assert.deepEqual(selectLibraryTrees(entries, { scope, language: 'ar', search: '', archive: { mode: 'active' } }), [activeTree, inheritedArchive]);
 console.log('PASS controlled library search, title matching and direct/inherited archive scopes');
+}
+
+const {messages}=await import('../src/shared/i18n/translations.ts');
+const originalRefreshTree={...sample,nodes:[{id:"kept"},{id:"removed"}]};
+const freshRefreshTree={...originalRefreshTree,version:2,nodes:[{id:"kept"},{id:"new"}]};
+let activeRefreshTree,changeRefreshDirty,selectedRefreshIds,refreshError,refreshFailed=false,guardEnabled=true;
+const refreshCalls=[],navigationResets=[];
+globalThis.fetch=async path=>{
+  refreshCalls.push(path);
+  return {ok:!refreshFailed,json:async()=>refreshFailed?{error:"fetch failed"}:freshRefreshTree};
+};
+function RefreshProbe(){
+  const [tree,setTree]=React.useState(originalRefreshTree);
+  const [dirty,setDirty]=React.useState(false);
+  const [selection,setSelection]=React.useState(new Set(["kept","removed"]));
+  activeRefreshTree=tree;changeRefreshDirty=setDirty;selectedRefreshIds=selection;
+  navigation=useWorkspaceNavigation({
+    tree,user:{id:"owner"},owned:true,busy:false,dirty,protect:()=>true,
+    directEntryLeaveGuard:{current:guardEnabled ? ()=>true : null},
+    run:async work=>{try{await work();return true;}catch(error){refreshError=error.message;return false;}},
+    drafts:{promptForDraft:async()=>navigationResets.push("draft")},
+    setTree,setDirty,setError:message=>{refreshError=message;},setPast(){},setFuture(){},
+    setSidebar:()=>navigationResets.push("sidebar"),setMultiIds:setSelection,
+    setModal(){},clearFilters:()=>navigationResets.push("filters"),
+  });
+  return null;
+}
+await act(async()=>{instance=create(React.createElement(RefreshProbe));});
+await act(async()=>changeRefreshDirty(true));
+await act(async()=>navigation.refreshCurrentTree());
+assert.equal(refreshError,messages.refreshRequiresSave);
+assert.equal(refreshCalls.length,0);
+assert.equal(activeRefreshTree,originalRefreshTree);
+await act(async()=>changeRefreshDirty(false));
+await act(async()=>navigation.refreshCurrentTree());
+assert.equal(refreshCalls.length,0);
+assert.equal(refreshError,messages.directEntryCompleteBeforeLeaving);
+guardEnabled=false;
+await act(async()=>instance.update(React.createElement(RefreshProbe)));
+refreshFailed=true;
+await act(async()=>navigation.refreshCurrentTree());
+assert.equal(activeRefreshTree,originalRefreshTree);
+assert.equal(refreshError,"fetch failed");
+refreshFailed=false;
+await act(async()=>navigation.refreshCurrentTree());
+assert.equal(activeRefreshTree.version,2);
+assert.deepEqual([...selectedRefreshIds],["kept"]);
+assert.deepEqual(refreshCalls,["/api/trees?id=sample","/api/trees?id=sample"]);
+assert.deepEqual(navigationResets,[]);
+await act(async()=>instance.unmount());
+console.log("PASS clicking the current tree refreshes only saved data, preserving view and valid selection without discarding unsaved changes");
+
+// A real sidebar refresh must fetch only the catalog, not reopen the selected tree
+// or reload presentation preferences. Test the wired button and library hook together.
+{
+  const {useWorkspaceLibrary}=await import('../src/features/library/useWorkspaceLibrary.ts');
+  const owner={id:'owner',role:'user',email:'owner@example.test',must_change:0};
+  const item={...sample,id:'original',owner:'owner',visibility:'private'};
+  const expandedFolder={id:'f',parent:null,name:'Folder',sort_order:0,color:'#73dcc5'};
+  const currentTree={...item,nodes:[{id:'draft-node',name:'Unsaved text'}]};
+  const initialCatalog={user:owner,trees:[item],folders:[expandedFolder],libraryOrder:{original:0},folderRevision:1,types:baseTypes};
+  const laterCatalog={...initialCatalog,trees:[item,{...item,id:'new',name:'New tree',folder:'f'}],folderRevision:2};
+  let catalog=initialCatalog, pendingResponse=null, failed=false, library, editorTree, draftDirty, view, selection;
+  const requests=[], preferenceLoads=[], notices=[], errors=[];
+  globalThis.fetch=async (path,options)=>{
+    if(path!=='/api/workspace') return {ok:true,json:async()=>({users:[],notices:[]})};
+    requests.push([path,options.method]);
+    if(pendingResponse) await pendingResponse.promise;
+    return {ok:!failed,json:async()=>failed?{error:'Refresh failed'}:catalog};
+  };
+  function ActualLibraryRefreshProbe(){
+    const [user,setUser]=React.useState(owner);
+    const [tree,setTree]=React.useState(currentTree);
+    const [dirty]=React.useState(true);
+    const [columns]=React.useState({color:'green',alignment:'end'});
+    const [selected]=React.useState(new Set(['draft-node']));
+    const latestTree=React.useRef(tree);
+    editorTree=tree;draftDirty=dirty;view=columns;selection=selected;
+    library=useWorkspaceLibrary({user,setUser,latestTree,setTree,busy:false,
+      loadPreferences:async id=>{preferenceLoads.push(id)},modal:null,setModal(){},openChildModal(){},
+      protect:()=>true,run:async work=>{try{await work();return true;}catch(error){errors.push(error.message);return false;}},
+      setError:message=>errors.push(message),setNotice:message=>notices.push(message)});
+    return React.createElement(WorkspaceContext.Provider,{value:{...desktopContext,...library,user,tree,busy:false,sidebar:true,setSidebar(){},goHome(){}}},
+      React.createElement(LibrarySidebar,{desktop:true}));
+  }
+  await act(async()=>{instance=create(React.createElement(TransientSettings,{owner:'owner'},React.createElement(ActualLibraryRefreshProbe)))});
+  assert.deepEqual(requests,[['/api/workspace','GET']]);
+  assert.deepEqual(preferenceLoads,['owner']);
+  await act(async()=>{library.setFolderExpanded(new Set(['f']));library.setLibrarySearch('tree');});
+  const refresh=()=>instance.root.findByProps({'aria-label':messages.refreshLibraries});
+  const header=instance.root.findByProps({className:'sidebar-header-actions'});
+  assert.equal(header.findByProps({className:'icon-button library-refresh'}),refresh());
+  assert.ok(header.findByProps({className:'icon-button sidebar-collapse-toggle'}));
+  assert.ok(header.findByProps({className:'mobile-only icon-button sidebar-close'}));
+  assert.equal(refresh().props.disabled,false);
+  catalog=laterCatalog;
+  let release;
+  pendingResponse={promise:new Promise(resolve=>{release=resolve;})};
+  const click=refresh().props.onClick;
+  await act(async()=>{click();click()});
+  assert.equal(refresh().props.disabled,true);
+  assert.equal(refresh().props['aria-busy'],true);
+  assert.deepEqual(library.trees,[item],'leave prior catalog visible while loading');
+  await act(async()=>{release();pendingResponse=null});
+  assert.equal(refresh().props.disabled,false);
+  assert.equal(library.folderRevision,2);
+  assert.deepEqual(library.trees,laterCatalog.trees);
+  assert.deepEqual([...library.folderExpanded],['f']);
+  assert.equal(library.librarySearch,'tree');
+  assert.equal(editorTree,currentTree);
+  assert.equal(draftDirty,true);
+  assert.deepEqual(view,{color:'green',alignment:'end'});
+  assert.deepEqual([...selection],['draft-node']);
+  assert.deepEqual(preferenceLoads,['owner'],'do not reload or reset visual preferences');
+  assert.deepEqual(requests,[['/api/workspace','GET'],['/api/workspace','GET']]);
+  assert.deepEqual(notices,[messages.librariesRefreshed]);
+  failed=true;
+  await act(async()=>refresh().props.onClick());
+  assert.deepEqual(library.trees,laterCatalog.trees);
+  assert.equal(editorTree,currentTree);
+  assert.equal(refresh().props.disabled,false);
+  assert.deepEqual(errors,['Refresh failed']);
+  await act(async()=>instance.unmount());
+  console.log('PASS library refresh: shared header controls, one catalog request, preserved editor/formatting and folder state, retryable failures');
 }
